@@ -1,7 +1,9 @@
 {
   "dependencies": {
+    "com.unity.inputsystem": "6.7.0",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.sdk.linux-x86_64": "1.1.1",
+    "com.unity.test-framework": "1.9.0",
     "com.unity.toolchain.linux-x86_64-linux": "1.1.1",
     "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.animation": "1.0.0",
@@ -10,7 +12,6 @@
     "com.unity.modules.imgui": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.unity.modules.physics": "1.0.0",
-    "com.unity.modules.ui": "1.0.0",
-    "com.unity.test-framework": "1.9.0"
+    "com.unity.modules.ui": "1.0.0"
   }
 }
