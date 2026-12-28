@@ -1,0 +1,474 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace Friendvale.EditorTools
+{
+    /// <summary>
+    /// Sets up the Friendvale project from scratch in batch mode (GitHub runs it; nobody needs a PC).
+    /// Safe to run again: it rebuilds what it made.
+    ///
+    /// Steps: player settings for Android, three light URP quality levels (Low, Medium, High),
+    /// the TestPlot scene, a picture of the test plot, and (if asked) a test APK.
+    /// </summary>
+    public static class ProjectSetup
+    {
+        const string GeneratedDir = "Assets/Generated";
+        const string ScenePath = "Assets/Scenes/TestPlot.unity";
+        const string OutputDir = "Builds";
+
+        // Called by .github/workflows/unity-check.yml
+        public static void RunFromCI()
+        {
+            try
+            {
+                Run();
+                Debug.Log("[Friendvale] Setup finished.");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[Friendvale] Setup failed: " + e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        static void Run()
+        {
+            Directory.CreateDirectory(OutputDir);
+            SetPlayerSettings();
+            var assets = CreateRenderAssets();
+            SetQualityLevels(assets);
+            CreateTestPlotScene();
+            AssetDatabase.SaveAssets();
+
+            if (Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1")
+            {
+                TakePicture();
+            }
+
+            if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_APK") == "1")
+            {
+                BuildTestApk();
+            }
+        }
+
+        // ---------------------------------------------------------------- player settings
+
+        static void SetPlayerSettings()
+        {
+            var android = NamedBuildTarget.Android;
+
+            PlayerSettings.companyName = "Softora";
+            PlayerSettings.productName = "Friendvale";
+            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.SetApplicationIdentifier(android, "cc.softora.friendvale");
+            PlayerSettings.Android.bundleVersionCode = 1;
+
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+
+            PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetIl2CppCompilerConfiguration(android, Il2CppCompilerConfiguration.Release);
+            PlayerSettings.SetManagedStrippingLevel(android, ManagedStrippingLevel.Medium);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
+            PlayerSettings.Android.optimizedFramePacing = true;
+
+            // Vulkan first, OpenGL ES 3 as the fallback for phones with weak Vulkan drivers.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,
+                new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+
+            EditorSettings.serializationMode = SerializationMode.ForceText;
+
+            // Unity organization the project belongs to (his Unity Cloud organization).
+            // A Unity Cloud project id is linked later, when online services are added.
+            var playerSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (playerSettings != null && playerSettings.Length > 0)
+            {
+                var pso = new SerializedObject(playerSettings[0]);
+                var org = pso.FindProperty("organizationId");
+                if (org != null) org.stringValue = UnityOrganizationId;
+                else Debug.LogWarning("[Friendvale] Setting not found: organizationId");
+                pso.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        const string UnityOrganizationId = "18968580629734";
+
+        // ---------------------------------------------------------------- render pipeline
+
+        struct Tier
+        {
+            public string Name;
+            public float RenderScale;
+            public bool Shadows;
+            public int ShadowResolution;
+            public float ShadowDistance;
+            public bool SoftShadows;
+            public int Msaa;
+        }
+
+        static readonly Tier[] Tiers =
+        {
+            new Tier { Name = "Low",    RenderScale = 0.75f, Shadows = false, ShadowResolution = 512,  ShadowDistance = 0f,  SoftShadows = false, Msaa = 1 },
+            new Tier { Name = "Medium", RenderScale = 0.85f, Shadows = true,  ShadowResolution = 1024, ShadowDistance = 35f, SoftShadows = false, Msaa = 1 },
+            new Tier { Name = "High",   RenderScale = 1.0f,  Shadows = true,  ShadowResolution = 2048, ShadowDistance = 50f, SoftShadows = true,  Msaa = 2 },
+        };
+
+        static UniversalRenderPipelineAsset[] CreateRenderAssets()
+        {
+            if (AssetDatabase.IsValidFolder(GeneratedDir))
+            {
+                AssetDatabase.DeleteAsset(GeneratedDir);
+            }
+            AssetDatabase.CreateFolder("Assets", "Generated");
+
+            var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(renderer, GeneratedDir + "/Renderer.asset");
+            var rso = new SerializedObject(renderer);
+            SetInt(rso, "m_RenderingMode", 0);    // Forward: cheapest on Mali GPUs
+            SetInt(rso, "m_DepthPrimingMode", 0); // off
+            rso.ApplyModifiedPropertiesWithoutUndo();
+
+            var result = new UniversalRenderPipelineAsset[Tiers.Length];
+            for (int i = 0; i < Tiers.Length; i++)
+            {
+                var t = Tiers[i];
+                var asset = UniversalRenderPipelineAsset.Create(renderer);
+                AssetDatabase.CreateAsset(asset, $"{GeneratedDir}/URP-{t.Name}.asset");
+
+                var so = new SerializedObject(asset);
+                SetFloat(so, "m_RenderScale", t.RenderScale);
+                SetInt(so, "m_MSAA", t.Msaa);
+                SetBool(so, "m_SupportsHDR", false);
+                SetBool(so, "m_RequireDepthTexture", false);
+                SetBool(so, "m_RequireOpaqueTexture", false);
+                SetBool(so, "m_UseSRPBatcher", true);
+                SetInt(so, "m_MainLightRenderingMode", 1); // per pixel
+                SetBool(so, "m_MainLightShadowsSupported", t.Shadows);
+                SetInt(so, "m_MainLightShadowmapResolution", t.ShadowResolution);
+                SetFloat(so, "m_ShadowDistance", t.ShadowDistance);
+                SetInt(so, "m_ShadowCascadeCount", 1);
+                SetBool(so, "m_SoftShadowsSupported", t.SoftShadows);
+                SetInt(so, "m_AdditionalLightsRenderingMode", i == 0 ? 0 : 2); // off on Low, per vertex otherwise
+                SetBool(so, "m_AdditionalLightShadowsSupported", false);
+                SetBool(so, "m_SupportsTerrainHoles", false);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                result[i] = asset;
+            }
+
+            AssetDatabase.SaveAssets();
+            GraphicsSettings.defaultRenderPipeline = result[1];
+            return result;
+        }
+
+        static void SetQualityLevels(UniversalRenderPipelineAsset[] assets)
+        {
+            var qualityAsset = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
+            if (qualityAsset == null || qualityAsset.Length == 0)
+            {
+                throw new Exception("QualitySettings.asset not found");
+            }
+
+            var so = new SerializedObject(qualityAsset[0]);
+            var levels = so.FindProperty("m_QualitySettings");
+            levels.arraySize = Tiers.Length;
+            for (int i = 0; i < Tiers.Length; i++)
+            {
+                var level = levels.GetArrayElementAtIndex(i);
+                SetRel(level, "name", p => p.stringValue = Tiers[i].Name);
+                SetRel(level, "customRenderPipeline", p => p.objectReferenceValue = assets[i]);
+                SetRel(level, "vSyncCount", p => p.intValue = 0);
+                SetRel(level, "antiAliasing", p => p.intValue = 0); // URP asset owns MSAA
+                SetRel(level, "pixelLightCount", p => p.intValue = i == 0 ? 0 : 1);
+                SetRel(level, "softParticles", p => p.boolValue = false);
+                SetRel(level, "realtimeReflectionProbes", p => p.boolValue = false);
+                SetRel(level, "anisotropicTextures", p => p.intValue = i == 2 ? 1 : 0);
+                SetRel(level, "skinWeights", p => p.intValue = i == 0 ? 1 : 2);
+                SetRel(level, "lodBias", p => p.floatValue = i == 0 ? 0.6f : (i == 1 ? 0.8f : 1.0f));
+                SetRel(level, "globalTextureMipmapLimit", p => p.intValue = i == 0 ? 1 : 0);
+            }
+
+            var defaults = so.FindProperty("m_PerPlatformDefaultQuality");
+            if (defaults != null && defaults.isArray)
+            {
+                for (int i = 0; i < defaults.arraySize; i++)
+                {
+                    SetRel(defaults.GetArrayElementAtIndex(i), "second", p => p.intValue = 1); // Medium
+                }
+            }
+            SetInt(so, "m_CurrentQuality", 1);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+
+            QualitySettings.SetQualityLevel(1, true);
+            QualitySettings.renderPipeline = assets[1];
+        }
+
+        // ---------------------------------------------------------------- test scene
+
+        static void CreateTestPlotScene()
+        {
+            Directory.CreateDirectory("Assets/Scenes");
+            AssetDatabase.CreateFolder(GeneratedDir, "Materials");
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Bright, clear daytime light (his rule: day means day).
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.78f, 0.86f, 1.0f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.70f);
+            RenderSettings.ambientGroundColor = new Color(0.45f, 0.50f, 0.38f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.80f, 0.89f, 1.0f);
+            RenderSettings.fogStartDistance = 30f;
+            RenderSettings.fogEndDistance = 90f;
+
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1.0f, 0.96f, 0.88f);
+            sun.intensity = 1.25f;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+
+            var grass = Mat("Grass", new Color(0.47f, 0.74f, 0.33f));
+            var path = Mat("Path", new Color(0.80f, 0.70f, 0.52f));
+            var wallCream = Mat("WallCream", new Color(0.96f, 0.93f, 0.85f));
+            var wallWhite = Mat("WallWhite", new Color(0.98f, 0.98f, 0.97f));
+            var roofRed = Mat("RoofRed", new Color(0.72f, 0.30f, 0.22f));
+            var roofBlue = Mat("RoofBlue", new Color(0.28f, 0.45f, 0.68f));
+            var door = Mat("Door", new Color(0.42f, 0.28f, 0.18f));
+            var window = Mat("Window", new Color(0.55f, 0.75f, 0.90f));
+            var trunk = Mat("Trunk", new Color(0.45f, 0.32f, 0.22f));
+            var leaves = Mat("Leaves", new Color(0.30f, 0.60f, 0.27f));
+            var leavesLight = Mat("LeavesLight", new Color(0.45f, 0.70f, 0.30f));
+            var water = Mat("Water", new Color(0.35f, 0.62f, 0.85f));
+
+            var roofMesh = CreateRoofMesh();
+
+            var root = new GameObject("TestPlot");
+            var ground = Prim(PrimitiveType.Plane, "Ground", root, grass,
+                Vector3.zero, Vector3.zero, new Vector3(8f, 1f, 8f));
+            ground.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+            Prim(PrimitiveType.Cube, "Path", root, path,
+                new Vector3(0f, 0.01f, -6f), Vector3.zero, new Vector3(2.2f, 0.02f, 30f))
+                .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+            House(root, "HouseA", new Vector3(-5f, 0f, 2f), 12f, wallCream, roofRed, door, window, roofMesh);
+            House(root, "HouseB", new Vector3(5.5f, 0f, 4f), -18f, wallWhite, roofBlue, door, window, roofMesh);
+
+            Vector3[] treeSpots =
+            {
+                new Vector3(-10f, 0f, 8f), new Vector3(-12f, 0f, -2f), new Vector3(11f, 0f, -3f),
+                new Vector3(12f, 0f, 10f), new Vector3(-3f, 0f, 12f), new Vector3(3f, 0f, 14f)
+            };
+            for (int i = 0; i < treeSpots.Length; i++)
+            {
+                MakeTree(root, "Tree" + i, treeSpots[i], 0.9f + 0.1f * (i % 3), trunk, i % 2 == 0 ? leaves : leavesLight);
+            }
+
+            var pond = Prim(PrimitiveType.Cylinder, "Pond", root, water,
+                new Vector3(-8f, 0.02f, -9f), Vector3.zero, new Vector3(6f, 0.02f, 4f));
+            pond.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+            foreach (var t in root.GetComponentsInChildren<Transform>())
+            {
+                t.gameObject.isStatic = true;
+            }
+
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.62f, 0.80f, 1.0f);
+            cam.fieldOfView = 55f;
+            cam.nearClipPlane = 0.3f;
+            cam.farClipPlane = 150f;
+            camGo.transform.position = new Vector3(0f, 7.5f, -17f);
+            camGo.transform.LookAt(new Vector3(0f, 1.5f, 3f));
+            camGo.AddComponent<Friendvale.FrameTimer>();
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        static Material Mat(string name, Color color)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new Exception("URP shaders not found");
+            var m = new Material(shader) { name = name, enableInstancing = true };
+            m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
+            AssetDatabase.CreateAsset(m, $"{GeneratedDir}/Materials/{name}.mat");
+            return m;
+        }
+
+        static GameObject Prim(PrimitiveType type, string name, GameObject parent, Material mat,
+            Vector3 pos, Vector3 euler, Vector3 scale)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = pos;
+            go.transform.localEulerAngles = euler;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        static void House(GameObject parent, string name, Vector3 pos, float yaw,
+            Material wall, Material roof, Material door, Material window, Mesh roofMesh)
+        {
+            var house = new GameObject(name);
+            house.transform.SetParent(parent.transform, false);
+            house.transform.localPosition = pos;
+            house.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
+
+            Prim(PrimitiveType.Cube, "Walls", house, wall, new Vector3(0f, 1.5f, 0f), Vector3.zero, new Vector3(5f, 3f, 4f));
+
+            var roofGo = new GameObject("Roof");
+            roofGo.transform.SetParent(house.transform, false);
+            roofGo.transform.localPosition = new Vector3(0f, 3f, 0f);
+            roofGo.transform.localScale = new Vector3(5.6f, 1.8f, 4.6f);
+            roofGo.AddComponent<MeshFilter>().sharedMesh = roofMesh;
+            roofGo.AddComponent<MeshRenderer>().sharedMaterial = roof;
+
+            Prim(PrimitiveType.Cube, "Door", house, door, new Vector3(0f, 0.95f, -2.01f), Vector3.zero, new Vector3(0.9f, 1.9f, 0.05f));
+            Prim(PrimitiveType.Cube, "WindowL", house, window, new Vector3(-1.6f, 1.7f, -2.01f), Vector3.zero, new Vector3(0.8f, 0.8f, 0.05f));
+            Prim(PrimitiveType.Cube, "WindowR", house, window, new Vector3(1.6f, 1.7f, -2.01f), Vector3.zero, new Vector3(0.8f, 0.8f, 0.05f));
+        }
+
+        static void MakeTree(GameObject parent, string name, Vector3 pos, float size, Material trunk, Material leaves)
+        {
+            var tree = new GameObject(name);
+            tree.transform.SetParent(parent.transform, false);
+            tree.transform.localPosition = pos;
+            tree.transform.localScale = Vector3.one * size;
+            Prim(PrimitiveType.Cylinder, "Trunk", tree, trunk, new Vector3(0f, 1f, 0f), Vector3.zero, new Vector3(0.35f, 1f, 0.35f));
+            Prim(PrimitiveType.Sphere, "Crown", tree, leaves, new Vector3(0f, 2.8f, 0f), Vector3.zero, new Vector3(2.4f, 2.2f, 2.4f));
+        }
+
+        /// Gable roof: unit size, base at y = 0, ridge along x at y = 1, eaves at z = -0.5 and 0.5.
+        static Mesh CreateRoofMesh()
+        {
+            Vector3 a = new Vector3(-0.5f, 0f, -0.5f), b = new Vector3(0.5f, 0f, -0.5f);
+            Vector3 c = new Vector3(0.5f, 0f, 0.5f), d = new Vector3(-0.5f, 0f, 0.5f);
+            Vector3 r0 = new Vector3(-0.5f, 1f, 0f), r1 = new Vector3(0.5f, 1f, 0f);
+
+            var verts = new[]
+            {
+                a, r0, r1, b,   // front slope
+                c, r1, r0, d,   // back slope
+                d, r0, a,       // left gable
+                b, r1, c,       // right gable
+                a, b, c, d      // underside
+            };
+            var tris = new[]
+            {
+                0, 1, 2, 0, 2, 3,
+                4, 5, 6, 4, 6, 7,
+                8, 9, 10,
+                11, 12, 13,
+                14, 15, 16, 14, 16, 17
+            };
+            var mesh = new Mesh { name = "GableRoof", vertices = verts, triangles = tris };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, GeneratedDir + "/GableRoof.asset");
+            return mesh;
+        }
+
+        // ---------------------------------------------------------------- picture and build
+
+        static void TakePicture()
+        {
+            var cam = Camera.main;
+            if (cam == null) { Debug.LogWarning("[Friendvale] No camera for picture."); return; }
+
+            const int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(Path.Combine(OutputDir, "test-plot.png"), tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+                Debug.Log("[Friendvale] Picture saved.");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Friendvale] Picture failed: " + e.Message);
+            }
+            finally
+            {
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                rt.Release();
+            }
+        }
+
+        static void BuildTestApk()
+        {
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = Path.Combine(OutputDir, "friendvale-test.apk"),
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.Development
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            Debug.Log($"[Friendvale] APK build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalTime}");
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception("APK build failed");
+            }
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        static void SetRel(SerializedProperty parent, string name, Action<SerializedProperty> set)
+        {
+            var p = parent.FindPropertyRelative(name);
+            if (p == null) { Debug.LogWarning("[Friendvale] Setting not found: " + name); return; }
+            set(p);
+        }
+
+        static void SetInt(SerializedObject so, string name, int v)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[Friendvale] Setting not found: " + name); return; }
+            p.intValue = v;
+        }
+
+        static void SetFloat(SerializedObject so, string name, float v)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[Friendvale] Setting not found: " + name); return; }
+            p.floatValue = v;
+        }
+
+        static void SetBool(SerializedObject so, string name, bool v)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[Friendvale] Setting not found: " + name); return; }
+            p.boolValue = v;
+        }
+    }
+}

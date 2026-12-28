@@ -1,0 +1,126 @@
+name: Unity check
+
+# Runs only when asked: by hand (Run workflow on GitHub) or by a push whose
+# commit message contains [unity-check]. Ordinary pushes start nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Also build a test APK (adds Android tools and time)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+concurrency:
+  group: unity-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[unity-check]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Unity 6.7 LTS (editor only)
+        if: env.BUILD_APK != '1'
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          version-file: None
+          unity-version: "6000.7"
+          cache-installation: true
+
+      - name: Install Unity 6.7 LTS with Android support
+        if: env.BUILD_APK == '1'
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          version-file: None
+          unity-version: "6000.7"
+          build-targets: Android
+          cache-installation: true
+
+      - name: Activate Unity Personal license
+        uses: buildalon/activate-unity-license@v3
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Pin editor version and URP package
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Editor: $UNITY_EDITOR_PATH"
+          version="$(echo "$UNITY_EDITOR_PATH" | grep -oE '[0-9]{4}\.[0-9]+\.[0-9]+[abfp][0-9]+' | head -1)"
+          if [ -z "$version" ]; then echo "Could not read the editor version from its path"; exit 1; fi
+          echo "Unity version: $version"
+          mkdir -p ProjectSettings
+          printf 'm_EditorVersion: %s\n' "$version" > ProjectSettings/ProjectVersion.txt
+          editor_dir="$(dirname "$UNITY_EDITOR_PATH")"
+          urp_json=""
+          while IFS= read -r f; do
+            if [ "$(jq -r '.name' "$f")" = "com.unity.render-pipelines.universal" ]; then urp_json="$f"; break; fi
+          done < <(find "$editor_dir" -type f -name package.json -path '*render-pipelines.universal*' 2>/dev/null)
+          if [ -z "$urp_json" ]; then echo "URP package not found inside the editor"; exit 1; fi
+          urp_version="$(jq -r '.version' "$urp_json")"
+          echo "URP version: $urp_version"
+          jq --arg v "$urp_version" '.dependencies["com.unity.render-pipelines.universal"] = $v' Packages/manifest.json > manifest.tmp
+          mv manifest.tmp Packages/manifest.json
+
+      - name: Tools for drawing the test picture
+        shell: bash
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -q && sudo apt-get install -y -q xvfb
+          fi
+
+      - name: Set up project, scene and picture
+        shell: bash
+        env:
+          FRIENDVALE_BUILD_APK: ${{ env.BUILD_APK }}
+        run: |
+          set -uo pipefail
+          run_unity() {
+            "$@" -batchmode -projectPath "$GITHUB_WORKSPACE" \
+              -executeMethod Friendvale.EditorTools.ProjectSetup.RunFromCI \
+              -logFile - -quit 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
+            return ${PIPESTATUS[0]}
+          }
+          if run_unity xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH"; then
+            exit 0
+          fi
+          echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
+          FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p Builds && cp "$RUNNER_TEMP/unity.log" Builds/unity.log 2>/dev/null || true
+          {
+            echo "### Friendvale Unity check"
+            echo
+            grep -h "\[Friendvale\]" "$RUNNER_TEMP/unity.log" 2>/dev/null | sed 's/^/- /' | sort -u | head -40 || true
+            echo
+            grep -hE "error CS[0-9]+" "$RUNNER_TEMP/unity.log" 2>/dev/null | sort -u | head -20 | sed 's/^/- /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friendvale-check
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            Assets/
+            Packages/
+            ProjectSettings/
+            Builds/
