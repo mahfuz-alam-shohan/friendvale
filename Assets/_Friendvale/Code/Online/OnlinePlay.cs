@@ -128,7 +128,7 @@ namespace Friendvale.Online
             if (player == null && Time.unscaledTime >= nextSearch)
             {
                 nextSearch = Time.unscaledTime + 1f;
-                player = FindFirstObjectByType<PlayerController>();
+                player = FindAnyObjectByType<PlayerController>();
             }
             return player == null ? null : player.transform;
         }

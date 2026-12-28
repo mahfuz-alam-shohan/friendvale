@@ -14,7 +14,7 @@ namespace Friendvale.Online
             DontDestroyOnLoad(look.gameObject);
             look.gameObject.SetActive(false);
 
-            var player = FindFirstObjectByType<PlayerController>();
+            var player = FindAnyObjectByType<PlayerController>();
             if (player == null) return look;
             foreach (var part in player.GetComponentsInChildren<MeshRenderer>())
             {
