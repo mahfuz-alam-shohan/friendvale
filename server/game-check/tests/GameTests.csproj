@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the game's online and clock tests without Unity. Unity runs the same files in its own check. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <IsPackable>false</IsPackable>
+    <Assets>../../../Assets/_Friendvale</Assets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Assets)/Code/World/**/*.cs" />
+    <Compile Include="$(Assets)/Code/Online/Room/*.cs" />
+    <Compile Include="$(Assets)/Tests/EditMode/World/*.cs" />
+    <Compile Include="$(Assets)/Tests/Online/*.cs" Exclude="$(Assets)/Tests/Online/Unity*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

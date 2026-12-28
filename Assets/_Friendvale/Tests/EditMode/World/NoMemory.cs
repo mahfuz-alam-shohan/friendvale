@@ -7,7 +7,7 @@ using UnityEngine.TestTools.Constraints;
 namespace Friendvale.Tests
 {
     /// <summary>Checks that code makes no memory. Works in Unity and in a plain .NET test run.</summary>
-    static class NoMemory
+    public static class NoMemory
     {
         public static void AssertNone(Action code)
         {

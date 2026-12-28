@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game's real online code, as many pretend phones, against the real server on this computer. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Assets>../../../Assets/_Friendvale</Assets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Assets)/Code/World/**/*.cs" />
+    <Compile Include="$(Assets)/Code/Online/Room/*.cs" />
+  </ItemGroup>
+</Project>

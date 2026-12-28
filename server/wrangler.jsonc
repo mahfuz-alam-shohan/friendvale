@@ -1,0 +1,19 @@
+{
+  // Used for running the server on a computer: npm run dev. Nothing deploys it by itself,
+  // and a deploy needs Mahfuz's yes.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "friendvale-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [{ "name": "WORLDS", "class_name": "WorldRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorldRoom"] }],
+  "ratelimits": [
+    // Many phones can share one internet address on a mobile network, so these are generous.
+    { "name": "JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "MAKE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

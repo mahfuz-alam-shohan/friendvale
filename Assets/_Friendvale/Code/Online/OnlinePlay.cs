@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using Friendvale.World;
+using UnityEngine;
+
+namespace Friendvale.Online
+{
+    /// <summary>
+    /// Online play inside the game. It is switched off, and does nothing at all, until TurnOn is called.
+    ///
+    ///     OnlinePlay.TurnOn(new Uri("wss://..."));
+    ///     OnlinePlay.Room.Make("Rana");              // then show OnlinePlay.Room.Code to the player
+    ///     OnlinePlay.Room.Join("BCD234", "Mitu");
+    ///
+    /// The rest is in OnlineRoom. How friends look is in FriendLook, and easy to replace.
+    /// </summary>
+    [DefaultExecutionOrder(1000)] // after the player has moved
+    [AddComponentMenu("")]
+    public sealed class OnlinePlay : MonoBehaviour
+    {
+        const string KeyName = "online.key";
+
+        static OnlinePlay instance;
+
+        /// <summary>Null while online play is switched off.</summary>
+        public static OnlineRoom Room => instance == null ? null : instance.room;
+
+        /// <summary>What friends see moving. The player on foot when this is not set; a car can set itself here.</summary>
+        public static Transform Me { get; set; }
+
+        /// <summary>What the player is doing, for friends to see. 0 = on foot.</summary>
+        public static byte Action { get; set; }
+
+        /// <summary>Makes the look of a friend who comes. Replace it when there are real characters.</summary>
+        public static Func<Friend, FriendLook> MakeLook { get; set; } = SimpleFriendLook.Make;
+
+        OnlineRoom room;
+        readonly Dictionary<Friend, FriendLook> looks = new Dictionary<Friend, FriendLook>();
+        WorldSeed seedAlone;
+        bool usesWorldSeed;
+        PlayerController player;
+        float nextSearch;
+
+        /// <summary>Switch online play on. Nothing is sent until the player makes or joins a world.</summary>
+        public static OnlineRoom TurnOn(Uri server)
+        {
+            TurnOff();
+            var holder = new GameObject("Online Play") { hideFlags = HideFlags.HideInHierarchy };
+            DontDestroyOnLoad(holder);
+            instance = holder.AddComponent<OnlinePlay>();
+            instance.Begin(server);
+            return instance.room;
+        }
+
+        /// <summary>Leave the world and switch online play off.</summary>
+        public static void TurnOff()
+        {
+            if (instance == null) return;
+            instance.room.Leave();
+            Destroy(instance.gameObject);
+            instance = null;
+        }
+
+        void Begin(Uri server)
+        {
+            seedAlone = WorldTime.Seed;
+            room = new OnlineRoom(server, LoadKey(), WorldTime.Clock, address => new WebSocketLink(address, () => WorldTime.Tick));
+            room.Arrived += () =>
+            {
+                WorldTime.Seed = room.Seed;
+                usesWorldSeed = true;
+            };
+            room.TimeJumped += WorldTime.NewFrame;
+            room.FriendCame += friend => looks.Add(friend, MakeLook(friend));
+            room.FriendLeft += friend =>
+            {
+                if (looks.TryGetValue(friend, out var look) && look != null) Destroy(look.gameObject);
+                looks.Remove(friend);
+            };
+        }
+
+        void OnDestroy()
+        {
+            room.Leave();
+            BackToOwnSeed();
+            foreach (var look in looks.Values)
+            {
+                if (look != null) Destroy(look.gameObject);
+            }
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) room?.Woke();
+        }
+
+        void Update()
+        {
+            if (room.State == RoomState.Off || room.State == RoomState.Refused)
+            {
+                BackToOwnSeed();
+                return;
+            }
+            var me = Me;
+            if (me == null) me = FindPlayer();
+            var movement = new Movement { Action = Action };
+            if (me != null)
+            {
+                var place = me.position;
+                movement.X = place.x;
+                movement.Z = place.z;
+                movement.Height = place.y;
+                movement.Direction = me.eulerAngles.y / 360f;
+            }
+            room.Step(WorldTime.Tick, WorldTime.Now, movement);
+            foreach (var pair in looks) pair.Value.Show(pair.Key);
+        }
+
+        void BackToOwnSeed()
+        {
+            if (!usesWorldSeed) return;
+            usesWorldSeed = false;
+            WorldTime.Seed = seedAlone;
+        }
+
+        Transform FindPlayer()
+        {
+            if (player == null && Time.unscaledTime >= nextSearch)
+            {
+                nextSearch = Time.unscaledTime + 1f;
+                player = FindFirstObjectByType<PlayerController>();
+            }
+            return player == null ? null : player.transform;
+        }
+
+        /// <summary>
+        /// This phone's secret, made once. The server knows the player by it, so it is never shown or logged.
+        /// Accounts will take its place later.
+        /// </summary>
+        static byte[] LoadKey()
+        {
+            try
+            {
+                var saved = Convert.FromBase64String(PlayerPrefs.GetString(KeyName, ""));
+                if (saved.Length == Wire.KeyBytes) return saved;
+            }
+            catch (FormatException)
+            {
+                // broken: make a new one
+            }
+            var key = new byte[Wire.KeyBytes];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(key);
+            PlayerPrefs.SetString(KeyName, Convert.ToBase64String(key));
+            PlayerPrefs.Save();
+            return key;
+        }
+    }
+}

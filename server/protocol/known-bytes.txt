@@ -1,0 +1,16 @@
+# The agreed bytes of one message of each kind. The server's tests (test/protocol.test.ts) and the game's
+# (Tests/EditMode/Online/WireTests.cs) both check them. The values that make them are in those tests.
+move-walk = 7b038865d0b3c140a001
+move-drive = 84020000ffffffffffff
+hello = 010102010102030405060708090a0b0c0d0e0f10114d69747520e0a6aee0a6bfe0a6a4e0a781
+ask-time = 03c8
+leave = 04
+lock = 0501
+remove = 0607
+welcome = 41037b4342659b01efcdab8967452301034243443233340201060452616e617b038865d0b3c140a00102010ce0a6aee0a6bfe0a6a4e0a781
+refused = 4201010201
+player = 43fa000452616e61
+gone = 440901
+moves = 45017b038865d0b3c140a001fa84020000ffffffffffff
+time = 46c87b4342659b01
+world = 4700

@@ -1,0 +1,50 @@
+name: Online check
+
+# The game's own online code (without Unity) against the real server, both on GitHub's machine.
+# Runs only when the server or the game's online or clock code changes. Nothing is deployed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "Assets/_Friendvale/Code/Online/Room/**"
+      - "Assets/_Friendvale/Code/World/**"
+      - "Assets/_Friendvale/Tests/Online/*.cs"
+      - ".github/workflows/online-check.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "Assets/_Friendvale/Code/Online/Room/**"
+      - "Assets/_Friendvale/Code/World/**"
+      - "Assets/_Friendvale/Tests/Online/*.cs"
+      - ".github/workflows/online-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: npm ci
+      - name: The game's online and clock tests
+        run: dotnet test game-check/tests
+      - name: 8 phones in one world for a minute, on a bad connection
+        run: dotnet run -c Release --project game-check/players -- 8 1.5 bad
+        env:
+          SERVER_FOLDER: ${{ github.workspace }}/server

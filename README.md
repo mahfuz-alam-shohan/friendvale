@@ -39,6 +39,7 @@ Everything of ours lives under `Assets/_Friendvale`, so store packages and Unity
 ## Checks
 
 - **Server check** (`.github/workflows/server-check.yml`): lint, type check and tests for `server/`, only when `server/` changes. No deploy step.
+- **Online check** (`.github/workflows/online-check.yml`): the game's online code as 8 phones against the real server, only when the server or that code changes. No Unity, no deploy step.
 
 ## Building
 
