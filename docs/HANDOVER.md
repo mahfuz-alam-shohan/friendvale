@@ -60,8 +60,13 @@ yet. Asset Store files must never be committed (the repo is public); import them
 
 ## Next jobs, in order
 
-1. **Check the land change on GitHub** and look at the pictures (`world-land-*.png`, plaza at four times, Meadowbrook).
-   Fix what looks wrong (tree density, grass amount, sky exposure, rock size).
+1. **Fix the land look** (the check passes: 141 EditMode + 3 PlayMode tests; pictures in `docs/pictures/world-land-*.png`).
+   The oak wood and pine ridge look good. Wrong so far:
+   - the terrain ground shows pale, almost white (likely the TerrainLit material setup or the layer colour remap
+     above 1 for dry grass; check the four layers and keywords in `TerrainBuilder.Prepare`),
+   - grass clumps are too even, too bright and too big; make them smaller, darker and patchier,
+   - the far land fades to a bright white band; the fog colour from the sky photo is too light near the ground,
+   - flowers are too few to notice.
 2. **Town plan** (his latest ask): many single-floor house kinds on real plots along proper streets with pavements,
    front gardens, fences or hedges, trees and room between houses. A first house kit is on branch `wip/town-plan`
    (`HouseKit.cs`: gable or hip roofs, wings, porches, shutters, shops with awnings, merged into one mesh per house with
