@@ -175,7 +175,7 @@ jobs:
       - name: Run code tests (EditMode and PlayMode)
         shell: bash
         run: |
-          set -uo pipefail
+          set +e -uo pipefail   # a failing test run must not stop the loop before it reports
           failed=0
           for platform in EditMode PlayMode; do
             result="$RUNNER_TEMP/tests-$platform.xml"
