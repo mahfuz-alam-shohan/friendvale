@@ -58,11 +58,17 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void TestPlotScene_IsInTheBuild()
+        public void WorldScene_ComesFirstInTheBuild_ThenItsCells()
         {
-            Assert.IsNotEmpty(EditorBuildSettings.scenes);
-            StringAssert.EndsWith("TestPlot.unity", EditorBuildSettings.scenes[0].path);
-            Assert.IsTrue(EditorBuildSettings.scenes[0].enabled);
+            var scenes = EditorBuildSettings.scenes;
+            Assert.IsNotEmpty(scenes);
+            StringAssert.EndsWith("Scenes/World.unity", scenes[0].path);
+            Assert.Greater(scenes.Length, 1, "No world cells in the build");
+            for (int i = 1; i < scenes.Length; i++)
+            {
+                StringAssert.IsMatch(@"Scenes/Cells/Cell_\d\d_\d\d\.unity$", scenes[i].path);
+                Assert.IsTrue(scenes[i].enabled, scenes[i].path);
+            }
         }
 
         [Test]

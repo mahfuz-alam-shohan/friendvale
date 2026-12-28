@@ -24,6 +24,11 @@ SLOTS = {
     "Roof":   ["roof_tiles", "clay_roof", "roof"],
     "Wood":   ["weathered_planks", "wood_planks", "plank", "wood"],
     "Bark":   ["bark_willow", "pine_bark", "bark_brown", "bark"],
+    "Cobble": ["cobblestone_floor", "cobblestone", "cobble"],
+    "Brick":  ["red_brick", "brick_wall", "brick"],
+    "Road":   ["asphalt", "road"],
+    "Stone":  ["castle_wall", "stone_wall", "rock_wall", "stone"],
+    "Leaves": ["forest_leaves", "leaves", "hedge", "moss"],
 }
 MAPS = {"albedo": ["Diffuse"], "normal": ["nor_gl"], "ao": ["AO"]}
 

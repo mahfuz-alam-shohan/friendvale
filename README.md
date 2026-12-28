@@ -15,13 +15,13 @@ Assets/_Friendvale/
   Code/Runtime/   game code          (Friendvale.Runtime, uses World, never Online)
   Code/Online/    online play        (Friendvale.Online, nothing depends on it; game runs without it)
   Code/Editor/    editor-only tools  (Friendvale.Editor)
-  Data/World/     fixed world data (roads, routes, ids) with a version number
+  Data/World/     map.json: the map as data (town, villages, roads, landmarks, ground), versioned
   Tests/          EditMode, PlayMode and Online tests
   Scenes/         scenes
   Settings/       render pipeline and quality settings
   Art/            materials, meshes, textures, sound
   Shaders/        Friendvale shaders
-docs/             speed budget, plans, test pictures
+docs/             speed budget, plans, test pictures; docs/map/README.md explains how to change the map
 server/           online server (TypeScript, Cloudflare), outside Assets so Unity never imports it
 ```
 

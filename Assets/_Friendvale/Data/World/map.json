@@ -1,0 +1,559 @@
+{
+  "dataVersion": 1,
+  "mapSize": 2048,
+  "cellSize": 128,
+  "terrain": {
+    "largeHillHeight": 2.2,
+    "largeHillSize": 90,
+    "smallHillHeight": 0.9,
+    "smallHillSize": 31,
+    "baseOffset": -1.5,
+    "flattenBlend": 60
+  },
+  "town": {
+    "name": "Friendvale Town",
+    "x": 1024,
+    "z": 1024,
+    "radius": 120,
+    "plazaSize": 66,
+    "built": true
+  },
+  "villages": [
+    {
+      "id": 1,
+      "name": "Lakeside",
+      "x": 280,
+      "z": 1300,
+      "openAtStart": true,
+      "style": "lake",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 2,
+      "name": "Meadowbrook",
+      "x": 600,
+      "z": 720,
+      "openAtStart": true,
+      "style": "meadow",
+      "houses": 8,
+      "radius": 85,
+      "built": true
+    },
+    {
+      "id": 3,
+      "name": "Orchard Hill",
+      "x": 1500,
+      "z": 1500,
+      "openAtStart": true,
+      "style": "orchard",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 4,
+      "name": "Pinewood",
+      "x": 520,
+      "z": 1580,
+      "openAtStart": true,
+      "style": "forest",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 5,
+      "name": "Millrace",
+      "x": 1270,
+      "z": 1380,
+      "openAtStart": true,
+      "style": "river",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 6,
+      "name": "Shell Cove",
+      "x": 1640,
+      "z": 380,
+      "openAtStart": true,
+      "style": "coast",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 7,
+      "name": "Vineyard",
+      "x": 1740,
+      "z": 1060,
+      "openAtStart": true,
+      "style": "vineyard",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 8,
+      "name": "Highpasture",
+      "x": 940,
+      "z": 1640,
+      "openAtStart": true,
+      "style": "hill",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 9,
+      "name": "Village 9",
+      "x": 220,
+      "z": 560,
+      "openAtStart": false,
+      "style": "meadow",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 10,
+      "name": "Village 10",
+      "x": 1020,
+      "z": 440,
+      "openAtStart": false,
+      "style": "meadow",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 11,
+      "name": "Village 11",
+      "x": 1860,
+      "z": 1640,
+      "openAtStart": false,
+      "style": "forest",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    },
+    {
+      "id": 12,
+      "name": "Village 12",
+      "x": 160,
+      "z": 1880,
+      "openAtStart": false,
+      "style": "hill",
+      "houses": 8,
+      "radius": 85,
+      "built": false
+    }
+  ],
+  "roads": [
+    {
+      "id": 1,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 991,
+          "z": 1012
+        },
+        {
+          "x": 900,
+          "z": 960
+        },
+        {
+          "x": 800,
+          "z": 880
+        },
+        {
+          "x": 700,
+          "z": 800
+        },
+        {
+          "x": 606,
+          "z": 728
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 2,
+      "kind": "lane",
+      "width": 4,
+      "points": [
+        {
+          "x": 600,
+          "z": 640
+        },
+        {
+          "x": 600,
+          "z": 800
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 3,
+      "kind": "lane",
+      "width": 4,
+      "points": [
+        {
+          "x": 520,
+          "z": 720
+        },
+        {
+          "x": 680,
+          "z": 720
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 4,
+      "kind": "street",
+      "width": 8,
+      "points": [
+        {
+          "x": 1024,
+          "z": 1057
+        },
+        {
+          "x": 1024,
+          "z": 1144
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 5,
+      "kind": "street",
+      "width": 8,
+      "points": [
+        {
+          "x": 1024,
+          "z": 991
+        },
+        {
+          "x": 1024,
+          "z": 904
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 6,
+      "kind": "street",
+      "width": 8,
+      "points": [
+        {
+          "x": 1057,
+          "z": 1024
+        },
+        {
+          "x": 1144,
+          "z": 1024
+        }
+      ],
+      "built": true
+    },
+    {
+      "id": 10,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 1584.0,
+          "z": 1024.0
+        },
+        {
+          "x": 1573.2,
+          "z": 1124.5
+        },
+        {
+          "x": 1541.4,
+          "z": 1221.2
+        },
+        {
+          "x": 1489.6,
+          "z": 1310.2
+        },
+        {
+          "x": 1420.0,
+          "z": 1388.3
+        },
+        {
+          "x": 1335.1,
+          "z": 1452.4
+        },
+        {
+          "x": 1238.3,
+          "z": 1500.0
+        },
+        {
+          "x": 1133.3,
+          "z": 1529.3
+        },
+        {
+          "x": 1024.0,
+          "z": 1539.2
+        },
+        {
+          "x": 914.7,
+          "z": 1529.3
+        },
+        {
+          "x": 809.7,
+          "z": 1500.0
+        },
+        {
+          "x": 712.9,
+          "z": 1452.4
+        },
+        {
+          "x": 628.0,
+          "z": 1388.3
+        },
+        {
+          "x": 558.4,
+          "z": 1310.2
+        },
+        {
+          "x": 506.6,
+          "z": 1221.2
+        },
+        {
+          "x": 474.8,
+          "z": 1124.5
+        },
+        {
+          "x": 464.0,
+          "z": 1024.0
+        },
+        {
+          "x": 474.8,
+          "z": 923.5
+        },
+        {
+          "x": 506.6,
+          "z": 826.8
+        },
+        {
+          "x": 558.4,
+          "z": 737.8
+        },
+        {
+          "x": 628.0,
+          "z": 659.7
+        },
+        {
+          "x": 712.9,
+          "z": 595.6
+        },
+        {
+          "x": 809.7,
+          "z": 548.0
+        },
+        {
+          "x": 914.7,
+          "z": 518.7
+        },
+        {
+          "x": 1024.0,
+          "z": 508.8
+        },
+        {
+          "x": 1133.3,
+          "z": 518.7
+        },
+        {
+          "x": 1238.3,
+          "z": 548.0
+        },
+        {
+          "x": 1335.1,
+          "z": 595.6
+        },
+        {
+          "x": 1420.0,
+          "z": 659.7
+        },
+        {
+          "x": 1489.6,
+          "z": 737.8
+        },
+        {
+          "x": 1541.4,
+          "z": 826.8
+        },
+        {
+          "x": 1573.2,
+          "z": 923.5
+        },
+        {
+          "x": 1584.0,
+          "z": 1024.0
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 11,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 1149.6,
+          "z": 1055.0
+        },
+        {
+          "x": 1564.9,
+          "z": 1157.3
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 12,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 1057.6,
+          "z": 1139.5
+        },
+        {
+          "x": 1168.9,
+          "z": 1521.6
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 13,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 932.1,
+          "z": 1108.6
+        },
+        {
+          "x": 628.0,
+          "z": 1388.3
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 14,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 898.4,
+          "z": 993.0
+        },
+        {
+          "x": 483.1,
+          "z": 890.7
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 15,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 990.4,
+          "z": 908.5
+        },
+        {
+          "x": 879.1,
+          "z": 526.4
+        }
+      ],
+      "built": false
+    },
+    {
+      "id": 16,
+      "kind": "main",
+      "width": 7,
+      "points": [
+        {
+          "x": 1115.9,
+          "z": 939.4
+        },
+        {
+          "x": 1420.0,
+          "z": 659.7
+        }
+      ],
+      "built": false
+    }
+  ],
+  "landmarks": [
+    {
+      "id": 1,
+      "kind": "lighthouse",
+      "name": "Lighthouse",
+      "x": 1890,
+      "z": 300,
+      "built": false
+    },
+    {
+      "id": 2,
+      "kind": "windmill",
+      "name": "Windmill Hill",
+      "x": 800,
+      "z": 430,
+      "built": false
+    },
+    {
+      "id": 3,
+      "kind": "waterfall",
+      "name": "Waterfall",
+      "x": 1150,
+      "z": 1700,
+      "built": false
+    },
+    {
+      "id": 4,
+      "kind": "bridge",
+      "name": "Old Stone Bridge",
+      "x": 1130,
+      "z": 900,
+      "built": false
+    },
+    {
+      "id": 5,
+      "kind": "tower",
+      "name": "Lookout Tower",
+      "x": 700,
+      "z": 1920,
+      "built": false
+    },
+    {
+      "id": 6,
+      "kind": "lake",
+      "name": "Mirror Lake",
+      "x": 440,
+      "z": 1160,
+      "built": false
+    },
+    {
+      "id": 7,
+      "kind": "harbour",
+      "name": "Harbour",
+      "x": 1400,
+      "z": 300,
+      "built": false
+    }
+  ]
+}

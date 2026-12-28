@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 45
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
+      REBUILD_WORLD: ${{ contains(github.event.head_commit.message, '[world]') && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -156,6 +157,7 @@ jobs:
         env:
           FRIENDVALE_BUILD_APK: ${{ env.BUILD_APK }}
           FRIENDVALE_REBUILD: ${{ env.REBUILD }}
+          FRIENDVALE_REBUILD_WORLD: ${{ env.REBUILD_WORLD }}
         run: |
           set -uo pipefail
           run_unity() {

@@ -1,0 +1,110 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Friendvale
+{
+    /// <summary>
+    /// Walking for the first map test. Phone: drag on the left half of the screen to walk,
+    /// drag on the right half to look around. Editor: WASD to walk, right mouse to look.
+    /// The camera follows from behind and above.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class PlayerController : MonoBehaviour
+    {
+        public Transform cameraTransform;
+        public float walkSpeed = 6f;
+        public float lookSpeed = 0.15f;
+        public float cameraDistance = 6.5f;
+        public float cameraHeight = 2.2f;
+
+        CharacterController body;
+        float yaw;
+        float pitch = 12f;
+        float fallSpeed;
+        int moveTouchId = -1;
+        Vector2 moveTouchStart;
+
+        void Awake()
+        {
+            body = GetComponent<CharacterController>();
+            yaw = transform.eulerAngles.y;
+        }
+
+        void Update()
+        {
+            Vector2 move = Vector2.zero;
+            Vector2 look = Vector2.zero;
+            ReadTouch(ref move, ref look);
+            ReadKeyboardMouse(ref move, ref look);
+
+            yaw += look.x * lookSpeed;
+            pitch = Mathf.Clamp(pitch - look.y * lookSpeed, -10f, 60f);
+
+            var forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            var right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            var velocity = (forward * move.y + right * move.x) * walkSpeed;
+
+            fallSpeed = body.isGrounded ? -1f : fallSpeed - 20f * Time.deltaTime;
+            velocity.y = fallSpeed;
+            body.Move(velocity * Time.deltaTime);
+
+            if (move.sqrMagnitude > 0.01f)
+            {
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(forward), 10f * Time.deltaTime);
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (cameraTransform == null) return;
+            var orbit = Quaternion.Euler(pitch, yaw, 0f);
+            var focus = transform.position + Vector3.up * 1.6f;
+            cameraTransform.position = focus - orbit * Vector3.forward * cameraDistance + Vector3.up * (cameraHeight - 1.6f);
+            cameraTransform.rotation = Quaternion.LookRotation(focus - cameraTransform.position);
+        }
+
+        void ReadTouch(ref Vector2 move, ref Vector2 look)
+        {
+            var screen = Touchscreen.current;
+            if (screen == null) return;
+            bool moveFound = false;
+            float half = Screen.width * 0.5f;
+            foreach (var touch in screen.touches)
+            {
+                if (!touch.press.isPressed) continue;
+                int id = touch.touchId.ReadValue();
+                Vector2 pos = touch.position.ReadValue();
+                if (touch.press.wasPressedThisFrame && pos.x < half && moveTouchId < 0)
+                {
+                    moveTouchId = id;
+                    moveTouchStart = pos;
+                }
+                if (id == moveTouchId)
+                {
+                    moveFound = true;
+                    move = Vector2.ClampMagnitude((pos - moveTouchStart) / (Screen.height * 0.12f), 1f);
+                }
+                else if (pos.x >= half)
+                {
+                    look += touch.delta.ReadValue();
+                }
+            }
+            if (!moveFound) moveTouchId = -1;
+        }
+
+        void ReadKeyboardMouse(ref Vector2 move, ref Vector2 look)
+        {
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed) move.y += 1f;
+                if (kb.sKey.isPressed) move.y -= 1f;
+                if (kb.dKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed) move.x -= 1f;
+                move = Vector2.ClampMagnitude(move, 1f);
+            }
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.isPressed) look += mouse.delta.ReadValue();
+        }
+    }
+}

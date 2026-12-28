@@ -3,7 +3,8 @@
     "rootNamespace": "Friendvale.Tests",
     "references": [
         "UnityEngine.TestRunner",
-        "Friendvale.Runtime"
+        "Friendvale.Runtime",
+        "Friendvale.World"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

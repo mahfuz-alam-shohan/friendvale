@@ -20,7 +20,7 @@ namespace Friendvale.EditorTools
     /// </summary>
     public static class ProjectSetup
     {
-        const string Root = "Assets/_Friendvale";
+        internal const string Root = "Assets/_Friendvale";
         const string QualityDir = Root + "/Settings/Quality";   // URP assets per quality level (made by this script)
         const string ArtDir = Root + "/Art/TestPlot";           // test plot materials and meshes (made by this script)
         const string ScenePath = Root + "/Scenes/TestPlot.unity";
@@ -63,10 +63,19 @@ namespace Friendvale.EditorTools
             }
             AssetDatabase.SaveAssets();
 
-            if (Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1")
+            // The real map: build its world scene and 128 m cells when missing or asked for.
+            bool buildWorld = !File.Exists(WorldBuilder.WorldScenePath)
+                || Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD_WORLD") == "1"
+                || Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD") == "1";
+            if (buildWorld)
             {
-                TakePicture();
+                WorldBuilder.Build(takePictures: Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1");
             }
+            else
+            {
+                Debug.Log("[Friendvale] Keeping existing world cells.");
+            }
+            AssetDatabase.SaveAssets();
 
             if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_APK") == "1")
             {
@@ -308,12 +317,14 @@ namespace Friendvale.EditorTools
             mood.Apply();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
         const string TextureDir = Root + "/Art/Textures";
 
         static Material Mat(string name, Color tint, string textureSlot, Vector2 tiling, float smoothness)
+            => MakeLitMaterial($"{ArtDir}/Materials/{name}.mat", name, tint, textureSlot, tiling, smoothness);
+
+        internal static Material MakeLitMaterial(string assetPath, string name, Color tint, string textureSlot, Vector2 tiling, float smoothness)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) throw new Exception("URP Lit shader not found");
@@ -351,14 +362,22 @@ namespace Friendvale.EditorTools
                 }
             }
 
-            AssetDatabase.CreateAsset(m, $"{ArtDir}/Materials/{name}.mat");
+            AssetDatabase.CreateAsset(m, assetPath);
             return m;
         }
 
         /// Filmic colour (tone mapping) for every camera on Medium and High; Low skips it (CameraQuality).
-        static void CreateColorVolume()
+        internal static void CreateColorVolume()
         {
             string path = Root + "/Settings/ColorProfile.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (existing != null && Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD") != "1")
+            {
+                var keep = new GameObject("Color").AddComponent<Volume>();
+                keep.isGlobal = true;
+                keep.sharedProfile = existing;
+                return;
+            }
             AssetDatabase.DeleteAsset(path);
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, path);
@@ -398,7 +417,7 @@ namespace Friendvale.EditorTools
             EditorUtility.SetDirty(renderer);
         }
 
-        static GameObject Prim(PrimitiveType type, string name, GameObject parent, Material mat,
+        internal static GameObject Prim(PrimitiveType type, string name, GameObject parent, Material mat,
             Vector3 pos, Vector3 euler, Vector3 scale)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -444,7 +463,9 @@ namespace Friendvale.EditorTools
         }
 
         /// Gable roof: unit size, base at y = 0, ridge along x at y = 1, eaves at z = -0.5 and 0.5.
-        static Mesh CreateRoofMesh()
+        static Mesh CreateRoofMesh() => CreateRoofMesh(ArtDir + "/GableRoof.asset");
+
+        internal static Mesh CreateRoofMesh(string assetPath)
         {
             Vector3 a = new Vector3(-0.5f, 0f, -0.5f), b = new Vector3(0.5f, 0f, -0.5f);
             Vector3 c = new Vector3(0.5f, 0f, 0.5f), d = new Vector3(-0.5f, 0f, 0.5f);
@@ -480,7 +501,7 @@ namespace Friendvale.EditorTools
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, ArtDir + "/GableRoof.asset");
+            AssetDatabase.CreateAsset(mesh, assetPath);
             return mesh;
         }
 
@@ -557,7 +578,7 @@ namespace Friendvale.EditorTools
             }
         }
 
-        static void Render(Camera cam, string fileName)
+        internal static void Render(Camera cam, string fileName)
         {
             const int w = 1280, h = 720;
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
@@ -607,7 +628,7 @@ namespace Friendvale.EditorTools
             {
                 var options = new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath },
+                    scenes = System.Array.ConvertAll(System.Array.FindAll(EditorBuildSettings.scenes, sc => sc.enabled), sc => sc.path),
                     locationPathName = Path.Combine(OutputDir, $"friendvale-test-0.1.{code}.apk"),
                     target = BuildTarget.Android,
                     targetGroup = BuildTargetGroup.Android,
@@ -633,7 +654,7 @@ namespace Friendvale.EditorTools
         // ---------------------------------------------------------------- helpers
 
         /// Deletes and recreates a folder this script owns (only on a rebuild).
-        static void RemakeFolder(string path)
+        internal static void RemakeFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) AssetDatabase.DeleteAsset(path);
             Directory.CreateDirectory(path);

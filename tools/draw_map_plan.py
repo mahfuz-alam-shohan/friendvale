@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Draws the Friendvale map plan (top-down) as docs/map/map-plan.png. Coordinates are metres, origin south-west."""
+import json
 import math
+import os
 import sys
 from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAP = json.load(open(os.path.join(ROOT, "Assets", "_Friendvale", "Data", "World", "map.json")))
 
 SIZE_M = 2048
 PX = 0.75
@@ -60,29 +65,25 @@ blob(440, 1160, 150, (110, 170, 215), 7)
 river = [(1150, 1830), (1150, 1700), (1090, 1500), (1060, 1300), (1110, 1120), (1130, 900), (1230, 700), (1330, 450), (1400, 230)]
 d.line([p(*q) for q in river], fill=(110, 170, 215), width=12, joint="curve")
 
-# roads
-ring_r = 560
-ring = [p(1024 + ring_r * math.cos(a), 1024 + ring_r * 0.92 * math.sin(a)) for a in [i * math.pi / 60 for i in range(121)]]
-d.line(ring, fill=(120, 105, 90), width=9)
-for ang in range(0, 360, 60):
-    a = math.radians(ang + 15)
-    d.line([p(1024, 1024), p(1024 + ring_r * math.cos(a), 1024 + ring_r * 0.92 * math.sin(a))], fill=(120, 105, 90), width=8)
+# roads from the map data (built ones darker)
+kind_col = {"main": (120, 105, 90), "lane": (150, 132, 110), "street": (170, 150, 120)}
+for r in MAP["roads"]:
+    col = kind_col[r["kind"]] if r["built"] else tuple(min(255, c + 40) for c in kind_col[r["kind"]])
+    d.line([p(q["x"], q["z"]) for q in r["points"]], fill=col, width=9 if r["kind"] == "main" else 5, joint="curve")
 
-villages = [
-    (1, "Lakeside", 280, 1300, True), (2, "Meadowbrook", 600, 720, True), (3, "Orchard Hill", 1500, 1500, True),
-    (4, "Pinewood", 520, 1580, True), (5, "Millrace", 1270, 1380, True), (6, "Shell Cove", 1640, 380, True),
-    (7, "Vineyard", 1740, 1060, True), (8, "Highpasture", 940, 1640, True),
-    (9, "", 220, 560, False), (10, "", 1020, 440, False), (11, "", 1860, 1640, False), (12, "", 160, 1880, False),
-]
-lane = (150, 132, 110)
+villages = [(v["id"], v["name"] if v["openAtStart"] else "", v["x"], v["z"], v["openAtStart"]) for v in MAP["villages"]]
+lane = (175, 160, 140)
+ring_r = 560
 for n, name, x, y, open_ in villages:
+    if any(r["built"] and any(math.hypot(q["x"] - x, q["z"] - y) < 120 for q in r["points"]) for r in MAP["roads"]):
+        continue  # already has its road in the data
     a = math.atan2((y - 1024) / 0.92, x - 1024)
     rx, ry = 1024 + ring_r * math.cos(a), 1024 + ring_r * 0.92 * math.sin(a)
-    d.line([p(rx, ry), p(x, y)], fill=lane, width=5)
+    d.line([p(rx, ry), p(x, y)], fill=lane, width=4)
 
 # town
 d.rounded_rectangle([p(930, 1110), p(1118, 938)], radius=10, fill=(232, 214, 186), outline=(150, 120, 90), width=4)
-d.text(p(1024, 1024), "Friendvale\nTown", font=f_mid, fill=(80, 50, 30), anchor="mm", align="center")
+d.text(p(MAP["town"]["x"], MAP["town"]["z"]), "Friendvale\nTown", font=f_mid, fill=(80, 50, 30), anchor="mm", align="center")
 
 # villages
 for n, name, x, y, open_ in villages:
@@ -96,12 +97,8 @@ for n, name, x, y, open_ in villages:
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 235, 235), outline=(140, 140, 140), width=4)
         d.text((cx, cy), str(n), font=f_mid, fill=(120, 120, 120), anchor="mm")
 
-# landmarks
-landmarks = [
-    ("A", "Lighthouse", 1890, 300), ("B", "Windmill Hill", 800, 430), ("C", "Waterfall", 1150, 1700),
-    ("D", "Old Stone Bridge", 1130, 900), ("E", "Lookout Tower", 700, 1920), ("F", "Mirror Lake", 440, 1160),
-    ("G", "Harbour", 1400, 300),
-]
+# landmarks from the map data
+landmarks = [("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[l["id"] - 1], l["name"], l["x"], l["z"]) for l in MAP["landmarks"]]
 for k, name, x, y in landmarks:
     cx, cy = p(x, y)
     d.regular_polygon((cx, cy, 20), 3, fill=(60, 90, 160), outline=(255, 255, 255))
