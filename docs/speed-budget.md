@@ -34,15 +34,21 @@ High quality may target 60 frames a second on stronger phones. Low must still lo
 
 ## Quality levels (set up now)
 
-| Level | Render size | Sun shadows | Soft shadows | Smooth edges (MSAA) |
-|---|---|---|---|---|
-| Low | 75% | off | off | off |
-| Medium (default) | 85% | 1024, 35 m | off | off |
-| High | 100% | 2048, 50 m | on | 2x |
+| Level | Render size | Sun shadows | Soft shadows | Smooth edges (MSAA) | Filmic colour |
+|---|---|---|---|---|---|
+| Low | 75% | off | off | 2x | off |
+| Medium (default) | 85% | 1024, 35 m | off | 4x | on |
+| High | 100% | 2048, 50 m | on | 4x | on |
+
+MSAA is resolved inside the GPU's tiles on Mali, so 4x costs very little memory bandwidth. The look is realistic:
+Unity's PBR Lit shader, CC0 photo textures (ASTC, at most 1024 px, mipmaps streamed), one real-time sun shadow,
+sky light set directly for each of the four set times of day, and filmic tone mapping.
 
 Players will only see a few settings, as in real games: Graphics quality (Auto, Low, Medium, High), Frame rate (30, 60), Shadows (Off, Low, High), Smooth edges (Off, Fast, Best). Everything else follows the quality level.
 
 ## How it is measured
 
-- Test builds (development builds) show a frame timer in the top-left corner: average ms, slow ms, frames a second.
+- Test builds (development builds) show a frame timer in the top-left corner: average ms, slow ms, frames a second,
+  and on the second line the real CPU and GPU time per frame (the room left under the 30 fps cap).
+  Buttons step through the times of day and the quality levels.
 - Players never see it.

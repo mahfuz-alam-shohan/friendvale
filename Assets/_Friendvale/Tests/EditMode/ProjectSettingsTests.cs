@@ -27,7 +27,8 @@ namespace Friendvale.Tests
                 var urp = QualitySettings.GetRenderPipelineAssetAt(i) as UniversalRenderPipelineAsset;
                 Assert.IsNotNull(urp, $"Quality level {i} has no URP asset");
                 Assert.LessOrEqual(urp.renderScale, 1f, "Render size above 100%");
-                Assert.LessOrEqual(urp.msaaSampleCount, 2, "Smooth edges above 2x");
+                Assert.GreaterOrEqual(urp.msaaSampleCount, 2, "Edges must be smooth (MSAA, nearly free on tile GPUs)");
+                Assert.LessOrEqual(urp.msaaSampleCount, 4, "Smooth edges above 4x");
                 Assert.AreEqual(1, urp.shadowCascadeCount, "More than one shadow cascade");
                 Assert.IsFalse(urp.supportsHDR, "HDR costs memory and bandwidth on Mali");
                 Assert.IsFalse(urp.supportsCameraDepthTexture, "Depth texture adds a full-screen pass");
@@ -65,15 +66,30 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void ToonShader_IsUsedByTheTestPlotMaterials()
+        public void Materials_UseUnitysRealisticLitShader_WithInstancing()
         {
             var guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Friendvale/Art" });
             Assert.IsNotEmpty(guids);
             foreach (var guid in guids)
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-                Assert.AreEqual("Friendvale/Toon", mat.shader.name, mat.name);
+                Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name, mat.name);
                 Assert.IsTrue(mat.enableInstancing, mat.name + " should allow GPU instancing");
+            }
+        }
+
+        [Test]
+        public void Textures_ArePhoneReady()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/_Friendvale/Art/Textures" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                var android = importer.GetPlatformTextureSettings("Android");
+                Assert.IsTrue(android.overridden, path);
+                StringAssert.StartsWith("ASTC", android.format.ToString(), path);
+                Assert.LessOrEqual(android.maxTextureSize, 1024, path);
+                Assert.IsTrue(importer.mipmapEnabled, path);
             }
         }
     }

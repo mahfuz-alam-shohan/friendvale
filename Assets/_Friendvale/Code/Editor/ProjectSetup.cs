@@ -102,6 +102,7 @@ namespace Friendvale.EditorTools
                 new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
 
             EditorSettings.serializationMode = SerializationMode.ForceText;
+            PlayerSettings.enableFrameTimingStats = true; // lets test builds show real CPU and GPU time
 
             // Unity organization the project belongs to (his Unity Cloud organization).
             // A Unity Cloud project id is linked later, when online services are added.
@@ -133,9 +134,9 @@ namespace Friendvale.EditorTools
 
         static readonly Tier[] Tiers =
         {
-            new Tier { Name = "Low",    RenderScale = 0.75f, Shadows = false, ShadowResolution = 512,  ShadowDistance = 0f,  SoftShadows = false, Msaa = 1 },
-            new Tier { Name = "Medium", RenderScale = 0.85f, Shadows = true,  ShadowResolution = 1024, ShadowDistance = 35f, SoftShadows = false, Msaa = 1 },
-            new Tier { Name = "High",   RenderScale = 1.0f,  Shadows = true,  ShadowResolution = 2048, ShadowDistance = 50f, SoftShadows = true,  Msaa = 2 },
+            new Tier { Name = "Low",    RenderScale = 0.75f, Shadows = false, ShadowResolution = 512,  ShadowDistance = 0f,  SoftShadows = false, Msaa = 2 },
+            new Tier { Name = "Medium", RenderScale = 0.85f, Shadows = true,  ShadowResolution = 1024, ShadowDistance = 35f, SoftShadows = false, Msaa = 4 },
+            new Tier { Name = "High",   RenderScale = 1.0f,  Shadows = true,  ShadowResolution = 2048, ShadowDistance = 50f, SoftShadows = true,  Msaa = 4 },
         };
 
         static UniversalRenderPipelineAsset[] CreateRenderAssets()
@@ -148,6 +149,7 @@ namespace Friendvale.EditorTools
             SetInt(rso, "m_RenderingMode", 0);    // Forward: cheapest on Mali GPUs
             SetInt(rso, "m_DepthPrimingMode", 0); // off
             rso.ApplyModifiedPropertiesWithoutUndo();
+            EnsurePostProcessData(renderer);
 
             var result = new UniversalRenderPipelineAsset[Tiers.Length];
             for (int i = 0; i < Tiers.Length; i++)
@@ -239,18 +241,19 @@ namespace Friendvale.EditorTools
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
 
-            var grass = Mat("Grass", new Color(0.47f, 0.74f, 0.33f), 0f);
-            var path = Mat("Path", new Color(0.80f, 0.70f, 0.52f), 0f);
-            var wallCream = Mat("WallCream", new Color(0.96f, 0.93f, 0.85f));
-            var wallWhite = Mat("WallWhite", new Color(0.98f, 0.98f, 0.97f));
-            var roofRed = Mat("RoofRed", new Color(0.72f, 0.30f, 0.22f));
-            var roofBlue = Mat("RoofBlue", new Color(0.28f, 0.45f, 0.68f));
-            var door = Mat("Door", new Color(0.42f, 0.28f, 0.18f));
-            var window = Mat("Window", new Color(0.55f, 0.75f, 0.90f));
-            var trunk = Mat("Trunk", new Color(0.45f, 0.32f, 0.22f));
-            var leaves = Mat("Leaves", new Color(0.30f, 0.60f, 0.27f));
-            var leavesLight = Mat("LeavesLight", new Color(0.45f, 0.70f, 0.30f));
-            var water = Mat("Water", new Color(0.35f, 0.62f, 0.85f), 0f);
+            // Realistic look: Unity's PBR Lit shader with CC0 photo textures (tools/fetch_art.py).
+            var grass = Mat("Grass", Color.white, "Ground", new Vector2(40f, 40f), 0.12f);
+            var path = Mat("Path", Color.white, "Path", new Vector2(1f, 12f), 0.15f);
+            var wallCream = Mat("WallCream", new Color(1.0f, 0.95f, 0.86f), "Wall", new Vector2(2f, 1.5f), 0.2f);
+            var wallWhite = Mat("WallWhite", Color.white, "Wall", new Vector2(2f, 1.5f), 0.2f);
+            var roofRed = Mat("RoofRed", Color.white, "Roof", Vector2.one, 0.3f);
+            var roofBlue = Mat("RoofBlue", new Color(0.62f, 0.74f, 1.0f), "Roof", Vector2.one, 0.3f);
+            var door = Mat("Door", new Color(0.85f, 0.7f, 0.55f), "Wood", Vector2.one, 0.25f);
+            var window = Mat("Window", new Color(0.16f, 0.24f, 0.30f), null, Vector2.one, 0.85f);
+            var trunk = Mat("Trunk", Color.white, "Bark", new Vector2(1f, 2f), 0.1f);
+            var leaves = Mat("Leaves", new Color(0.22f, 0.42f, 0.16f), null, Vector2.one, 0.1f);
+            var leavesLight = Mat("LeavesLight", new Color(0.33f, 0.52f, 0.20f), null, Vector2.one, 0.1f);
+            var water = Mat("Water", new Color(0.14f, 0.30f, 0.38f), null, Vector2.one, 0.9f);
 
             var roofMesh = CreateRoofMesh();
 
@@ -295,6 +298,9 @@ namespace Friendvale.EditorTools
             camGo.transform.position = new Vector3(0f, 7.5f, -17f);
             camGo.transform.LookAt(new Vector3(0f, 1.5f, 3f));
             camGo.AddComponent<Friendvale.FrameTimer>();
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            camGo.AddComponent<Friendvale.CameraQuality>();
+            CreateColorVolume();
 
             // Bright, clear daytime look (day means day). Ambient light is set directly, no baking.
             var mood = new GameObject("SkyMood").AddComponent<Friendvale.SkyMood>();
@@ -305,21 +311,91 @@ namespace Friendvale.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
-        static Material Mat(string name, Color color, float rim = 0.12f)
+        const string TextureDir = Root + "/Art/Textures";
+
+        static Material Mat(string name, Color tint, string textureSlot, Vector2 tiling, float smoothness)
         {
-            var shader = Shader.Find("Friendvale/Toon");
-            if (shader == null)
-            {
-                Debug.LogWarning("[Friendvale] Toon shader not found, using Simple Lit.");
-                shader = Shader.Find("Universal Render Pipeline/Simple Lit");
-            }
-            if (shader == null) throw new Exception("No usable shader found");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new Exception("URP Lit shader not found");
             var m = new Material(shader) { name = name, enableInstancing = true };
-            m.SetColor("_BaseColor", color);
-            if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", rim);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", 0f);
+            // No reflection probes in this world yet: use the sky light for reflections (cheaper).
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+
+            if (textureSlot != null)
+            {
+                string dir = $"{TextureDir}/{textureSlot}";
+                var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/albedo.jpg");
+                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/normal.jpg");
+                var ao = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/ao.jpg");
+                if (albedo == null) Debug.LogWarning($"[Friendvale] Texture missing for {textureSlot}, using plain colour.");
+                if (albedo != null)
+                {
+                    m.SetTexture("_BaseMap", albedo);
+                    m.SetTextureScale("_BaseMap", tiling);
+                }
+                if (normal != null)
+                {
+                    m.SetTexture("_BumpMap", normal);
+                    m.SetFloat("_BumpScale", 1f);
+                    m.EnableKeyword("_NORMALMAP");
+                }
+                if (ao != null)
+                {
+                    m.SetTexture("_OcclusionMap", ao);
+                    m.SetFloat("_OcclusionStrength", 1f);
+                    m.EnableKeyword("_OCCLUSIONMAP");
+                }
+            }
+
             AssetDatabase.CreateAsset(m, $"{ArtDir}/Materials/{name}.mat");
             return m;
+        }
+
+        /// Filmic colour (tone mapping) for every camera on Medium and High; Low skips it (CameraQuality).
+        static void CreateColorVolume()
+        {
+            string path = Root + "/Settings/ColorProfile.asset";
+            AssetDatabase.DeleteAsset(path);
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.ACES);
+            var color = profile.Add<ColorAdjustments>(true);
+            color.postExposure.Override(0.35f);
+            color.contrast.Override(6f);
+            color.saturation.Override(8f);
+            foreach (var component in profile.components)
+            {
+                AssetDatabase.AddObjectToAsset(component, profile);
+            }
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject("Color");
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
+        }
+
+        /// The renderer needs Unity's post-processing data for tone mapping; fill it in if empty.
+        static void EnsurePostProcessData(UniversalRendererData renderer)
+        {
+            if (renderer.postProcessData != null) return;
+            var method = typeof(PostProcessData).GetMethod("GetDefaultPostProcessData",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (method != null) renderer.postProcessData = method.Invoke(null, null) as PostProcessData;
+            if (renderer.postProcessData == null)
+            {
+                var guids = AssetDatabase.FindAssets("t:PostProcessData");
+                if (guids.Length > 0) renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+            Debug.Log("[Friendvale] Post-processing data: " + (renderer.postProcessData != null ? renderer.postProcessData.name : "missing"));
+            EditorUtility.SetDirty(renderer);
         }
 
         static GameObject Prim(PrimitiveType type, string name, GameObject parent, Material mat,
@@ -390,8 +466,19 @@ namespace Friendvale.EditorTools
                 11, 12, 13,
                 14, 15, 16, 14, 16, 17
             };
-            var mesh = new Mesh { name = "GableRoof", vertices = verts, triangles = tris };
+            // UVs in metres / 2 (roof is scaled 5.6 x 1.8 x 4.6), so textures keep their real size.
+            const float sx = 5.6f / 2f, sy = 1.8f / 2f, sz = 4.6f / 2f, slope = 2.92f / 2f;
+            var uvs = new[]
+            {
+                new Vector2(a.x * sx, 0f), new Vector2(r0.x * sx, slope), new Vector2(r1.x * sx, slope), new Vector2(b.x * sx, 0f),
+                new Vector2(c.x * sx, 0f), new Vector2(r1.x * sx, slope), new Vector2(r0.x * sx, slope), new Vector2(d.x * sx, 0f),
+                new Vector2(d.z * sz, 0f), new Vector2(r0.z * sz, sy), new Vector2(a.z * sz, 0f),
+                new Vector2(b.z * sz, 0f), new Vector2(r1.z * sz, sy), new Vector2(c.z * sz, 0f),
+                new Vector2(a.x * sx, a.z * sz), new Vector2(b.x * sx, b.z * sz), new Vector2(c.x * sx, c.z * sz), new Vector2(d.x * sx, d.z * sz),
+            };
+            var mesh = new Mesh { name = "GableRoof", vertices = verts, triangles = tris, uv = uvs };
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             AssetDatabase.CreateAsset(mesh, ArtDir + "/GableRoof.asset");
             return mesh;

@@ -3,9 +3,11 @@ using UnityEngine;
 namespace Friendvale
 {
     /// <summary>
-    /// Small speed readout for test builds only (development builds and the editor).
-    /// Shows the average and the slow (95th percentile) frame time over the last few seconds,
-    /// so every change can be checked against docs/speed-budget.md.
+    /// Speed readout for test builds only (development builds and the editor).
+    /// Line 1: average and slow (95th percentile) frame time and frames a second.
+    /// Line 2: how long the phone's CPU and GPU really worked per frame. The frame rate is capped
+    /// at 30, so line 1 stays at 33.3 ms; line 2 shows how much room is left under the cap.
+    /// Buttons step through the four set times of day and the quality levels.
     /// Players never see it: in release builds it removes itself.
     /// </summary>
     public sealed class FrameTimer : MonoBehaviour
@@ -14,10 +16,14 @@ namespace Friendvale
 
         readonly float[] samples = new float[SampleCount];
         readonly float[] sorted = new float[SampleCount];
+        readonly FrameTiming[] timings = new FrameTiming[1];
         int next;
         int filled;
         float refreshTimer;
+        double cpuSum, gpuSum;
+        int timingCount;
         string text = "";
+        string workText = "";
         GUIStyle style;
         GUIStyle buttonStyle;
         SkyMood mood;
@@ -36,6 +42,14 @@ namespace Friendvale
             next = (next + 1) % SampleCount;
             if (filled < SampleCount) filled++;
 
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, timings) > 0)
+            {
+                cpuSum += timings[0].cpuMainThreadFrameTime;
+                gpuSum += timings[0].gpuFrameTime;
+                timingCount++;
+            }
+
             refreshTimer += Time.unscaledDeltaTime;
             if (refreshTimer < 0.5f) return;
             refreshTimer = 0f;
@@ -50,6 +64,14 @@ namespace Friendvale
             float avg = sum / filled;
             float slow = sorted[Mathf.Clamp(Mathf.CeilToInt(filled * 0.95f) - 1, 0, filled - 1)];
             text = $"{avg:0.0} ms avg   {slow:0.0} ms slow   {1000f / avg:0} fps";
+
+            if (timingCount > 0)
+            {
+                double gpu = gpuSum / timingCount;
+                workText = $"CPU {cpuSum / timingCount:0.0} ms   GPU {(gpu > 0 ? gpu.ToString("0.0") + " ms" : "n/a")}   {QualitySettings.names[QualitySettings.GetQualityLevel()]}";
+            }
+            cpuSum = gpuSum = 0;
+            timingCount = 0;
         }
 
         void OnGUI()
@@ -65,14 +87,25 @@ namespace Friendvale
                 buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = style.fontSize };
                 mood = FindFirstObjectByType<SkyMood>();
             }
-            GUI.Label(new Rect(12, 8, Screen.width, 60), text, style);
+            float line = style.fontSize * 1.5f;
+            GUI.Label(new Rect(12, 8, Screen.width, line), text, style);
+            GUI.Label(new Rect(12, 8 + line, Screen.width, line), workText, style);
 
-            // Test builds only: step through the four set times of day.
             float h = style.fontSize * 2.2f;
-            if (GUI.Button(new Rect(12, 12 + h, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
+            float y = 16 + line * 2f;
+
+            // Step through the four set times of day.
+            if (GUI.Button(new Rect(12, y, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
             {
                 if (mood == null) mood = FindFirstObjectByType<SkyMood>();
                 if (mood != null) mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4));
+            }
+
+            // Step through the quality levels (Low, Medium, High).
+            if (GUI.Button(new Rect(12 + h * 4.3f, y, h * 4f, h), "Quality", buttonStyle))
+            {
+                int levels = QualitySettings.names.Length;
+                QualitySettings.SetQualityLevel((QualitySettings.GetQualityLevel() + 1) % levels, true);
             }
         }
     }

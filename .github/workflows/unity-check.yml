@@ -54,6 +54,11 @@ jobs:
           git lfs pull
           rm -f .lfs-assets-id
 
+      # Free CC0 photo textures from Poly Haven; downloads only what's missing, then saved to the repo.
+      - name: Get art textures (Poly Haven, CC0)
+        shell: bash
+        run: python3 -I tools/fetch_art.py "$GITHUB_WORKSPACE"
+
       - name: Make disk room for Unity
         shell: bash
         run: |
@@ -140,9 +145,9 @@ jobs:
       - name: Tools for drawing the test picture
         shell: bash
         run: |
-          if ! command -v xvfb-run >/dev/null; then
-            sudo apt-get update -q && sudo apt-get install -y -q xvfb
-          fi
+          # xvfb for a virtual screen; Mesa's software Vulkan (lavapipe) draws sun shadows correctly,
+          # unlike its software OpenGL.
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-vulkan-drivers >/dev/null || true
 
       - name: Set up project, scene and picture
         shell: bash
@@ -157,6 +162,10 @@ jobs:
               -logFile - -quit 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
             return ${PIPESTATUS[0]}
           }
+          if run_unity timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -force-vulkan; then
+            exit 0
+          fi
+          echo "::warning::Run with Vulkan failed; trying OpenGL."
           if run_unity xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH"; then
             exit 0
           fi
@@ -192,7 +201,7 @@ jobs:
           cp Builds/*.png docs/pictures/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add -A Assets Packages ProjectSettings docs/pictures .gitattributes
+          git add -A Assets Packages ProjectSettings docs/pictures docs/art-credits.md .gitattributes
           if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
           git commit -q -m "Save Unity-generated project files and test plot picture"
           git pull --rebase -q origin main
