@@ -45,7 +45,17 @@ jobs:
           echo "[store] organisation:"; unity cloud org current --non-interactive 2>&1 | sed 's/^/  /' || true
           # He agreed to the Asset Store Terms of Service and EULA (Dec 28), so the add-on may be installed here.
           echo "[store] install add-on:"; unity plugin install assetlibrary --accept-eula --non-interactive 2>&1 | sed 's/^/  /' || true
-          for args in "--help" "search --help" "import --help" "doctor --org $ORG"; do
-            echo "[store] unity assetlibrary $args"
-            unity assetlibrary $args --non-interactive 2>&1 | sed 's/^/  /' || true
+          for args in "auth --help" "auth token --help" "auth login --help"; do
+            echo "[store] unity $args"
+            unity $args 2>&1 | sed 's/^/  /' || true
           done
+          # A token from the service account, if the CLI gives one; never printed.
+          if tok="$(unity auth token --non-interactive 2>/dev/null)" && [ -n "$tok" ]; then
+            echo "[store] the service account gave a token (${#tok} characters, hidden); trying the Asset Library with it"
+            export UNITY_ASSETLIBRARY_TOKEN="$tok"
+            unity assetlibrary doctor --org "$ORG" --non-interactive 2>&1 | sed 's/^/  /' || true
+            echo "[store] owned packs:"
+            unity assetlibrary search --scope owned --org "$ORG" --limit 100 --fields detailsId,name,owned,price,style,renderPipelines,triangles --non-interactive 2>&1 | sed 's/^/  /' || true
+          else
+            echo "[store] no token from the service account"
+          fi
