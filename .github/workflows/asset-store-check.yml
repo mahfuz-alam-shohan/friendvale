@@ -45,17 +45,10 @@ jobs:
           echo "[store] organisation:"; unity cloud org current --non-interactive 2>&1 | sed 's/^/  /' || true
           # He agreed to the Asset Store Terms of Service and EULA (Dec 28), so the add-on may be installed here.
           echo "[store] install add-on:"; unity plugin install assetlibrary --accept-eula --non-interactive 2>&1 | sed 's/^/  /' || true
-          for args in "auth --help" "auth token --help" "auth login --help"; do
-            echo "[store] unity $args"
-            unity $args 2>&1 | sed 's/^/  /' || true
-          done
-          # A token from the service account, if the CLI gives one; never printed.
-          if tok="$(unity auth token --non-interactive 2>/dev/null)" && [ -n "$tok" ]; then
-            echo "[store] the service account gave a token (${#tok} characters, hidden); trying the Asset Library with it"
-            export UNITY_ASSETLIBRARY_TOKEN="$tok"
-            unity assetlibrary doctor --org "$ORG" --non-interactive 2>&1 | sed 's/^/  /' || true
-            echo "[store] owned packs:"
-            unity assetlibrary search --scope owned --org "$ORG" --limit 100 --fields detailsId,name,owned,price,style,renderPipelines,triangles --non-interactive 2>&1 | sed 's/^/  /' || true
-          else
-            echo "[store] no token from the service account"
-          fi
+          # Sign in the CLI itself with the service account (stored for this job only), so add-ons can use it.
+          printf '%s' "$UNITY_SERVICE_ACCOUNT_SECRET" | env -u UNITY_SERVICE_ACCOUNT_ID -u UNITY_SERVICE_ACCOUNT_SECRET \
+            unity auth login --client-id "$UNITY_SERVICE_ACCOUNT_ID" --secret-from-stdin --insecure-storage --non-interactive 2>&1 | sed 's/^/  /' || true
+          echo "[store] doctor after login:"
+          unity assetlibrary doctor --org "$ORG" --non-interactive 2>&1 | sed 's/^/  /' || true
+          echo "[store] owned packs:"
+          unity assetlibrary search --scope owned --org "$ORG" --limit 100 --fields detailsId,name,owned,price,style,renderPipelines,triangles --non-interactive 2>&1 | sed 's/^/  /' || true
