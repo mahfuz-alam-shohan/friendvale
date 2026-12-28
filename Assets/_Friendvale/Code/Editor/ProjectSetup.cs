@@ -239,8 +239,8 @@ namespace Friendvale.EditorTools
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
 
-            var grass = Mat("Grass", new Color(0.47f, 0.74f, 0.33f));
-            var path = Mat("Path", new Color(0.80f, 0.70f, 0.52f));
+            var grass = Mat("Grass", new Color(0.47f, 0.74f, 0.33f), 0f);
+            var path = Mat("Path", new Color(0.80f, 0.70f, 0.52f), 0f);
             var wallCream = Mat("WallCream", new Color(0.96f, 0.93f, 0.85f));
             var wallWhite = Mat("WallWhite", new Color(0.98f, 0.98f, 0.97f));
             var roofRed = Mat("RoofRed", new Color(0.72f, 0.30f, 0.22f));
@@ -250,7 +250,7 @@ namespace Friendvale.EditorTools
             var trunk = Mat("Trunk", new Color(0.45f, 0.32f, 0.22f));
             var leaves = Mat("Leaves", new Color(0.30f, 0.60f, 0.27f));
             var leavesLight = Mat("LeavesLight", new Color(0.45f, 0.70f, 0.30f));
-            var water = Mat("Water", new Color(0.35f, 0.62f, 0.85f));
+            var water = Mat("Water", new Color(0.35f, 0.62f, 0.85f), 0f);
 
             var roofMesh = CreateRoofMesh();
 
@@ -305,13 +305,18 @@ namespace Friendvale.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
-        static Material Mat(string name, Color color)
+        static Material Mat(string name, Color color, float rim = 0.12f)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Simple Lit");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) throw new Exception("URP shaders not found");
+            var shader = Shader.Find("Friendvale/Toon");
+            if (shader == null)
+            {
+                Debug.LogWarning("[Friendvale] Toon shader not found, using Simple Lit.");
+                shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+            }
+            if (shader == null) throw new Exception("No usable shader found");
             var m = new Material(shader) { name = name, enableInstancing = true };
             m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_RimStrength")) m.SetFloat("_RimStrength", rim);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
             AssetDatabase.CreateAsset(m, $"{ArtDir}/Materials/{name}.mat");
             return m;

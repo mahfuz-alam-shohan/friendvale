@@ -171,6 +171,26 @@ jobs:
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
+      - name: Run code tests (EditMode and PlayMode)
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for platform in EditMode PlayMode; do
+            result="$RUNNER_TEMP/tests-$platform.xml"
+            "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" \
+              -runTests -testPlatform "$platform" -testResults "$result" \
+              -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
+            code=$?
+            totals="$(grep -o '<test-run[^>]*>' "$result" 2>/dev/null | grep -oE '(total|passed|failed|skipped)="[0-9]+"' | tr '\n' ' ')"
+            echo "[Friendvale] Tests $platform: ${totals:-no results} (exit $code)" | tee -a "$RUNNER_TEMP/unity.log"
+            grep -oE '<test-case [^>]*result="Failed"[^>]*' "$result" 2>/dev/null | grep -oE 'fullname="[^"]+"' | sed 's/^/  failed: /' | tee -a "$RUNNER_TEMP/unity.log" || true
+            if [ "$code" != "0" ]; then failed=1; fi
+          done
+          if [ "$failed" != "0" ]; then
+            echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
+          fi
+
       - name: Save generated project files and picture to main
         if: success() && github.ref == 'refs/heads/main'
         shell: bash
