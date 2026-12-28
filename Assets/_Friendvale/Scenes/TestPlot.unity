@@ -1825,7 +1825,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Friendvale.Runtime::Friendvale.SkyMood
   sun: {fileID: 1784665370}
   sunColor: {r: 1, g: 0.96, b: 0.88, a: 1}
-  sunIntensity: 1.25
+  sunIntensity: 1.05
   sunAngles: {x: 48, y: -35, z: 0}
   skyLight: {r: 0.78, g: 0.86, b: 1, a: 1}
   horizonLight: {r: 0.72, g: 0.78, b: 0.7, a: 1}

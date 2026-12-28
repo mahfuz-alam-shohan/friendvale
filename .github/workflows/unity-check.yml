@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      BUILD_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk && '1' || '0' }}
+      BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -69,22 +69,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: library-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**') }}
+          key: library-android-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**') }}
           restore-keys: |
-            library-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
-            library-v1-
+            library-android-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
+            library-android-v1-
 
-      - name: Install Unity 6.7 LTS (editor only)
-        if: env.BUILD_APK != '1'
-        uses: RageAgainstThePixel/unity-setup@v2
-        with:
-          version-file: None
-          unity-version: "6000.7"
-          cache-installation: true
-          hub-version: "3.12.1"
-
+      # Friendvale is an Android game, so the editor always works in Android mode
+      # (textures import the way phones get them).
       - name: Install Unity 6.7 LTS with Android support
-        if: env.BUILD_APK == '1'
         uses: RageAgainstThePixel/unity-setup@v2
         with:
           version-file: None
@@ -138,7 +130,7 @@ jobs:
           if jq -e '.dependencies["com.unity.inputsystem"]' Packages/manifest.json >/dev/null; then
             echo "All packages present"; exit 0
           fi
-          "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" \
+          "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
             -executeMethod Friendvale.EditorTools.PackageSetup.EnsureFromCI \
             -logFile - 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
           status=${PIPESTATUS[0]}
@@ -160,7 +152,7 @@ jobs:
         run: |
           set -uo pipefail
           run_unity() {
-            "$@" -batchmode -projectPath "$GITHUB_WORKSPACE" \
+            "$@" -batchmode -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
               -executeMethod Friendvale.EditorTools.ProjectSetup.RunFromCI \
               -logFile - -quit 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
             return ${PIPESTATUS[0]}
@@ -178,7 +170,7 @@ jobs:
           failed=0
           for platform in EditMode PlayMode; do
             result="$RUNNER_TEMP/tests-$platform.xml"
-            "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" \
+            "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
               -runTests -testPlatform "$platform" -testResults "$result" \
               -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
             code=$?
@@ -224,11 +216,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: friendvale-check
-          retention-days: 7
+          name: friendvale-check-${{ github.run_number }}
+          retention-days: 14
           if-no-files-found: warn
           path: |
-            Assets/
-            Packages/
-            ProjectSettings/
-            Builds/
+            Builds/*.apk
+            Builds/*.png
+            Builds/unity.log

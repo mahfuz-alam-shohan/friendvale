@@ -454,20 +454,42 @@ namespace Friendvale.EditorTools
 
         static void BuildTestApk()
         {
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
-            var options = new BuildPlayerOptions
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             {
-                scenes = new[] { ScenePath },
-                locationPathName = Path.Combine(OutputDir, "friendvale-test.apk"),
-                target = BuildTarget.Android,
-                targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development
-            };
-            var report = BuildPipeline.BuildPlayer(options);
-            Debug.Log($"[Friendvale] APK build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalTime}");
-            if (report.summary.result != BuildResult.Succeeded)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            }
+
+            // Each GitHub run gets its own version number, so a phone always installs the newer build.
+            string keepVersion = PlayerSettings.bundleVersion;
+            int keepCode = PlayerSettings.Android.bundleVersionCode;
+            int code = int.TryParse(Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER"), out var n) ? n : 1;
+            PlayerSettings.Android.bundleVersionCode = code;
+            PlayerSettings.bundleVersion = $"0.1.{code}";
+
+            try
             {
-                throw new Exception("APK build failed");
+                var options = new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath },
+                    locationPathName = Path.Combine(OutputDir, $"friendvale-test-0.1.{code}.apk"),
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.Development
+                };
+                var report = BuildPipeline.BuildPlayer(options);
+                var sum = report.summary;
+                Debug.Log($"[Friendvale] APK build: {sum.result}, {sum.totalSize / (1024f * 1024f):0.0} MB, took {sum.totalTime.TotalMinutes:0.0} min");
+                if (sum.result != BuildResult.Succeeded)
+                {
+                    throw new Exception("APK build failed");
+                }
+            }
+            finally
+            {
+                // Keep the saved project settings unchanged.
+                PlayerSettings.bundleVersion = keepVersion;
+                PlayerSettings.Android.bundleVersionCode = keepCode;
+                AssetDatabase.SaveAssets();
             }
         }
 
