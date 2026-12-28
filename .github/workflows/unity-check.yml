@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   check:
@@ -121,6 +121,22 @@ jobs:
           fi
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
+
+      - name: Save generated project files and picture to main
+        if: success() && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs/pictures
+          if [ -f Builds/test-plot.png ]; then cp Builds/test-plot.png docs/pictures/test-plot.png; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A Assets Packages ProjectSettings docs/pictures
+          if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
+          git commit -q -m "Save Unity-generated project files and test plot picture"
+          git pull --rebase -q origin main
+          git push -q origin HEAD:main
+          echo "Saved to main"
 
       - name: Summary
         if: always()
