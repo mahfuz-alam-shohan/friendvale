@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/TestPlot.unity
+    path: Assets/_Friendvale/Scenes/TestPlot.unity
     guid: caf5f03ecaf3ec8d5a02ec6bd5232ebe
   m_configObjects: {}

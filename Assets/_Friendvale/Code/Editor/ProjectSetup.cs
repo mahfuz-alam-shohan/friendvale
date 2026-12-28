@@ -20,8 +20,10 @@ namespace Friendvale.EditorTools
     /// </summary>
     public static class ProjectSetup
     {
-        const string GeneratedDir = "Assets/Generated";
-        const string ScenePath = "Assets/Scenes/TestPlot.unity";
+        const string Root = "Assets/_Friendvale";
+        const string QualityDir = Root + "/Settings/Quality";   // URP assets per quality level (made by this script)
+        const string ArtDir = Root + "/Art/TestPlot";           // test plot materials and meshes (made by this script)
+        const string ScenePath = Root + "/Scenes/TestPlot.unity";
         const string OutputDir = "Builds";
 
         // Called by .github/workflows/unity-check.yml
@@ -138,14 +140,10 @@ namespace Friendvale.EditorTools
 
         static UniversalRenderPipelineAsset[] CreateRenderAssets()
         {
-            if (AssetDatabase.IsValidFolder(GeneratedDir))
-            {
-                AssetDatabase.DeleteAsset(GeneratedDir);
-            }
-            AssetDatabase.CreateFolder("Assets", "Generated");
+            RemakeFolder(QualityDir);
 
             var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
-            AssetDatabase.CreateAsset(renderer, GeneratedDir + "/Renderer.asset");
+            AssetDatabase.CreateAsset(renderer, QualityDir + "/Renderer.asset");
             var rso = new SerializedObject(renderer);
             SetInt(rso, "m_RenderingMode", 0);    // Forward: cheapest on Mali GPUs
             SetInt(rso, "m_DepthPrimingMode", 0); // off
@@ -156,7 +154,7 @@ namespace Friendvale.EditorTools
             {
                 var t = Tiers[i];
                 var asset = UniversalRenderPipelineAsset.Create(renderer);
-                AssetDatabase.CreateAsset(asset, $"{GeneratedDir}/URP-{t.Name}.asset");
+                AssetDatabase.CreateAsset(asset, $"{QualityDir}/URP-{t.Name}.asset");
 
                 var so = new SerializedObject(asset);
                 SetFloat(so, "m_RenderScale", t.RenderScale);
@@ -230,8 +228,9 @@ namespace Friendvale.EditorTools
 
         static void CreateTestPlotScene()
         {
-            Directory.CreateDirectory("Assets/Scenes");
-            AssetDatabase.CreateFolder(GeneratedDir, "Materials");
+            Directory.CreateDirectory(Root + "/Scenes");
+            RemakeFolder(ArtDir);
+            AssetDatabase.CreateFolder(ArtDir, "Materials");
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -314,7 +313,7 @@ namespace Friendvale.EditorTools
             var m = new Material(shader) { name = name, enableInstancing = true };
             m.SetColor("_BaseColor", color);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
-            AssetDatabase.CreateAsset(m, $"{GeneratedDir}/Materials/{name}.mat");
+            AssetDatabase.CreateAsset(m, $"{ArtDir}/Materials/{name}.mat");
             return m;
         }
 
@@ -389,7 +388,7 @@ namespace Friendvale.EditorTools
             var mesh = new Mesh { name = "GableRoof", vertices = verts, triangles = tris };
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, GeneratedDir + "/GableRoof.asset");
+            AssetDatabase.CreateAsset(mesh, ArtDir + "/GableRoof.asset");
             return mesh;
         }
 
@@ -468,6 +467,14 @@ namespace Friendvale.EditorTools
         }
 
         // ---------------------------------------------------------------- helpers
+
+        /// Deletes and recreates a folder this script owns (only on a rebuild).
+        static void RemakeFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) AssetDatabase.DeleteAsset(path);
+            Directory.CreateDirectory(path);
+            AssetDatabase.Refresh();
+        }
 
         static void SetRel(SerializedProperty parent, string name, Action<SerializedProperty> set)
         {

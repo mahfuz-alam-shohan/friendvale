@@ -33,6 +33,26 @@ jobs:
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      # Big files (Git LFS): fetch them once and keep them in GitHub's cache,
+      # so each run doesn't use up the LFS download allowance again.
+      - name: List big files (LFS)
+        shell: bash
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore big files from cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Get big files
+        shell: bash
+        run: |
+          git lfs pull
+          rm -f .lfs-assets-id
 
       - name: Make disk room for Unity
         shell: bash
@@ -111,6 +131,20 @@ jobs:
           jq --arg v "$urp_version" '.dependencies["com.unity.render-pipelines.universal"] = $v' Packages/manifest.json > manifest.tmp
           mv manifest.tmp Packages/manifest.json
 
+      - name: Add missing Unity packages
+        shell: bash
+        run: |
+          set -uo pipefail
+          if jq -e '.dependencies["com.unity.inputsystem"]' Packages/manifest.json >/dev/null; then
+            echo "All packages present"; exit 0
+          fi
+          "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod Friendvale.EditorTools.PackageSetup.EnsureFromCI \
+            -logFile - 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
+          status=${PIPESTATUS[0]}
+          jq '.dependencies' Packages/manifest.json
+          exit $status
+
       - name: Tools for drawing the test picture
         shell: bash
         run: |
@@ -146,7 +180,7 @@ jobs:
           cp Builds/*.png docs/pictures/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add -A Assets Packages ProjectSettings docs/pictures
+          git add -A Assets Packages ProjectSettings docs/pictures .gitattributes
           if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
           git commit -q -m "Save Unity-generated project files and test plot picture"
           git pull --rebase -q origin main
