@@ -22,7 +22,7 @@ sealed class Phone
     public int FramesWithMemory, PlayingFrames;
     /// <summary>Until this moment something was wrong with this phone's connection, so what others see of it is not judged.</summary>
     public long TroubleUntil;
-    public int Jumps, WrongFrames, SeenFrames, Drops, Refusals;
+    public int Jumps, SeenFrames, Drops, Refusals;
     public double WorstOff, WorstClock, DelaySum;
     public long LongestAwayMs;
     public readonly List<double> Offs = new();

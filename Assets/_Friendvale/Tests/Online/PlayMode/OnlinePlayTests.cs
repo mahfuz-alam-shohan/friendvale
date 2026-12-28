@@ -47,19 +47,30 @@ namespace Friendvale.Tests
             OnlinePlay.TurnOff();
         }
 
+        /// <summary>
+        /// The world's cells load one after the other. A test must not end while they do, or they would
+        /// arrive in the next test's world.
+        /// </summary>
+        static IEnumerator LoadWorld()
+        {
+            yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
+            var start = UnityEngine.Object.FindAnyObjectByType<WorldStart>();
+            for (float end = Time.realtimeSinceStartup + 60f; !start.Ready && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.IsTrue(start.Ready, "The world didn't finish loading");
+        }
+
         [UnityTest]
         public IEnumerator SwitchedOff_TheGameRunsWithoutIt()
         {
-            yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
-            yield return null;
+            yield return LoadWorld();
             Assert.IsNull(OnlinePlay.Room);
-            Assert.IsNull(UnityEngine.Object.FindFirstObjectByType<OnlinePlay>());
+            Assert.IsNull(UnityEngine.Object.FindAnyObjectByType<OnlinePlay>());
         }
 
         [UnityTest]
         public IEnumerator AFriend_IsSeenWalking_AndGoes()
         {
-            yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
+            yield return LoadWorld();
             ulong ownSeed = WorldTime.Seed.Value;
             using (var server = new TinyServer(Answer))
             {
@@ -70,7 +81,7 @@ namespace Friendvale.Tests
                 Assert.AreEqual(Seed, WorldTime.Seed.Value);
                 yield return null;
 
-                var look = UnityEngine.Object.FindFirstObjectByType<FriendLook>();
+                var look = UnityEngine.Object.FindAnyObjectByType<FriendLook>();
                 Assert.IsNotNull(look, "Rana can't be seen");
                 Assert.AreEqual(1000f, look.transform.position.x, 0.02f);
                 Assert.Greater(look.GetComponentsInChildren<MeshRenderer>().Length, 0);
