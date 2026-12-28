@@ -42,4 +42,6 @@ jobs:
           unity --version
           echo "[store] auth status:"; unity auth status --non-interactive 2>&1 | sed 's/^/  /' || true
           echo "[store] organisation:"; unity cloud org current --non-interactive 2>&1 | sed 's/^/  /' || true
-          echo "[store] add-ons available (not installed):"; unity plugin list --non-interactive 2>&1 | sed 's/^/  /' || true
+          echo "[store] organisations it can see:"; unity cloud org list --non-interactive 2>&1 | sed 's/^/  /' || true
+          # Preview only: shows what installing the Asset Store add-on would do and its licence; installs and accepts nothing.
+          echo "[store] Asset Store add-on preview (dry run):"; unity plugin install assetlibrary --dry-run --non-interactive 2>&1 | sed 's/^/  /' || true
