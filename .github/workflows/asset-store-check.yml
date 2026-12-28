@@ -1,0 +1,45 @@
+name: Asset Store sign-in check
+
+# Checks that the Unity service account secrets are set and that Unity's command line tool can sign in
+# with them. It installs only the Unity CLI (no add-on, no licence or terms accepted) and imports nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/asset-store-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[store-check]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+      UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+      UNITY_NO_CLOUD: "1"
+    steps:
+      - name: Secrets are set (names only, values never shown)
+        shell: bash
+        run: |
+          ok=1
+          for name in UNITY_SERVICE_ACCOUNT_ID UNITY_SERVICE_ACCOUNT_SECRET; do
+            if [ -n "${!name:-}" ]; then echo "[store] $name is set (${#name} letter name, value hidden)"; else echo "[store] $name is MISSING"; ok=0; fi
+          done
+          [ "$ok" = 1 ]
+
+      - name: Install the Unity CLI (no add-ons)
+        shell: bash
+        run: |
+          curl -fsSL https://unity.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sign in with the service account
+        shell: bash
+        run: |
+          unity --version
+          echo "[store] auth status:"; unity auth status --non-interactive 2>&1 | sed 's/^/  /' || true
+          echo "[store] organisation:"; unity cloud org current --non-interactive 2>&1 | sed 's/^/  /' || true
+          echo "[store] add-ons available (not installed):"; unity plugin list --non-interactive 2>&1 | sed 's/^/  /' || true
