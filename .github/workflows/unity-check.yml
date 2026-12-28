@@ -145,9 +145,11 @@ jobs:
       - name: Tools for drawing the test picture
         shell: bash
         run: |
-          # xvfb for a virtual screen; Mesa's software Vulkan (lavapipe) draws sun shadows correctly,
-          # unlike its software OpenGL.
-          sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-vulkan-drivers >/dev/null || true
+          # xvfb gives Unity a virtual screen. GitHub's software OpenGL draws sun shadows black;
+          # real phones draw them correctly, so the no-shadow picture is the one to judge.
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -q && sudo apt-get install -y -q xvfb
+          fi
 
       - name: Set up project, scene and picture
         shell: bash
@@ -162,10 +164,6 @@ jobs:
               -logFile - -quit 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
             return ${PIPESTATUS[0]}
           }
-          if run_unity timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -force-vulkan; then
-            exit 0
-          fi
-          echo "::warning::Run with Vulkan failed; trying OpenGL."
           if run_unity xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH"; then
             exit 0
           fi
