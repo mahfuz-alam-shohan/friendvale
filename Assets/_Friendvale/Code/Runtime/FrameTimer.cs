@@ -19,6 +19,8 @@ namespace Friendvale
         float refreshTimer;
         string text = "";
         GUIStyle style;
+        GUIStyle buttonStyle;
+        SkyMood mood;
 
         void Awake()
         {
@@ -60,8 +62,18 @@ namespace Friendvale
                     fontStyle = FontStyle.Bold
                 };
                 style.normal.textColor = Color.white;
+                buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = style.fontSize };
+                mood = FindFirstObjectByType<SkyMood>();
             }
             GUI.Label(new Rect(12, 8, Screen.width, 60), text, style);
+
+            // Test builds only: step through the four set times of day.
+            float h = style.fontSize * 2.2f;
+            if (GUI.Button(new Rect(12, 12 + h, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
+            {
+                if (mood == null) mood = FindFirstObjectByType<SkyMood>();
+                if (mood != null) mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4));
+            }
         }
     }
 }

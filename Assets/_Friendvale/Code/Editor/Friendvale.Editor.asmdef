@@ -3,6 +3,7 @@
     "rootNamespace": "Friendvale.EditorTools",
     "references": [
         "Friendvale.Runtime",
+        "Friendvale.World",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

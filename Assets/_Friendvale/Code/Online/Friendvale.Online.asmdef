@@ -1,0 +1,17 @@
+{
+    "name": "Friendvale.Online",
+    "rootNamespace": "Friendvale.Online",
+    "references": [
+        "Friendvale.World",
+        "Friendvale.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

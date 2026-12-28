@@ -418,6 +418,56 @@ namespace Friendvale.EditorTools
                 sun.shadows = keep;
             }
             Debug.Log($"[Friendvale] Ambient probe brightness: {RenderSettings.ambientProbe[0, 0]:0.000}");
+
+            if (mood != null) RenderTimesOfDay(cam, mood);
+        }
+
+        /// One picture with the four set times of day side by side (sun shadows off, see above).
+        static void RenderTimesOfDay(Camera cam, Friendvale.SkyMood mood)
+        {
+            const int w = 640, h = 360;
+            var sun = RenderSettings.sun;
+            var keepShadows = sun != null ? sun.shadows : LightShadows.None;
+            var keepTime = mood.time;
+            if (sun != null) sun.shadows = LightShadows.None;
+
+            var sheet = new Texture2D(w * 2, h * 2, TextureFormat.RGB24, false);
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
+            try
+            {
+                var times = new[]
+                {
+                    Friendvale.World.TimeOfDay.Morning, Friendvale.World.TimeOfDay.Noon,
+                    Friendvale.World.TimeOfDay.Evening, Friendvale.World.TimeOfDay.Night,
+                };
+                for (int i = 0; i < times.Length; i++)
+                {
+                    mood.SetTime(times[i], instant: true);
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    // Morning top-left, Noon top-right, Evening bottom-left, Night bottom-right.
+                    int x = (i % 2) * w;
+                    int y = (i < 2 ? 1 : 0) * h;
+                    sheet.ReadPixels(new Rect(0, 0, w, h), x, y);
+                }
+                sheet.Apply();
+                File.WriteAllBytes(Path.Combine(OutputDir, "times-of-day.png"), sheet.EncodeToPNG());
+                Debug.Log("[Friendvale] Picture times-of-day.png saved.");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Friendvale] Times of day picture failed: " + e.Message);
+            }
+            finally
+            {
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(sheet);
+                if (sun != null) sun.shadows = keepShadows;
+                mood.SetTime(keepTime, instant: true);
+            }
         }
 
         static void Render(Camera cam, string fileName)

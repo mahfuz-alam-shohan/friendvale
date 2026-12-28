@@ -11,15 +11,21 @@ The rule every choice serves: the best graphics the weakest target phone (NIC-LX
 
 ```
 Assets/_Friendvale/
-  Code/Runtime/   game code          (Friendvale.Runtime assembly)
-  Code/Editor/    editor-only tools  (Friendvale.Editor assembly)
-  Tests/          EditMode and PlayMode tests
+  Code/World/     shared world rules, plain C# (Friendvale.World): clock, seed, ids, times of day
+  Code/Runtime/   game code          (Friendvale.Runtime, uses World, never Online)
+  Code/Online/    online play        (Friendvale.Online, nothing depends on it; game runs without it)
+  Code/Editor/    editor-only tools  (Friendvale.Editor)
+  Data/World/     fixed world data (roads, routes, ids) with a version number
+  Tests/          EditMode, PlayMode and Online tests
   Scenes/         scenes
   Settings/       render pipeline and quality settings
   Art/            materials, meshes, textures, sound
   Shaders/        Friendvale shaders
 docs/             speed budget, plans, test pictures
+server/           online server (TypeScript, Cloudflare), outside Assets so Unity never imports it
 ```
+
+Times of day: four set times (Morning, Noon, Evening, Night). The shared clock picks the time; `SkyMood` fades to that time's mood. Test builds have a button under the frame timer to step through them.
 
 Everything of ours lives under `Assets/_Friendvale`, so store packages and Unity's own folders never mix with it.
 
@@ -29,6 +35,10 @@ Everything of ours lives under `Assets/_Friendvale`, so store packages and Unity
 - Scenes, prefabs and assets are text. To merge them, Unity's merge tool can be set up once per computer:
   `git config merge.unityyamlmerge.driver '"<Unity>/Editor/Data/Tools/UnityYAMLMerge" merge -p %O %B %A %A'`
 - Code style: `.editorconfig` (4 spaces, braces on new lines, PascalCase for public members, camelCase for private fields, one class per file, namespace `Friendvale`).
+
+## Checks
+
+- **Server check** (`.github/workflows/server-check.yml`): lint, type check and tests for `server/`, only when `server/` changes. No deploy step.
 
 ## Building
 

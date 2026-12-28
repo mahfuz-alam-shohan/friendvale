@@ -25,3 +25,8 @@ crashlytics-build.properties
 .vs/
 .idea/
 .DS_Store
+
+# Server (Node)
+server/node_modules/
+server/.wrangler/
+server/dist/

@@ -1,3 +1,4 @@
+using Friendvale.World;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -5,24 +6,48 @@ namespace Friendvale.Tests
 {
     public class SkyMoodTests
     {
-        [Test]
-        public void Apply_SetsBrightAmbientLight_WithoutBaking()
+        static float ApplyAndReadAmbient(TimeOfDay t)
         {
             var go = new GameObject("SkyMoodTest");
             try
             {
                 var mood = go.AddComponent<SkyMood>();
-                mood.skyLight = new Color(0.8f, 0.85f, 1f);
-                mood.horizonLight = new Color(0.7f, 0.75f, 0.7f);
-                mood.groundLight = new Color(0.45f, 0.5f, 0.4f);
-                mood.Apply();
-                // Coefficient 0 of the red channel is the average ambient light; day must not be dark.
-                Assert.Greater(RenderSettings.ambientProbe[0, 0], 0.3f);
-                Assert.IsTrue(RenderSettings.fog);
+                mood.SetTime(t, instant: true);
+                // Coefficient 0 of each color channel is the average ambient light.
+                var p = RenderSettings.ambientProbe;
+                return (p[0, 0] + p[1, 0] + p[2, 0]) / 3f;
             }
             finally
             {
                 Object.DestroyImmediate(go);
+            }
+        }
+
+        [TestCase(TimeOfDay.Morning)]
+        [TestCase(TimeOfDay.Noon)]
+        [TestCase(TimeOfDay.Evening)]
+        public void Daytimes_AreBright(TimeOfDay t)
+        {
+            Assert.Greater(ApplyAndReadAmbient(t), 0.3f, "Day means day: no dark vibe");
+            Assert.IsTrue(RenderSettings.fog);
+        }
+
+        [Test]
+        public void Night_IsDarkerThanDay_ButNeverPitchBlack()
+        {
+            float night = ApplyAndReadAmbient(TimeOfDay.Night);
+            float noon = ApplyAndReadAmbient(TimeOfDay.Noon);
+            Assert.Less(night, noon, "Night means night");
+            Assert.Greater(night, 0.12f, "Night is moonlit, never pitch black");
+        }
+
+        [Test]
+        public void EveryTimeOfDay_HasItsOwnMood()
+        {
+            var seen = new System.Collections.Generic.HashSet<Color>();
+            foreach (TimeOfDay t in System.Enum.GetValues(typeof(TimeOfDay)))
+            {
+                Assert.IsTrue(seen.Add(SkyMood.MoodFor(t).skyColor), $"{t} repeats another time's sky");
             }
         }
     }
