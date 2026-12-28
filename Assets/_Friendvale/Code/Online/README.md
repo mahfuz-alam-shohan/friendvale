@@ -20,6 +20,12 @@ room.Leave();
   player's own shape.
 - The world's seed is put in `WorldTime.Seed`, and only this module calls `WorldTime.Clock.AddServerTime`.
 
+## Still to connect in the game
+
+- Screens to make a world, show its code, join one, and see who is here.
+- Android's **Internet Access** set to **Require** in the player settings, before the first build that goes online.
+- The real server's address, once there is a live server. That needs Mahfuz's yes.
+
 ## What is where
 
 - `Room/` is plain C# with no Unity code, so it is also tested outside Unity against the real server (`server/game-check`).
