@@ -3,11 +3,11 @@
   "mapSize": 2048,
   "cellSize": 128,
   "terrain": {
-    "largeHillHeight": 2.2,
-    "largeHillSize": 90,
-    "smallHillHeight": 0.9,
-    "smallHillSize": 31,
-    "baseOffset": -1.5,
+    "largeHillHeight": 9,
+    "largeHillSize": 240,
+    "smallHillHeight": 1.8,
+    "smallHillSize": 60,
+    "baseOffset": -3,
     "flattenBlend": 60
   },
   "town": {

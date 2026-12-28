@@ -12,9 +12,13 @@ namespace Friendvale.EditorTools
     public sealed class ArtImport : AssetPostprocessor
     {
         const string TextureRoot = "Assets/_Friendvale/Art/Textures/";
+        const string SkyRoot = "Assets/_Friendvale/Art/Sky/";
+        internal const string MadeRoot = "Assets/_Friendvale/Art/World/Textures/";
 
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith(SkyRoot)) { SkyTexture(); return; }
+            if (assetPath.StartsWith(MadeRoot)) { MadeTexture(); return; }
             if (!assetPath.StartsWith(TextureRoot)) return;
             var importer = (TextureImporter)assetImporter;
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
@@ -44,6 +48,56 @@ namespace Friendvale.EditorTools
                 overridden = true,
                 maxTextureSize = 1024,
                 format = format,
+                compressionQuality = (int)TextureCompressionQuality.Normal,
+            });
+        }
+
+        /// <summary>Sky photos (HDR, wrapped round the world): 2048 wide, no mipmaps (they leave a seam), HDR ASTC on Android.</summary>
+        void SkyTexture()
+        {
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.textureShape = TextureImporterShape.Texture2D;
+            importer.mipmapEnabled = false;
+            importer.wrapModeU = TextureWrapMode.Repeat;
+            importer.wrapModeV = TextureWrapMode.Clamp;
+            importer.maxTextureSize = 2048;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            var format = System.Enum.TryParse("ASTC_HDR_6x6", out TextureImporterFormat hdr) ? hdr : TextureImporterFormat.ASTC_6x6;
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "Android",
+                overridden = true,
+                maxTextureSize = 2048,
+                format = format,
+                compressionQuality = (int)TextureCompressionQuality.Normal,
+            });
+        }
+
+        /// <summary>Textures the world builder draws itself: leaf clusters (cut out by alpha) and ground colour patches.</summary>
+        void MadeTexture()
+        {
+            var importer = (TextureImporter)assetImporter;
+            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
+            importer.textureType = TextureImporterType.Default;
+            importer.mipmapEnabled = true;
+            importer.streamingMipmaps = true;
+            importer.wrapMode = file == "leaves" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.sRGBTexture = file == "leaves";
+            if (file == "leaves")
+            {
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = true;
+                importer.mipMapsPreserveCoverage = true; // leaves stay full at a distance
+                importer.alphaTestReferenceValue = 0.5f;
+            }
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "Android",
+                overridden = true,
+                maxTextureSize = 512,
+                format = TextureImporterFormat.ASTC_6x6,
                 compressionQuality = (int)TextureCompressionQuality.Normal,
             });
         }

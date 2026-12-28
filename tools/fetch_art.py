@@ -32,6 +32,16 @@ SLOTS = {
 }
 MAPS = {"albedo": ["Diffuse"], "normal": ["nor_gl"], "ao": ["AO"]}
 
+# Skies (HDRI photos of the real sky), one per set time of day.
+# slot -> (Poly Haven categories, one of which must match; words that earn extra points)
+SKIES = {
+    "Morning": (["morning-afternoon", "sunrise-sunset"], ["morning", "dawn", "partly cloudy"]),
+    "Noon":    (["midday"], ["partly cloudy", "noon"]),
+    "Evening": (["sunrise-sunset"], ["sunset", "partly cloudy"]),
+    "Night":   (["night"], ["clear", "moon", "stars"]),
+}
+AVOID = ["indoor", "studio", "urban", "artificial light"]
+
 
 def get_json(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
@@ -54,18 +64,75 @@ def pick(assets, words, used):
     return None
 
 
+def sky_score(asset_id, info, cats, words):
+    have = [c.lower() for c in info.get("categories", [])] + [t.lower() for t in info.get("tags", [])]
+    if not any(c in have for c in cats):
+        return None
+    score = 0
+    if "puresky" in asset_id:
+        score += 100  # sky only, no buildings or trees below the horizon
+    if "skies" in have:
+        score += 40
+    if "nature" in have:
+        score += 10
+    for w in words:
+        if w in have or w.replace(" ", "_") in asset_id:
+            score += 15
+    for w in AVOID:
+        if w in have:
+            score -= 60
+    return score
+
+
+def fetch_skies(root, credits):
+    sky_root = os.path.join(root, "Assets", "_Friendvale", "Art", "Sky")
+    todo = [s for s in SKIES if not os.path.exists(os.path.join(sky_root, s, "sky.hdr"))]
+    if not todo:
+        print("[art] All skies present")
+        return 0
+    assets = get_json(f"{API}/assets?t=hdris")
+    used = set()
+    for slot in SKIES:
+        if slot not in todo:
+            continue
+        cats, words = SKIES[slot]
+        best, best_score = None, None
+        for asset_id in sorted(assets):
+            if asset_id in used:
+                continue
+            sc = sky_score(asset_id, assets[asset_id], cats, words)
+            if sc is not None and (best_score is None or sc > best_score):
+                best, best_score = asset_id, sc
+        if best is None:
+            print(f"[art] sky {slot}: nothing found", file=sys.stderr)
+            return 1
+        used.add(best)
+        files = get_json(f"{API}/files/{best}")
+        hdri = files.get("hdri", {})
+        res = hdri.get("2k") or hdri.get("1k")
+        url = res["hdr"]["url"]
+        out = os.path.join(sky_root, slot)
+        os.makedirs(out, exist_ok=True)
+        size = download(url, os.path.join(out, "sky.hdr"))
+        print(f"[art] sky {slot}: {best} (score {best_score}) {size // 1024} KB")
+        info = assets[best]
+        authors = ", ".join(info.get("authors", {}).keys()) or "Poly Haven"
+        credits.append(f"| Sky {slot} | {info.get('name', best)} | {authors} | https://polyhaven.com/a/{best} |")
+    return 0
+
+
 def main(root):
     tex_root = os.path.join(root, "Assets", "_Friendvale", "Art", "Textures")
     credits_path = os.path.join(root, "docs", "art-credits.md")
     os.makedirs(tex_root, exist_ok=True)
 
-    todo = [s for s in SLOTS if not os.path.exists(os.path.join(tex_root, s, "albedo.jpg"))]
-    if not todo:
-        print("[art] All textures present, nothing to download")
-        return 0
+    credits = []
+    if fetch_skies(root, credits) != 0:
+        return 1
 
-    assets = get_json(f"{API}/assets?t=textures")
-    used, credits = set(), []
+    todo = [s for s in SLOTS if not os.path.exists(os.path.join(tex_root, s, "albedo.jpg"))]
+    assets = get_json(f"{API}/assets?t=textures") if todo else {}
+    used = set()
     for slot in SLOTS:
         if slot not in todo:
             continue
@@ -90,6 +157,9 @@ def main(root):
         authors = ", ".join(info.get("authors", {}).keys()) or "Poly Haven"
         credits.append(f"| {slot} | {info.get('name', asset_id)} | {authors} | https://polyhaven.com/a/{asset_id} |")
 
+    if not credits:
+        print("[art] Nothing new to download")
+        return 0
     existing = open(credits_path).read() if os.path.exists(credits_path) else (
         "# Art credits\n\nAll textures are CC0 (public domain) from Poly Haven. Credit is not required, but given gladly.\n\n"
         "| Slot | Texture | Author | Source |\n|---|---|---|---|\n")

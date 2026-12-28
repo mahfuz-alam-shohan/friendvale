@@ -24,7 +24,7 @@ namespace Friendvale.EditorTools
         const string QualityDir = Root + "/Settings/Quality";   // URP assets per quality level (made by this script)
         const string ArtDir = Root + "/Art/TestPlot";           // test plot materials and meshes (made by this script)
         const string ScenePath = Root + "/Scenes/TestPlot.unity";
-        const string OutputDir = "Builds";
+        internal const string OutputDir = "Builds";
 
         // Called by .github/workflows/unity-check.yml
         public static void RunFromCI()

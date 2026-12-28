@@ -79,6 +79,7 @@ namespace Friendvale.Tests
             foreach (var guid in guids)
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (mat.shader.name == "Skybox/Panoramic") continue; // the sky photos
                 Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name, mat.name);
                 Assert.IsTrue(mat.enableInstancing, mat.name + " should allow GPU instancing");
             }
@@ -96,6 +97,37 @@ namespace Friendvale.Tests
                 StringAssert.StartsWith("ASTC", android.format.ToString(), path);
                 Assert.LessOrEqual(android.maxTextureSize, 1024, path);
                 Assert.IsTrue(importer.mipmapEnabled, path);
+            }
+        }
+
+        [TestCase("Morning")]
+        [TestCase("Noon")]
+        [TestCase("Evening")]
+        [TestCase("Night")]
+        public void EveryTimeOfDay_HasASkyPhoto_ReadyForPhones(string time)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Friendvale/Art/World/Materials/Sky{time}.mat");
+            Assert.IsNotNull(mat, "No sky material for " + time);
+            var tex = mat.GetTexture("_MainTex");
+            Assert.IsNotNull(tex, "Sky material has no photo");
+            var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
+            var android = importer.GetPlatformTextureSettings("Android");
+            Assert.IsTrue(android.overridden);
+            StringAssert.StartsWith("ASTC", android.format.ToString());
+            Assert.LessOrEqual(android.maxTextureSize, 2048);
+            Assert.IsFalse(importer.mipmapEnabled, "Sky photos have no mipmaps (they show a seam)");
+        }
+
+        [Test]
+        public void Trees_ShareAFewShapes_WithANearAndFarVersion()
+        {
+            var meshes = AssetDatabase.FindAssets("Tree t:Mesh", new[] { "Assets/_Friendvale/Art/World/Meshes" });
+            Assert.AreEqual(12, meshes.Length, "6 tree shapes, near and far");
+            foreach (var guid in meshes)
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(AssetDatabase.GUIDToAssetPath(guid));
+                Assert.AreEqual(2, mesh.subMeshCount, mesh.name + ": bark and leaves");
+                Assert.Less(mesh.vertexCount, 1200, mesh.name + " is too heavy for phones");
             }
         }
     }

@@ -17,6 +17,7 @@ namespace Friendvale.EditorTools
         const string ArtWorldDir = ProjectSetup.Root + "/Art/World";
         const string MatDir = ArtWorldDir + "/Materials";
         const string MeshDir = ArtWorldDir + "/Meshes";
+        const string TexDir = ArtWorldDir + "/Textures";
 
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         static Mesh roofMesh, cylinderMesh, sphereMesh;
@@ -29,7 +30,17 @@ namespace Friendvale.EditorTools
             ProjectSetup.RemakeFolder(ArtWorldDir);
             AssetDatabase.CreateFolder(ArtWorldDir, "Materials");
             AssetDatabase.CreateFolder(ArtWorldDir, "Meshes");
+            AssetDatabase.CreateFolder(ArtWorldDir, "Textures");
             MakeMaterials();
+            TreeKit.Prepare(TexDir, MatDir, MeshDir, mats["Bark"]);
+
+            // Grass: soft lusher and drier patches over the photo, so its repeat never shows.
+            var grass = mats["Grass"];
+            grass.SetTexture("_DetailAlbedoMap", TreeKit.MakeGroundPatches(TexDir + "/patches.png"));
+            grass.SetTextureScale("_DetailAlbedoMap", new Vector2(1f / 13f, 1f / 13f));
+            grass.SetFloat("_DetailAlbedoMapScale", 1f);
+            grass.EnableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(grass);
             roofMesh = ProjectSetup.CreateRoofMesh(MeshDir + "/GableRoof.asset");
             cylinderMesh = SaveMesh(Cylinder(8), "Cylinder");
             sphereMesh = SaveMesh(IcoSphere(1), "Blob");
@@ -231,15 +242,7 @@ namespace Friendvale.EditorTools
         public static GameObject MakeTree(Vector3 pos, float size, int seed)
         {
             int h = Hash(seed, 41);
-            var root = new GameObject("Tree");
-            root.transform.SetPositionAndRotation(new Vector3(pos.x, Ground(pos.x, pos.z) - 0.1f, pos.z), Quaternion.Euler(0f, h % 360, 0f));
-            root.transform.localScale = Vector3.one * size;
-            Part(root, Shape.Cylinder, "Trunk", mats["Bark"], Vector3.zero, new Vector3(0.45f, 3.2f, 0.45f), true);
-            var leaves = (h & 1) == 0 ? mats["Leaves"] : mats["LeavesDark"];
-            Part(root, Shape.Blob, "Crown", leaves, new Vector3(0f, 4.4f, 0f), new Vector3(4.2f, 3.6f, 4.2f), false);
-            Part(root, Shape.Blob, "Crown", leaves, new Vector3(1.1f, 3.7f, 0.6f), new Vector3(2.8f, 2.4f, 2.8f), false);
-            Part(root, Shape.Blob, "Crown", leaves, new Vector3(-0.9f, 3.9f, -0.8f), new Vector3(2.6f, 2.3f, 2.6f), false);
-            return root;
+            return TreeKit.Tree(new Vector3(pos.x, Ground(pos.x, pos.z) - 0.05f, pos.z), h % 360, size, h);
         }
 
         public static GameObject Lamp(Vector3 pos)

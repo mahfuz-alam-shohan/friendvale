@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using Friendvale.World.Map;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -117,7 +118,6 @@ namespace Friendvale.EditorTools
 
         static Camera BuildWorldScene()
         {
-            RenderSettings.skybox = null;
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
@@ -134,6 +134,7 @@ namespace Friendvale.EditorTools
 
             var mood = new GameObject("SkyMood").AddComponent<Friendvale.SkyMood>();
             mood.sun = sun;
+            mood.looks = SkyBuilder.MakeLooks(ProjectSetup.Root + "/Art/World/Materials");
             mood.Apply();
             ProjectSetup.CreateColorVolume();
 
@@ -284,8 +285,8 @@ namespace Friendvale.EditorTools
                         var dir = (pts[Mathf.Min(j + 1, pts.Count - 1)] - pts[Mathf.Max(j - 1, 0)]).normalized;
                         var side = new Vector2(dir.y, -dir.x) * half;
                         var l = pts[j] - side; var r = pts[j] + side;
-                        var wl = new Vector3(l.x, Ground(l.x, l.y) + 0.07f, l.y);
-                        var wr = new Vector3(r.x, Ground(r.x, r.y) + 0.07f, r.y);
+                        var wl = new Vector3(l.x, Ground(l.x, l.y) + 0.12f, l.y);
+                        var wr = new Vector3(r.x, Ground(r.x, r.y) + 0.12f, r.y);
                         if (first) { origin = wl; first = false; }
                         v.Add(wl - origin); v.Add(wr - origin);
                         float vc = alongAt[j] / 4f;
@@ -312,25 +313,29 @@ namespace Friendvale.EditorTools
         // ---------------------------------------------------------------- countryside
 
         /// Scattered trees in the built cells, away from roads, the town and villages.
+        /// Trees grow in groves and along field edges, with a few standing alone, never on roads or in settlements.
         static void BuildCountryTrees(MapData map)
         {
+            const float step = 9f;
             foreach (var key in cells)
             {
                 int cx = (int)(key >> 32), cz = (int)(key & 0xffffffff);
-                for (float z = cz * 128f + 8f; z < (cz + 1) * 128f; z += 22f)
-                for (float x = cx * 128f + 8f; x < (cx + 1) * 128f; x += 22f)
+                for (float z = cz * 128f + step / 2f; z < (cz + 1) * 128f; z += step)
+                for (float x = cx * 128f + step / 2f; x < (cx + 1) * 128f; x += step)
                 {
                     int h = Hash((int)x * 7919 + (int)z, 5);
-                    if (h % 100 > 22) continue;
-                    float px = x + (h % 13) - 6f, pz = z + ((h / 13) % 13) - 6f;
+                    float grove = TreeKit.Noise(x / 95f, z / 95f, 1 << 16, 17);
+                    float chance = 0.025f + 0.75f * Mathf.Clamp01((grove - 0.58f) * 3.2f);
+                    if ((h % 1000) / 1000f > chance) continue;
+                    float px = x + (h % 7) - 3f, pz = z + ((h / 7) % 7) - 3f;
                     if (MapLayout.Distance(px, pz, map.town.x, map.town.z) < map.town.radius + 10f) continue;
                     bool blocked = false;
                     foreach (var v in map.villages)
-                        if (MapLayout.Distance(px, pz, v.x, v.z) < v.radius + 25f) blocked = true;
+                        if (v.built && MapLayout.Distance(px, pz, v.x, v.z) < v.radius + 25f) blocked = true;
                     foreach (var road in map.roads)
                         if (road.built && MapLayout.DistanceToRoad(road, px, pz) < road.width / 2f + 6f) blocked = true;
                     if (blocked) continue;
-                    Place(MakeTree(new Vector3(px, 0f, pz), 0.8f + (h % 5) * 0.12f, h));
+                    Place(MakeTree(new Vector3(px, 0f, pz), 0.75f + (h % 7) * 0.08f, h));
                 }
             }
         }
@@ -347,10 +352,29 @@ namespace Friendvale.EditorTools
             var t = cam.transform;
             try
             {
-                var town = new Vector3(map.town.x, 0f, map.town.z);
-                t.position = town + new Vector3(-14f, 1.7f, -34f);
-                t.LookAt(town + new Vector3(6f, 4f, 16f));
+                var town = new Vector3(map.town.x, MapLayout.HeightAt(map.town.x, map.town.z), map.town.z);
+                // One throwaway frame first, so lighting is fully set up before the first real picture.
+                t.position = town + new Vector3(0f, 30f, 0f);
+                t.rotation = Quaternion.Euler(30f, 0f, 0f);
+                ProjectSetup.Render(cam, "warm-up.png");
+                File.Delete(Path.Combine(ProjectSetup.OutputDir, "warm-up.png"));
+
+                float p = map.town.plazaSize * 0.5f;
+                t.position = town + new Vector3(-p * 0.45f, 1.7f, -p * 0.7f);
+                t.LookAt(town + new Vector3(p * 0.2f, 3.5f, p * 0.5f));
                 ProjectSetup.Render(cam, "world-plaza.png");
+
+                // The same view at each time of day.
+                var mood = Object.FindFirstObjectByType<Friendvale.SkyMood>();
+                if (mood != null)
+                {
+                    foreach (Friendvale.World.TimeOfDay tod in System.Enum.GetValues(typeof(Friendvale.World.TimeOfDay)))
+                    {
+                        mood.SetTime(tod, instant: true);
+                        ProjectSetup.Render(cam, $"world-plaza-{tod.ToString().ToLowerInvariant()}.png");
+                    }
+                    mood.SetTime(Friendvale.World.TimeOfDay.Noon, instant: true);
+                }
 
                 foreach (var v in map.villages)
                 {
@@ -372,8 +396,11 @@ namespace Friendvale.EditorTools
 
                 RenderSettings.fogStartDistance = 400f;
                 RenderSettings.fogEndDistance = 1600f;
-                t.position = town + new Vector3(110f, 220f, 130f);
-                t.LookAt(new Vector3(780f, 0f, 840f));
+                // From high above, between the town and Meadowbrook, looking down at both.
+                var mid = Vector3.Lerp(town, new Vector3(map.villages[0].x, 0f, map.villages[0].z), 0.5f);
+                foreach (var v in map.villages) if (v.built) { mid = Vector3.Lerp(town, new Vector3(v.x, 0f, v.z), 0.45f); break; }
+                t.position = mid + new Vector3(160f, 260f, -200f);
+                t.LookAt(mid);
                 ProjectSetup.Render(cam, "world-above.png");
             }
             finally

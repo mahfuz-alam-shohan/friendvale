@@ -53,8 +53,25 @@ namespace Friendvale
             }
         }
 
+        /// <summary>
+        /// A sky photo for one time of day, and what the world builder read from it: where its sun is,
+        /// its horizon colour (used for fog, so far land melts into the sky) and its sky colour.
+        /// </summary>
+        [System.Serializable]
+        public struct Look
+        {
+            public Material skybox;
+            public bool hasSun;
+            public Vector3 sunAngles;
+            public Color fogColor;
+            public Color skyLight;
+            public Color horizonLight;
+        }
+
         public Light sun;
         public TimeOfDay time = TimeOfDay.Noon;
+        [Tooltip("Sky photo for each time of day (Morning, Noon, Evening, Night). Empty means a plain sky colour.")]
+        public Look[] looks = new Look[0];
         [Tooltip("Seconds to fade from one time's mood to the next.")]
         public float fadeSeconds = 4f;
         [Tooltip("While playing, follow the shared world clock. Test buttons turn this off.")]
@@ -65,6 +82,7 @@ namespace Friendvale
         float fade = 1f;
         bool started;
         bool clockSeen;
+        TimeOfDay fromTime;
 
         /// <summary>The set mood of each time of day.</summary>
         public static Mood MoodFor(TimeOfDay t)
@@ -102,9 +120,29 @@ namespace Friendvale
             }
         }
 
+        /// <summary>The mood of a time of day with its sky photo's sun, fog and sky colour, if it has one.</summary>
+        public Mood MoodOf(TimeOfDay t)
+        {
+            var m = MoodFor(t);
+            if (looks == null || (int)t >= looks.Length || looks[(int)t].skybox == null) return m;
+            var k = looks[(int)t];
+            if (k.hasSun) m.sunAngles = k.sunAngles;
+            m.fogColor = k.fogColor;
+            m.skyColor = k.fogColor;
+            m.skyLight = k.skyLight;
+            m.horizonLight = k.horizonLight;
+            return m;
+        }
+
+        Material SkyboxOf(TimeOfDay t)
+        {
+            return looks != null && (int)t < looks.Length ? looks[(int)t].skybox : null;
+        }
+
         void OnEnable()
         {
-            current = MoodFor(time);
+            fromTime = time;
+            current = MoodOf(time);
             fade = 1f;
             started = true;
             Apply();
@@ -113,7 +151,8 @@ namespace Friendvale
         void OnValidate()
         {
             if (!started) return;
-            current = MoodFor(time);
+            fromTime = time;
+            current = MoodOf(time);
             fade = 1f;
             Apply();
         }
@@ -121,10 +160,12 @@ namespace Friendvale
         /// <summary>Switch to a set time, with the fade or at once.</summary>
         public void SetTime(TimeOfDay t, bool instant = false)
         {
+            fromTime = time;
             time = t;
             if (instant || fadeSeconds <= 0f || !Application.isPlaying)
             {
-                current = MoodFor(t);
+                fromTime = t;
+                current = MoodOf(t);
                 fade = 1f;
                 started = true;
                 Apply();
@@ -153,7 +194,7 @@ namespace Friendvale
             if (fade >= 1f) return; // nothing to do while a time holds: no cost per frame
             fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / fadeSeconds);
             float s = fade * fade * (3f - 2f * fade);
-            current = Mood.Lerp(from, MoodFor(time), s);
+            current = Mood.Lerp(from, MoodOf(time), s);
             Apply();
         }
 
@@ -162,7 +203,8 @@ namespace Friendvale
         {
             if (!started)
             {
-                current = MoodFor(time);
+                fromTime = time;
+                current = MoodOf(time);
                 started = true;
             }
             var m = current;
@@ -194,10 +236,13 @@ namespace Friendvale
             RenderSettings.fogStartDistance = m.fogStart;
             RenderSettings.fogEndDistance = m.fogEnd;
 
+            // The sky photo swaps halfway through a fade, while the light and fog blend.
+            var skybox = SkyboxOf(fade < 0.5f ? fromTime : time);
+            RenderSettings.skybox = skybox;
             var cam = Camera.main;
             if (cam != null)
             {
-                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.clearFlags = skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
                 cam.backgroundColor = m.skyColor;
             }
         }
