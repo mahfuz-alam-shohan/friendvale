@@ -221,10 +221,26 @@ namespace Friendvale.EditorTools
             var last = road.points[road.points.Length - 1];
             pts.Add(new Vector2(last.x, last.z));
 
+            float half = road.width / 2f;
+            Strip(road, pts, -half, half, 0.12f, road.width / 4f, mat, $"Road{road.id}");
+            if (road.kind == "street")
+            {
+                // Pavements on both sides, a step above the road.
+                Strip(road, pts, half, half + Sidewalk, 0.2f, Sidewalk / 2.2f, Mat("Paving"), $"Walk{road.id}R");
+                Strip(road, pts, -half - Sidewalk, -half, 0.2f, Sidewalk / 2.2f, Mat("Paving"), $"Walk{road.id}L");
+            }
+        }
+
+        /// Pavement width beside town streets, in metres.
+        public const float Sidewalk = 2.4f;
+
+        /// A flat band along the road line, from `from` to `to` metres across (left negative), `lift` above the
+        /// ground, cut into one mesh per cell so each cell owns its piece.
+        static void Strip(RoadData road, List<Vector2> pts, float from, float to, float lift, float uvAcross, Material mat, string name)
+        {
             var alongAt = new float[pts.Count];
             for (int i = 1; i < pts.Count; i++) alongAt[i] = alongAt[i - 1] + Vector2.Distance(pts[i - 1], pts[i]);
 
-            // One mesh per cell the road crosses, so each cell owns its own piece.
             var byCell = new Dictionary<long, List<int>>();
             for (int i = 0; i + 1 < pts.Count; i++)
             {
@@ -235,7 +251,6 @@ namespace Friendvale.EditorTools
                 list.Add(i);
             }
 
-            float half = road.width / 2f;
             foreach (var pair in byCell)
             {
                 var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
@@ -247,14 +262,14 @@ namespace Friendvale.EditorTools
                     {
                         int j = i + e;
                         var dir = (pts[Mathf.Min(j + 1, pts.Count - 1)] - pts[Mathf.Max(j - 1, 0)]).normalized;
-                        var side = new Vector2(dir.y, -dir.x) * half;
-                        var l = pts[j] - side; var r = pts[j] + side;
-                        var wl = new Vector3(l.x, Ground(l.x, l.y) + 0.12f, l.y);
-                        var wr = new Vector3(r.x, Ground(r.x, r.y) + 0.12f, r.y);
+                        var side = new Vector2(dir.y, -dir.x);
+                        var l = pts[j] + side * from; var r = pts[j] + side * to;
+                        var wl = new Vector3(l.x, Ground(l.x, l.y) + lift, l.y);
+                        var wr = new Vector3(r.x, Ground(r.x, r.y) + lift, r.y);
                         if (first) { origin = wl; first = false; }
                         v.Add(wl - origin); v.Add(wr - origin);
                         float vc = alongAt[j] / 4f;
-                        uv.Add(new Vector2(0f, vc)); uv.Add(new Vector2(road.width / 4f, vc));
+                        uv.Add(new Vector2(0f, vc)); uv.Add(new Vector2(uvAcross, vc));
                     }
                     int b = v.Count - 4;
                     t.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 });
@@ -263,8 +278,8 @@ namespace Friendvale.EditorTools
                 mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
                 mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
                 int cx = (int)(pair.Key >> 32), cz = (int)(pair.Key & 0xffffffff);
-                SaveMesh(mesh, $"Road{road.id}_{cx:00}_{cz:00}");
-                var go = new GameObject($"Road {road.id}");
+                SaveMesh(mesh, $"{name}_{cx:00}_{cz:00}");
+                var go = new GameObject(name);
                 go.transform.position = origin;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var rend = go.AddComponent<MeshRenderer>();

@@ -29,6 +29,7 @@ SLOTS = {
     "Road":   ["asphalt", "road"],
     "Stone":  ["castle_wall", "stone_wall", "rock_wall", "stone"],
     "Leaves": ["forest_leaves", "leaves", "hedge", "moss"],
+    "Paving": ["paving_stones", "pavement", "concrete_pavers", "concrete_floor", "concrete"],
     "Rock":   ["rock_face", "rocky_terrain", "rock_boulder", "aerial_rocks", "rocks_ground", "rock"],
 }
 MAPS = {"albedo": ["Diffuse"], "normal": ["nor_gl"], "ao": ["AO"]}
