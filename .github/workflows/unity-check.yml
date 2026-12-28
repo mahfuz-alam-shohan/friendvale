@@ -29,6 +29,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Make disk room for Unity
+        shell: bash
+        run: |
+          df -h /
+          # Remove large tools this project never uses (Android SDK is installed by Unity itself when needed).
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell \
+            /usr/share/swift /usr/local/julia* /opt/microsoft /opt/google /usr/lib/jvm || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
       - name: Install Unity 6.7 LTS (editor only)
         if: env.BUILD_APK != '1'
         uses: RageAgainstThePixel/unity-setup@v2
@@ -70,7 +81,17 @@ jobs:
           while IFS= read -r f; do
             if [ "$(jq -r '.name' "$f")" = "com.unity.render-pipelines.universal" ]; then urp_json="$f"; break; fi
           done < <(find "$editor_dir" -type f -name package.json -path '*render-pipelines.universal*' 2>/dev/null)
-          if [ -z "$urp_json" ]; then echo "URP package not found inside the editor"; exit 1; fi
+          if [ -z "$urp_json" ]; then
+            echo "URP not inside the editor; using the editor's render-pipelines core version instead"
+            while IFS= read -r f; do
+              if [ "$(jq -r '.name' "$f")" = "com.unity.render-pipelines.core" ]; then urp_json="$f"; break; fi
+            done < <(find "$editor_dir" -type f -name package.json -path '*render-pipelines.core*' 2>/dev/null)
+          fi
+          if [ -z "$urp_json" ]; then
+            echo "No render pipeline package inside the editor. Packages it has:"
+            find "$editor_dir" -maxdepth 6 -type d -name 'BuiltInPackages' -exec ls {} \; || true
+            exit 1
+          fi
           urp_version="$(jq -r '.version' "$urp_json")"
           echo "URP version: $urp_version"
           jq --arg v "$urp_version" '.dependencies["com.unity.render-pipelines.universal"] = $v' Packages/manifest.json > manifest.tmp
