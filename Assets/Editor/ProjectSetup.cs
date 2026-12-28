@@ -42,10 +42,23 @@ namespace Friendvale.EditorTools
         static void Run()
         {
             Directory.CreateDirectory(OutputDir);
+
+            // The project is set up once. Later checks keep its files (and their ids) as they are,
+            // unless a rebuild is asked for.
+            bool rebuild = !File.Exists(ScenePath) || Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD") == "1";
             SetPlayerSettings();
-            var assets = CreateRenderAssets();
-            SetQualityLevels(assets);
-            CreateTestPlotScene();
+            if (rebuild)
+            {
+                Debug.Log("[Friendvale] Building project files from scratch.");
+                var assets = CreateRenderAssets();
+                SetQualityLevels(assets);
+                CreateTestPlotScene();
+            }
+            else
+            {
+                Debug.Log("[Friendvale] Keeping existing project files.");
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
             AssetDatabase.SaveAssets();
 
             if (Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1")
@@ -222,24 +235,10 @@ namespace Friendvale.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Bright, clear daytime light (his rule: day means day).
             RenderSettings.skybox = null;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.78f, 0.86f, 1.0f);
-            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.70f);
-            RenderSettings.ambientGroundColor = new Color(0.45f, 0.50f, 0.38f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.80f, 0.89f, 1.0f);
-            RenderSettings.fogStartDistance = 30f;
-            RenderSettings.fogEndDistance = 90f;
-
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.96f, 0.88f);
-            sun.intensity = 1.25f;
             sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
 
             var grass = Mat("Grass", new Color(0.47f, 0.74f, 0.33f));
             var path = Mat("Path", new Color(0.80f, 0.70f, 0.52f));
@@ -258,7 +257,7 @@ namespace Friendvale.EditorTools
 
             var root = new GameObject("TestPlot");
             var ground = Prim(PrimitiveType.Plane, "Ground", root, grass,
-                Vector3.zero, Vector3.zero, new Vector3(8f, 1f, 8f));
+                Vector3.zero, Vector3.zero, new Vector3(20f, 1f, 20f));
             ground.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
             Prim(PrimitiveType.Cube, "Path", root, path,
@@ -297,6 +296,11 @@ namespace Friendvale.EditorTools
             camGo.transform.position = new Vector3(0f, 7.5f, -17f);
             camGo.transform.LookAt(new Vector3(0f, 1.5f, 3f));
             camGo.AddComponent<Friendvale.FrameTimer>();
+
+            // Bright, clear daytime look (day means day). Ambient light is set directly, no baking.
+            var mood = new GameObject("SkyMood").AddComponent<Friendvale.SkyMood>();
+            mood.sun = sun;
+            mood.Apply();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -395,7 +399,25 @@ namespace Friendvale.EditorTools
         {
             var cam = Camera.main;
             if (cam == null) { Debug.LogWarning("[Friendvale] No camera for picture."); return; }
+            var mood = UnityEngine.Object.FindFirstObjectByType<Friendvale.SkyMood>();
+            if (mood != null) mood.Apply();
 
+            Render(cam, "test-plot.png");
+
+            // Second picture without sun shadows, to tell a shadow problem from a light problem.
+            var sun = RenderSettings.sun;
+            if (sun != null)
+            {
+                var keep = sun.shadows;
+                sun.shadows = LightShadows.None;
+                Render(cam, "test-plot-no-shadows.png");
+                sun.shadows = keep;
+            }
+            Debug.Log($"[Friendvale] Ambient probe brightness: {RenderSettings.ambientProbe[0, 0]:0.000}");
+        }
+
+        static void Render(Camera cam, string fileName)
+        {
             const int w = 1280, h = 720;
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
             try
@@ -406,9 +428,13 @@ namespace Friendvale.EditorTools
                 var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                 tex.Apply();
-                File.WriteAllBytes(Path.Combine(OutputDir, "test-plot.png"), tex.EncodeToPNG());
+                // Average brightness of the lower half (ground, houses, trees), 0 = black, 1 = white.
+                var px = tex.GetPixels(0, 0, w, h / 2);
+                float sum = 0f;
+                for (int i = 0; i < px.Length; i += 7) sum += px[i].grayscale;
+                Debug.Log($"[Friendvale] Picture {fileName}: lower-half brightness {sum / (px.Length / 7f):0.00}");
+                File.WriteAllBytes(Path.Combine(OutputDir, fileName), tex.EncodeToPNG());
                 UnityEngine.Object.DestroyImmediate(tex);
-                Debug.Log("[Friendvale] Picture saved.");
             }
             catch (Exception e)
             {

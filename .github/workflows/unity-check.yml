@@ -9,6 +9,10 @@ on:
         description: "Also build a test APK (adds Android tools and time)"
         type: boolean
         default: false
+      rebuild:
+        description: "Rebuild the generated project files from scratch"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -26,6 +30,7 @@ jobs:
     timeout-minutes: 45
     env:
       BUILD_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk && '1' || '0' }}
+      REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +44,15 @@ jobs:
             /usr/share/swift /usr/local/julia* /opt/microsoft /opt/google /usr/lib/jvm || true
           sudo docker image prune --all --force >/dev/null 2>&1 || true
           df -h /
+
+      - name: Restore Unity's import cache (Library)
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**') }}
+          restore-keys: |
+            library-v1-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
+            library-v1-
 
       - name: Install Unity 6.7 LTS (editor only)
         if: env.BUILD_APK != '1'
@@ -108,6 +122,7 @@ jobs:
         shell: bash
         env:
           FRIENDVALE_BUILD_APK: ${{ env.BUILD_APK }}
+          FRIENDVALE_REBUILD: ${{ env.REBUILD }}
         run: |
           set -uo pipefail
           run_unity() {
@@ -128,7 +143,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p docs/pictures
-          if [ -f Builds/test-plot.png ]; then cp Builds/test-plot.png docs/pictures/test-plot.png; fi
+          cp Builds/*.png docs/pictures/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git add -A Assets Packages ProjectSettings docs/pictures
