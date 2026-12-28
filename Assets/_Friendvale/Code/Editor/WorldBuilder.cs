@@ -24,6 +24,7 @@ namespace Friendvale.EditorTools
         const string Root = ProjectSetup.Root;
         public const string MapDataPath = Root + "/Data/World/map.json";
         public const string WorldScenePath = Root + "/Scenes/World.unity";
+        const string LandDir = ProjectSetup.Root + "/Art/World/Land";
         const string CellsDir = Root + "/Scenes/Cells";
 
         static readonly Dictionary<long, Scene> cellScenes = new Dictionary<long, Scene>();
@@ -50,6 +51,7 @@ namespace Friendvale.EditorTools
             cells.Clear();
 
             BuildingKit.Prepare();
+            TerrainBuilder.Prepare(LandDir);
             ProjectSetup.RemakeFolder(CellsDir);
 
             var world = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -58,13 +60,19 @@ namespace Friendvale.EditorTools
             var cam = BuildWorldScene();
 
             ChooseCells(map);
-            foreach (var key in cells) BuildGround((int)(key >> 32), (int)(key & 0xffffffff));
             foreach (var road in map.roads) if (road.built) BuildRoad(road);
 
+            // Settlements first, so the land knows where houses and fields stand (nothing grows there).
             SettlementBuilder.place = Place;
             if (map.town.built) SettlementBuilder.BuildTown(map.town);
             foreach (var v in map.villages) if (v.built) SettlementBuilder.BuildVillage(v);
-            BuildCountryTrees(map);
+            foreach (var key in cells)
+            {
+                int cx = (int)(key >> 32), cz = (int)(key & 0xffffffff);
+                var land = TerrainBuilder.Cell(cx, cz, LandDir);
+                PlaceAt(land, new Vector3((cx + 0.5f) * MapLayout.CellSize, 0f, (cz + 0.5f) * MapLayout.CellSize));
+                TerrainBuilder.Grow(cx, cz, Place);
+            }
 
             if (takePictures) TakePictures(cam);
 
@@ -197,50 +205,6 @@ namespace Friendvale.EditorTools
             SceneManager.MoveGameObjectToScene(go, CellScene(cx, cz));
         }
 
-        // ---------------------------------------------------------------- ground
-
-        static void BuildGround(int cx, int cz)
-        {
-            const int n = 32;
-            float step = MapLayout.CellSize / n;
-            float ox = cx * MapLayout.CellSize, oz = cz * MapLayout.CellSize;
-            var v = new Vector3[(n + 1) * (n + 1)];
-            var uv = new Vector2[v.Length];
-            var nrm = new Vector3[v.Length];
-            for (int z = 0; z <= n; z++)
-            for (int x = 0; x <= n; x++)
-            {
-                float wx = ox + x * step, wz = oz + z * step;
-                int i = z * (n + 1) + x;
-                v[i] = new Vector3(x * step, Ground(wx, wz), z * step);
-                uv[i] = new Vector2(wx / 6f, wz / 6f);
-                float hx = Ground(wx + 1f, wz) - Ground(wx - 1f, wz), hz = Ground(wx, wz + 1f) - Ground(wx, wz - 1f);
-                nrm[i] = new Vector3(-hx, 2f, -hz).normalized;
-            }
-            var tris = new int[n * n * 6];
-            int k = 0;
-            for (int z = 0; z < n; z++)
-            for (int x = 0; x < n; x++)
-            {
-                int i = z * (n + 1) + x;
-                tris[k++] = i; tris[k++] = i + n + 1; tris[k++] = i + 1;
-                tris[k++] = i + 1; tris[k++] = i + n + 1; tris[k++] = i + n + 2;
-            }
-            var mesh = new Mesh { vertices = v, uv = uv, normals = nrm, triangles = tris };
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            SaveMesh(mesh, $"Ground_{cx:00}_{cz:00}");
-
-            var go = new GameObject($"Ground {cx},{cz}");
-            go.transform.position = new Vector3(ox, 0f, oz);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Mat("Grass");
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            PlaceAt(go, new Vector3(ox + MapLayout.CellSize / 2f, 0f, oz + MapLayout.CellSize / 2f));
-        }
-
         // ---------------------------------------------------------------- roads
 
         static void BuildRoad(RoadData road)
@@ -313,33 +277,6 @@ namespace Friendvale.EditorTools
         // ---------------------------------------------------------------- countryside
 
         /// Scattered trees in the built cells, away from roads, the town and villages.
-        /// Trees grow in groves and along field edges, with a few standing alone, never on roads or in settlements.
-        static void BuildCountryTrees(MapData map)
-        {
-            const float step = 9f;
-            foreach (var key in cells)
-            {
-                int cx = (int)(key >> 32), cz = (int)(key & 0xffffffff);
-                for (float z = cz * 128f + step / 2f; z < (cz + 1) * 128f; z += step)
-                for (float x = cx * 128f + step / 2f; x < (cx + 1) * 128f; x += step)
-                {
-                    int h = Hash((int)x * 7919 + (int)z, 5);
-                    float grove = TreeKit.Noise(x / 95f, z / 95f, 1 << 16, 17);
-                    float chance = 0.025f + 0.75f * Mathf.Clamp01((grove - 0.58f) * 3.2f);
-                    if ((h % 1000) / 1000f > chance) continue;
-                    float px = x + (h % 7) - 3f, pz = z + ((h / 7) % 7) - 3f;
-                    if (MapLayout.Distance(px, pz, map.town.x, map.town.z) < map.town.radius + 10f) continue;
-                    bool blocked = false;
-                    foreach (var v in map.villages)
-                        if (v.built && MapLayout.Distance(px, pz, v.x, v.z) < v.radius + 25f) blocked = true;
-                    foreach (var road in map.roads)
-                        if (road.built && MapLayout.DistanceToRoad(road, px, pz) < road.width / 2f + 6f) blocked = true;
-                    if (blocked) continue;
-                    Place(MakeTree(new Vector3(px, 0f, pz), 0.75f + (h % 7) * 0.08f, h));
-                }
-            }
-        }
-
         // ---------------------------------------------------------------- pictures
 
         static void TakePictures(Camera cam)
@@ -383,6 +320,19 @@ namespace Friendvale.EditorTools
                     t.position = c + new Vector3(-14f, 1.7f, -20f);
                     t.LookAt(c + new Vector3(20f, 3f, 30f));
                     ProjectSetup.Render(cam, $"world-village-{v.id}.png");
+                }
+
+                // Each kind of land, seen from its edge, looking in.
+                foreach (var a in map.lands)
+                {
+                    var c = new Vector3(a.x, 0f, a.z);
+                    var toward = (town - c); toward.y = 0f;
+                    if (toward.sqrMagnitude < 1f) toward = Vector3.forward;
+                    var eye = c + toward.normalized * (a.radius + a.edge * 0.5f);
+                    eye.y = MapLayout.HeightAt(eye.x, eye.z) + 1.7f;
+                    t.position = eye;
+                    t.LookAt(new Vector3(c.x, MapLayout.HeightAt(c.x, c.z) + 4f, c.z));
+                    ProjectSetup.Render(cam, $"world-land-{a.id}.png");
                 }
 
                 foreach (var r in map.roads)

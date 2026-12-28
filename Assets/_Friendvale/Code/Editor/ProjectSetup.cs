@@ -63,13 +63,14 @@ namespace Friendvale.EditorTools
             }
             AssetDatabase.SaveAssets();
 
-            // The real map: build its world scene and 128 m cells when missing or asked for.
-            bool buildWorld = !File.Exists(WorldBuilder.WorldScenePath)
-                || Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD_WORLD") == "1"
+            // The real map: its world scene and 128 m cells are made from the map data. They aren't kept
+            // in the repo, so a fresh checkout always builds them; pictures only when asked for.
+            bool askedForWorld = Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD_WORLD") == "1"
                 || Environment.GetEnvironmentVariable("FRIENDVALE_REBUILD") == "1";
+            bool buildWorld = !File.Exists(WorldBuilder.WorldScenePath) || askedForWorld;
             if (buildWorld)
             {
-                WorldBuilder.Build(takePictures: Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1");
+                WorldBuilder.Build(takePictures: askedForWorld && Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") != "1");
             }
             else
             {

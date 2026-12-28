@@ -24,23 +24,35 @@ namespace Friendvale.EditorTools
 
         public static Material Mat(string name) => mats[name];
 
+        /// Places where nothing should grow (house footprints, fields, the plaza), as turned rectangles.
+        public struct ClearZone { public Vector3 center; public Vector2 half; public float yaw; }
+        public static readonly List<ClearZone> ClearZones = new List<ClearZone>();
+
+        public static bool IsClear(float x, float z, float margin)
+        {
+            foreach (var c in ClearZones)
+            {
+                var local = Quaternion.Euler(0f, -c.yaw, 0f) * new Vector3(x - c.center.x, 0f, z - c.center.z);
+                if (Mathf.Abs(local.x) < c.half.x + margin && Mathf.Abs(local.z) < c.half.y + margin) return true;
+            }
+            return false;
+        }
+
+        static Mesh[] rockMeshes;
+
         public static void Prepare()
         {
             mats.Clear();
+            boxes.Clear();
             ProjectSetup.RemakeFolder(ArtWorldDir);
             AssetDatabase.CreateFolder(ArtWorldDir, "Materials");
             AssetDatabase.CreateFolder(ArtWorldDir, "Meshes");
             AssetDatabase.CreateFolder(ArtWorldDir, "Textures");
             MakeMaterials();
             TreeKit.Prepare(TexDir, MatDir, MeshDir, mats["Bark"]);
-
-            // Grass: soft lusher and drier patches over the photo, so its repeat never shows.
-            var grass = mats["Grass"];
-            grass.SetTexture("_DetailAlbedoMap", TreeKit.MakeGroundPatches(TexDir + "/patches.png"));
-            grass.SetTextureScale("_DetailAlbedoMap", new Vector2(1f / 13f, 1f / 13f));
-            grass.SetFloat("_DetailAlbedoMapScale", 1f);
-            grass.EnableKeyword("_DETAIL_MULX2");
-            EditorUtility.SetDirty(grass);
+            rockMeshes = new Mesh[4];
+            for (int i = 0; i < rockMeshes.Length; i++) rockMeshes[i] = SaveMesh(RockMesh(i), "Rock" + i);
+            ClearZones.Clear();
             roofMesh = ProjectSetup.CreateRoofMesh(MeshDir + "/GableRoof.asset");
             cylinderMesh = SaveMesh(Cylinder(8), "Cylinder");
             sphereMesh = SaveMesh(IcoSphere(1), "Blob");
@@ -75,6 +87,7 @@ namespace Friendvale.EditorTools
             M("RoofBrown", new Color(0.72f, 0.6f, 0.52f), "Roof", 0.3f);
             M("RoofSlate", new Color(0.55f, 0.6f, 0.68f), "Roof", 0.35f);
             M("Stone", Color.white, "Stone", 0.2f);
+            M("Rock", new Color(0.92f, 0.9f, 0.86f), "Rock", 0.15f);
             M("Wood", new Color(0.85f, 0.7f, 0.55f), "Wood", 0.25f);
             M("Frame", new Color(0.95f, 0.94f, 0.9f), null, 0.35f);
             M("Glass", new Color(0.12f, 0.18f, 0.22f), null, 0.9f);
@@ -94,6 +107,43 @@ namespace Friendvale.EditorTools
 
         public static float Ground(float x, float z) => MapLayout.HeightAt(x, z);
 
+        /// Metres one texture repeat covers on boxes (walls, slabs, chimneys).
+        const float BoxTile = 2.2f;
+        static readonly Dictionary<Vector3Int, Mesh> boxes = new Dictionary<Vector3Int, Mesh>();
+
+        /// A centred box of this size in metres with texture coordinates in metres, shared by every box of the same size.
+        public static Mesh Box(Vector3 size)
+        {
+            var key = new Vector3Int(Mathf.RoundToInt(size.x * 20f), Mathf.RoundToInt(size.y * 20f), Mathf.RoundToInt(size.z * 20f));
+            if (boxes.TryGetValue(key, out var cached) && cached != null) return cached;
+            var h = new Vector3(key.x, key.y, key.z) / 40f;
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            void Face(Vector3 normal, Vector3 right, Vector3 up, float w, float hgt)
+            {
+                int b = v.Count;
+                var c = Vector3.Scale(normal, h);
+                var r = Vector3.Scale(right, h); var u = Vector3.Scale(up, h);
+                v.Add(c - r - u); v.Add(c + r - u); v.Add(c - r + u); v.Add(c + r + u);
+                for (int i = 0; i < 4; i++) n.Add(normal);
+                uv.Add(new Vector2(0f, 0f)); uv.Add(new Vector2(w / BoxTile, 0f));
+                uv.Add(new Vector2(0f, hgt / BoxTile)); uv.Add(new Vector2(w / BoxTile, hgt / BoxTile));
+                t.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 });
+            }
+            float sx = h.x * 2f, sy = h.y * 2f, sz = h.z * 2f;
+            Face(Vector3.forward, Vector3.left, Vector3.up, sx, sy);
+            Face(Vector3.back, Vector3.right, Vector3.up, sx, sy);
+            Face(Vector3.right, Vector3.forward, Vector3.up, sz, sy);
+            Face(Vector3.left, Vector3.back, Vector3.up, sz, sy);
+            Face(Vector3.up, Vector3.right, Vector3.forward, sx, sz);
+            Face(Vector3.down, Vector3.right, Vector3.back, sx, sz);
+            var mesh = new Mesh();
+            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
+            mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            SaveMesh(mesh, $"Box_{key.x}_{key.y}_{key.z}");
+            boxes[key] = mesh;
+            return mesh;
+        }
+
         // ---------------------------------------------------------------- basic parts
 
         public enum Shape { Cube, Cylinder, Blob }
@@ -104,8 +154,12 @@ namespace Friendvale.EditorTools
             GameObject go;
             if (shape == Shape.Cube)
             {
-                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+                // A box of the real size, so textures keep their real scale on every face.
+                go = new GameObject();
+                go.AddComponent<MeshFilter>().sharedMesh = Box(scale);
+                go.AddComponent<MeshRenderer>();
+                if (collider) go.AddComponent<BoxCollider>().size = scale;
+                scale = Vector3.one;
             }
             else
             {
@@ -129,14 +183,13 @@ namespace Friendvale.EditorTools
         /// A flat surface lying on the ground (plaza, field). No shadow, no collider.
         public static GameObject Slab(string name, Vector3 center, Vector3 size, float yaw, Material mat)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
+            var go = new GameObject(name);
             go.transform.SetPositionAndRotation(center, Quaternion.Euler(0f, yaw, 0f));
-            go.transform.localScale = size;
-            var r = go.GetComponent<Renderer>();
+            go.AddComponent<MeshFilter>().sharedMesh = Box(size);
+            ClearZones.Add(new ClearZone { center = center, half = new Vector2(size.x / 2f, size.z / 2f), yaw = yaw });
+            var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
         }
 
@@ -161,6 +214,7 @@ namespace Friendvale.EditorTools
 
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(new Vector3(pos.x, Ground(pos.x, pos.z), pos.z), Quaternion.Euler(0f, yaw, 0f));
+            ClearZones.Add(new ClearZone { center = pos, half = new Vector2(w / 2f + 1f, d / 2f + 1f), yaw = yaw });
 
             Part(root, Shape.Cube, "Base", mats["Stone"], new Vector3(0f, 0.25f, 0f), new Vector3(w + 0.25f, 0.9f, d + 0.25f), true);
             Part(root, Shape.Cube, "Walls", mats[spec.wall], new Vector3(0f, wallH / 2f, 0f), new Vector3(w, wallH, d), true);
@@ -239,10 +293,53 @@ namespace Friendvale.EditorTools
             return root;
         }
 
-        public static GameObject MakeTree(Vector3 pos, float size, int seed)
+        public static GameObject MakeTree(Vector3 pos, float size, int seed) => MakeTree("oak", pos, size, seed);
+
+        public static GameObject MakeTree(string species, Vector3 pos, float size, int seed)
         {
             int h = Hash(seed, 41);
-            return TreeKit.Tree(new Vector3(pos.x, Ground(pos.x, pos.z) - 0.05f, pos.z), h % 360, size, h);
+            return TreeKit.Tree(species, new Vector3(pos.x, Ground(pos.x, pos.z) - 0.05f, pos.z), h % 360, size, h);
+        }
+
+        /// A rock, partly sunk into the ground, size in metres across.
+        public static GameObject Rock(Vector3 pos, float size, int seed)
+        {
+            int h = Hash(seed, 59);
+            var go = new GameObject("Rock");
+            go.transform.SetPositionAndRotation(new Vector3(pos.x, Ground(pos.x, pos.z) - size * 0.18f, pos.z),
+                Quaternion.Euler((h % 17) - 8f, h % 360, ((h / 17) % 13) - 6f));
+            go.transform.localScale = new Vector3(size, size * (0.55f + (h % 5) * 0.08f), size * (0.8f + (h % 3) * 0.12f));
+            go.AddComponent<MeshFilter>().sharedMesh = rockMeshes[h % rockMeshes.Length];
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mats["Rock"];
+            var lod = go.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(0.015f + 0.02f / Mathf.Max(size, 0.5f), new Renderer[] { r }) });
+            if (size > 0.9f) go.AddComponent<SphereCollider>().radius = 0.45f;
+            return go;
+        }
+
+        /// A lumpy rock shape: a ball pushed in and out by noise, flatter underneath.
+        static Mesh RockMesh(int seed)
+        {
+            var mesh = IcoSphere(2);
+            var v = mesh.vertices;
+            for (int i = 0; i < v.Length; i++)
+            {
+                var d = v[i].normalized;
+                float n = TreeKit.Noise(d.x * 2.3f + seed * 3.1f, d.z * 2.3f + d.y * 1.7f, 1 << 16, 300 + seed);
+                float n2 = TreeKit.Noise(d.x * 6f + seed, d.y * 6f + d.z * 4f, 1 << 16, 400 + seed);
+                float r = 0.5f * (0.78f + 0.35f * n + 0.12f * n2);
+                if (d.y < -0.2f) r *= 0.85f;
+                v[i] = d * r;
+            }
+            mesh.vertices = v;
+            var uv = new Vector2[v.Length];
+            for (int i = 0; i < v.Length; i++) uv[i] = new Vector2(v[i].x + v[i].y * 0.5f, v[i].z + v[i].y * 0.5f) * 1.2f;
+            mesh.uv = uv;
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         public static GameObject Lamp(Vector3 pos)

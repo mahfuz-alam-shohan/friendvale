@@ -30,3 +30,12 @@ crashlytics-build.properties
 server/node_modules/
 server/.wrangler/
 server/dist/
+
+# The world is generated from Data/World/map.json by WorldBuilder on every build, so it isn't kept here.
+/Assets/_Friendvale/Art/World/
+/Assets/_Friendvale/Art/World.meta
+/Assets/_Friendvale/Scenes/Cells/
+/Assets/_Friendvale/Scenes/Cells.meta
+/Assets/_Friendvale/Scenes/World.unity
+/Assets/_Friendvale/Scenes/World.unity.meta
+/ProjectSettings/EditorBuildSettings.asset

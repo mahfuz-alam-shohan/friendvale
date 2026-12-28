@@ -31,6 +31,52 @@ namespace Friendvale.World.Map
 
         public static int HouseId(int villageId, int slot) => villageId * 1000 + slot;
 
+        /// <summary>Tree kinds the world builder can grow. Add new ones at the end.</summary>
+        public static readonly string[] TreeSpecies = { "oak", "birch", "pine", "poplar" };
+
+        /// <summary>Flower colours the world builder can grow. Add new ones at the end.</summary>
+        public static readonly string[] FlowerColors = { "white", "yellow", "purple", "red", "blue" };
+
+        public static int LandKindIndex(string id)
+        {
+            var kinds = Current.landKinds;
+            for (int i = 0; i < kinds.Length; i++) if (kinds[i].id == id) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// How much each land kind is present at a point, 0 to 1 per kind (index as in landKinds),
+        /// adding up to 1. Fills the given array, so nothing is made per call.
+        /// </summary>
+        public static void LandAt(float x, float z, float[] weights)
+        {
+            var map = Current;
+            Array.Clear(weights, 0, weights.Length);
+            float taken = 0f;
+            foreach (var a in map.lands)
+            {
+                float w = AreaWeight(a, x, z);
+                if (w <= 0f) continue;
+                int k = LandKindIndex(a.kind);
+                float add = w * (1f - taken);
+                weights[k] += add;
+                taken += add;
+            }
+            weights[LandKindIndex(map.defaultLand)] += 1f - taken;
+        }
+
+        /// <summary>How strongly an area covers a point: 1 inside, fading over its wavy edge, 0 outside.</summary>
+        public static float AreaWeight(LandArea a, float x, float z)
+        {
+            float d = Distance(x, z, a.x, a.z);
+            if (d > a.radius + a.edge) return 0f;
+            float wobble = (ValueNoise(x / 41f, z / 41f, 101 + a.id) - 0.5f) * a.edge * 1.2f;
+            float s = (d + wobble - (a.radius - a.edge)) / Math.Max(1f, a.edge);
+            if (s <= 0f) return 1f;
+            if (s >= 1f) return 0f;
+            return 1f - s * s * (3f - 2f * s);
+        }
+
         /// <summary>Ground height in metres: gentle rolling hills, flat where people live.</summary>
         public static float HeightAt(float x, float z)
         {
@@ -39,6 +85,12 @@ namespace Friendvale.World.Map
             float h = t.largeHillHeight * ValueNoise(x / t.largeHillSize, z / t.largeHillSize, 11)
                     + t.smallHillHeight * ValueNoise(x / t.smallHillSize, z / t.smallHillSize, 23)
                     + t.baseOffset;
+            foreach (var a in map.lands ?? Array.Empty<LandArea>())
+            {
+                if (a.lift == 0f) continue;
+                float d = Distance(x, z, a.x, a.z) / Math.Max(1f, a.radius + a.edge);
+                if (d < 1f) h += a.lift * (1f - d * d) * (1f - d * d);
+            }
             float flat = Flatness(x, z, map.town.x, map.town.z, map.town.radius, t.flattenBlend);
             foreach (var v in map.villages) flat = Math.Max(flat, Flatness(x, z, v.x, v.z, v.radius, t.flattenBlend));
             return h * (1f - flat);
@@ -147,6 +199,32 @@ namespace Friendvale.World.Map
                 if (r.width < 2f || r.width > 14f) problems.Add($"road {r.id} width should be 2 to 14 m");
                 if (r.points == null || r.points.Length < 2) { problems.Add($"road {r.id} needs at least 2 points"); continue; }
                 foreach (var p in r.points) if (!Inside(p.x, p.z)) problems.Add($"road {r.id} goes outside the map");
+            }
+
+            var kindIds = new HashSet<string>();
+            foreach (var k in map.landKinds ?? Array.Empty<LandKind>())
+            {
+                if (string.IsNullOrWhiteSpace(k.id) || !kindIds.Add(k.id)) problems.Add($"land kind '{k.id}' needs its own id");
+                if (k.ground == null || k.ground.grass + k.ground.dry + k.ground.forest + k.ground.rock <= 0f)
+                    problems.Add($"land kind '{k.id}' needs some ground");
+                foreach (var t in k.trees ?? Array.Empty<TreeGrowth>())
+                {
+                    if (Array.IndexOf(TreeSpecies, t.species) < 0) problems.Add($"land kind '{k.id}' has unknown tree '{t.species}'");
+                    if (t.perHectare < 0f || t.perHectare > 400f) problems.Add($"land kind '{k.id}': {t.species} per hectare should be 0 to 400");
+                }
+                foreach (var f in k.flowers ?? Array.Empty<FlowerGrowth>())
+                    if (Array.IndexOf(FlowerColors, f.color) < 0) problems.Add($"land kind '{k.id}' has unknown flower colour '{f.color}'");
+                if (k.grass < 0f || k.grass > 1f) problems.Add($"land kind '{k.id}' grass should be 0 to 1");
+            }
+            if (!kindIds.Contains(map.defaultLand ?? "")) problems.Add($"defaultLand '{map.defaultLand}' is not a land kind");
+            var areaIds = new HashSet<int>();
+            foreach (var a in map.lands ?? Array.Empty<LandArea>())
+            {
+                if (a.id <= 0 || !areaIds.Add(a.id)) problems.Add($"land area {a.id} needs its own id above 0");
+                if (!kindIds.Contains(a.kind ?? "")) problems.Add($"land area {a.id} has unknown kind '{a.kind}'");
+                if (!Inside(a.x, a.z)) problems.Add($"land area {a.id} is outside the map");
+                if (a.radius < 10f || a.edge < 0f || a.edge > a.radius) problems.Add($"land area {a.id} needs radius 10 m or more and an edge no bigger than its radius");
+                if (Math.Abs(a.lift) > 40f) problems.Add($"land area {a.id} lift should be within 40 m");
             }
 
             var landmarkIds = new HashSet<int>();

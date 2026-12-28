@@ -80,6 +80,7 @@ namespace Friendvale.Tests
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
                 if (mat.shader.name == "Skybox/Panoramic") continue; // the sky photos
+                if (mat.shader.name.StartsWith("Universal Render Pipeline/Terrain")) continue; // the land
                 Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name, mat.name);
                 Assert.IsTrue(mat.enableInstancing, mat.name + " should allow GPU instancing");
             }
@@ -119,10 +120,10 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void Trees_ShareAFewShapes_WithANearAndFarVersion()
+        public void Trees_ShareAFewShapesPerKind_WithANearAndFarVersion()
         {
             var meshes = AssetDatabase.FindAssets("Tree t:Mesh", new[] { "Assets/_Friendvale/Art/World/Meshes" });
-            Assert.AreEqual(12, meshes.Length, "6 tree shapes, near and far");
+            Assert.AreEqual(24, meshes.Length, "4 kinds x 3 shapes, near and far");
             foreach (var guid in meshes)
             {
                 var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(AssetDatabase.GUIDToAssetPath(guid));

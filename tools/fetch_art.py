@@ -29,6 +29,7 @@ SLOTS = {
     "Road":   ["asphalt", "road"],
     "Stone":  ["castle_wall", "stone_wall", "rock_wall", "stone"],
     "Leaves": ["forest_leaves", "leaves", "hedge", "moss"],
+    "Rock":   ["rock_face", "rocky_terrain", "rock_boulder", "aerial_rocks", "rocks_ground", "rock"],
 }
 MAPS = {"albedo": ["Diffuse"], "normal": ["nor_gl"], "ao": ["AO"]}
 
@@ -41,6 +42,14 @@ SKIES = {
     "Night":   (["night"], ["clear", "moon", "stars"]),
 }
 AVOID = ["indoor", "studio", "urban", "artificial light"]
+
+# Chosen by eye, best first; the scoring above is only used if none of these exist any more.
+SKY_PICKS = {
+    "Morning": ["citrus_orchard_puresky", "autumn_field_puresky"],
+    "Noon":    ["kloofendal_48d_partly_cloudy_puresky", "farm_field_puresky", "aristea_wreck_puresky"],
+    "Evening": ["evening_road_01_puresky", "belfast_sunset_puresky"],
+    "Night":   ["qwantani_night_puresky", "kloppenheim_02_puresky"],
+}
 
 
 def get_json(url):
@@ -86,35 +95,36 @@ def sky_score(asset_id, info, cats, words):
 
 def fetch_skies(root, credits):
     sky_root = os.path.join(root, "Assets", "_Friendvale", "Art", "Sky")
-    todo = [s for s in SKIES if not os.path.exists(os.path.join(sky_root, s, "sky.hdr"))]
-    if not todo:
-        print("[art] All skies present")
-        return 0
     assets = get_json(f"{API}/assets?t=hdris")
     used = set()
     for slot in SKIES:
-        if slot not in todo:
-            continue
-        cats, words = SKIES[slot]
-        best, best_score = None, None
-        for asset_id in sorted(assets):
-            if asset_id in used:
-                continue
-            sc = sky_score(asset_id, assets[asset_id], cats, words)
-            if sc is not None and (best_score is None or sc > best_score):
-                best, best_score = asset_id, sc
+        best = next((a for a in SKY_PICKS[slot] if a in assets and a not in used), None)
+        if best is None:
+            cats, words = SKIES[slot]
+            best_score = None
+            for asset_id in sorted(assets):
+                if asset_id in used:
+                    continue
+                sc = sky_score(asset_id, assets[asset_id], cats, words)
+                if sc is not None and (best_score is None or sc > best_score):
+                    best, best_score = asset_id, sc
         if best is None:
             print(f"[art] sky {slot}: nothing found", file=sys.stderr)
             return 1
         used.add(best)
+        out = os.path.join(sky_root, slot)
+        id_file = os.path.join(out, "sky.txt")
+        if os.path.exists(os.path.join(out, "sky.hdr")) and os.path.exists(id_file) and open(id_file).read().strip() == best:
+            continue
         files = get_json(f"{API}/files/{best}")
         hdri = files.get("hdri", {})
         res = hdri.get("2k") or hdri.get("1k")
         url = res["hdr"]["url"]
-        out = os.path.join(sky_root, slot)
         os.makedirs(out, exist_ok=True)
         size = download(url, os.path.join(out, "sky.hdr"))
-        print(f"[art] sky {slot}: {best} (score {best_score}) {size // 1024} KB")
+        with open(id_file, "w") as f:
+            f.write(best + "\n")
+        print(f"[art] sky {slot}: {best} {size // 1024} KB")
         info = assets[best]
         authors = ", ".join(info.get("authors", {}).keys()) or "Poly Haven"
         credits.append(f"| Sky {slot} | {info.get('name', best)} | {authors} | https://polyhaven.com/a/{best} |")
@@ -160,11 +170,14 @@ def main(root):
     if not credits:
         print("[art] Nothing new to download")
         return 0
+    replaced = {row.split("|")[1].strip() for row in credits}
     existing = open(credits_path).read() if os.path.exists(credits_path) else (
         "# Art credits\n\nAll textures are CC0 (public domain) from Poly Haven. Credit is not required, but given gladly.\n\n"
         "| Slot | Texture | Author | Source |\n|---|---|---|---|\n")
+    kept = [line for line in existing.splitlines()
+            if not (line.startswith("| ") and line.split("|")[1].strip() in replaced)]
     with open(credits_path, "w") as f:
-        f.write(existing + "\n".join(credits) + "\n")
+        f.write("\n".join(kept).rstrip("\n") + "\n" + "\n".join(credits) + "\n")
     return 0
 
 

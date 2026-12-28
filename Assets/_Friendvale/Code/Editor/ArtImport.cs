@@ -74,7 +74,7 @@ namespace Friendvale.EditorTools
             });
         }
 
-        /// <summary>Textures the world builder draws itself: leaf clusters (cut out by alpha) and ground colour patches.</summary>
+        /// <summary>Textures the world builder draws itself: leaves, needles, grass and flowers (cut out by alpha), birch bark.</summary>
         void MadeTexture()
         {
             var importer = (TextureImporter)assetImporter;
@@ -82,10 +82,11 @@ namespace Friendvale.EditorTools
             importer.textureType = TextureImporterType.Default;
             importer.mipmapEnabled = true;
             importer.streamingMipmaps = true;
-            importer.wrapMode = file == "leaves" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            bool cutout = file == "leaves" || file == "needles" || file == "grass" || file == "flowers";
+            importer.wrapMode = cutout ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             importer.textureCompression = TextureImporterCompression.Compressed;
-            importer.sRGBTexture = file == "leaves";
-            if (file == "leaves")
+            importer.sRGBTexture = file != "patches";
+            if (cutout)
             {
                 importer.alphaSource = TextureImporterAlphaSource.FromInput;
                 importer.alphaIsTransparency = true;

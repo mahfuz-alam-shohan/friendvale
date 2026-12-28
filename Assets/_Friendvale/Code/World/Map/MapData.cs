@@ -17,6 +17,62 @@ namespace Friendvale.World.Map
         public VillageData[] villages;
         public RoadData[] roads;
         public LandmarkData[] landmarks;
+        public string defaultLand;     // the land kind wherever no area says otherwise
+        public LandKind[] landKinds;
+        public LandArea[] lands;
+    }
+
+    /// <summary>
+    /// A kind of land (meadow, oak wood, pine hills...): what the ground is made of, which trees
+    /// grow and how thickly, and how much grass, flowers and rock there is.
+    /// </summary>
+    [Serializable]
+    public sealed class LandKind
+    {
+        public string id;
+        public GroundMix ground;
+        public TreeGrowth[] trees;
+        public float grass;            // grass clumps near the player, 0 (none) to 1 (thick)
+        public FlowerGrowth[] flowers;
+        public float rocksPerHectare;
+    }
+
+    /// <summary>How much of each ground surface a land has. Only the proportions matter.</summary>
+    [Serializable]
+    public sealed class GroundMix
+    {
+        public float grass;
+        public float dry;              // dry, golden grass
+        public float forest;           // fallen leaves and needles
+        public float rock;
+    }
+
+    [Serializable]
+    public sealed class TreeGrowth
+    {
+        public string species;         // see MapLayout.TreeSpecies
+        public float perHectare;
+    }
+
+    [Serializable]
+    public sealed class FlowerGrowth
+    {
+        public string color;           // see MapLayout.FlowerColors
+        public float density;          // 0 to 1
+    }
+
+    /// <summary>A round area of one land kind. Its edge is soft and wavy, so it blends into the land around it.</summary>
+    [Serializable]
+    public sealed class LandArea
+    {
+        public int id;
+        public string kind;
+        public string name;
+        public float x;
+        public float z;
+        public float radius;
+        public float edge;             // metres over which it fades into the land around it
+        public float lift;             // metres the ground rises in its middle (a hill); 0 for none
     }
 
     [Serializable]

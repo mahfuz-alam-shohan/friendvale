@@ -94,28 +94,28 @@ namespace Friendvale
                     {
                         sunColor = new Color(1.00f, 0.88f, 0.74f), sunIntensity = 0.95f, sunAngles = new Vector3(22f, -70f, 0f),
                         skyLight = new Color(0.82f, 0.84f, 0.98f), horizonLight = new Color(0.88f, 0.78f, 0.72f), groundLight = new Color(0.46f, 0.46f, 0.40f),
-                        ambientStrength = 1f, skyColor = new Color(0.80f, 0.85f, 0.97f), fogColor = new Color(0.94f, 0.88f, 0.86f), fogStart = 35f, fogEnd = 130f,
+                        ambientStrength = 1f, skyColor = new Color(0.80f, 0.85f, 0.97f), fogColor = new Color(0.94f, 0.88f, 0.86f), fogStart = 45f, fogEnd = 240f,
                     };
                 case TimeOfDay.Evening:
                     return new Mood
                     {
                         sunColor = new Color(1.00f, 0.68f, 0.42f), sunIntensity = 0.9f, sunAngles = new Vector3(14f, 115f, 0f),
                         skyLight = new Color(0.72f, 0.66f, 0.88f), horizonLight = new Color(0.92f, 0.66f, 0.52f), groundLight = new Color(0.44f, 0.37f, 0.33f),
-                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.70f, 0.56f), fogColor = new Color(0.98f, 0.76f, 0.64f), fogStart = 35f, fogEnd = 130f,
+                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.70f, 0.56f), fogColor = new Color(0.98f, 0.76f, 0.64f), fogStart = 45f, fogEnd = 240f,
                     };
                 case TimeOfDay.Night:
                     return new Mood
                     {
                         sunColor = new Color(0.66f, 0.76f, 1.00f), sunIntensity = 0.45f, sunAngles = new Vector3(42f, 150f, 0f),
                         skyLight = new Color(0.34f, 0.42f, 0.70f), horizonLight = new Color(0.27f, 0.32f, 0.52f), groundLight = new Color(0.16f, 0.18f, 0.24f),
-                        ambientStrength = 1.25f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.17f, 0.22f, 0.38f), fogStart = 30f, fogEnd = 120f,
+                        ambientStrength = 1.25f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.17f, 0.22f, 0.38f), fogStart = 30f, fogEnd = 170f,
                     };
                 default: // Noon
                     return new Mood
                     {
                         sunColor = new Color(1.00f, 0.96f, 0.88f), sunIntensity = 1.05f, sunAngles = new Vector3(55f, -35f, 0f),
                         skyLight = new Color(0.78f, 0.86f, 1.00f), horizonLight = new Color(0.72f, 0.78f, 0.70f), groundLight = new Color(0.45f, 0.50f, 0.38f),
-                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.80f, 1.00f), fogColor = new Color(0.80f, 0.89f, 1.00f), fogStart = 40f, fogEnd = 140f,
+                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.80f, 1.00f), fogColor = new Color(0.80f, 0.89f, 1.00f), fogStart = 60f, fogEnd = 290f,
                     };
             }
         }
