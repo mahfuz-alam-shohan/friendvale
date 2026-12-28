@@ -36,6 +36,7 @@ jobs:
           version-file: None
           unity-version: "6000.7"
           cache-installation: true
+          hub-version: "3.12.1"
 
       - name: Install Unity 6.7 LTS with Android support
         if: env.BUILD_APK == '1'
@@ -45,6 +46,7 @@ jobs:
           unity-version: "6000.7"
           build-targets: Android
           cache-installation: true
+          hub-version: "3.12.1"
 
       - name: Activate Unity Personal license
         uses: buildalon/activate-unity-license@v3
