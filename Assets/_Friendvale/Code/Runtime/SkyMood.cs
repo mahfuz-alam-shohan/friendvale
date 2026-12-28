@@ -57,11 +57,14 @@ namespace Friendvale
         public TimeOfDay time = TimeOfDay.Noon;
         [Tooltip("Seconds to fade from one time's mood to the next.")]
         public float fadeSeconds = 4f;
+        [Tooltip("While playing, follow the shared world clock. Test buttons turn this off.")]
+        public bool followWorldClock = true;
 
         Mood current;
         Mood from;
         float fade = 1f;
         bool started;
+        bool clockSeen;
 
         /// <summary>The set mood of each time of day.</summary>
         public static Mood MoodFor(TimeOfDay t)
@@ -133,6 +136,20 @@ namespace Friendvale
 
         void Update()
         {
+            if (followWorldClock && Application.isPlaying)
+            {
+                var now = DayCycle.At(WorldTime.Now).Time;
+                if (!clockSeen)
+                {
+                    clockSeen = true;
+                    SetTime(now, instant: true);
+                }
+                else if (now != time)
+                {
+                    SetTime(now);
+                }
+            }
+
             if (fade >= 1f) return; // nothing to do while a time holds: no cost per frame
             fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / fadeSeconds);
             float s = fade * fade * (3f - 2f * fade);

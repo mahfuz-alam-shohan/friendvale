@@ -52,6 +52,8 @@ namespace Friendvale.EditorTools
             ProjectSetup.RemakeFolder(CellsDir);
 
             var world = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Unity won't open another new scene beside an unsaved one, so every scene gets its file at once.
+            EditorSceneManager.SaveScene(world, WorldScenePath);
             var cam = BuildWorldScene();
 
             ChooseCells(map);
@@ -172,7 +174,7 @@ namespace Friendvale.EditorTools
             if (!cellScenes.TryGetValue(key, out var scene))
             {
                 scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-                scene.name = MapLayout.CellSceneName(cx, cz);
+                EditorSceneManager.SaveScene(scene, $"{CellsDir}/{MapLayout.CellSceneName(cx, cz)}.unity");
                 cellScenes[key] = scene;
             }
             return scene;

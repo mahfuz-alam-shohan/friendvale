@@ -98,7 +98,7 @@ namespace Friendvale
             if (GUI.Button(new Rect(12, y, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
             {
                 if (mood == null) mood = FindFirstObjectByType<SkyMood>();
-                if (mood != null) mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4));
+                if (mood != null) { mood.followWorldClock = false; mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4)); }
             }
 
             // Step through the quality levels (Low, Medium, High).

@@ -30,6 +30,10 @@ namespace Friendvale.Tests
             var p = start.player.transform.position;
             Assert.AreEqual(MapLayout.HeightAt(p.x, p.z), p.y, 0.6f, "Player should stand on the ground");
             Assert.AreEqual(30, Application.targetFrameRate);
+
+            var sky = Object.FindFirstObjectByType<SkyMood>();
+            Assert.IsNotNull(sky, "SkyMood missing");
+            Assert.AreEqual(Friendvale.World.DayCycle.At(WorldTime.Now).Time, sky.time, "Sky should follow the shared clock");
             LogAssert.NoUnexpectedReceived();
         }
     }
