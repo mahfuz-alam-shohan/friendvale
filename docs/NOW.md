@@ -37,6 +37,17 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 All five have fixes in `land` and `all`. None is confirmed on the phone.
 
+## Run by run
+
+- **App 0.1.66** (run 52575438941, `all` at 3fd8378, 17:59 UTC): menu, land, cars, live server address. No sound. 11 of 11 play tests and 190 of 191 editor
+  tests passed. The one that failed: view `tree-birch` was one draw over the land's share (96 of 95); `land` bf6bee3 lowers Medium grass from 30 to 28 m for it.
+  Not merged into main because of that. The APK is only in that run's stored files on GitHub (`friendvale-check-66`, sign-in needed); the owner has the steps.
+- **Next run** (from 18:05 UTC): `all` with `sound`, newest `land`, `store-texts`, a Sound row in Settings, the horn button. Merge into main if it passes.
+- **Known fault, picture only as far as known:** in 0.1.66's `screen-menu.png` all four people wear the first one's cloth sheet. The next pictures of the same
+  people are right. The build server copies cloth sheets another way than phones do (`Wardrobe.Stack`), and the people's own pictures throw their first
+  drawing away for the same reason. In the game the menu waits 12 drawn frames behind the green band after everybody is dressed. Look at it on the phone.
+- **For the owner to choose:** the new meadow shows smaller, sparser flowers than before. They were told and haven't chosen.
+
 ## Order of joining (17:55 UTC)
 
 The owner heard the sound sample and approved it ("they are good"). First `all` passes, goes into `main` and its APK is handed over. Then join
