@@ -7,6 +7,11 @@ and every file carries the same line inside.
 | Car in the game | Credit line |
 |---|---|
 | sedan | "Executive Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
+| sport | "Sport Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
+| hatch | "Hot Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
+| suv | "Luxury SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
+| electric | "Electric Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
+| coupe | "Grand Tourer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed |
 
 Changes made: number plates taken off, made much lighter with one painted sheet per car, new names (`tools/cars/ready`).
 The maker's designs are invented: no real makes, badges or logos.

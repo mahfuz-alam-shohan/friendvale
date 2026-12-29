@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Friendvale.Cars;
 using Friendvale.World;
@@ -43,6 +44,7 @@ namespace Friendvale.EditorTools
             QualitySettings.SetQualityLevel(1, true);
             Physics.SyncTransforms();
             Car car = null;
+            var row = new List<Car>();
             try
             {
                 var kind = CarKinds.All[0];
@@ -71,10 +73,27 @@ namespace Friendvale.EditorTools
                 Shot("car-close", new Vector3(-1.9f, 1.1f, 3.7f), new Vector3(-0.35f, 0.6f, 1.6f), 34f, TimeOfDay.Noon);
                 Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
+                // All kinds side by side on the square.
+                var square = MapLayout.Current.town.square;
+                Vector3 On(float x, float z) { var p = new Vector3(square.x + x, 0f, square.z - square.depth * 0.5f + z); p.y = Ground(p); return p; }
+                car.gameObject.SetActive(false);
+                car.transform.SetPositionAndRotation(On(0f, 14f), Quaternion.Euler(0f, 180f, 0f));
+                for (int i = 0; i < CarKinds.All.Length; i++)
+                {
+                    var c = new GameObject("Car " + i) { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Car>();
+                    row.Add(c);
+                    c.Show(CarKinds.All[i], CarKinds.All[i].Colour(0));
+                    c.Main = true;
+                    c.transform.SetPositionAndRotation(On((i - 2.5f) * 3.1f, 14f), Quaternion.Euler(0f, 205f, 0f));
+                    c.Refresh();
+                }
+                Shot("car-kinds", new Vector3(1.5f, 2.6f, 14f), new Vector3(0f, 0.4f, 0f), 50f, TimeOfDay.Noon);
+                Shot("car-kinds-evening", new Vector3(-6f, 1.7f, 11f), new Vector3(0f, 0.6f, 0f), 50f, TimeOfDay.Evening);
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
             {
+                foreach (var c in row) if (c != null) Object.DestroyImmediate(c.gameObject);
                 if (car != null) Object.DestroyImmediate(car.gameObject);
                 grass.EndStill();
                 cam.fieldOfView = 58f;
@@ -108,8 +127,14 @@ namespace Friendvale.EditorTools
                     turn = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
                 }
             }
-            spot.y = Physics.Raycast(new Vector3(spot.x, MapLayout.HeightAt(spot.x, spot.z) + 3f, spot.z), Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : MapLayout.HeightAt(spot.x, spot.z);
+            spot.y = Ground(spot);
             return (spot, turn);
+        }
+
+        static float Ground(Vector3 at)
+        {
+            float land = MapLayout.HeightAt(at.x, at.z);
+            return Physics.Raycast(new Vector3(at.x, land + 3f, at.z), Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : land;
         }
     }
 }
