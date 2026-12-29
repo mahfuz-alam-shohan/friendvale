@@ -152,3 +152,7 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
 | Smooth edges 2x instead of 4x | everywhere | 1 ms | would show, so only with before and after pictures |
 | Ground texture sharpness at flat angles 3 to 2 | open land | 0.5 ms | would show a little, so only with before and after pictures |
+
+Flicker checks on people and cars (Dec 29): each step of the camera is now less than a pixel, as in the world's walk. Before, near things slid 1 to 2 pixels
+a step, so every thin line (a zip, a grille bar) counted as a flash and the result followed the light's contrast. The limits are unchanged. When a view comes close
+to its limit, `docs/pictures/flash-*.png` shows in pink which pixels flashed.

@@ -142,6 +142,9 @@ Shader "Friendvale/Car"
                 half3 v = normalize(_WorldSpaceCameraPos - i.worldFog.xyz);
                 half3 g = normalize(i.normal), t = normalize(i.tangent.xyz), b = cross(g, t) * i.tangent.w;
                 half3 n = normalize(g + t * (s.r * 2.0h - 1.0h) + b * (s.g * 2.0h - 1.0h));
+                // Where the surface turns within one pixel (grille bars, spokes), its gleam is spread out, or it sparkles as you walk.
+                half3 turn = fwidth(n);
+                s.a *= 1.0h - 0.8h * saturate(dot(turn, turn) * 1.5h);
                 half pm = saturate(c.a * 2.0h - 1.0h), open = (1.0h - saturate(c.a * 2.0h)) * i.uv.z;
                 half lamp = saturate(i.lamps.x + i.lamps.y + i.lamps.z);
                 half metal = s.b * (1.0h - lamp);
