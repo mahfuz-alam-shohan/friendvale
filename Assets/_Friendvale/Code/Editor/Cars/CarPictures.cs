@@ -54,6 +54,7 @@ namespace Friendvale.EditorTools
                 var (spot, turn) = Place();
                 car.transform.SetPositionAndRotation(spot, Quaternion.Euler(0f, turn, 0f));
                 car.Steer = 18f;
+                if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var under, 8f)) Debug.Log($"[Friendvale] Under the car: {under.collider.name} at {under.point.y:0.00}, the map says {MapLayout.HeightAt(spot.x, spot.z):0.00}.");
                 void Shot(string name, Vector3 eye, Vector3 at, float fov, TimeOfDay time)
                 {
                     cam.fieldOfView = fov;
@@ -178,7 +179,8 @@ namespace Friendvale.EditorTools
         static float Ground(Vector3 at)
         {
             float land = MapLayout.HeightAt(at.x, at.z);
-            return Physics.Raycast(new Vector3(at.x, land + 3f, at.z), Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : land;
+            // The land lies a little lower under streets and squares; their own surface is what counts.
+            return Physics.Raycast(new Vector3(at.x, land + 1.2f, at.z), Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Max(land, hit.point.y) : land;
         }
     }
 }

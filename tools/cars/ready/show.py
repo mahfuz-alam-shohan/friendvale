@@ -123,7 +123,7 @@ class Show:
     def load(s, levels, colour, surface, paint=(.35, .02, .03), lod=0, lamps=(.35, .2, 0), at=(0, 0, 0), bits=True):
         m, c = levels[lod], s.ctx
         F = np.array([-1., 1, 1])
-        d = np.concatenate([m["V"] * F + at, m["N"] * F, m["U"], m["X"][:, :3] * F, -m["X"][:, 3:] * -1, m["C"]], 1).astype("f4")
+        d = np.concatenate([m["V"] * F + at, m["N"] * F, m["U"], m["X"][:, :3] * F, -m["X"][:, 3:], m["C"]], 1).astype("f4")
         vao = lambda t: c.vertex_array(s.car, [(c.buffer(d[t[:, ::-1].ravel()].tobytes()), "3f 3f 2f 4f 4f", "p", "n", "u", "x", "c")]) if len(t) else None
         def tex(im, srgb):
             im = im.copy()

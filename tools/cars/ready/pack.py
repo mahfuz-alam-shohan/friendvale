@@ -85,7 +85,7 @@ def build(car, parts, panes, mirror_x=True):
         used = np.unique(T); to = np.full(len(V), -1); to[used] = np.arange(len(used))
         V, N, U, X, C, T = V[used], N[used], U[used], X[used], C[used], to[T]
         F = np.array([-1., 1, 1])
-        out.append(dict(V=V * F, N=N * F, U=U, X=np.concatenate([X[:, :3] * F, X[:, 3:]], 1), C=C, solid=T[~G][:, ::-1] if level < 2 else T[:, ::-1], glass=T[G][:, ::-1] if level < 2 else T[:0]))
+        out.append(dict(V=V * F, N=N * F, U=U, X=np.concatenate([X[:, :3] * F, -X[:, 3:]], 1), C=C, solid=T[~G][:, ::-1] if level < 2 else T[:, ::-1], glass=T[G][:, ::-1] if level < 2 else T[:0]))
     return out
 
 

@@ -101,7 +101,15 @@ namespace Friendvale.Tests
             var under = new Vector3[17];
             for (int i = 0; i < under.Length; i++) under[i] = new Vector3(mx, 0f, z0 + i * 5f);
             highest = 0f;
-            yield return Follow(car, under, 12f, () => { var p = car.transform.position; highest = Mathf.Max(highest, p.y - MapLayout.HeightAt(p.x, p.z)); });
+            float lowest = 1f;
+            yield return Follow(car, under, 12f, () =>
+            {
+                var p = car.transform.position;
+                highest = Mathf.Max(highest, p.y - MapLayout.HeightAt(p.x, p.z));
+                lowest = Mathf.Min(lowest, p.y - MapLayout.HeightAt(p.x, p.z));
+            });
+            Debug.Log($"[Friendvale] Drive on the street: {lowest:0.00} to {highest:0.00} m beside the map's height.");
+            Assert.Greater(lowest, -0.12f, "The wheels should stand on the street, not in it");
             Assert.Less(highest, 0.5f, "The car should pass under the flyover on the street");
             Object.Destroy(car.gameObject);
         }

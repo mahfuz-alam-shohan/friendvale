@@ -69,7 +69,7 @@ namespace Friendvale.Cars
             car.Show(kind, kind.Colour(p.colour));
             var body = CarBody.Make(car);
             var at = new Vector3(p.x, MapLayout.HeightAt(p.x, p.z), p.z);
-            if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 6f, ~(1 << CarBody.Layer), QueryTriggerInteraction.Ignore)) at.y = hit.point.y;
+            if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 6f, ~(1 << CarBody.Layer), QueryTriggerInteraction.Ignore)) at.y = Mathf.Max(at.y, hit.point.y);
             body.Stand(at, p.turn);
             Cars.Add(body);
             return body;
