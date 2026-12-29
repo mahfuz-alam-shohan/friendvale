@@ -67,6 +67,13 @@ namespace Friendvale
             Fill(cam.transform.position, 1);
         }
 
+        /// <summary>All grass in reach of a place at once, for a camera that has jumped there.</summary>
+        public void FillNow(Vector3 eye)
+        {
+            if (level < 0) level = Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 2);
+            Fill(eye, int.MaxValue);
+        }
+
         void Fill(Vector3 eye, int most)
         {
             float range = Range[level];

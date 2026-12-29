@@ -47,7 +47,7 @@ namespace Friendvale
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || player == null || player.Led) return;
+            if (Event.current.type != EventType.Repaint || player == null || player.Led || !player.HasCamera) return;
             float size = Screen.height * 0.24f;
             bool on = player.Walking;
             seen = Mathf.MoveTowards(seen, on ? 1f : 0.45f, Time.unscaledDeltaTime * 3f);

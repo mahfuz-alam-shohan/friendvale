@@ -59,7 +59,8 @@ namespace Friendvale
             if (cam == null || plants == null) return;
             if (sun == null) sun = RenderSettings.sun;
             int level = QualitySettings.GetQualityLevel();
-            Shader.SetGlobalFloat(TreeNearId, FarRange(level));
+            zoom = ViewZoom.Of(cam);
+            Shader.SetGlobalFloat(TreeNearId, FarRange(level) * zoom);
             var pipeline = UniversalRenderPipeline.asset;
             bool shadows = sun != null && sun.shadows != LightShadows.None && pipeline != null && pipeline.supportsMainLightShadows;
             Pick(cam, level, true, sun != null ? -sun.transform.forward : Vector3.up, shadows ? pipeline.shadowDistance : 0f);
@@ -76,6 +77,7 @@ namespace Friendvale
         static readonly int SwapId = Shader.PropertyToID("_FvSwap");
         MaterialPropertyBlock whole, nearProps, farProps, bushProps;
         int propsLevel = -1;
+        float zoom = 1f, propsZoom;   // a zoomed scene camera sees full models further out
 
         MaterialPropertyBlock Whole { get { Props(propsLevel); return whole; } }
         MaterialPropertyBlock NearProps(int level) { Props(level); return nearProps; }
@@ -84,9 +86,9 @@ namespace Friendvale
         /// <summary>The distances of the hand-over for the shader (_FvSwap in Foliage.shader).</summary>
         void Props(int level)
         {
-            if (whole != null && level == propsLevel) return;
-            propsLevel = level;
-            float near = NearTo[Mathf.Clamp(level, 0, 2)], far = FarRange(level);
+            if (whole != null && level == propsLevel && zoom == propsZoom) return;
+            propsLevel = level; propsZoom = zoom;
+            float near = NearTo[Mathf.Clamp(level, 0, 2)] * zoom, far = FarRange(level) * zoom;
             whole = new MaterialPropertyBlock(); nearProps = new MaterialPropertyBlock(); farProps = new MaterialPropertyBlock(); bushProps = new MaterialPropertyBlock();
             whole.SetVector(SwapId, Vector4.zero);
             nearProps.SetVector(SwapId, new Vector4(0f, 0f, near - 3f, 1f / 3f));
@@ -121,7 +123,7 @@ namespace Friendvale
             foreach (var l in shadowLists) l.Clear();
             casters?.Clear();
             var eye = c.transform.position;
-            float near = NearTo[Mathf.Clamp(level, 0, 2)], far = FarRange(level);
+            float near = NearTo[Mathf.Clamp(level, 0, 2)] * zoom, far = FarRange(level) * zoom;
             GeometryUtility.CalculateFrustumPlanes(c, planes);
             MapLayout.CellOf(eye.x - far, eye.z - far, out int x0, out int z0);
             MapLayout.CellOf(eye.x + far, eye.z + far, out int x1, out int z1);

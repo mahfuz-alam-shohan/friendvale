@@ -26,6 +26,7 @@ namespace Friendvale
         TownBlock[] here = new TownBlock[0];
         Transform eye;
         int turn;
+        float zoom = 1f;
 
         void OnEnable()
         {
@@ -67,6 +68,7 @@ namespace Friendvale
             // An eighth of the blocks each frame.
             turn = (turn + 1) % 8;
             var from = eye.position;
+            zoom = ViewZoom.Of(Camera.main);
             if (turn == 0) LookAtDistricts(from);
             for (int i = turn; i < blocks.Length; i += 8) Look(i, from, false);
         }
@@ -112,7 +114,7 @@ namespace Friendvale
             var at = t.position;
             bool shown = !mesh.forceRenderingOff, there = here[i] != null;
             float d = Away(from, at, half);
-            float reach = Reach[Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, Reach.Length - 1)] + (shown ? -Slack : 0f);
+            float reach = Reach[Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, Reach.Length - 1)] * zoom + (shown ? -Slack : 0f);
             bool asDistrict = i < districtOf.Length && !districts[districtOf[i]].forceRenderingOff;
             bool asOne = !there || asDistrict || d > reach, show = asOne && !asDistrict;
             if (there && (anyway || shown != show)) here[i].Show(!asOne);

@@ -25,6 +25,15 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void Places_HaveOneNameEach_ForStoriesToPointTo()
+        {
+            var names = new HashSet<string>();
+            foreach (var p in MapPlaces.All(map)) Assert.IsTrue(names.Add(p.name), p.name + " is there twice");
+            foreach (string name in new[] { "town", "town/square", "town/school", "village/2", "road/1", "land/1" })
+                Assert.IsTrue(MapPlaces.Find(map, name, out _), name + " is missing");
+        }
+
+        [Test]
         public void MapData_VersionMatchesTheGame()
         {
             Assert.AreEqual(WorldData.Version, map.dataVersion);
