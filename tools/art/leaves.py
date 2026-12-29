@@ -340,8 +340,8 @@ def bark(kind):
 
 
 # The average colour of each leafy cell as seen in daylight: natural, varied greens rather than the scans' neon.
-MEAN = {"oak": (62, 102, 38), "maple": (80, 128, 44), "linden": (68, 118, 44), "birch": (106, 142, 54), "apple": (76, 120, 58), "poplar": (60, 110, 46),
-        "spruce": (44, 82, 46), "shrub": (52, 102, 40), "fern": (74, 130, 46), "rose": (50, 96, 44), "grass": (74, 128, 46), "tallgrass": (132, 138, 66)}
+MEAN = {"oak": (62, 102, 38), "maple": (84, 124, 48), "linden": (72, 116, 46), "birch": (106, 142, 54), "apple": (76, 120, 58), "poplar": (60, 110, 46),
+        "spruce": (44, 82, 46), "shrub": (58, 100, 42), "fern": (74, 130, 46), "rose": (50, 96, 44), "grass": (96, 134, 56), "tallgrass": (132, 138, 66)}
 
 
 def grade(im, kind):

@@ -32,7 +32,7 @@ def ground(d, mean, keep, contrast=1.0, flatten=0.0):
 # The lawn is the very layer the streets' verges use, so both meet without a line. Layer 16 of a 4 x 5 sheet.
 sheet = Image.open(building + "/buildings_albedo.jpg"); w = sheet.width // 4; h = sheet.height // 5
 lawn = np.asarray(sheet.crop((0, 4 * h, w, 5 * h)).resize((S, S), Image.LANCZOS)).astype(float) / 255
-meadow = ground("Grass004", (80, 120, 46), .55, .9, .8)
+meadow = ground("Grass004", (84, 118, 48), .55, .9, .8)
 wood = ground("winter_leaves", (112, 92, 62), .8, 1.0, .8) * .62 + ground("forrest_ground_01", (92, 108, 48), .7, 1.0, .8) * .38
 stone = ground("gravel_ground_01", (134, 128, 112), .5, 1.1, .8) * .7 + ground("rocky_terrain_02", (110, 112, 72), .7, 1, .8) * .3
 layers = [lawn, srgb(meadow), srgb(wood), srgb(stone)]

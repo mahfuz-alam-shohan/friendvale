@@ -103,15 +103,15 @@ namespace Friendvale
                         sunColor = new Color(1.0f, 0.89f, 0.70f), sunIntensity = 3.1f, sunAngles = new Vector3(24f, -70f, 0f),
                         skyLight = new Color(0.62f, 0.72f, 0.9f), horizonLight = new Color(0.66f, 0.67f, 0.72f), groundLight = new Color(0.44f, 0.44f, 0.34f),
                         ambientStrength = 1f, skyColor = new Color(0.8f, 0.85f, 0.97f), fogColor = new Color(0.92f, 0.87f, 0.78f), fogStart = 160f, fogEnd = 700f,
-                        grade = new Color(1.03f, 1.0f, 0.95f, 0.8f), saturation = 0.93f, night = 0.0f,
+                        grade = new Color(1.03f, 1.0f, 0.95f, 0.8f), saturation = 0.90f, night = 0.0f,
                     };
                 case TimeOfDay.Evening: // orange sun, violet shade, first windows lit
                     return new Mood
                     {
                         sunColor = new Color(1.0f, 0.73f, 0.5f), sunIntensity = 3.1f, sunAngles = new Vector3(21f, 115f, 0f),
-                        skyLight = new Color(0.64f, 0.66f, 0.88f), horizonLight = new Color(0.76f, 0.66f, 0.72f), groundLight = new Color(0.48f, 0.42f, 0.38f),
+                        skyLight = new Color(0.64f, 0.66f, 0.88f), horizonLight = new Color(0.75f, 0.68f, 0.70f), groundLight = new Color(0.48f, 0.42f, 0.38f),
                         ambientStrength = 1f, skyColor = new Color(0.98f, 0.7f, 0.56f), fogColor = new Color(0.95f, 0.76f, 0.62f), fogStart = 160f, fogEnd = 700f,
-                        grade = new Color(1.04f, 0.985f, 0.97f, 0.8f), saturation = 0.93f, night = 0.35f,
+                        grade = new Color(1.04f, 0.985f, 0.97f, 0.8f), saturation = 0.90f, night = 0.35f,
                     };
                 case TimeOfDay.Night: // clear moonlight: blue, but every street and face can be read
                     return new Mood
@@ -127,7 +127,7 @@ namespace Friendvale
                         sunColor = new Color(1.0f, 0.96f, 0.88f), sunIntensity = 2.6f, sunAngles = new Vector3(52f, -35f, 0f),
                         skyLight = new Color(0.6f, 0.72f, 0.92f), horizonLight = new Color(0.6f, 0.67f, 0.76f), groundLight = new Color(0.44f, 0.46f, 0.36f),
                         ambientStrength = 1f, skyColor = new Color(0.62f, 0.8f, 1.0f), fogColor = new Color(0.76f, 0.87f, 0.95f), fogStart = 200f, fogEnd = 720f,
-                        grade = new Color(1.0f, 1.0f, 1.0f, 0.56f), saturation = 0.93f, night = 0.0f,
+                        grade = new Color(1.0f, 1.0f, 1.0f, 0.56f), saturation = 0.90f, night = 0.0f,
                     };
             }
         }

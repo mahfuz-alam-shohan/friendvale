@@ -166,7 +166,7 @@ namespace Friendvale
             float u0 = (kind % 4) / 4f + 0.004f, v0 = 1f - (kind / 4 + 1) / 2f + 0.004f, u1 = u0 + 0.242f, v1 = v0 + 0.488f;
             // Fresh and deep greens that shift slowly over the land, plus a little of each clump's own.
             float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f), own = ((h >> 19) & 63) / 63f;
-            byte r = (byte)(166f + 52f * drift + 14f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
+            byte r = (byte)(188f + 46f * drift + 14f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
             // Plain grass: three small tufts of their own, each somewhere else, so no block of blades is seen.
             // Flowers and tall grass: two crossing pictures round one root.
             bool plain = kind == 0;
