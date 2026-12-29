@@ -1,0 +1,76 @@
+using Friendvale.World.Map;
+using UnityEngine;
+
+namespace Friendvale
+{
+    /// <summary>What the screens need from the game. Plain, so the screens can also be drawn and tried without Unity.</summary>
+    public interface IGame
+    {
+        /// <summary>0 to 1 while the world loads at the start; 1 when it can be shown.</summary>
+        float Loaded { get; }
+        /// <summary>Asked once behind the wipe before a view is uncovered. ViewReady tells when it can be seen.</summary>
+        void Go(View view);
+        bool ViewReady { get; }
+        /// <summary>Moves the view behind a sheet a little to the right, 0 to 1.</summary>
+        void MakeRoom(float share);
+
+        string PlayerName { get; }
+        /// <summary>Opens the phone's keyboard; the name changes when the player is done.</summary>
+        void AskName();
+
+        // Clothes: 0 faces, 1 tops, 2 trousers.
+        int Choices(int kind);
+        int Chosen(int kind);
+        void Choose(int kind, int which);
+        /// <summary>Where its picture is on the clothes sheet, 0 to 1 from the upper left. False when it has none.</summary>
+        bool ClothesPicture(int kind, int which, out float u0, out float v0, out float u1, out float v1);
+
+        int Quality { get; set; }
+        int Frames { get; set; }
+        /// <summary>0 slow, 0.5 usual, 1 quick.</summary>
+        float LookSpeed { get; set; }
+
+        MapData Map { get; }
+        /// <summary>The player on the map: x, z and the way they look in degrees (0 is north).</summary>
+        Vector3 Player { get; }
+
+        // Walking.
+        bool Walking { get; }
+        /// <summary>Where the thumb went down, in pixels from the lower left, and how far it pushes.</summary>
+        Vector2 StickCentre { get; }
+        Vector2 StickMove { get; }
+        bool JumpHeld { get; }
+        bool Crouching { get; }
+
+        ITogether Together { get; }
+        /// <summary>Where something in the world is on the screen, in pixels from the lower left. False when it is behind or far.</summary>
+        bool OnScreen(Vector3 place, out Vector2 at);
+        void Send(string text);
+    }
+
+    public enum View { Menu, Clothes, Play }
+
+    public enum Company { Alone, Joining, Here, ComingBack, Refused }
+
+    /// <summary>Playing with friends, as far as the screens care. Filled in by the online module.</summary>
+    public interface ITogether
+    {
+        /// <summary>False while there is no server to play on.</summary>
+        bool Open { get; }
+        Company State { get; }
+        /// <summary>Why joining didn't work, in the player's words.</summary>
+        string Why { get; }
+        string Code { get; }
+        bool Owner { get; }
+        bool Locked { get; }
+        int Count { get; }
+        string NameOf(int friend);
+        /// <summary>The top of the friend's head in the world.</summary>
+        Vector3 HeadOf(int friend);
+        void Make();
+        bool Join(string code);
+        void Leave();
+        void Lock(bool on);
+        void Remove(int friend);
+    }
+}

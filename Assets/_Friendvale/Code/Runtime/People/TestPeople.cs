@@ -105,15 +105,15 @@ namespace Friendvale.People
 
         void OnGUI()
         {
-            if (player == null || player.Led || !player.HasCamera) return;
+            if (player == null || player.Led || !player.HasCamera || !Screens.Walks) return;
             if (test == null) test = FindAnyObjectByType<SpeedTest>();
             if (test != null && test.Showing) return;
             // One row below the test buttons of FrameTimer.
             int font = Mathf.Max(14, Screen.height / 40);
             button ??= new GUIStyle(GUI.skin.button) { fontSize = font };
             var safe = Screen.safeArea;
-            float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
-            float h = Mathf.Min(font * 2.2f, (Screen.width - left * 2f) / 16.9f), y = top + 8f + font * 3f + h * 1.2f;
+            float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f, Screens.TestLeft), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
+            float h = Mathf.Min(font * 2.2f, (Screen.width - left - Screens.TestRight) / 16.9f), y = top + 8f + font * 3f + h * 1.2f;
             if (GUI.Button(new Rect(left, y, h * 4f, h), "Clothes", button) && PlayerBody.Current != null)
                 PlayerBody.Current.Choose(Wardrobe.Catalog.FromNumber(++clothes));
             if (GUI.Button(new Rect(left + h * 4.3f, y, h * 4f, h), "People: " + walkers.Count, button))

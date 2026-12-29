@@ -24,7 +24,7 @@ namespace Friendvale
         float pitch = 12f;
         float fallSpeed;
         float reach = 6.5f;   // how far behind the player the camera is now
-        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1;
+        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, buttonTouchId = -1;
 
         // A body has weight: it gets going and stops within a few steps, not at once.
         const float SpeedUp = 13f, SlowDown = 18f, Gravity = 12.5f, JumpSpeed = 3.4f;
@@ -73,9 +73,16 @@ namespace Friendvale
 
         public float CameraReach => reach;
         /// <summary>The jump button on the screen: middle (from the lower left) and radius in pixels.</summary>
-        public static Vector3 JumpCircle => new Vector3(Screen.safeArea.xMax - Screen.height * 0.18f, Screen.safeArea.yMin + Screen.height * 0.20f, Screen.height * 0.085f);
+        public static Vector3 JumpCircle => Circle(Show.JumpX, Show.JumpY, Show.JumpR);
         /// <summary>The smaller button beside it, for crouching.</summary>
-        public static Vector3 CrouchCircle => new Vector3(Screen.safeArea.xMax - Screen.height * 0.37f, Screen.safeArea.yMin + Screen.height * 0.13f, Screen.height * 0.06f);
+        public static Vector3 CrouchCircle => Circle(Show.CrouchX, Show.CrouchY, Show.CrouchR);
+
+        /// <summary>From the screens' design units (from the right and lower edge of the clear part) to pixels.</summary>
+        static Vector3 Circle(float x, float y, float r)
+        {
+            float k = Mathf.Min(Screen.height / 1080f, Screen.width / 1800f), side = Mathf.Max(Style.Side * k, Screen.width - Screen.safeArea.xMax + 64f * k);
+            return new Vector3(Screen.width - side - x * k, y * k, r * k);
+        }
 
         /// <summary>For the stick on the screen: whether a thumb is walking, where it went down, how far it pushes (-1 to 1).</summary>
         public bool Walking => moveTouchId >= 0;
@@ -119,7 +126,7 @@ namespace Friendvale
             if (Held) move = Vector2.zero;
 
             // The same swipe turns the view the same way on every phone, sharp screen or not.
-            float perPixel = lookSpeed * 1080f / Mathf.Max(1, Screen.height);
+            float perPixel = lookSpeed * Choices.LookTimes * 1080f / Mathf.Max(1, Screen.height);
             yaw += look.x * perPixel;
             pitch = Mathf.Clamp(pitch - look.y * perPixel, -10f, 60f);
 
@@ -206,11 +213,14 @@ namespace Friendvale
             bool moveFound = false, jumpFound = false, crouchFound = false;
             Vector3 circle = JumpCircle, low = CrouchCircle;
             float half = Screen.width * 0.5f;
+            if (!Screens.Walks) { moveTouchId = jumpTouchId = crouchTouchId = -1; return; }    // a menu or a sheet is open
             foreach (var touch in screen.touches)
             {
                 if (!touch.press.isPressed) continue;
                 int id = touch.touchId.ReadValue();
                 Vector2 pos = touch.position.ReadValue();
+                if (touch.press.wasPressedThisFrame && Screens.Covers(pos)) buttonTouchId = id;     // that one presses a button
+                if (id == buttonTouchId) continue;
                 if (touch.press.wasPressedThisFrame && pos.x < half && moveTouchId < 0)
                 {
                     moveTouchId = id;

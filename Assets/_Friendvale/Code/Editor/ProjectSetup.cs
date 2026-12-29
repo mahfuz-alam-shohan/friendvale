@@ -77,6 +77,7 @@ namespace Friendvale.EditorTools
                 Debug.Log("[Friendvale] Keeping existing world cells.");
             }
             AssetDatabase.SaveAssets();
+            ScreensBuilder.PaintMap(always: buildWorld);
 
             if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_APK") == "1")
             {

@@ -83,7 +83,7 @@ namespace Friendvale.EditorTools
             }
             Debug.Log($"[Friendvale] {cells.Count} cells filled after {clock.Elapsed.TotalSeconds:0} s.");
 
-            if (takePictures) TakePictures(cam);
+            if (takePictures) { TakePictures(cam); ScreensBuilder.TakePictures(cam); }
 
             var buildScenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(WorldScenePath, true) };
             foreach (var scene in cellScenes.Values)

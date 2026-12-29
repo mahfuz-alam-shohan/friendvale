@@ -11,6 +11,7 @@ namespace UnityEngine
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
         public static Vector2 operator *(Vector2 a, float k) => new Vector2(a.x * k, a.y * k);
         public static Vector2 operator /(Vector2 a, float k) => new Vector2(a.x / k, a.y / k);
+        public static Vector2 zero => new Vector2(0f, 0f);
     }
     public struct Vector3
     {
@@ -46,6 +47,8 @@ namespace UnityEngine
     public static class Mathf
     {
         public const float PI = (float)System.Math.PI;
+        public static float MoveTowards(float a, float b, float most) => Abs(b - a) <= most ? b : a + (b > a ? most : -most);
+        public static float Exp(float v) => (float)System.Math.Exp(v);
         public static float Abs(float a) => System.Math.Abs(a);
         public static float Min(float a, float b) => System.Math.Min(a, b);
         public static int Min(int a, int b) => System.Math.Min(a, b);

@@ -89,14 +89,15 @@ namespace Friendvale
             }
             // Clear of the camera hole and the round corners.
             var safe = Screen.safeArea;
-            float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
+            float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f, Screens.TestLeft), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
             if (test == null) test = gameObject.AddComponent<SpeedTest>();
             if (test.Showing) { test.Draw(left, top, style, buttonStyle); return; }
+            if (!Screens.Walks) return;     // only while playing, never over a menu
             float line = style.fontSize * 1.5f;
             GUI.Label(new Rect(left, top, Screen.width, line), text, style);
             GUI.Label(new Rect(left, top + line, Screen.width, line), workText, style);
 
-            float h = Mathf.Min(style.fontSize * 2.2f, (Screen.width - left * 2f) / 16.9f);
+            float h = Mathf.Min(style.fontSize * 2.2f, (Screen.width - left - Screens.TestRight) / 16.9f);
             float y = top + 8f + line * 2f;
 
             // Step through the four set times of day.

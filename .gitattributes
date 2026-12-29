@@ -36,4 +36,5 @@ Assets/**/*.bytes filter=lfs diff=lfs merge=lfs -text
 Assets/_Friendvale/Art/Building/** !filter !diff !merge -text
 Assets/_Friendvale/Art/Nature/**   !filter !diff !merge -text
 Assets/_Friendvale/Art/People/**   !filter !diff !merge -text
+Assets/_Friendvale/Art/Screens/**  !filter !diff !merge -text
 tools/art/fonts/*.otf              !filter !diff !merge -text

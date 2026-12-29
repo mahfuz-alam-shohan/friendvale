@@ -1,0 +1,286 @@
+using System;
+using UnityEngine;
+
+namespace Friendvale
+{
+    /// <summary>The white sheets: joining, friends, clothes, settings, credits.</summary>
+    public sealed partial class Show
+    {
+        const float SheetTop = 1740f;
+        const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122,
+            KeySend = 130, KeyLock = 131, KeyLeave = 132, KeyRemove = 140, KeyScroll = 190;
+
+        void Opened(Paper paper)
+        {
+            if (paper == Paper.Join) { typed = 0; tried = false; }
+            if (paper == Paper.Credits) scroll = 0f;
+            if (paper == Paper.Friends) locking = game.Together.Locked ? 0f : 1f;
+        }
+
+        void DrawPaper()
+        {
+            if (Open == Paper.None) return;
+            paperShare = Mathf.MoveTowards(paperShare, paperGoing ? 0f : 1f, dt / 0.30f);
+            if (paperGoing && paperShare <= 0f) { Open = Paper.None; paperGoing = false; return; }
+            pen.ShiftX = (paperGoing ? Style.Soft(paperShare) - 1f : Style.Settle(paperShare) - 1f) * (SheetTop + 40f);
+            float low = SheetTop - pen.Tall * Pen.Slope;
+            pen.Slab(-40f, 0f, low + 40f, pen.Tall, Style.Paper);
+
+            string title = Open == Paper.Join ? words.Join : Open == Paper.Friends ? words.Friends : Open == Paper.Clothes ? words.Clothes : Open == Paper.Credits ? words.Credits : words.Settings;
+            float x = Left;
+            pen.Disc(x + 50f, 112f, 50f, Style.Mix(Style.Mist, Style.Line, hand.Down(KeyBack)));
+            pen.Icon("back", x + 48f, 112f, 60f, Style.Ink);
+            pen.Text(title, x + 132f, 142f, 88f, Weight.Heavy, Style.Ink);
+            bool back = hand.Tap(KeyBack, x - 40f, 30f, 200f, 164f);
+            switch (Open)
+            {
+                case Paper.Join: DrawJoin(x); break;
+                case Paper.Friends: DrawFriends(x); break;
+                case Paper.Clothes: DrawClothes(x); break;
+                case Paper.Settings: DrawSettings(x); break;
+                case Paper.Credits: DrawCredits(x); break;
+            }
+            pen.ShiftX = 0f;
+            if (back) Back();
+        }
+
+        // ---------------------------------------------------------------- joining
+
+        const string Letters = "BCDFGHJKLMNPQRSTVWXZ23456789";
+        static readonly string[] letterTexts = Array.ConvertAll(Letters.ToCharArray(), c => c.ToString());
+        readonly int[] code = new int[6];
+        int typed;
+        bool tried;
+
+        void DrawJoin(float x)
+        {
+            var together = game.Together;
+            string say = !together.Open ? words.NotOpen
+                : tried && together.State == Company.Joining ? words.Joining
+                : tried && together.State == Company.Refused ? together.Why : words.TypeCode;
+            bool news = say != words.TypeCode;
+            if (news) pen.Slab(x, 192f, pen.Width(say, 42f, Weight.Strong) + 44f, 72f, Style.Sun);
+            pen.Text(say, news ? x + 24f : x, 243f, 42f, news ? Weight.Strong : Weight.Plain, news ? Style.Ink : Style.Grey);
+
+            for (int i = 0; i < 6; i++)
+            {
+                float at = x + i * 158f;
+                pen.Round(at, 292f, 138f, 158f, 14f, Style.Mist);
+                if (i < typed) pen.Text(letterTexts[code[i]], at + 69f, 408f, 116f, Weight.Heavy, Style.Ink, 0.5f);
+                else if (i == typed) pen.Box(at + 28f, 414f, 82f, 12f, Style.Sun);
+            }
+            pen.Icon("erase", x + 6 * 158f + 62f, 370f, 92f, Style.Mix(Style.Ink, Style.Grey, hand.Down(KeyErase)));
+            if (hand.Tap(KeyErase, x + 6 * 158f - 10f, 290f, 150f, 162f) && typed > 0) { typed--; Forget(); }
+
+            for (int i = 0; i < Letters.Length; i++)
+            {
+                float at = x + i % 7 * 150f + 68f, y = 560f + i / 7 * 128f, d = hand.Down(KeyLetters + i);
+                if (d > 0f) pen.Disc(at, y, 58f, Style.Mix(new Color32(255, 208, 58, 0), Style.Sun, d));
+                pen.Text(letterTexts[i], at, y + 26f, 74f, Weight.Strong, Style.Ink, 0.5f);
+                if (!hand.Tap(KeyLetters + i, at - 75f, y - 64f, 150f, 128f) || typed >= 6) continue;
+                code[typed++] = i;
+                if (typed < 6) continue;
+                tried = true;
+                if (together.Open)
+                {
+                    var letters = new char[6];
+                    for (int k = 0; k < 6; k++) letters[k] = Letters[code[k]];
+                    together.Join(new string(letters));
+                }
+            }
+            if (tried && together.Open && together.State == Company.Here && !Busy) { tried = false; ToPlay(); }
+        }
+
+        void Forget()
+        {
+            if (!tried) return;
+            tried = false;
+            if (game.Together.Open) game.Together.Leave();
+        }
+
+        // ---------------------------------------------------------------- friends
+
+        string codeSeen = "", codeText = "";
+        float locking;
+
+        void DrawFriends(float x)
+        {
+            var t = game.Together;
+            if (!t.Open)
+            {
+                pen.Slab(x, 250f, pen.Width(words.NotOpen, 56f, Weight.Strong) + 48f, 96f, Style.Sun);
+                pen.Text(words.NotOpen, x + 26f, 318f, 56f, Weight.Strong, Style.Ink);
+                pen.Text(words.NotOpenMore, x, 430f, 44f, Weight.Plain, Style.Grey);
+                return;
+            }
+            if (t.State == Company.Alone || t.State == Company.Refused)
+            {
+                pen.Text(t.State == Company.Refused ? t.Why : words.NobodyYet, x, 256f, 42f, Weight.Plain, Style.Grey);
+                if (Button(KeySend, x, 310f, words.MakeCode, null)) t.Make();
+                return;
+            }
+            pen.Text(t.State == Company.Joining ? words.Joining : t.State == Company.ComingBack ? words.ComingBack : words.YourCode, x, 246f, 42f, Weight.Plain, Style.Grey);
+            if (t.Code.Length == 0) return;
+            if (codeSeen != t.Code) { codeSeen = t.Code; codeText = t.Code.Length == 6 ? t.Code.Substring(0, 3) + " " + t.Code.Substring(3) : t.Code; }
+            float wide = pen.Text(codeText, x - 4f, 378f, 150f, Weight.Heavy, Style.Ink);
+            if (Button(KeySend, x + wide + 40f, 268f, words.Send, "share")) game.Send(words.Invite + t.Code);
+
+            float y = 478f;
+            int show = Mathf.Min(t.Count, 4);
+            for (int i = 0; i < show; i++, y += 112f)
+            {
+                pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
+                pen.Disc(x + 16f, y + 38f, 14f, Style.Friend);
+                pen.Text(t.NameOf(i), x + 56f, y + 56f, 58f, Weight.Strong, Style.Ink);
+                var at = t.HeadOf(i);
+                pen.Text(PlaceAt(at.x, at.z), x + 420f, y + 54f, 44f, Weight.Plain, Style.Grey);
+                if (!t.Owner) continue;
+                pen.Icon("close", x + 910f, y + 37f, 50f, Style.Grey);
+                if (hand.Tap(KeyRemove + i, x + 840f, y - 20f, 140f, 110f)) t.Remove(i);
+            }
+            if (show == 0) { pen.Text(words.NobodyYet, x, y + 40f, 40f, Weight.Plain, Style.Grey); y += 112f; }
+            pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
+            if (t.Owner)
+            {
+                locking = Mathf.MoveTowards(locking, t.Locked ? 0f : 1f, dt * 7f);
+                pen.Text(words.NewFriends, x, y + 58f, 50f, Weight.Strong, Style.Ink);
+                pen.Round(x + 830f, y + 6f, 130f, 70f, 35f, Style.Mix(Style.Line, Style.Green, locking));
+                pen.Disc(x + 865f + 60f * Style.Soft(locking), y + 41f, 27f, Style.White);
+                if (hand.Tap(KeyLock, x, y - 16f, 980f, 116f)) t.Lock(!t.Locked);
+            }
+            else
+            {
+                pen.Text(words.Leave, x, y + 58f, 50f, Weight.Strong, Style.Mix(Style.Ink, Style.Grey, hand.Down(KeyLeave)));
+                if (hand.Tap(KeyLeave, x, y - 16f, 600f, 116f)) t.Leave();
+            }
+        }
+
+        /// <summary>A yellow button cut along the V.</summary>
+        bool Button(int key, float x, float y, string text, string icon)
+        {
+            float w = pen.Width(text, 58f, Weight.Heavy) + (icon != null ? 170f : 96f), d = hand.Down(key);
+            pen.Slab(x, y, w, 116f, Style.Mix(Style.Sun, Style.White, d * 0.4f));
+            if (icon != null) pen.Icon(icon, x + 72f, y + 56f, 62f, Style.Ink);
+            pen.Text(text, x + (icon != null ? 122f : 48f), y + 77f, 58f, Weight.Heavy, Style.Ink);
+            return hand.Tap(key, x, y - 10f, w + 58f, 136f);
+        }
+
+        // ---------------------------------------------------------------- clothes
+
+        int kind = 1;
+
+        void DrawClothes(float x)
+        {
+            float at = x;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                float w = pen.Width(kinds[i], 58f, Weight.Strong);
+                pen.Text(kinds[i], at, 264f, 58f, Weight.Strong, i == kind ? Style.Ink : Style.Grey);
+                if (i == kind) pen.Box(at, 284f, w, 12f, Style.Sun);
+                if (hand.Tap(KeyTabs + i, at - 38f, 194f, w + 76f, 124f)) kind = i;
+                at += w + 76f;
+            }
+            const float wide = 242f, tall = 306f, gap = 16f;
+            int count = Mathf.Min(game.Choices(kind), 8), chosen = game.Chosen(kind);
+            for (int i = 0; i < count; i++)
+            {
+                float tx = x + i % 4 * (wide + gap), ty = 342f + i / 4 * (tall + gap), d = hand.Down(KeyTiles + i) * 5f;
+                pen.Round(tx + d, ty + d, wide - 2f * d, tall - 2f * d, 16f, i == chosen ? Style.Sun : Style.Mist);
+                if (hand.Tap(KeyTiles + i, tx, ty, wide, tall) && i != chosen) game.Choose(kind, i);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                float tx = x + i % 4 * (wide + gap), ty = 342f + i / 4 * (tall + gap), d = hand.Down(KeyTiles + i) * 5f;
+                if (game.ClothesPicture(kind, i, out float u0, out float v0, out float u1, out float v1))
+                    pen.Picture(Ink.Clothes, tx + d, ty + d, wide - 2f * d, tall - 2f * d, 16f, u0, v0, u1, v1, Style.White);
+            }
+        }
+
+        // ---------------------------------------------------------------- settings
+
+        void DrawSettings(float x)
+        {
+            const float second = 420f;
+            pen.Text(words.YourName, x, 310f, 54f, Weight.Strong, Style.Ink);
+            string name = game.PlayerName;
+            float w = pen.Text(name, x + second, 310f, 54f, Weight.Strong, Style.Ink);
+            pen.Icon("pen", x + second + (name.Length > 0 ? w + 52f : 20f), 290f, 56f, Style.Grey);
+            if (hand.Tap(KeyRename, x, 226f, 1000f, 128f)) game.AskName();
+
+            int q = Pick(KeyQuality, x, 440f, words.Picture, qualities, game.Quality, second);
+            if (q >= 0) game.Quality = q;
+            int f = Pick(KeyFrames, x, 590f, words.Smoothness, frames, game.Frames >= 60 ? 1 : 0, second);
+            if (f >= 0) game.Frames = f == 1 ? 60 : 30;
+
+            pen.Text(words.LookSpeed, x, 760f, 54f, Weight.Strong, Style.Ink);
+            const float long1 = 470f;
+            float from = x + second, at = Mathf.Clamp01(game.LookSpeed);
+            int held = hand.Hold(KeyLook, from - 60f, 670f, long1 + 120f, 140f);
+            if (held >= 0) game.LookSpeed = at = Mathf.Clamp01((hand.Fingers[held].At.x - pen.ShiftX - from) / long1);
+            pen.Round(from, 734f, long1, 12f, 6f, Style.Line);
+            pen.Round(from, 734f, Mathf.Max(12f, long1 * at), 12f, 6f, Style.Green);
+            pen.Disc(from + long1 * at, 740f, 40f + 5f * hand.Down(KeyLook), Style.Line);
+            pen.Disc(from + long1 * at, 740f, 36f + 5f * hand.Down(KeyLook), Style.White);
+
+            pen.Text(words.Credits, x, 934f, 46f, Weight.Plain, Style.Mix(Style.Grey, Style.Ink, hand.Down(KeyCredits)));
+            if (hand.Tap(KeyCredits, x - 40f, 866f, 300f, 124f)) Turn(Paper.Credits);
+        }
+
+        int Pick(int key, float x, float y, string name, string[] choices, int chosen, float second)
+        {
+            pen.Text(name, x, y + 20f, 54f, Weight.Strong, Style.Ink);
+            float at = x + second;
+            int picked = -1;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                float w = pen.Width(choices[i], 50f, Weight.Strong);
+                if (i == chosen) pen.Slab(at - 34f, y - 50f, w + 44f, 100f, Style.Sun);
+                pen.Text(choices[i], at, y + 18f, 50f, Weight.Strong, i == chosen ? Style.Ink : Style.Grey);
+                if (hand.Tap(key + i, at - 50f, y - 66f, w + 100f, 132f) && i != chosen) picked = i;
+                at += w + 112f;
+            }
+            return picked;
+        }
+
+        // ---------------------------------------------------------------- credits
+
+        float scroll, scrollFrom, scrollAt;
+        string[] credits = Array.Empty<string>();
+        bool[] creditHeads = Array.Empty<bool>();
+
+        /// <summary>Set by the game: one line each, a line starting with "# " is a heading.</summary>
+        public string[] CreditLines
+        {
+            set
+            {
+                creditHeads = Array.ConvertAll(value, l => l.StartsWith("# "));
+                credits = Array.ConvertAll(value, l => l.StartsWith("# ") ? l.Substring(2) : l);
+            }
+        }
+
+        void DrawCredits(float x)
+        {
+            float all = credits.Length * 52f + 120f, seen = pen.Tall - 220f, most = Mathf.Max(0f, all - seen);
+            int held = hand.Hold(KeyScroll, x, 200f, 1100f, seen);
+            if (held >= 0)
+            {
+                if (hand.Fingers[held].Began) { scrollFrom = hand.Fingers[held].At.y; scrollAt = scroll; }
+                scroll = Mathf.Clamp(scrollAt + scrollFrom - hand.Fingers[held].At.y, 0f, most);
+            }
+            float y = 270f - scroll;
+            for (int i = 0; i < credits.Length; i++)
+            {
+                bool head = creditHeads[i];
+                // Lines fade before they would touch the heading.
+                pen.Fade = Mathf.Clamp01((y - 200f) / 40f);
+                if (pen.Fade > 0f && y < pen.Tall + 40f)
+                {
+                    if (head) pen.Text(credits[i], x, y, 44f, Weight.Strong, Style.Ink);
+                    else pen.Text(credits[i], x, y, 36f, Weight.Plain, Style.Grey);
+                }
+                y += 52f;
+            }
+            pen.Fade = 1f;
+        }
+    }
+}

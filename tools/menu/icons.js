@@ -22,5 +22,6 @@ const I={
  gas(c){c.beginPath();c.roundRect(-19,-42,38,84,9);c.moveTo(-10,-30);for(const y of [-28,-12,4,20]){c.rect(-10,y,20,7)}c.fill('evenodd')},
  brake(c){c.beginPath();c.roundRect(-34,-26,68,52,9);for(const x of [-23,-9,5,19]){c.rect(x-1,-16,7,32)}c.fill('evenodd')},
  lock(c){c.beginPath();c.roundRect(-24,-6,48,40,7);c.fill();st(c,8);c.beginPath();c.moveTo(-14,-8);c.lineTo(-14,-18);c.arc(0,-18,14,Math.PI,0);c.lineTo(14,-8);c.stroke()},
+ car(c){c.beginPath();c.moveTo(-27,-8);c.lineTo(-19,-27);c.quadraticCurveTo(-17,-31,-12,-31);c.lineTo(12,-31);c.quadraticCurveTo(17,-31,19,-27);c.lineTo(27,-8);c.closePath();st(c,7);c.stroke();c.beginPath();c.roundRect(-38,-10,76,32,9);c.moveTo(-18,6);c.arc(-25,6,6,0,7,true);c.moveTo(31,6);c.arc(25,6,6,0,7,true);c.fill('evenodd');c.beginPath();c.roundRect(-34,18,15,17,4);c.roundRect(19,18,15,17,4);c.fill()},
 };
 module.exports=(c,name,x,y,size,col)=>{c.save();c.translate(x,y);c.scale(size/100,size/100);c.fillStyle=c.strokeStyle=col;I[name](c);c.restore()};

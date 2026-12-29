@@ -1,0 +1,37 @@
+namespace Friendvale
+{
+    public sealed partial class Show
+    {
+        /// <summary>Everything the screens say, in one place, so other languages can take it over.</summary>
+        sealed class Words
+        {
+            public string Play = "Play", Join = "Join a friend", Clothes = "Clothes", Settings = "Settings", Friends = "Friends", Credits = "Credits",
+                YourName = "Your name", TypeCode = "Type the code on your friend's screen", NotOpen = "Playing together isn't open yet",
+                NotOpenMore = "You'll join friends here when it opens.", Joining = "Joining...", ComingBack = "The internet dropped. Coming back...",
+                YourCode = "Your code", MakeCode = "Get a code", Send = "Send", NobodyYet = "Send your code to a friend. They type it in and appear here.",
+                NewFriends = "New friends can join", Leave = "Leave this town", Face = "Face", Top = "Top", Trousers = "Trousers",
+                Picture = "Picture", Low = "Low", Medium = "Medium", High = "High", Smoothness = "Smoothness", LookSpeed = "Look speed", Kmh = "km/h",
+                Invite = "Join me in Friendvale! My code: ";
+        }
+
+        Words words;
+        string[] kinds, qualities, frames;
+        static readonly string[] numbers = new string[600];
+
+        void MakeWords()
+        {
+            words = new Words();
+            kinds = new[] { words.Face, words.Top, words.Trousers };
+            qualities = new[] { words.Low, words.Medium, words.High };
+            frames = new[] { "30", "60" };
+        }
+
+        /// <summary>A number as text, made once.</summary>
+        static string Number(int n)
+        {
+            if (n < 0) n = 0;
+            if (n >= numbers.Length) n = numbers.Length - 1;
+            return numbers[n] ??= n.ToString();
+        }
+    }
+}
