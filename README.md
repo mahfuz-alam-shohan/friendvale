@@ -1,5 +1,7 @@
 # Friendvale
 
+**Picking up the work? Start with [docs/NOW.md](docs/NOW.md).**
+
 A friends' village game for Android, made in Unity 6.7 LTS with the light mobile renderer (URP), built for 2 GB phones.
 The rule every choice serves: the best graphics the weakest target phone (NIC-LX2, Mali-G52, 2 GB) can show, at a steady frame rate.
 
