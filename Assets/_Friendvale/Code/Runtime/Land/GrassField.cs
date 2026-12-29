@@ -18,7 +18,7 @@ namespace Friendvale
         public const int Tile = 16;
         // Low, Medium, High: range in metres, share of the clumps kept.
         static readonly float[] Range = { 20f, 30f, 38f };
-        static readonly float[] Share = { 0.8f, 1f, 1f };
+        static readonly float[] Share = { 0.8f, 0.92f, 1f };
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
         sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; }
@@ -182,7 +182,7 @@ namespace Friendvale
         void Clump(int kind, float x, float z, uint h, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
         {
             float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f);
-            for (int q = 0; q < 5; q++)
+            for (int q = 0; q < 4 + (h >> 7 & 1); q++)
             {
                 uint k = Hash((int)(h & 0xFFFFF) + q * 7919, q * 104729 + 13);
                 float a = (k & 255) / 255f, b = ((k >> 8) & 255) / 255f, c = ((k >> 16) & 127) / 127f, d = ((k >> 23) & 127) / 127f;
