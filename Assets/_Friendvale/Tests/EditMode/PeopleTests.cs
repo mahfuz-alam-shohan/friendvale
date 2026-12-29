@@ -1,0 +1,105 @@
+using System.Collections.Generic;
+using Friendvale.People;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Friendvale.Tests
+{
+    /// <summary>People: every line of the catalog can really be worn, and bodies move without sliding feet.</summary>
+    public sealed class PeopleTests
+    {
+        static IEnumerable<Catalog.Item> All()
+        {
+            var c = Wardrobe.Catalog;
+            foreach (var i in c.heads) yield return i;
+            foreach (var i in c.tops) yield return i;
+            foreach (var i in c.bottoms) yield return i;
+        }
+
+        [Test]
+        public void EverythingInTheCatalogHasItsFiles()
+        {
+            var c = Wardrobe.Catalog;
+            Assert.AreEqual(Bone.Count, c.bones.Length);
+            foreach (var i in All())
+            {
+                bool head = System.Array.IndexOf(c.heads, i) >= 0;
+                string sheet = head ? i.id : i.sheet, model = head ? i.id : i.id + "_" + i.sex;
+                Assert.IsNotNull(Resources.Load<TextAsset>("People/Models/" + model), model);
+                foreach (var end in new[] { "_color", "_surface" })
+                {
+                    var t = Resources.Load<Texture2D>("People/Sheets/" + sheet + end);
+                    Assert.IsNotNull(t, sheet + end);
+                    Assert.AreEqual(1024, t.width, sheet + end);
+                }
+                if (head && i.hair) Assert.IsNotNull(Resources.Load<Texture2D>("People/Sheets/" + sheet + "_hair"), sheet);
+            }
+        }
+
+        [Test]
+        public void ColourAndHairShareOneFormat()
+        {
+            var c = Resources.Load<Texture2D>("People/Sheets/f01_color");
+            var h = Resources.Load<Texture2D>("People/Sheets/f01_hair");
+            Assert.AreEqual(c.graphicsFormat, h.graphicsFormat);
+            Assert.AreEqual(c.mipmapCount, h.mipmapCount);
+        }
+
+        [Test]
+        public void AnyWishBecomesALookThatFits()
+        {
+            var c = Wardrobe.Catalog;
+            var odd = c.Fit(new Look("f", "f03", "green_tee", "no such thing"));
+            Assert.AreEqual("long_kurta", odd.Top);
+            Assert.AreEqual("olive_trousers", odd.Bottom);
+            Assert.AreEqual(odd, Look.Read(odd.ToString()));
+            var seen = new HashSet<Look>();
+            for (int i = 1; i <= 8; i++) seen.Add(c.FromNumber(i));
+            Assert.GreaterOrEqual(seen.Count, 7, "friends should not look alike");
+        }
+
+        [Test]
+        public void APersonIsOneLightMeshAtEveryDistance()
+        {
+            var o = Wardrobe.GetNow(new Look("m", "m03", "red_henley", "indigo_jeans"), true);
+            try
+            {
+                Assert.AreEqual(4, o.Meshes.Count);
+                int[] most = { 9000, 4600, 2400, 1000 };
+                for (int i = 0; i < 4; i++)
+                {
+                    Assert.AreEqual(1, o.Meshes[i].subMeshCount);
+                    Assert.LessOrEqual(o.Meshes[i].GetIndexCount(0) / 3, most[i], "triangles at distance " + i);
+                }
+                Assert.IsNotNull(Wardrobe.Shader);
+            }
+            finally { Wardrobe.Release(o); }
+        }
+
+        [Test]
+        public void FeetStayWhereTheyLand([Values("m", "f")] string sex, [Values(0.8f, 1.4f, 2.2f, 4.6f)] float speed)
+        {
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 5);
+            const float dt = 1f / 30f;
+            Vec[] toes = new Vec[2], ankles = new Vec[2];
+            var down = new bool[2];
+            float worst = 0f, z = 0f;
+            for (int i = 0; i < 300; i++)
+            {
+                z += speed * dt;
+                m.Step(dt, new MoveInput { Place = new Vec(0f, 0f, z), OnGround = true });
+                for (int f = 0; f < 2; f++)
+                {
+                    int foot = f == 0 ? Bone.FootL : Bone.FootR;
+                    Vec ankle = m.ShownPlace + m.At[foot], toe = m.ShownPlace + m.At[foot + 1];
+                    // A foot rolls from heel to toe: one of the two stands still.
+                    if (i > 30 && m.IsDown(f) && down[f]) worst = Mathf.Max(worst, Mathf.Min((toe - toes[f]).Flat, (ankle - ankles[f]).Flat) / dt);
+                    toes[f] = toe;
+                    ankles[f] = ankle;
+                    down[f] = m.IsDown(f);
+                }
+            }
+            Assert.Less(worst, 0.15f, "a standing foot slid (m/s)");
+        }
+    }
+}

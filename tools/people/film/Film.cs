@@ -58,6 +58,7 @@ static class Film
     static void Main(string[] a)
     {
         string repo = a[0], outDir = a[1];
+        if (a.Length > 2 && a[2] == "dress") { Dressing.Write(repo, outDir); return; }
         float fps = a.Length > 2 ? float.Parse(a[2]) : 60f;
         Directory.CreateDirectory(outDir);
         bool bad = false;
