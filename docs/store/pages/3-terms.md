@@ -21,7 +21,7 @@ These terms are between you and [FILL IN: legal name or company], [FILL IN: coun
 
 **5. The online part may change.** Playing with friends needs our server. We try to keep it running, but it can be down, change or end. You can still play alone without it.
 
-**6. Price and refunds.** [FILL IN: "Friendvale is free", or "You pay for Friendvale once, on Google Play"]. Payments and refunds go through Google Play under its rules. Your rights under the law stay as they are.
+**6. Price.** Friendvale is free, and there is nothing to buy inside it.
 
 **7. Who owns what.** Friendvale belongs to us, apart from parts made by others, which are used under their own licences. Those are listed in the game under Settings, Credits.
 

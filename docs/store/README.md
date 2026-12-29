@@ -11,15 +11,16 @@ Drafts written on 29 December 2026 from the game's branch `all` and the server's
 
 `[FILL IN: ...]` is a gap that only the owner can fill. `[CHECK: ...]` must be compared with the finished build. This repository is public, so fill the gaps on the site and in Play Console, not here.
 
+**Decided:** the game is free (29 December 2026).
+
 ## Gaps for the owner
 
 1. Legal name or company, and country
 2. Developer name as it stands on Google Play
 3. A contact email address that players may see
-4. Free or paid, and the price
-5. The youngest age (the drafts say 13)
-6. In how many days support answers and a town is deleted
-7. The Google Play link and the pages' dates, when there are any
+4. The youngest age (the drafts say 13)
+5. In how many days support answers and a town is deleted
+6. The Google Play link and the pages' dates, when there are any
 
 ## Fix first, in the game and on the server
 
@@ -53,7 +54,6 @@ On Google's own help pages, 29 December 2026. Some came as copies saved between 
 - Content rating: https://support.google.com/googleplay/android-developer/answer/9859655
 - Store listing: https://support.google.com/googleplay/android-developer/answer/9859152
 - Pictures: https://support.google.com/googleplay/android-developer/answer/9866151
-- Prices: https://support.google.com/googleplay/android-developer/answer/6334373
+- Free and paid: https://support.google.com/googleplay/android-developer/answer/6334373
 - What Google Play shows about a developer: https://support.google.com/googleplay/android-developer/answer/13628312
-- Promo codes: https://support.google.com/googleplay/android-developer/answer/6321495
 - Cloudflare's 30-day recovery: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/

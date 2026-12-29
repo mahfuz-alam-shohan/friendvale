@@ -20,6 +20,4 @@ Write to [FILL IN: contact email address]. Tell us your phone's model, your Andr
 
 **I got a new phone.** The name, clothes and key are kept on the phone, so a town you made may not know you as its maker any more. Get a new code.
 
-**Refunds.** Google Play handles payments and refunds. [CHECK: leave this out if the game is free]
-
 **Delete my data.** See /friendvale/delete-account.

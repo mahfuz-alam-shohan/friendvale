@@ -34,7 +34,7 @@ Category: **Game.** Email: [FILL IN: contact email address]. IARC writes to it.
 | Gambling, or play that looks like it | No | |
 | Can players interact or exchange content? | **Yes** | Friends see each other's figures and typed player names. No chat, voice or pictures |
 | Does it share the player's real location with others? | No | Friends see only where the figure stands in the game |
-| Purchases of digital goods | No | [CHECK: a price for the game itself is asked elsewhere] |
+| Purchases of digital goods | No | The game is free and sells nothing inside |
 | Does it open the web freely? | No | |
 
 **You** fill this in and press Submit. Do it again when the game gains chat, fighting, purchases or a story with stronger scenes.

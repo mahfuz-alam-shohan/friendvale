@@ -35,8 +35,8 @@ A map shows the town and the land around it.
 SET IT UP FOR YOUR PHONE
 Choose low, medium or high picture quality, and 30 or 60 pictures a second.
 
-NO ACCOUNT, NO ADS
-There is nothing to sign up for, there are no ads, and there is nothing to buy inside the game. You need the internet only to play with friends.
+FREE, NO ACCOUNT, NO ADS
+The game is free. There is nothing to sign up for, there are no ads, and there is nothing to buy inside the game. You need the internet only to play with friends.
 
 Friendvale is new and still growing. If something doesn't work on your phone, write to us at the address on this page.
 
@@ -55,6 +55,7 @@ The first version of Friendvale:
 ## Other fields
 
 - App or game: Game
+- Free or paid: Free
 - Category: Simulation (or Adventure)
 - Contact email: [FILL IN: contact email address]
 - Website: https://softora.cc/products/friendvale, once live

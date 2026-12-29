@@ -22,6 +22,6 @@ A realistic open town for your phone. Walk its streets, climb over its low walls
 
 **Get it:** [FILL IN: Google Play link, once the game is on Google Play]
 
-**Price:** [FILL IN: free, or the price]
+**Price:** free
 
 Links at the bottom of the page: Privacy (/friendvale/privacy), Terms (/friendvale/terms), Delete your data (/friendvale/delete-account), Support (/friendvale/support)
