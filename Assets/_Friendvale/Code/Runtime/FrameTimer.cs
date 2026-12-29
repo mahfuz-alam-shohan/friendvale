@@ -68,7 +68,7 @@ namespace Friendvale
             if (timingCount > 0)
             {
                 double gpu = gpuSum / timingCount;
-                workText = $"CPU {cpuSum / timingCount:0.0} ms   GPU {(gpu > 0 ? gpu.ToString("0.0") + " ms" : "n/a")}   {QualitySettings.names[QualitySettings.GetQualityLevel()]}";
+                workText = $"CPU {cpuSum / timingCount:0.0} ms   GPU {(gpu > 0 ? gpu.ToString("0.0") + " ms" : "n/a")}   {QualitySettings.names[QualitySettings.GetQualityLevel()]}   app {Application.version}";
             }
             cpuSum = gpuSum = 0;
             timingCount = 0;

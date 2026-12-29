@@ -31,7 +31,7 @@ namespace Friendvale.People
         static readonly Dictionary<string, Skeleton> skeletons = new Dictionary<string, Skeleton>();
         static Catalog catalog;
         static Shader shader;
-        static bool dressing;
+        static MonoBehaviour dressing;     // whose clothes are being made; gone when that one is
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Forget()
@@ -41,7 +41,7 @@ namespace Friendvale.People
             skeletons.Clear();
             catalog = null;
             shader = null;
-            dressing = false;
+            dressing = null;
         }
 
         public static Catalog Catalog => catalog ??= JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>(Folder + "people").text);
@@ -66,14 +66,15 @@ namespace Friendvale.People
         }
 
         /// <summary>Gets an outfit over a few frames. `small` halves the sheets, for everybody but the player.</summary>
-        public static IEnumerator Get(Look look, bool small, System.Action<Outfit> done)
+        public static IEnumerator Get(Look look, bool small, MonoBehaviour who, System.Action<Outfit> done)
         {
             look = Catalog.Fit(look);
             string key = Key(look, small);
-            while (dressing) yield return null;
+            // One at a time. Somebody who disappears halfway doesn't hold up the others.
+            while (dressing != null && dressing.isActiveAndEnabled) yield return null;
             if (!worn.TryGetValue(key, out var o))
             {
-                dressing = true;
+                dressing = who;
                 try
                 {
                     var w = new Work(look, small);
@@ -86,7 +87,7 @@ namespace Friendvale.People
                     w.MakeSheets();
                     worn[key] = o = w.Outfit;
                 }
-                finally { dressing = false; }
+                finally { if (dressing == who) dressing = null; }
             }
             o.Users++;
             done(o);

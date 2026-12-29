@@ -45,6 +45,10 @@ namespace Friendvale.Tests
             }
             Assert.AreEqual(9, dressed, "not everybody got dressed");
             crowd.Bring(0);
+            // Somebody who leaves while getting dressed must not keep everybody else waiting.
+            crowd.Bring(4);
+            yield return null;
+            crowd.Bring(0);
 
             PlayerBody.Current.Choose(new Look("f", "f01", "green_tee", "sky_jeans"));
             waited = 0f;
