@@ -238,6 +238,7 @@ namespace Friendvale.Cars
         {
             turn = Wheel.Steer; go = Wheel.Gas; stop = Wheel.Brake;
             if (Wheel.Look != Vector2.zero) Look(Wheel.Look);
+            if (Wheel.Pinch != 1f) Choices.PinchCamera(Wheel.Pinch);
             Keys(ref turn, ref go, ref stop);
         }
 
@@ -291,7 +292,7 @@ namespace Friendvale.Cars
         const float usual = 58f;
         Vector3 from;
         Quaternion fromLook;
-        float coming = 1f, yaw, lookTurn, lookUp, looked, reach = 6f, rise;
+        float coming = 1f, yaw, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f;
 
         void Look(Vector2 d)
         {
@@ -319,7 +320,10 @@ namespace Friendvale.Cars
             var middle = car.position + Vector3.up * (box.max.y * 0.82f);
             var look = Quaternion.Euler(11f + rise + lookUp, yaw + lookTurn, 0f);
             float share = Mathf.Clamp01(Mathf.Abs(speed) / 35f);
-            float want = box.size.z * 0.5f + 3.9f + share * 0.9f;
+            // The player's own choice, the same as on foot; a program at the wheel (speed test, tests) always has the usual one.
+            float wish = Led || player.Led ? 1f : Mathf.Max(0.6f, Choices.CameraMetres / Choices.UsualCamera);
+            chosen = Mathf.Lerp(chosen, wish, 1f - Mathf.Exp(-14f * dt));
+            float want = box.size.z * 0.5f + 3.9f * chosen + share * 0.9f;
             var way = -(look * Vector3.forward);
             float free = Physics.SphereCast(middle, 0.25f, way, out var hit, want, ~(1 << CarBody.Layer), QueryTriggerInteraction.Ignore) ? Mathf.Max(1.2f, hit.distance) : want;
             reach = free < reach ? Mathf.MoveTowards(reach, free, Mathf.Max(20f * dt, (reach - free) * 0.35f)) : Mathf.MoveTowards(reach, free, 5f * dt);

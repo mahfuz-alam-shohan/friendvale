@@ -1,3 +1,3 @@
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0649;CS0414;CS0169</NoWarn></PropertyGroup>
 <ItemGroup><Compile Include="REPO/tools/screens/Program.cs"/><Compile Include="REPO/tools/preview/UnityStub.cs"/><Compile Include="REPO/Assets/_Friendvale/Code/World/**/*.cs"/><Compile Include="REPO/Assets/_Friendvale/Code/Editor/Town/VillagePlanner.cs"/><Compile Include="REPO/Assets/_Friendvale/Code/Editor/Screens/MapPainter.cs"/>
-<Compile Include="REPO/Assets/_Friendvale/Code/Runtime/Screens/{Pen,Sheet,Style,Hand,Wheel,IGame,Show,ShowWords,ShowPapers,ShowPlay,ShowMap}.cs"/></ItemGroup></Project>
+<Compile Include="REPO/Assets/_Friendvale/Code/Runtime/Screens/{Pen,Sheet,Style,Hand,Wheel,IGame,Show,ShowWords,ShowPapers,ShowPlay,ShowMap,ShowButtons,Controls,Grip}.cs"/></ItemGroup></Project>

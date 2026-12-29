@@ -24,11 +24,12 @@ namespace Friendvale.Tests
             pen = new Pen(JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("Screens/sheet").text));
             hand = new Hand();
             game = new PretendGame();
+            Controls.Now = new Controls();
             show = new Show(pen, hand, game) { CreditLines = Resources.Load<TextAsset>("Screens/credits").text.Split('\n') };
         }
 
         [TearDown]
-        public void Close() => Wheel.Driving = Wheel.CanGetIn = false;
+        public void Close() { Wheel.Driving = Wheel.CanGetIn = false; Controls.Now = null; }
 
         void Frame(int w = 2412, int h = 1080)
         {
@@ -141,11 +142,256 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void EverythingToWearHasAPicture()
+        public void EveryClothesPictureBelongsToItsTabAndItsItem()
         {
-            string all = Resources.Load<TextAsset>("Screens/clothes").text;
-            foreach (var h in Wardrobe.Catalog.heads) StringAssert.Contains("\"" + h.id + "\"", all);
-            foreach (var t in Wardrobe.Catalog.tops.Concat(Wardrobe.Catalog.bottoms)) StringAssert.Contains("\"" + t.id + "_" + t.sex + "\"", all);
+            var catalog = Wardrobe.Catalog;
+            var closet = game.Closet;
+            var used = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var worn in catalog.heads)
+            {
+                closet.Open(new Look(worn.sex, worn.id, "", ""));
+                Assert.AreEqual(worn.id, closet.Worn.Head);
+                for (int kind = 0; kind < 3; kind++)
+                {
+                    var things = closet.Things(kind);
+                    Assert.IsTrue(things.Length > 0 && things.Length <= 8, "the sheet shows eight: " + worn.id + " tab " + kind + " has " + things.Length);
+                    var own = kind == Closet.Faces ? catalog.heads : kind == Closet.Tops ? catalog.tops : catalog.bottoms;
+                    for (int i = 0; i < things.Length; i++)
+                    {
+                        CollectionAssert.Contains(own, things[i], "in the wrong tab");
+                        if (kind != Closet.Faces) Assert.AreEqual(worn.sex, things[i].sex);
+                        var p = closet.Picture(kind, i);
+                        Assert.IsNotNull(p, things[i].id);
+                        Assert.AreEqual(kind == Closet.Faces ? things[i].id : things[i].id + "_" + things[i].sex, p.id);
+                        // One picture, one thing.
+                        string where = p.u0 + " " + p.v0, thing = kind + things[i].id + things[i].sex;
+                        if (used.TryGetValue(where, out string other)) Assert.AreEqual(other, thing); else used[where] = thing;
+                        // What is pressed is what is worn, and it is the one marked.
+                        var before = closet.Worn;
+                        closet.Choose(kind, i);
+                        Assert.AreEqual(things[i].id, kind == Closet.Faces ? closet.Worn.Head : kind == Closet.Tops ? closet.Worn.Top : closet.Worn.Bottom);
+                        Assert.AreEqual(things[i], closet.Things(kind)[closet.Chosen(kind)]);
+                        closet.Open(before);
+                    }
+                }
+            }
+            Assert.AreEqual(catalog.heads.Length + catalog.tops.Length + catalog.bottoms.Length, used.Count, "everything can be picked by somebody");
+        }
+
+        [Test]
+        public void ThePlayerStandsBesideTheClothes()
+        {
+            foreach (var size in Phones)
+            {
+                float k = Mathf.Min(size.y / 1080f, size.x / 1800f), wide = size.x / k, tall = size.y / k, lens = tall * 0.5f / Mathf.Tan(ClothesShot.Lens * 0.5f * Mathf.Deg2Rad);
+                var to = ClothesShot.Model - ClothesShot.Eye;
+                float turn = (Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - ClothesShot.Heading(size.x, size.y)) * Mathf.Deg2Rad, away = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+                float x = wide * 0.5f + Mathf.Tan(turn) * lens, half = 0.34f / away * lens;
+                ClothesShot.Free(wide, tall, out float sheet);
+                Assert.Less(x + half, wide, size + ": the player is cut off on the right");
+                Assert.Greater(x - half, sheet, size + ": the player is behind the sheet");
+                // The head, seen from 1.7 m looking down a little.
+                float head = tall * 0.5f - Mathf.Tan((Mathf.Atan2(1.85f - 1.7f, away) * Mathf.Rad2Deg + ClothesShot.Down) * Mathf.Deg2Rad) * lens;
+                Assert.Greater(head, 0f, size + ": the head is cut off");
+            }
+        }
+
+        static readonly Vector2Int[] Phones = { new Vector2Int(1604, 720), new Vector2Int(2412, 1080), new Vector2Int(1280, 720), new Vector2Int(2048, 1536), new Vector2Int(2640, 1080) };
+
+        [Test]
+        public void WhereverButtonsAreDragged_TheyStayWholeApartAndClearOfTheCamera()
+        {
+            var dice = new System.Random(7);
+            foreach (var size in Phones)
+            foreach (float hole in new[] { 0f, 95f, 140f })
+            {
+                float k = Mathf.Min(size.y / 1080f, size.x / 1800f);
+                var f = new Controls.Frame(size.x / k, size.y / k, hole, 0f);
+                var c = new Controls();
+                for (int i = 0; i < 700; i++)
+                {
+                    if (i > 0)
+                    {
+                        var part = (Controls.Part)dice.Next(Controls.Count);
+                        if (dice.Next(4) == 0) c.Resize(part, 0.5f + 1.3f * (float)dice.NextDouble(), f);
+                        else c.Put(part, (float)dice.NextDouble() * f.Wide * 1.2f - 0.1f * f.Wide, (float)dice.NextDouble() * f.Tall * 1.2f - 0.1f * f.Tall, f);
+                    }
+                    for (int a = 0; a < Controls.Count; a++)
+                    {
+                        var s = c.At((Controls.Part)a, f);
+                        string name = (Controls.Part)a + " on " + size + ", hole " + hole + ", move " + i;
+                        Assert.GreaterOrEqual(s.X - s.HalfWide, hole + 15f, name);
+                        Assert.LessOrEqual(s.X + s.HalfWide, f.Wide - hole - 15f, name);
+                        Assert.GreaterOrEqual(s.Y - s.HalfTall, Controls.Top - 0.1f, name);
+                        Assert.LessOrEqual(s.Y + s.HalfTall, f.Tall - Controls.Low + 0.1f, name);
+                        for (int b = a + 1; b < Controls.Count; b++)
+                            if (a >= Controls.Driving == b >= Controls.Driving) Assert.Greater(Controls.Between(s, c.At((Controls.Part)b, f)), Controls.Gap - 1f, name + " and " + (Controls.Part)b);
+                    }
+                }
+                // What is written down comes back the same; what can't be read gives the usual places.
+                var again = Controls.Read(c.Write());
+                for (int a = 0; a < Controls.Count; a++) Assert.Less(Mathf.Abs(again.At((Controls.Part)a, f).X - c.At((Controls.Part)a, f).X), 0.3f);
+                Assert.IsFalse(Controls.Read("1 0 nonsense").Moved);
+                c.Reset();
+                Assert.IsFalse(c.Moved);
+            }
+        }
+
+        [Test]
+        public void ButtonsCanBeDraggedFromSettings_AndTheGameFollows()
+        {
+            show.Jump(Show.Page.Menu, Show.Paper.Settings);
+            Frame();
+            Tap(300f, 990f);
+            Assert.AreEqual(Show.Page.Buttons, show.On);
+            var frame = new Controls.Frame(2412f, 1080f, 0f, 0f);
+            var was = Controls.Now.At(Controls.Part.Jump, frame);
+            Drag(new Vector2(was.X + 30f, was.Y - 20f), new Vector2(was.X - 270f, was.Y - 220f));
+            var isNow = Controls.Now.At(Controls.Part.Jump, frame);
+            Assert.AreEqual(was.X - 300f, isNow.X, 1f);
+            Assert.AreEqual(was.Y - 200f, isNow.Y, 1f);
+            show.Back();
+            Frame();
+            Assert.AreEqual(Show.Page.Menu, show.On);
+            Assert.AreEqual(Show.Paper.Settings, show.Open);
+            // A door button that was moved takes the thumb where it now is, and no longer where it was.
+            var door = Controls.Now.At(Controls.Part.GetIn, frame);
+            Controls.Now.Put(Controls.Part.GetIn, 1200f, 500f, frame);
+            Wheel.CanGetIn = true;
+            show.Jump(Show.Page.Play);
+            Frame();
+            Assert.IsTrue(show.Covers(1200f, 500f));
+            Assert.IsFalse(show.Covers(door.X, door.Y));
+        }
+
+        [Test]
+        public void SteeringOnTheRightLeavesTheLeftForLooking()
+        {
+            var frame = new Controls.Frame(2412f, 1080f, 0f, 0f);
+            Assert.IsTrue(Controls.Now.Put(Controls.Part.Gas, 400f, 800f, frame));
+            Assert.IsTrue(Controls.Now.Put(Controls.Part.Brake, 700f, 850f, frame));
+            Assert.IsTrue(Controls.Now.Put(Controls.Part.Steer, 1900f, 850f, frame));
+            Assert.IsTrue(Controls.Now.Put(Controls.Part.Gas, 400f, 800f, frame));
+            Assert.IsTrue(Controls.Now.Put(Controls.Part.Brake, 700f, 850f, frame));
+            Wheel.Driving = true;
+            show.Jump(Show.Page.Play);
+            for (int i = 0; i < 20; i++) Frame();
+            Down(0, 1, 1900f, 850f);
+            var gas = Controls.Now.At(Controls.Part.Gas, frame);
+            Assert.Less(gas.X, 1000f);
+            Down(1, 2, gas.X, gas.Y);
+            Frame();
+            Move(0, 2084f, 850f);
+            Frame();
+            Assert.AreEqual(1f, Wheel.Steer, 0.01f);
+            Assert.AreEqual(1f, Wheel.Gas, 0.01f);
+            hand.Count = 0;
+            Frame();
+            // Two fingers on the other half move the camera and don't turn it.
+            Down(0, 3, 300f, 450f);
+            Down(1, 4, 700f, 450f);
+            Frame();
+            Move(0, 200f, 450f);
+            Move(1, 800f, 450f);
+            Frame();
+            Assert.AreEqual(1.5f, Wheel.Pinch, 0.01f);
+            Assert.AreEqual(Vector2.zero, Wheel.Look);
+            hand.Fingers[1].Ended = true;
+            Frame();
+            hand.Count = 1;
+            Frame();
+            Assert.AreEqual(1f, Wheel.Pinch);
+            Assert.AreEqual(Vector2.zero, Wheel.Look, "lifting one finger must not turn the view");
+            Move(0, 250f, 450f);
+            Frame();
+            Assert.Greater(Wheel.Look.x, 1f);
+        }
+
+        [Test]
+        public void TheBigMapZoomsUnderTheFingers_AndNeverJumps()
+        {
+            show.Jump(Show.Page.Play);
+            Frame();
+            Tap(300f, 170f);
+            Assert.AreEqual(Show.Page.Map, show.On);
+            Down(0, 1, 1000f, 500f);
+            Frame();
+            Down(1, 2, 1400f, 600f);
+            Frame();
+            var before = show.MapView;
+            Vector2 Under(float x, float y) { var v = show.MapView; return new Vector2(v.x + (x - 1206f) / v.z, v.y - (y - 540f) / v.z); }
+            Vector2 a = Under(1000f, 500f), b = Under(1400f, 600f);
+            for (int i = 1; i <= 10; i++) { Move(0, 1000f - 20f * i, 500f); Move(1, 1400f + 20f * i, 600f); Frame(); }
+            Assert.Greater(show.MapView.z, before.z * 1.7f);
+            Assert.Less((Under(800f, 500f) - a).magnitude, 25f, "the place under the first finger went along");
+            Assert.Less((Under(1600f, 600f) - b).magnitude, 25f, "the place under the second finger went along");
+            var still = show.MapView;
+            // One lifts: nothing moves in that frame nor in the next.
+            hand.Fingers[0].Ended = true;
+            Frame();
+            hand.Fingers[0] = hand.Fingers[1];
+            hand.Count = 1;
+            Frame();
+            Assert.Less((show.MapView - still).magnitude, 0.01f, "lifting one finger");
+            // One lifts and another lands in the same frame.
+            hand.Fingers[0] = new Hand.Finger { Id = 9, At = new Vector2(500f, 900f), Began = true };
+            Frame();
+            Assert.Less((show.MapView - still).magnitude, 0.01f, "another finger");
+            Move(0, 500f, 900f);
+            Frame();
+            Move(0, 500f, 800f);
+            Frame();
+            Assert.AreEqual(still.y - 100f / still.z, show.MapView.y, 0.5f, "one finger moves it");
+            // Far too far both ways: it stops at the whole map and at the closest look.
+            for (int i = 0; i < 40; i++) { hand.Count = 0; Down(0, 20 + i, 600f, 500f); Down(1, 80 + i, 1800f, 500f); Frame(); Move(0, 1150f, 500f); Move(1, 1250f, 500f); Frame(); }
+            Assert.GreaterOrEqual(show.MapView.z * game.Map.mapSize, 2412f - 1f);
+            hand.Count = 0;
+            Frame();
+            // The buttons on it still work.
+            Tap(176f + 54f, 116f);
+            Assert.AreEqual(Show.Page.Play, show.On);
+        }
+
+        void Down(int slot, int id, float x, float y)
+        {
+            hand.Fingers[slot] = new Hand.Finger { Id = id, At = new Vector2(x, y), From = new Vector2(x, y), Began = true };
+            hand.Count = Mathf.Max(hand.Count, slot + 1);
+        }
+
+        void Move(int slot, float x, float y) { hand.Fingers[slot].At = new Vector2(x, y); hand.Fingers[slot].Began = false; }
+
+        void Drag(Vector2 from, Vector2 to)
+        {
+            Down(0, 1, from.x, from.y);
+            Frame();
+            for (int i = 1; i <= 20; i++) { var p = Vector2.Lerp(from, to, i / 20f); Move(0, p.x, p.y); Frame(); }
+            hand.Fingers[0].Ended = true;
+            Frame();
+            hand.Count = 0;
+            Frame();
+        }
+
+        [Test]
+        public void TheCameraChoiceStaysInItsReach()
+        {
+            float was = Choices.Camera;
+            try
+            {
+                Choices.Camera = 0.5f;
+                Assert.AreEqual(Choices.UsualCamera, Choices.CameraMetres, 0.001f);
+                Choices.PinchCamera(1.3f);
+                Assert.AreEqual(5f, Choices.CameraMetres, 0.01f);
+                Choices.PinchCamera(1f / 1.3f);
+                Assert.AreEqual(6.5f, Choices.CameraMetres, 0.01f);
+                for (int i = 0; i < 30; i++) Choices.PinchCamera(0.8f);
+                Assert.AreEqual(Choices.FarCamera, Choices.CameraMetres, 0.001f);
+                for (int i = 0; i < 30; i++) Choices.PinchCamera(1.4f);
+                Assert.AreEqual(Choices.NearCamera, Choices.CameraMetres, 0.001f);
+                Choices.PinchCamera(0f);
+                Choices.PinchCamera(float.NaN);
+                Assert.AreEqual(Choices.NearCamera, Choices.CameraMetres, 0.001f);
+            }
+            finally { Choices.Camera = was; }
         }
 
         [Test]

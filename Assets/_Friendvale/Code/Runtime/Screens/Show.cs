@@ -9,7 +9,7 @@ namespace Friendvale
     /// </summary>
     public sealed partial class Show
     {
-        public enum Page { Start, Menu, Play, Map }
+        public enum Page { Start, Menu, Play, Map, Buttons }
         public enum Paper { None, Join, Friends, Clothes, Settings, Credits }
 
         readonly Pen pen;
@@ -43,6 +43,7 @@ namespace Friendvale
         /// <summary>What the camera hole and round corners take away, in design units.</summary>
         public float SafeLeft, SafeRight;
         float Lower => (pen.Tall - 1080f) * 0.5f;
+        Controls.Frame Frame => new Controls.Frame(pen.Wide, pen.Tall, SafeLeft, SafeRight);
 
         /// <summary>Straight to a page, for pictures and tests.</summary>
         public void Jump(Page page, Paper paper = Paper.None)
@@ -53,6 +54,7 @@ namespace Friendvale
             paperGoing = false;
             since = 10f;
             wipe = -1f;
+            if (page == Page.Buttons) OpenButtons();
             Opened(paper);
         }
 
@@ -67,7 +69,7 @@ namespace Friendvale
             if (!Free) return true;
             if (y < 330f && x < Left + 2f * Little + 20f && x > Left - 20f) return true;
             if (y < 190f && x > Right - 270f) return true;
-            return Wheel.CanGetIn && Mathf.Abs(x - (Right - 74f)) < 90f && Mathf.Abs(y - (pen.Tall - 512f)) < 90f;
+            return Wheel.CanGetIn && Controls.Now.At(Controls.Part.GetIn, Frame).Has(x, y, 14f);
         }
 
         /// <summary>Where the main buttons of the open page are, in design units from the upper left, for tests.</summary>
@@ -91,6 +93,7 @@ namespace Friendvale
                 case Page.Menu: if (Open == Paper.None || paperShare < 1f) DrawMenu(); break;
                 case Page.Play: DrawPlay(); break;
                 case Page.Map: DrawMap(); break;
+                case Page.Buttons: DrawButtons(); break;
             }
             DrawPaper();
             DrawWipe();
@@ -103,6 +106,7 @@ namespace Friendvale
             if (Open == Paper.Credits) Turn(Paper.Settings);
             else if (Open != Paper.None) Close();
             else if (On == Page.Map) On = Page.Play;
+            else if (On == Page.Buttons) ButtonsDone();
             else if (On == Page.Play) ToMenu();
         }
 

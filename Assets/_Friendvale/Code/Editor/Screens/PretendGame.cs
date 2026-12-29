@@ -1,4 +1,5 @@
 using System;
+using Friendvale.People;
 using Friendvale.World.Map;
 using UnityEngine;
 
@@ -10,8 +11,6 @@ namespace Friendvale.EditorTools
         public string Name = "Mahfuz";
         public bool Online;
         public Company With = Company.Alone;
-        public int Things = 8;
-        public readonly int[] Picked = { 0, 3, 5 };
         public string Joined = "";
         public View? Asked;
 
@@ -21,17 +20,27 @@ namespace Friendvale.EditorTools
         public void MakeRoom(float share) { }
         public string PlayerName => Name;
         public void AskName() { }
-        public int Choices(int kind) => Things;
-        public int Chosen(int kind) => Picked[kind];
-        public void Choose(int kind, int which) => Picked[kind] = which;
+        /// <summary>The game's own closet, so pictures of the clothes screen show what players see.</summary>
+        public readonly Closet Closet = Full();
+        static Closet Full()
+        {
+            var c = new Closet(Wardrobe.Catalog, Resources.Load<TextAsset>("Screens/clothes").text);
+            c.Open(new Look("m", "m03", "red_henley", "indigo_jeans"));
+            return c;
+        }
+        public int Choices(int kind) => Closet.Things(kind).Length;
+        public int Chosen(int kind) => Closet.Chosen(kind);
+        public void Choose(int kind, int which) => Closet.Choose(kind, which);
         public bool ClothesPicture(int kind, int which, out float u0, out float v0, out float u1, out float v1)
         {
-            u0 = which / 8f; u1 = u0 + 0.12f; v0 = kind * 0.2f; v1 = v0 + 0.19f;
+            var p = Closet.Picture(kind, which);
+            u0 = p.u0; v0 = p.v0; u1 = p.u1; v1 = p.v1;
             return true;
         }
         public int Quality { get; set; } = 1;
         public int Frames { get; set; } = 30;
         public float LookSpeed { get; set; } = 0.5f;
+        public float CameraFar { get; set; } = 0.5f;
         public float Loudness { get; set; } = 0.8f;
         public MapData Map => MapLayout.Current;
         public Vector3 Player { get; set; } = new Vector3(1024f, 987f, 0f);

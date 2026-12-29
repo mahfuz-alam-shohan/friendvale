@@ -5,6 +5,30 @@ using UnityEngine;
 
 namespace Friendvale
 {
+    /// <summary>The clothes screen's picture of the player on the square.</summary>
+    public static class ClothesShot
+    {
+        public static readonly Vector3 Eye = new Vector3(1024f, 0f, 982f), Model = new Vector3(1025.9f, 0f, 985.6f);
+        public const float Turn = 202f, Lens = 42f, Down = 7.4f;
+
+        /// <summary>The middle of what the sheet leaves free and of the screen's right edge, half way up, in the screens' design units.</summary>
+        public static float Free(float wide, float tall, out float from)
+        {
+            from = Show.SheetTop - tall * 0.5f * Pen.Slope;
+            return (from - 20f + wide) * 0.5f;
+        }
+
+        /// <summary>Degrees to the right of north for a screen of this size in pixels: the model stands in the middle of what is free, on tablets too.</summary>
+        public static float Heading(float width, float height)
+        {
+            float k = Mathf.Min(height / 1080f, width / 1800f), wide = width / k, tall = height / k;
+            float aside = Free(wide, tall, out _) - wide * 0.5f, lens = tall * 0.5f / Mathf.Tan(Lens * 0.5f * Mathf.Deg2Rad);
+            return (Mathf.Atan2(Model.x - Eye.x, Model.z - Eye.z) - Mathf.Atan2(aside, lens)) * Mathf.Rad2Deg;
+        }
+
+        public static Quaternion Look(float width, float height) => Quaternion.Euler(Down, Heading(width, height), 0f);
+    }
+
     /// <summary>
     /// The living picture behind the menu: four friends walk up Garden Street towards the camera, which goes back in front of them.
     /// For the clothes screen the player stands on the square. Uses the world as it is, at the world's own time of day.
@@ -83,14 +107,14 @@ namespace Friendvale
         IEnumerator Square()
         {
             Leave();
-            var eye = On(1024f, 982f) + Vector3.up * Eye;
+            var eye = On(ClothesShot.Eye.x, ClothesShot.Eye.z) + Vector3.up * Eye;
             yield return stage.Prepare(eye);
             showing = View.Clothes;
             for (int i = 0; i < walkers.Length; i++) Bare(ref walkers[i]);
             if (model == null) model = Somebody(true);
             model.Wear(Mine);
             Aim();
-            stage.CutTo(eye, cam.transform.rotation, 42f);
+            stage.CutTo(eye, cam.transform.rotation, ClothesShot.Lens);
             while (!model.Dressed) yield return null;
             for (int i = 0; i < 6; i++) yield return null;
             Ready = true;
@@ -156,7 +180,7 @@ namespace Friendvale
             }
             else if (showing == View.Clothes && model != null)
             {
-                model.Move(On(1025.9f, 985.6f), 202f, true, 0f, false);
+                model.Move(On(ClothesShot.Model.x, ClothesShot.Model.z), ClothesShot.Turn, true, 0f, false);
             }
         }
 
@@ -173,14 +197,7 @@ namespace Friendvale
             else if (showing == View.Clothes) Aim();
         }
 
-        /// <summary>Whatever the phone's shape, the model stands in the middle of what the sheet leaves free.</summary>
-        void Aim()
-        {
-            float units = 1080f / Mathf.Max(1, Screen.height), wide = Screen.width * units;
-            float middle = (1442f + wide) * 0.5f - wide * 0.5f, lens = 540f / Mathf.Tan(21f * Mathf.Deg2Rad);
-            float bearing = Mathf.Atan2(1.9f, 3.6f) * Mathf.Rad2Deg;
-            cam.transform.rotation = Quaternion.Euler(7.4f, bearing - Mathf.Atan2(middle, lens) * Mathf.Rad2Deg, 0f);
-        }
+        void Aim() => cam.transform.rotation = ClothesShot.Look(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
 
         float lastHeight;
 

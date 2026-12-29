@@ -39,7 +39,7 @@ namespace Friendvale
         Hand hand;
         Show show;
         TouchScreenKeyboard keyboard;
-        Pictures pictures;
+        Closet closet;
         string playerName;
         float began;
         Camera cam;
@@ -83,7 +83,8 @@ namespace Friendvale
             pen = new Pen(JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("Screens/sheet").text));
             hand = new Hand();
             show = new Show(pen, hand, this) { CreditLines = Resources.Load<TextAsset>("Screens/credits").text.Split('\n') };
-            pictures = JsonUtility.FromJson<Pictures>(Resources.Load<TextAsset>("Screens/clothes").text);
+            closet = new Closet(Wardrobe.Catalog, Resources.Load<TextAsset>("Screens/clothes").text);
+            closet.Open(Mine);
             easel = new Easel(transform);
             stage = gameObject.AddComponent<MenuStage>();
             stage.Begin(world);
@@ -100,6 +101,9 @@ namespace Friendvale
             Current = null;
             Wheel.Shown = false;
         }
+
+        /// <summary>Phones may end an app that is out of sight without another word, so what was chosen is written down now.</summary>
+        void OnApplicationPause(bool away) { if (away) PlayerPrefs.Save(); }
 
         // ---------------------------------------------------------------- every frame
 
@@ -197,7 +201,7 @@ namespace Friendvale
         public float Loaded => start.Ready ? 1f : Mathf.Min(0.92f, start.streamer.LoadedCount / 9f * 0.62f + (Time.unscaledTime - began) * 0.05f);
         public void Go(View view)
         {
-            if (view == View.Clothes) { easel.Prepare(Ink.Clothes); worn = default; head = null; }     // starts from what they wear now
+            if (view == View.Clothes) { easel.Prepare(Ink.Clothes); closet.Open(Mine); }     // starts from what they wear now
             stage.Go(view);
         }
 
@@ -220,87 +224,33 @@ namespace Friendvale
             Choices.Name = playerName = clean.ToString();
         }
 
-        [Serializable] sealed class Pictures { public Spot[] pictures; }
-        [Serializable] sealed class Spot { public string id; public float u0, v0, u1, v1; }
+        static Look Mine => PlayerBody.Current != null && PlayerBody.Current.Person != null && PlayerBody.Current.Person.Look.Head != null
+            ? PlayerBody.Current.Person.Look : new Look("m", "m03", "red_henley", "indigo_jeans");
 
-        Look worn;
-        Catalog.Item[] tops, bottoms;
-        string head;
-
-        static bool Goes(Catalog.Item with, Catalog.Item thing) => with?.goesWith == null || with.goesWith.Length == 0 || Array.IndexOf(with.goesWith, thing.id) >= 0;
-
-        Look Mine
-        {
-            get
-            {
-                var body = PlayerBody.Current;
-                if (worn.Head == null && body != null && body.Person != null) worn = body.Person.Look;
-                if (worn.Head == null) worn = new Look("m", "m03", "red_henley", "indigo_jeans");
-                if (head != worn.Head)
-                {
-                    // What goes with this head: some hair covers more than a jacket leaves free.
-                    head = worn.Head;
-                    var wears = Catalog.Find(Wardrobe.Catalog.heads, head, worn.Sex);
-                    tops = Array.FindAll(Wardrobe.Catalog.tops, t => t.sex == worn.Sex && Goes(wears, t));
-                    bottoms = Array.FindAll(Wardrobe.Catalog.bottoms, b => b.sex == worn.Sex && Array.Exists(tops, t => Goes(t, b)));
-                }
-                return worn;
-            }
-        }
-
-        Catalog.Item[] Things(int kind)
-        {
-            _ = Mine;
-            return kind == 0 ? Wardrobe.Catalog.heads : kind == 1 ? tops : bottoms;
-        }
-
-        int IGame.Choices(int kind) => Things(kind).Length;
-
-        public int Chosen(int kind)
-        {
-            var look = Mine;
-            var things = Things(kind);
-            string id = kind == 0 ? look.Head : kind == 1 ? look.Top : look.Bottom;
-            for (int i = 0; i < things.Length; i++) if (things[i].id == id && things[i].sex == look.Sex) return i;
-            return -1;
-        }
+        int IGame.Choices(int kind) => closet.Things(kind).Length;
+        public int Chosen(int kind) => closet.Chosen(kind);
 
         public void Choose(int kind, int which)
         {
-            var look = Mine;
-            var thing = Things(kind)[which];
-            if (kind == 0) { look.Head = thing.id; look.Sex = thing.sex; }
-            else if (kind == 1) look.Top = thing.id;
-            else
-            {
-                // Trousers that don't go with a long shirt: the shirt changes, not what was just picked.
-                look.Bottom = thing.id;
-                if (!Goes(Array.Find(tops, t => t.id == look.Top), thing)) look.Top = Array.Find(tops, t => Goes(t, thing)).id;
-            }
-            worn = Wardrobe.Catalog.Fit(look);
-            if (PlayerBody.Current != null) PlayerBody.Current.Choose(worn);
-            stage.Wear(worn);
+            var look = closet.Choose(kind, which);
+            if (PlayerBody.Current != null) PlayerBody.Current.Choose(look);
+            stage.Wear(look);
         }
 
         public bool ClothesPicture(int kind, int which, out float u0, out float v0, out float u1, out float v1)
         {
-            var thing = Things(kind)[which];
-            foreach (var p in pictures.pictures)
-            {
-                if (!p.id.StartsWith(thing.id, StringComparison.Ordinal)) continue;
-                int more = p.id.Length - thing.id.Length;
-                if (kind == 0 ? more != 0 : more != 2 || p.id[p.id.Length - 1] != thing.sex[0]) continue;
-                u0 = p.u0; v0 = p.v0; u1 = p.u1; v1 = p.v1;
-                return true;
-            }
+            var p = closet.Picture(kind, which);
             u0 = v0 = u1 = v1 = 0f;
-            return false;
+            if (p == null) return false;
+            u0 = p.u0; v0 = p.v0; u1 = p.u1; v1 = p.v1;
+            return true;
         }
 
         public int Quality { get => Choices.Quality; set => Choices.Quality = value; }
         public int Frames { get => Choices.Frames; set => Choices.Frames = value; }
         public float LookSpeed { get => Choices.Look; set => Choices.Look = value; }
 
+        public float CameraFar { get => Choices.Camera; set => Choices.Camera = value; }
         public float Loudness { get => Choices.Sound; set => Choices.Sound = value; }
 
         public MapData Map => MapLayout.Current;

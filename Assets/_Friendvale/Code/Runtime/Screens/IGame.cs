@@ -29,6 +29,8 @@ namespace Friendvale
         int Frames { get; set; }
         /// <summary>0 slow, 0.5 usual, 1 quick.</summary>
         float LookSpeed { get; set; }
+        /// <summary>How far the camera stays behind: 0 near, 0.5 usual, 1 far.</summary>
+        float CameraFar { get; set; }
         /// <summary>How loud the game is, 0 to 1.</summary>
         float Loudness { get; set; }
 

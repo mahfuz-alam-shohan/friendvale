@@ -1,14 +1,14 @@
-# Friendvale: where things stand (Dec 29, 2026, 17:50 UTC)
+# Friendvale: where things stand (Dec 29, 2026, 18:50 UTC)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 ## Branches
 
-- `main`: world, people (seen working on the owner's phone in app 0.1.56), online code, server.
-- `all`: main + nine menu screens + new grass, shadows and speed work + six cars + the live test server's address. The next app. Merge into main once its GitHub run passes.
-- `land`, `cars`, `menu`: the parts, already joined into `all`. Newest land work goes to `land` first.
-- `sound`: first sounds (steps, car, nature, buttons). Started 17:46 UTC, not in `all`.
-- `store-texts`: Play Store texts, public pages and draft form answers in `docs/store/`. Started 17:46 UTC.
+- `main`: everything that passed: world, people, menu, cars, new grass, sound, test server's address, store texts (c5a92e6, app 0.1.67).
+- `all`: main + what is being worked on (camera distance, moving the buttons, map and clothes screen fixes). Merge into main once its run passes.
+- `look`: only for choosing the entry screen: `FilmPictures.cs` films cars and people in low sun with worked-out sun shadows, and its own version of the
+  Unity check does nothing else. Pictures land on `look-pictures`. Never merge its workflow file.
+- `land`, `cars`, `menu`, `sound`, `store-texts`: finished parts, all in main.
 - `phone-build`: the newest APK, in parts.
 
 ## What the owner decided
@@ -42,23 +42,40 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 - **App 0.1.66** (run 52575438941, `all` at 3fd8378, 17:59 UTC): menu, land, cars, live server address. No sound. 11 of 11 play tests and 190 of 191 editor
   tests passed. The one that failed: view `tree-birch` was one draw over the land's share (96 of 95); `land` bf6bee3 lowers Medium grass from 30 to 28 m for it.
   Not merged into main because of that. The APK is only in that run's stored files on GitHub (`friendvale-check-66`, sign-in needed); the owner has the steps.
-- **Next run** (from 18:05 UTC): `all` with `sound`, newest `land`, `store-texts`, a Sound row in Settings, the horn button. Merge into main if it passes.
+- **App 0.1.67** (run 52581098923, 18:31 UTC): 0.1.66 plus sound, horn button, Sound row in Settings, newest land. All 191 editor tests and 11 play
+  tests passed; merged into main. Nobody has run or heard it on a phone yet. **Fault in 0.1.66 and 0.1.67:** on the big map the round Back and Find
+  buttons don't answer (the map took every finger first); Android's own back works. Fixed on `all` with a test.
 - **Known fault, picture only as far as known:** in 0.1.66's `screen-menu.png` all four people wear the first one's cloth sheet. The next pictures of the same
   people are right. The build server copies cloth sheets another way than phones do (`Wardrobe.Stack`), and the people's own pictures throw their first
   drawing away for the same reason. In the game the menu waits 12 drawn frames behind the green band after everybody is dressed. Look at it on the phone.
 - **For the owner to choose:** the new meadow shows smaller, sparser flowers than before. They were told and haven't chosen.
 
-## Order of joining (17:55 UTC)
+## Asked by the owner after 0.1.66 (18:23 to 18:43 UTC)
 
-The owner heard the sound sample and approved it ("they are good"). First `all` passes, goes into `main` and its APK is handed over. Then join
-`sound` (f25e579, `docs/sound.md`), the newest `land` (1281097) and `store-texts` into `all`, set `Wheel.HasHorn` so the horn button shows, and build the next APK.
+1. **Entry screen more premium:** two directions as pictures, nothing built until the owner picks. In work (`look`).
+2. **Camera distance:** two fingers while walking or driving and a row in Settings (`Choices.CameraMetres`, 3 to 11 m). On `all`, not run in Unity yet.
+3. **Moving the buttons:** Settings, "Move the buttons" (`Controls.cs`, `ShowButtons.cs`). On `all`, not run in Unity yet.
+4. **Map zoom working well:** `Grip.cs` knows its fingers by name, so nothing jumps when one lifts. On `all`, not run in Unity yet.
+5. **The inside of the car looks awkward** (`car-inside.png`): lighter cabin, no loose roof, mirror or pillar parts, clean dashboard and wheel, all six cars, inside the
+   draw limits. The originals in the owner's files show how it should look. Before and after pictures first. Players can't choose an inside view yet;
+   proposed: a small camera button (behind, further, inside) once the cabin looks good.
+6. **River, lake and sea:** none on the map yet. World work, after the colours.
+7. **The town is too whitish, not vibrant, and the houses look "built today":** warmer, deeper daylight in `SkyMood`, warmer pavements, trims and fences, then
+   ageing (rain marks, darker wall bottoms, worn paint, moss, leaves, grass over edges). World work, before water.
+
+**Look faults seen in the pictures, not fixed:** the woman's scarf has a jagged grey edge over her dress (menu, Settings, Join); window trim and panel edges of
+the blue car are jagged close up (`car-driver.png`); the open door in `car-door.png` has a torn outline; `car-front-morning.png` was drawn with wrong
+colours (first drawing on the build server, as with people); tall meadow grass stands in clumps that look too alike.
+**Clothes screen:** the mixed-up small pictures in `screen-clothes.png` came from the picture tool's made-up game. The game itself was right. Both now use
+`Closet.cs`, and a test checks every picture against its tab and item. On 4:3 tablets the player stood half off the screen; fixed on `all`.
 
 ## Next, in this order
 
-1. Get the `all` run to pass, look at its pictures (letters readable? a person in the street?), then merge into main.
-2. Give the owner the APK. Each build signs with a new random key, so the old app must be removed first. The owner keeps a test key outside this repo that solves this. Never commit it.
+1. The owner picks an entry screen. Then the world thread does colours and ageing. Then the cars' inside, camera button and the scarf.
+2. Run `all` (world and build_apk on), look at `screen-*.png`, merge into main when it passes, hand over the APK. Each build signs with a new random key,
+   so the old app must be removed first. The owner keeps a test key outside this repo that solves this. Never commit it.
 3. Ask for a photo of the Speed test's last screen and a short video of the meadow, a drive, and two phones in one world.
-4. Fix what those show, then join `sound`.
+4. Fix what those show.
 5. Play Store: texts, store build (its own signing key, kept by the owner), closed testing. The owner signs and declares everything.
 6. Accounts and saving, more map, story.
 

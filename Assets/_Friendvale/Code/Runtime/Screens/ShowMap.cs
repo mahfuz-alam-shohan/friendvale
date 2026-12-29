@@ -11,10 +11,9 @@ namespace Friendvale
 
         float zoom = 1.75f, mapX = 1024f, mapZ = 1000f;     // design units per metre, and the place in the middle
         bool finding;
-        float apart;
-        Vector2 between;
-        int touching;
-        readonly Vector2[] two = new Vector2[2];
+        readonly Grip mapGrip = new Grip();
+        /// <summary>The place in the middle of the big map and how big it is drawn, for tests.</summary>
+        public Vector3 MapView => new Vector3(mapX, mapZ, zoom);
 
         void OpenMap()
         {
@@ -24,7 +23,6 @@ namespace Friendvale
             mapZ = me.y;
             zoom = 1.75f;
             finding = false;
-            touching = 0;
             KeepOnMap();
         }
 
@@ -70,31 +68,23 @@ namespace Friendvale
             if (Round(KeyMapBack, "back", Left + 54f, 116f, 54f, 62f, 0.62f)) On = Page.Play;
             float near = Mathf.Abs(MapRight(me.x) - pen.Wide * 0.5f) + Mathf.Abs(MapDown(me.y) - pen.Tall * 0.5f);
             if (Round(KeyFind, "find", Right - 62f, pen.Tall - 126f, 62f, 76f, 0.62f) && near > 4f) finding = true;
+            hand.Hold(KeyDrag, 0f, 0f, pen.Wide, pen.Tall);    // last, so the buttons get their fingers first
         }
 
         void MoveMap()
         {
-            hand.Hold(KeyDrag, 0f, 0f, pen.Wide, pen.Tall);    // claims fingers that no button took a frame ago
-            int count = 0;
-            for (int i = 0; i < hand.Count && count < 2; i++)
-                if (hand.Fingers[i].Owner == KeyDrag && !hand.Fingers[i].Ended) two[count++] = hand.Fingers[i].At;
-            if (count > 0)
+            var way = mapGrip.Take(hand, KeyDrag);
+            if (way != Grip.Way.Nothing)
             {
                 finding = false;
-                var middle = count == 2 ? (two[0] + two[1]) * 0.5f : two[0];
-                float wide = count == 2 ? (two[0] - two[1]).magnitude : 0f;
-                if (touching == count)
-                {
-                    // The place under the fingers stays under them.
-                    float wx = mapX + (between.x - pen.Wide * 0.5f) / zoom, wz = mapZ - (between.y - pen.Tall * 0.5f) / zoom;
-                    if (count == 2 && apart > 20f && wide > 20f) zoom = Mathf.Clamp(zoom * wide / apart, pen.Wide / game.Map.mapSize, 5f);
-                    mapX = wx - (middle.x - pen.Wide * 0.5f) / zoom;
-                    mapZ = wz + (middle.y - pen.Tall * 0.5f) / zoom;
-                }
-                between = middle;
-                apart = wide;
+                // The place that was under the fingers stays under them.
+                var to = mapGrip.Middle;
+                var from = to - mapGrip.Moved;
+                float wx = mapX + (from.x - pen.Wide * 0.5f) / zoom, wz = mapZ - (from.y - pen.Tall * 0.5f) / zoom;
+                zoom = Mathf.Clamp(zoom * mapGrip.Times, pen.Wide / game.Map.mapSize, 5f);
+                mapX = wx - (to.x - pen.Wide * 0.5f) / zoom;
+                mapZ = wz + (to.y - pen.Tall * 0.5f) / zoom;
             }
-            touching = count;
             if (finding)
             {
                 var me = game.Player;

@@ -7,9 +7,6 @@ namespace Friendvale
     {
         const int KeyMap = 200, KeyFriends = 201, KeyMenu = 202, KeyDoor = 203, KeyGas = 204, KeyBrake = 205, KeySteer = 206, KeyHorn = 207;
 
-        /// <summary>Where jump and crouch are, from the right and lower edge of the clear part of the screen, and how big: the player's code asks here too.</summary>
-        public const float JumpX = 146f, JumpY = 258f, JumpR = 102f, CrouchX = 368f, CrouchY = 162f, CrouchR = 70f;
-
         const float Little = 122f;      // the round map's radius
         float stickSeen = 0.55f, rideShare;
 
@@ -54,8 +51,8 @@ namespace Friendvale
                 pen.Text(Number(together.Count), right - 152f, 89f, 36f, Weight.Heavy, Style.Ink, 0.5f);
             }
 
-            if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(right); }
-            if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(x, right); }
+            if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
+            if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = 1f;
         }
 
@@ -76,95 +73,105 @@ namespace Friendvale
             return hand.Tap(key, x - g, y - g, 2f * g, 2f * g);
         }
 
-        void DrawWalking(float right)
+        /// <summary>`still`: only to look at, while the player moves them about.</summary>
+        void DrawWalking(bool still)
         {
-            // The stick shows where the thumb went down. Before that it waits in its corner.
-            bool on = game.Walking;
-            stickSeen = Mathf.MoveTowards(stickSeen, on ? 1f : 0.55f, dt * 4f);
-            float x = Left + 254f, y = pen.Tall - 280f;
-            var push = game.StickMove;
+            var frame = Frame;
+            var mine = Controls.Now;
+            pen.Fade *= mine.Cover;
+            // The stick shows where the thumb went down. Before that it waits in its place.
+            var stick = mine.At(Controls.Part.Stick, frame);
+            bool on = game.Walking && !still;
+            stickSeen = still ? 1f : Mathf.MoveTowards(stickSeen, on ? 1f : 0.55f, dt * 4f);
+            float x = stick.X, y = stick.Y, k = stick.Size;
+            var push = still ? Vector2.zero : game.StickMove;
             if (on) { x = game.StickCentre.x / pen.Scale; y = pen.Tall - game.StickCentre.y / pen.Scale; }
             float fade = pen.Fade;
             pen.Fade = fade * stickSeen;
-            pen.Disc(x, y, 156f, Style.Dark(0.22f));
-            pen.Ring(x, y, 156f, 5f, new Color32(255, 255, 255, 190));
-            pen.Disc(x + push.x * 96f, y - push.y * 96f, 64f, new Color32(255, 255, 255, 240));
+            pen.Disc(x, y, 156f * k, Style.Dark(0.22f));
+            pen.Ring(x, y, 156f * k, 5f, new Color32(255, 255, 255, 190));
+            pen.Disc(x + push.x * 96f * k, y - push.y * 96f * k, 64f * k, new Color32(255, 255, 255, 240));
             pen.Fade = fade;
 
             // The player's own code reads these two; here they are only drawn.
-            Press("jump", right - JumpX, pen.Tall - JumpY, JumpR, 136f, game.JumpHeld);
-            Press("crouch", right - CrouchX, pen.Tall - CrouchY, CrouchR, 96f, game.Crouching);
-            if (Wheel.CanGetIn && Round(KeyDoor, "car", right - 74f, pen.Tall - 512f, 74f, 96f)) Wheel.PressDoor();
+            Press("jump", mine.At(Controls.Part.Jump, frame), 136f, game.JumpHeld && !still);
+            Press("crouch", mine.At(Controls.Part.Crouch, frame), 96f, game.Crouching && !still);
+            var door = mine.At(Controls.Part.GetIn, frame);
+            if (still) Face("car", door, 96f, 0f);
+            else if (Wheel.CanGetIn && Round(KeyDoor, "car", door.X, door.Y, door.Corner, 96f * door.Size)) Wheel.PressDoor();
         }
 
-        void Press(string icon, float x, float y, float r, float size, bool on)
+        void Press(string icon, in Controls.Spot s, float size, bool on)
         {
-            if (on) pen.Disc(x, y, r, Style.White); else pen.Disc(x, y, r, Style.Dark(0.50f));
-            pen.Icon(icon, x, y, size, on ? Style.Ink : Style.White);
+            pen.Disc(s.X, s.Y, s.Corner, on ? Style.White : Style.Dark(0.50f));
+            pen.Icon(icon, s.X, s.Y, size * s.Size, on ? Style.Ink : Style.White);
+        }
+
+        /// <summary>A driving button of any shape with its icon.</summary>
+        void Face(string icon, in Controls.Spot s, float size, float down)
+        {
+            float d = 6f * down;
+            pen.Round(s.X - s.HalfWide + d, s.Y - s.HalfTall + d, 2f * (s.HalfWide - d), 2f * (s.HalfTall - d), s.Corner, Style.Dark(0.50f + 0.25f * down));
+            pen.Icon(icon, s.X, s.Y, size * s.Size * (1f - 0.04f * down), Style.White);
         }
 
         float steerFrom;
-        int look = -1;
 
-        void DrawDriving(float x, float right)
+        void DrawDriving(bool still)
         {
-            bool mine = Wheel.Driving && Open == Paper.None;
-            float low = pen.Tall;
+            bool mine = Wheel.Driving && Open == Paper.None && !still;
+            var frame = Frame;
+            var at = Controls.Now;
+            float low = pen.Tall, plain = pen.Fade, half = pen.Wide * 0.5f;
+            pen.Fade = plain * at.Cover;
 
-            // Slide sideways anywhere on the left half to steer.
-            const float reach = 165f;
-            float mid = x + 254f, y = low - 230f;
-            int thumb = mine ? hand.Hold(KeySteer, 0f, 330f, pen.Wide * 0.5f, low - 330f) : -1;
+            // The buttons take their fingers first, so they work wherever the player put them.
+            Wheel.Gas = Pedal(KeyGas, "gas", at.At(Controls.Part.Gas, frame), 210f, mine);
+            Wheel.Brake = Pedal(KeyBrake, "brake", at.At(Controls.Part.Brake, frame), 190f, mine);
+            if (Wheel.HasHorn || still) Wheel.Horn = Pedal(KeyHorn, "horn", at.At(Controls.Part.Horn, frame), 80f, mine) > 0f;
+            var door = at.At(Controls.Part.GetOut, frame);
+            if (still) Face("door", door, 82f, 0f);
+            else if (Wheel.CanGetOut && Round(KeyDoor, "door", door.X, door.Y, door.Corner, 82f * door.Size)) Wheel.PressDoor();
+
+            // Slide sideways anywhere on the half where the steering is.
+            var s = at.At(Controls.Part.Steer, frame);
+            bool left = s.X < half;
+            int thumb = mine ? hand.Hold(KeySteer, left ? 0f : half, 330f, half, low - 330f) : -1;
             float slide = 0f;
             if (thumb >= 0)
             {
                 if (hand.Fingers[thumb].Began) steerFrom = hand.Fingers[thumb].At.x;
-                slide = Mathf.Clamp((hand.Fingers[thumb].At.x - steerFrom) / 184f, -1f, 1f);
+                slide = Mathf.Clamp((hand.Fingers[thumb].At.x - steerFrom) / (184f * s.Size), -1f, 1f);
             }
             Wheel.Steer = (slide < 0f ? -1f : 1f) * Mathf.Pow(Mathf.Abs(slide), 1.35f);     // fine near the middle
-            pen.Round(mid - 220f, y - 74f, 440f, 148f, 74f, Style.Dark(0.46f));
-            pen.Icon("back", mid - 164f, y, 54f, Style.White);
-            pen.Icon("back", mid + 164f, y, 54f, Style.White, Mathf.PI);
-            pen.Disc(mid + slide * (reach - 12f), y, 62f, new Color32(255, 255, 255, 240));
+            pen.Round(s.X - s.HalfWide, s.Y - s.HalfTall, 2f * s.HalfWide, 2f * s.HalfTall, s.Corner, Style.Dark(0.46f));
+            pen.Icon("back", s.X - 164f * s.Size, s.Y, 54f * s.Size, Style.White);
+            pen.Icon("back", s.X + 164f * s.Size, s.Y, 54f * s.Size, Style.White, Mathf.PI);
+            pen.Disc(s.X + slide * 153f * s.Size, s.Y, 62f * s.Size, new Color32(255, 255, 255, 240));
+            pen.Fade = plain;
+            if (still) return;
 
-            Wheel.Gas = Pedal(KeyGas, "gas", right - 226f, low - 412f, 206f, 316f, 210f, mine);
-            Wheel.Brake = Pedal(KeyBrake, "brake", right - 496f, low - 304f, 230f, 208f, 190f, mine);
-            if (Wheel.HasHorn)
-            {
-                float horn = hand.Down(KeyHorn), hx = right - 638f, hy = low - 162f;
-                pen.Disc(hx, hy, 62f, Style.Dark(0.50f + 0.25f * horn));
-                pen.Icon("horn", hx, hy, 80f, Style.White);
-                Wheel.Horn = mine && hand.Hold(KeyHorn, hx - 76f, hy - 76f, 152f, 152f) >= 0;
-            }
-            if (Wheel.CanGetOut && Round(KeyDoor, "door", right - 74f, low - 530f, 62f, 82f)) Wheel.PressDoor();
-
-            // What is left of the right half looks around.
-            int finger = mine ? hand.Hold(KeyLookAround, pen.Wide * 0.5f, 180f, pen.Wide * 0.5f, low - 180f) : -1;
+            // What is left of the other half looks around with one finger; two move the camera nearer or further away.
             Wheel.Look = Vector2.zero;
-            if (finger >= 0)
-            {
-                var at = hand.Fingers[finger].At;
-                if (look == hand.Fingers[finger].Id && !hand.Fingers[finger].Began) Wheel.Look = new Vector2((at.x - lookAt.x) * pen.Scale, (lookAt.y - at.y) * pen.Scale);
-                look = hand.Fingers[finger].Id;
-                lookAt = at;
-            }
+            Wheel.Pinch = 1f;
+            if (mine) hand.Hold(KeyLookAround, left ? half : 0f, 180f, half, low - 180f);
+            var fingers = grip.Take(hand, KeyLookAround, mine);
+            if (fingers == Grip.Way.Moves) Wheel.Look = new Vector2(grip.Moved.x * pen.Scale, -grip.Moved.y * pen.Scale);
+            else if (fingers == Grip.Way.Zooms) Wheel.Pinch = grip.Times;
 
             float speed = Mathf.Abs(Wheel.Speed) * 3.6f;
             string number = Number(Mathf.RoundToInt(speed));
-            float middle = pen.Wide * 0.5f;
-            pen.Outlined(number, middle + 10f, low - 68f, 92f, Weight.Heavy, Style.White, Style.Dark(0.55f), 1f);
-            pen.Outlined(words.Kmh, middle + 22f, low - 70f, 36f, Weight.Strong, Style.White, Style.Dark(0.55f), 0f);
+            pen.Outlined(number, half + 10f, low - 68f, 92f, Weight.Heavy, Style.White, Style.Dark(0.55f), 1f);
+            pen.Outlined(words.Kmh, half + 22f, low - 70f, 36f, Weight.Strong, Style.White, Style.Dark(0.55f), 0f);
         }
 
         const int KeyLookAround = 208;
-        Vector2 lookAt;
+        readonly Grip grip = new Grip();
 
-        float Pedal(int key, string icon, float x, float y, float w, float h, float size, bool mine)
+        float Pedal(int key, string icon, in Controls.Spot s, float size, bool mine)
         {
-            float d = hand.Down(key), in1 = 6f * d;
-            pen.Round(x + in1, y + in1, w - 2f * in1, h - 2f * in1, 40f, Style.Dark(0.50f + 0.25f * d));
-            pen.Icon(icon, x + w * 0.5f, y + h * 0.5f, size * (1f - 0.04f * d), Style.White);
-            return mine && hand.Hold(key, x - 20f, y - 20f, w + 40f, h + 50f) >= 0 ? 1f : 0f;
+            Face(icon, s, size, hand.Down(key));
+            return mine && hand.Hold(key, s.X - s.HalfWide - 14f, s.Y - s.HalfTall - 14f, 2f * s.HalfWide + 28f, 2f * s.HalfTall + 40f) >= 0 ? 1f : 0f;
         }
     }
 }

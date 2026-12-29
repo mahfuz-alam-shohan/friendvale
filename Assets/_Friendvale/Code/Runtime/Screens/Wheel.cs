@@ -21,6 +21,8 @@ namespace Friendvale
         public static bool Horn;
         /// <summary>Pixels swiped this frame to look around.</summary>
         public static Vector2 Look;
+        /// <summary>Two fingers this frame: how many times as far apart as before. 1 when nothing changes.</summary>
+        public static float Pinch = 1f;
 
         static bool door;
 
@@ -29,7 +31,7 @@ namespace Friendvale
         internal static void PressDoor() => door = true;
         internal static void LetGo()
         {
-            Steer = Gas = Brake = 0f; Horn = door = false; Look = Vector2.zero;
+            Steer = Gas = Brake = 0f; Horn = door = false; Look = Vector2.zero; Pinch = 1f;
         }
     }
 }

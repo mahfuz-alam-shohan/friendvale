@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What the player chose in the settings, kept on the phone.</summary>
     public static class Choices
     {
-        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound";
+        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound", CameraKey = "set.camera";
         public const int LongestName = 14;
 
         public static string Name
@@ -40,6 +40,26 @@ namespace Friendvale
             set { sound = value; PlayerPrefs.SetFloat(SoundKey, value); }
         }
         static float? sound;
+
+        /// <summary>How far the camera stays behind the player: 0 near, 0.5 usual, 1 far.</summary>
+        public static float Camera
+        {
+            get => camera ??= Mathf.Clamp01(PlayerPrefs.GetFloat(CameraKey, 0.5f));
+            set { camera = Mathf.Clamp01(value); PlayerPrefs.SetFloat(CameraKey, camera.Value); }
+        }
+        static float? camera;
+
+        public const float NearCamera = 3f, UsualCamera = 6.5f, FarCamera = 11f;
+        /// <summary>The same in metres on foot.</summary>
+        public static float CameraMetres { get { float v = Camera; return v < 0.5f ? Mathf.Lerp(NearCamera, UsualCamera, v * 2f) : Mathf.Lerp(UsualCamera, FarCamera, v * 2f - 1f); } }
+
+        /// <summary>Two fingers moved apart or together: `times` as far apart brings the camera that much nearer.</summary>
+        public static void PinchCamera(float times)
+        {
+            if (!(times > 0.01f)) return;
+            float m = Mathf.Clamp(CameraMetres / times, NearCamera, FarCamera);
+            Camera = m < UsualCamera ? 0.5f * (m - NearCamera) / (UsualCamera - NearCamera) : 0.5f + 0.5f * (m - UsualCamera) / (FarCamera - UsualCamera);
+        }
 
         /// <summary>How many times the usual speed a swipe turns the view.</summary>
         public static float LookTimes { get { float v = Look; return v < 0.5f ? Mathf.Lerp(0.4f, 1f, v * 2f) : Mathf.Lerp(1f, 2.2f, v * 2f - 1f); } }

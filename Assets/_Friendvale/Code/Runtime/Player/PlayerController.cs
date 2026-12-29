@@ -4,9 +4,9 @@ using UnityEngine.InputSystem;
 namespace Friendvale
 {
     /// <summary>
-    /// Walking for the first map test. Phone: drag on the left half of the screen to walk,
-    /// drag on the right half to look around, tap the round button at the lower right to jump
-    /// or climb what stands in front, the small one beside it to crouch.
+    /// Walking. Phone: drag on the half of the screen where the stick is to walk, drag on the other half to look around,
+    /// two fingers there bring the camera nearer or further away. The jump button also climbs what stands in front, the small one
+    /// crouches; both are where the player put them (Controls).
     /// A short push walks, a full push runs. Editor: WASD to run, with Shift to walk, space to jump, C to crouch, right mouse to look.
     /// The camera follows from behind and above.
     /// </summary>
@@ -16,7 +16,7 @@ namespace Friendvale
         public Transform cameraTransform;
         public float walkSpeed = 4.6f;
         public float lookSpeed = 0.15f;
-        public float cameraDistance = 6.5f;
+        public float cameraDistance = Choices.UsualCamera;    // for the speed test; players choose their own
         public float cameraHeight = 2.2f;
 
         CharacterController body;
@@ -24,7 +24,9 @@ namespace Friendvale
         float pitch = 12f;
         float fallSpeed;
         float reach = 6.5f;   // how far behind the player the camera is now
-        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, buttonTouchId = -1;
+        float away = -1f;     // how far it would like to be; follows the choice softly
+        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, buttonTouchId = -1, lookTouchId = -1, zoomTouchId = -1;
+        float apart;          // between the two fingers that move the camera; 0 while there is only one
 
         // A body has weight: it gets going and stops within a few steps, not at once.
         const float SpeedUp = 13f, SlowDown = 18f, Gravity = 12.5f, JumpSpeed = 3.4f;
@@ -73,15 +75,19 @@ namespace Friendvale
 
         public float CameraReach => reach;
         /// <summary>The jump button on the screen: middle (from the lower left) and radius in pixels.</summary>
-        public static Vector3 JumpCircle => Circle(Show.JumpX, Show.JumpY, Show.JumpR);
-        /// <summary>The smaller button beside it, for crouching.</summary>
-        public static Vector3 CrouchCircle => Circle(Show.CrouchX, Show.CrouchY, Show.CrouchR);
+        public static Vector3 JumpCircle => Circle(Controls.Part.Jump);
+        /// <summary>The smaller button, for crouching.</summary>
+        public static Vector3 CrouchCircle => Circle(Controls.Part.Crouch);
 
-        /// <summary>From the screens' design units (from the right and lower edge of the clear part) to pixels.</summary>
-        static Vector3 Circle(float x, float y, float r)
+        static float Unit => Mathf.Min(Screen.height / 1080f, Screen.width / 1800f);
+
+        /// <summary>From the screens' design units (down from the upper left) to pixels.</summary>
+        static Vector3 Circle(Controls.Part part)
         {
-            float k = Mathf.Min(Screen.height / 1080f, Screen.width / 1800f), side = Mathf.Max(Style.Side * k, Screen.width - Screen.safeArea.xMax + 64f * k);
-            return new Vector3(Screen.width - side - x * k, y * k, r * k);
+            float k = Unit;
+            var safe = Screen.safeArea;
+            var s = Controls.Now.At(part, new Controls.Frame(Screen.width / k, Screen.height / k, safe.xMin / k, (Screen.width - safe.xMax) / k));
+            return new Vector3(s.X * k, Screen.height - s.Y * k, s.Corner * k);
         }
 
         /// <summary>For the stick on the screen: whether a thumb is walking, where it went down, how far it pushes (-1 to 1).</summary>
@@ -199,7 +205,9 @@ namespace Friendvale
             var orbit = Quaternion.Euler(pitch, yaw, 0f);
             var focus = transform.position + Vector3.up * 1.6f;
             // Where the camera would like to be, brought in front of any wall, bridge or trunk on the way.
-            var arm = -(orbit * Vector3.forward) * cameraDistance + Vector3.up * (cameraHeight - 1.6f);
+            float wish = Led ? cameraDistance : Choices.CameraMetres;
+            away = away < 0f || Led ? wish : Mathf.Lerp(away, wish, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            var arm = -(orbit * Vector3.forward) * away + Vector3.up * (cameraHeight - 1.6f);
             float want = arm.magnitude;
             var way = arm / want;
             float free = Physics.SphereCast(focus, 0.28f, way, out var hit, want, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0.6f, hit.distance) : want;
@@ -213,43 +221,46 @@ namespace Friendvale
         {
             var screen = Touchscreen.current;
             if (screen == null) return;
-            bool moveFound = false, jumpFound = false, crouchFound = false;
-            Vector3 circle = JumpCircle, low = CrouchCircle;
-            float half = Screen.width * 0.5f;
-            if (!Screens.Walks) { moveTouchId = jumpTouchId = crouchTouchId = -1; return; }    // a menu or a sheet is open
+            bool moveFound = false, jumpFound = false, crouchFound = false, lookFound = false, zoomFound = false;
+            if (!Screens.Walks) { moveTouchId = jumpTouchId = crouchTouchId = lookTouchId = zoomTouchId = -1; apart = 0f; return; }    // a menu or a sheet is open
+            Vector3 circle = JumpCircle, low = CrouchCircle, stick = Circle(Controls.Part.Stick);
+            float half = Screen.width * 0.5f, push = 130f * Unit * Controls.Now.SizeOf(Controls.Part.Stick);
+            Vector2 first = default, second = default, turned = default;
             foreach (var touch in screen.touches)
             {
                 if (!touch.press.isPressed) continue;
                 int id = touch.touchId.ReadValue();
                 Vector2 pos = touch.position.ReadValue();
-                if (touch.press.wasPressedThisFrame && Screens.Covers(pos)) buttonTouchId = id;     // that one presses a button
+                if (touch.press.wasPressedThisFrame)
+                {
+                    // What a finger does is settled where it goes down, buttons first.
+                    if (Screens.Covers(pos)) buttonTouchId = id;
+                    else if (jumpTouchId < 0 && (pos - (Vector2)circle).magnitude < circle.z * 1.25f) { jumpTouchId = id; jumpAsked = true; }
+                    else if (crouchTouchId < 0 && (pos - (Vector2)low).magnitude < low.z * 1.25f) { crouchTouchId = id; if (OnGround && !Held) Crouching = !Crouching; }
+                    else if (pos.x < half == stick.x < half) { if (moveTouchId < 0) { moveTouchId = id; moveTouchStart = pos; } }
+                    else if (lookTouchId < 0) lookTouchId = id;
+                    else if (zoomTouchId < 0) zoomTouchId = id;
+                }
                 if (id == buttonTouchId) continue;
-                if (touch.press.wasPressedThisFrame && pos.x < half && moveTouchId < 0)
-                {
-                    moveTouchId = id;
-                    moveTouchStart = pos;
-                }
-                if (touch.press.wasPressedThisFrame && jumpTouchId < 0 && (pos - (Vector2)circle).magnitude < circle.z * 1.25f)
-                {
-                    jumpTouchId = id;
-                    jumpAsked = true;
-                }
-                else if (touch.press.wasPressedThisFrame && crouchTouchId < 0 && (pos - (Vector2)low).magnitude < low.z * 1.25f)
-                {
-                    crouchTouchId = id;
-                    if (OnGround && !Held) Crouching = !Crouching;
-                }
-                if (id == crouchTouchId) { crouchFound = true; continue; }
-                if (id == jumpTouchId) { jumpFound = true; continue; }
-                if (id == moveTouchId)
-                {
-                    moveFound = true;
-                    move = Vector2.ClampMagnitude((pos - moveTouchStart) / (Screen.height * 0.12f), 1f);
-                }
-                else if (pos.x >= half)
-                {
-                    look += touch.delta.ReadValue();
-                }
+                if (id == crouchTouchId) crouchFound = true;
+                else if (id == jumpTouchId) jumpFound = true;
+                else if (id == moveTouchId) { moveFound = true; move = Vector2.ClampMagnitude((pos - moveTouchStart) / push, 1f); }
+                else if (id == lookTouchId) { lookFound = true; first = pos; turned = touch.delta.ReadValue(); }
+                else if (id == zoomTouchId) { zoomFound = true; second = pos; if (!lookFound) turned = touch.delta.ReadValue(); }
+            }
+            // One finger looks around, two move the camera; while there are two the view stays still, so neither does a bit of both.
+            if (lookFound && zoomFound)
+            {
+                float now = Mathf.Max((first - second).magnitude, 40f * Unit);
+                if (apart > 0f) Choices.PinchCamera(now / apart);
+                apart = now;
+            }
+            else
+            {
+                if (apart == 0f && (lookFound || zoomFound)) look += turned;   // not in the frame in which the other finger lifts
+                apart = 0f;
+                if (!lookFound) { lookTouchId = zoomFound ? zoomTouchId : -1; zoomTouchId = -1; }
+                else if (!zoomFound) zoomTouchId = -1;
             }
             if (!moveFound) moveTouchId = -1;
             if (!jumpFound) jumpTouchId = -1;

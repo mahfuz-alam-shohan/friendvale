@@ -108,7 +108,7 @@ namespace Friendvale.EditorTools
                     game.Online = false; game.With = Company.Alone; game.Walking = false;
                     Wheel.Driving = Wheel.CanGetIn = false;
                     set?.Invoke();
-                    foreach (var p in people) p.Hidden = page != Show.Page.Menu || paper == Show.Paper.Clothes;
+                    if (paper != Show.Paper.Clothes) foreach (var p in people) p.Hidden = page != Show.Page.Menu && page != Show.Page.Buttons;
                     show.Jump(page, paper);
                     for (int i = 0; i < 30; i++) { pen.Begin(w, h); hand.Begin(0.033f); show.Draw(0.033f); }
                     easel.Show(pen);
@@ -132,12 +132,29 @@ namespace Friendvale.EditorTools
                 Shot("menu", Show.Page.Menu, Show.Paper.None);
                 Shot("join", Show.Page.Menu, Show.Paper.Join, () => game.Online = true);
                 Shot("join-closed", Show.Page.Menu, Show.Paper.Join);
-                Shot("clothes", Show.Page.Menu, Show.Paper.Clothes);
                 Shot("settings", Show.Page.Menu, Show.Paper.Settings);
                 Shot("play", Show.Page.Play, Show.Paper.None, () => game.Walking = true);
                 Shot("friends", Show.Page.Play, Show.Paper.Friends, () => { game.Online = true; game.With = Company.Here; });
                 Shot("map", Show.Page.Map, Show.Paper.None);
+                Shot("buttons", Show.Page.Buttons, Show.Paper.None);
                 Shot("driving", Show.Page.Play, Show.Paper.None, () => { Wheel.Driving = Wheel.CanGetOut = true; Wheel.Speed = 11.7f; });
+
+                // The clothes screen, filmed as in the game: whoever plays, on the square, in what is marked on the sheet.
+                foreach (var p in people) p.Hidden = true;
+                still.SetActive(false);
+                UnityEngine.Object.DestroyImmediate(still);
+                cam.transform.SetPositionAndRotation(ClothesShot.Eye + Vector3.up * (MapLayout.HeightAt(ClothesShot.Eye.x, ClothesShot.Eye.z) + 1.7f), ClothesShot.Look(w, h));
+                cam.fieldOfView = ClothesShot.Lens;
+                UnityEngine.Object.FindFirstObjectByType<TownFar>()?.LookAll(cam.transform.position);
+                still = UnityEngine.Object.FindFirstObjectByType<TreeField>()?.Still(cam, 1);
+                grass?.Still(cam.transform.position, 1);
+                PeoplePictures.FindGround(ClothesShot.Model, 4f);
+                var model = new GameObject("Somebody") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
+                model.Main = true;
+                model.Wear(game.Closet.Worn);
+                PeoplePictures.Bring(model, ClothesShot.Model, ClothesShot.Turn, 0f, false);
+                people.Add(model);
+                Shot("clothes", Show.Page.Menu, Show.Paper.Clothes);
             }
             catch (Exception e)
             {

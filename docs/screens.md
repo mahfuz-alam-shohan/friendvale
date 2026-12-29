@@ -11,7 +11,12 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
 - **`MenuStage`** is the living picture behind the menu: the player and three friends walk up Garden Street, filmed with `SceneStage`. The clothes
   screen films the player on the square. A coloured band covers each change until everything behind it is loaded, so nothing pops up in view.
 - **Sizes** are in design units: 1080 high on every phone, at least 1800 wide. Nothing to press lies within 176 units of the sides (camera hole, round
-  corners), and nothing to press is smaller than 132 units. `PlayerController` reads where jump and crouch are from `Show`.
+  corners), and nothing to press is smaller than 132 units.
+- **The player's own buttons** (`Controls`): where each is, its size and how see-through they are, kept on the phone. The screens draw from it and
+  `PlayerController` reads thumbs from it. Buttons can't leave the screen, touch each other, or lie under the camera hole, the map or the menu
+  buttons. Moving the stick or the steering to the right half makes the left half the one that looks around.
+- **Two fingers** (`Grip`): on the big map and for the camera distance. It knows fingers by name, so a finger that lifts or lands never makes a jump.
+- **Clothes** (`Closet`): what goes with the face that is worn, and each thing's own picture. The pictures of the screens use the same one.
 - **Driving:** `Wheel` is where the car code and the driving buttons meet. The car sets `Driving`, `CanGetIn`, `CanGetOut`, `Speed`; the screens set
   `Steer`, `Gas`, `Brake`, `Horn` and the door. The horn's button shows once `HasHorn` is set, so when there is a sound for it.
 - **Playing together:** `Code/Online/ScreensLink`. The address goes into `ServerAddress.cs`, now the test server; emptied, Join and Friends say that it isn't open yet
