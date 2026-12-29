@@ -97,7 +97,7 @@ static class Program
         var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m panjabi_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m white_salwar_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
         var credits = File.ReadAllLines(art + "credits.txt");
         var only = a.Skip(3).ToHashSet();
-        void Shot(string name, string under, Action<Show, Hand> set, int W = 2412, int H = 1080)
+        void Shot(string name, string under, Action<Show, Hand> set, int W = 1604, int H = 720)     // the test phone (NIC-LX2)
         {
             if (only.Count > 0 && !only.Contains(name)) return;
             var pen = now = new Pen(sheet); nowW = W; nowH = H; var hand = new Hand(); var show = new Show(pen, hand, game) { CreditLines = credits }; pen.Begin(W, H); set(show, hand); hand.Begin(.03f); pen.Begin(W, H); show.Draw(.03f); Print(pen, Picture.Raw(raw + "/" + under + ".raw", 3), W, H, inks, outDir + "/" + name + ".ppm");
