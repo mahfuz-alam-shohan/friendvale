@@ -122,10 +122,11 @@ Shader "Friendvale/Person"
                 half3 c = a.rgb * i.paint.rgb * (sun.color * lit + FvAmbient(n) * shade);
 
                 float3 h = normalize((float3)sun.direction + (float3)v);
-                half spark = pow(saturate(dot((float3)n, h)), exp2(3.0 + gloss * 5.0)) * (0.08h + gloss * 0.55h) * direct * shadow;
+                half spark = pow(saturate(dot((float3)n, h)), exp2(3.0 + gloss * 5.0)) * direct * shadow;
                 half rim = 1.0h - saturate(dot(n, v));
                 rim *= rim; rim *= rim;
-                c += sun.color * (spark * lerp(1.0h, 0.55h, skin)) + FvAmbient(reflect(-v, n)) * (rim * (0.05h + gloss * 0.22h) * shade);
+                c += sun.color * (spark * lerp(0.03h + gloss * gloss * 0.6h, 0.044h + gloss * 0.30h, skin))   // cloth stays matt, buckles and shoes shine
+                    + FvAmbient(reflect(-v, n)) * (rim * (0.05h + gloss * 0.22h) * shade);
                 return half4(FvFinish(c, i.worldFog.w), cover);
             }
             ENDHLSL

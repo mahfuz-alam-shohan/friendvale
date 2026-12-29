@@ -69,6 +69,8 @@ namespace Friendvale.EditorTools
             var square = MapLayout.Current.town.square;
             var middle = new Vector3(square.x, 0f, square.z - square.depth * 0.5f + 13f);
             var people = new List<Person>();
+            FindGround(middle, 9f);
+            float floor = Ground(middle);
             try
             {
                 // Eight people on the square: some stand, some walk, one runs, one jumps.
@@ -86,21 +88,34 @@ namespace Friendvale.EditorTools
                 void Shot(string name, Vector3 eye, Vector3 at, float fov, TimeOfDay time)
                 {
                     cam.fieldOfView = fov;
-                    cam.transform.position = eye + Vector3.up * MapLayout.HeightAt(eye.x, eye.z);
-                    cam.transform.LookAt(at + Vector3.up * MapLayout.HeightAt(at.x, at.z));
+                    cam.transform.position = eye + Vector3.up * floor;
+                    cam.transform.LookAt(at + Vector3.up * floor);
                     mood.SetTime(time, instant: true);
                     var still = trees.Still(cam, 1);
                     grass.Still(cam.transform.position, 1);
                     ProjectSetup.Render(cam, name + ".png");
                     Object.DestroyImmediate(still);
                 }
+                Shot("people-first", middle + new Vector3(0.6f, 1.6f, -5.6f), middle + new Vector3(0f, 0.95f, 0f), 58f, TimeOfDay.Noon);
+                File.Delete(Path.Combine(ProjectSetup.OutputDir, "people-first.png"));   // the first drawing of all warms up
                 foreach (TimeOfDay time in System.Enum.GetValues(typeof(TimeOfDay)))
                     Shot("people-square-" + time.ToString().ToLowerInvariant(), middle + new Vector3(0.6f, 1.6f, -5.6f), middle + new Vector3(0f, 0.95f, 0f), 58f, time);
                 Shot("people-faces", middle + new Vector3(-1.4f, 1.62f, -1.9f), middle + new Vector3(-1.4f, 1.5f, 0f), 40f, TimeOfDay.Noon);
                 Shot("people-from-behind", middle + new Vector3(2.4f, 2.2f, 6.5f), middle + new Vector3(0.2f, 1.1f, 0f), 58f, TimeOfDay.Noon);
                 foreach (var p in people) p.Main = false;
                 foreach (var p in people) p.Move(p.transform.position, p.Mover.ShownTurn * Mathf.Rad2Deg, true, 0f, false);
-                Shot("people-from-afar", middle + new Vector3(3f, 2.2f, -24f), middle + new Vector3(0f, 1.2f, 0f), 58f, TimeOfDay.Noon);
+                Shot("people-from-afar", middle + new Vector3(2f, 2f, -13f), middle + new Vector3(0f, 1.2f, 0f), 58f, TimeOfDay.Noon);
+                // Somebody who changes clothes must look right in the very first picture.
+                cam.transform.position = middle + new Vector3(0f, 1.6f + floor, -6f);
+                cam.transform.rotation = Quaternion.identity;
+                people[0].Wear(new Look("f", "f04", "grey_tee", "worn_jeans"));
+                people[1].Wear(new Look("m", "m04", "red_henley", "khaki_shorts"));
+                foreach (var p in people) p.Move(p.transform.position, p.Mover.ShownTurn * Mathf.Rad2Deg, true, 0f, false);
+                var at1 = ProjectSetup.Look(cam, 640, 360);
+                var at2 = ProjectSetup.Look(cam, 640, 360);
+                int other = 0;
+                for (int i = 0; i < at1.Length; i++) if (Far(at1[i], at2[i]) > 24) other++;
+                Debug.Log($"[Friendvale] New clothes: {other} pixels differ between the first and the second picture.");
                 Motion(cam, middle, people);
                 Debug.Log("[Friendvale] Pictures of people taken.");
             }
@@ -132,7 +147,7 @@ namespace Friendvale.EditorTools
                 for (int i = 0; i < 6; i++)
                 {
                     var eye = middle + new Vector3(0.4f + i * 0.012f, 1.6f, -far + i * 0.03f);
-                    cam.transform.position = eye + Vector3.up * MapLayout.HeightAt(eye.x, eye.z);
+                    cam.transform.position = eye + Vector3.up * Ground(middle);
                     cam.transform.rotation = Quaternion.Euler(4f, 0f, 0f);
                     shots.Add(ProjectSetup.Look(cam, 640, 360));
                 }
@@ -176,10 +191,49 @@ namespace Friendvale.EditorTools
             }
         }
 
+        // What one sees under the feet, near the middle of the pictures. The solid shapes can't be asked while the world is being built.
+        static readonly List<Vector3> flat = new List<Vector3>();
+
+        static void FindGround(Vector3 middle, float reach)
+        {
+            flat.Clear();
+            float land = MapLayout.HeightAt(middle.x, middle.z);
+            foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+            {
+                var r = f.GetComponent<MeshRenderer>();
+                if (r == null || !r.enabled || f.sharedMesh == null || f.GetComponentInParent<Person>() != null) continue;
+                var b = r.bounds;
+                if (Mathf.Abs(b.center.x - middle.x) > b.extents.x + reach || Mathf.Abs(b.center.z - middle.z) > b.extents.z + reach) continue;
+                var m = f.transform.localToWorldMatrix;
+                var v = f.sharedMesh.vertices;
+                var t = f.sharedMesh.triangles;
+                for (int i = 0; i < v.Length; i++) v[i] = m.MultiplyPoint3x4(v[i]);
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Vector3 p = v[t[i]], q = v[t[i + 1]], s = v[t[i + 2]];
+                    if (Mathf.Min(p.x, Mathf.Min(q.x, s.x)) > middle.x + reach || Mathf.Max(p.x, Mathf.Max(q.x, s.x)) < middle.x - reach) continue;
+                    if (Mathf.Min(p.z, Mathf.Min(q.z, s.z)) > middle.z + reach || Mathf.Max(p.z, Mathf.Max(q.z, s.z)) < middle.z - reach) continue;
+                    if (Vector3.Cross(q - p, s - p).normalized.y < 0.8f || Mathf.Min(p.y, Mathf.Min(q.y, s.y)) > land + 1f) continue;
+                    flat.Add(p); flat.Add(q); flat.Add(s);
+                }
+            }
+            bool hit = Physics.Raycast(new Vector3(middle.x, land + 3f, middle.z), Vector3.down, out var solid, 6f, ~0, QueryTriggerInteraction.Ignore);
+            Debug.Log($"[Friendvale] Under the people: {flat.Count / 3} triangles, seen {Ground(middle) - land:0.00} m over the land, solid {(hit ? (solid.point.y - land).ToString("0.00") + " m " + solid.collider.name : "nothing")}.");
+        }
+
         static float Ground(Vector3 at)
         {
-            float land = MapLayout.HeightAt(at.x, at.z);
-            return Physics.Raycast(new Vector3(at.x, land + 1.2f, at.z), Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : land;
+            float best = float.MinValue;
+            for (int i = 0; i < flat.Count; i += 3)
+            {
+                Vector3 p = flat[i], q = flat[i + 1], s = flat[i + 2];
+                float d = (q.z - s.z) * (p.x - s.x) + (s.x - q.x) * (p.z - s.z);
+                if (Mathf.Abs(d) < 1e-9f) continue;
+                float u = ((q.z - s.z) * (at.x - s.x) + (s.x - q.x) * (at.z - s.z)) / d, w = ((s.z - p.z) * (at.x - s.x) + (p.x - s.x) * (at.z - s.z)) / d;
+                if (u < 0f || w < 0f || u + w > 1f) continue;
+                best = Mathf.Max(best, u * p.y + w * q.y + (1f - u - w) * s.y);
+            }
+            return best > float.MinValue ? best : MapLayout.HeightAt(at.x, at.z);
         }
     }
 }

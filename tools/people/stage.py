@@ -31,8 +31,8 @@ void main(){
   vec3 soft=clamp((vec3(nl)+vec3(.38,.16,.10))/vec3(1.38,1.16,1.10),0.,1.);               // light creeps round skin, red the furthest
   vec3 lit=mix(vec3(direct),soft*soft*.35+soft*.65,skin)*min(1.,ao*1.5)*sh;
   vec3 al=a.rgb*c.rgb; vec3 col=al*(sunCol*lit+ambient(N)*ao);
-  vec3 H=normalize(sunDir+V); float gloss=s.b; float pw=exp2(3.+gloss*5.); float sp=pow(clamp(dot(N,H),0.,1.),pw)*(.08+gloss*.55)*direct*sh;
-  float fr=pow(1.-clamp(dot(N,V),0.,1.),4.); col+=sunCol*sp*mix(1.,.55,skin)+ambient(reflect(-V,N))*fr*(.05+gloss*.22)*ao;
+  vec3 H=normalize(sunDir+V); float gloss=s.b; float pw=exp2(3.+gloss*5.); float sp=pow(clamp(dot(N,H),0.,1.),pw)*direct*sh;
+  float fr=pow(1.-clamp(dot(N,V),0.,1.),4.); col+=sunCol*sp*mix(.03+gloss*gloss*.6,.044+gloss*.30,skin)+ambient(reflect(-V,N))*fr*(.05+gloss*.22)*ao;
   o=vec4(srgb(tone(col)),cover); }"""
 GVS = """#version 330
 in vec3 pos; uniform mat4 vp; out vec3 w; void main(){ w=pos; gl_Position=vp*vec4(pos,1.);}"""
