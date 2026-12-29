@@ -58,7 +58,7 @@ Shader "Friendvale/Grass"
             {
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy);
                 // Roots take the colour of the meadow they stand in, so no tuft shows a cut-off foot.
-                t.rgb = lerp(half3(0.105h, 0.205h, 0.040h), t.rgb, saturate(i.uv.z));
+                t.rgb = lerp(half3(0.135h, 0.200h, 0.047h), t.rgb, saturate(i.uv.z));
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
                 clip(a - 0.15h);
                 half shadow = FvShadow(i.shadow, i.positionWS);

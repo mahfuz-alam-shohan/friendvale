@@ -45,9 +45,10 @@ Shader "Friendvale/FarTrees"
                 // Light it like a round crown: brighter on the sun's side and on top.
                 half3 n = normalize(half3(side * v.corner.x * 0.35 + float3(d.x, 0, d.y) * 0.7 + float3(0, 0.25 + v.corner.y * 0.06, 0)));
                 Light sun = GetMainLight();
-                o.sunlight.rgb = sun.color * saturate(dot(n, sun.direction) * 0.66h + 0.34h) * v.color.rgb;
+                half3 own = FvOwnGreen(foot.xz);
+                o.sunlight.rgb = sun.color * saturate(dot(n, sun.direction) * 0.66h + 0.34h) * own;
                 o.sunlight.a = saturate((dist - _FvTreeNear + 8.0) * 0.25);    // comes in softly before the model goes
-                o.light = half4(FvAmbient(n) * v.color.rgb, FvFogAmount(w));
+                o.light = half4(FvAmbient(n) * own, FvFogAmount(w));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

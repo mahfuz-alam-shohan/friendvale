@@ -103,11 +103,14 @@ Shader "Friendvale/Foliage"
                 o.positionWS = w;
                 Light sun = GetMainLight();
                 half shade = v.color.r, leaf = v.color.g > 0.25h ? 1.0h : 0.0h;
+                // Its own green for the tree, and a little of its own for every tuft.
+                half3 own = FvOwnGreen(TransformObjectToWorld(float3(0, 0, 0)).xz) * half3(0.90h + 0.20h * v.kind.y, 0.96h + 0.08h * v.kind.y, 0.94h + 0.06h * v.kind.y);
+                own = lerp(half3(1, 1, 1), own, leaf);
                 half3 view = normalize(_WorldSpaceCameraPos - w);
-                half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.72h + 0.28h), leaf);
+                half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
-                o.sunlight = sun.color * ((wrap + through) * saturate(shade * 1.25h));
-                o.light = half4(FvAmbient(n) * (0.25h + 0.75h * shade), FvFogAmount(w));
+                o.sunlight = sun.color * own * ((wrap + through) * saturate(shade * 1.25h));
+                o.light = half4(FvAmbient(n) * own * (0.25h + 0.75h * shade), FvFogAmount(w));
                 o.shadow = FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf));
                 return o;
             }

@@ -116,7 +116,7 @@ class Plant:
             w = np.exp(-(r / reach) ** 2) * np.clip(.35 + d[:, 1] / r, 0, 1.2) * w0
             s = math.exp(-k * w.sum()); s = low + (1 - low) * s
             if not self.co[i][1]: s = max(.42, s) * (.80 if v[i][1] > 1 else .72 + .1 * v[i][1])
-            if self.co[i][1] and len(self.sizes): s *= .90 + .20 * self.sp[i]   # no two tufts quite alike
+            if self.co[i][1] and len(self.sizes): s *= .80 + .40 * self.sp[i]   # no two tufts quite alike
             self.co[i][0] = min(1, s)
 
 
@@ -187,10 +187,11 @@ def broadleaf(kind, shape, far):
     for i, (c, q) in enumerate(balls):
         out = V(c[0], 0, c[2]); far_out = np.linalg.norm(out - axis(c[1]) * V(1, 0, 1))
         y0 = min(max(bottom * .84, c[1] - far_out * (.75 + .5 * upright) - .25), lead * .97); a = axis(y0); start = unit(out + V(.01, 0, 0)) + UP * (.55 + .9 * upright + .25 * r())
-        thick = min(girth(y0) * .72, tr * (.20 + .30 * far_out / R)); end = c + unit(c - a) * q[0] * .30
+        thick = min(girth(y0) * .72, tr * (.20 + .30 * far_out / R)); end = c + unit(c - a) * q[0] * .30; mine = spots[owner == i]
+        if len(mine): end = mine[np.linalg.norm(mine - end, axis=1).argmin()]   # ends in the middle of a leaf tuft, never in the open
         line = bow(a, end, start, 2 if far else 4); wob = V(r() - .5, (r() - .5) * .5, r() - .5) * .20 * np.linalg.norm(end - a)
         for j in range(1, len(line) - 1): line[j] = line[j] + wob * math.sin(j / (len(line) - 1) * 4.4)   # one easy swing, no sharp corners
-        rad = [thick * x for x in np.linspace(1, .30, len(line))]; limbs.append((line, rad))
+        rad = [thick * (1 - .80 * x ** .8) for x in np.linspace(0, 1, len(line))]; limbs.append((line, rad))
         if far:
             if i < 5 and i < len(balls) - 1: p.limb(line, rad, 3, barkc, H)
             continue
@@ -206,12 +207,13 @@ def broadleaf(kind, shape, far):
                 g = np.linalg.norm(mine[:, None] - mids[None], axis=2).argmin(1); mids = np.array([mine[g == j].mean(0) if (g == j).any() else mids[j] for j in range(k)])
             path = np.array(bow(line[0], line[-1], line[1] - line[0], 12))
             for m in mids:
+                m = mine[np.linalg.norm(mine - (m + unit(m - mid) * size * .35), axis=1).argmin()]   # each twig carries a tuft
                 cost = np.linalg.norm(path - m, axis=1) + 1.2 * np.maximum(0, path[:, 1] - m[1] + .1); cost[:4] = 99; j = int(cost.argmin()); t = j / 12
                 on = line[min(len(line) - 1, int(t * (len(line) - 1)))] * (1 - (t * (len(line) - 1)) % 1) + line[min(len(line) - 1, int(t * (len(line) - 1)) + 1)] * ((t * (len(line) - 1)) % 1)
                 L = np.linalg.norm(m - on)
                 if L < .25: continue
                 w = max(.014, min(.045, rad[min(len(rad) - 1, round(t * (len(rad) - 1)))] * .55)); go = unit(m - on) + unit(line[-1] - line[0]) * .7 + UP * .15
-                p.limb(bow(on, m + unit(m - on) * size * .22, go, 2 if L < 1.2 else 3), [w * 1.25, w * .85, w * .5, .004][:3 if L < 1.2 else 4][:-1] + [.004], 3, barkc, H)
+                p.limb(bow(on, m, go, 2 if L < 1.2 else 3), [w * 1.25, w * .85, w * .5, .004][:3 if L < 1.2 else 4][:-1] + [.004], 3, barkc, H)
     # The tufts; from further away fewer and larger ones.
     use = list(range(len(took))); sz = size
     if far: use = use[:round(count * .26)]; sz = size * 1.66
@@ -220,7 +222,7 @@ def broadleaf(kind, shape, far):
     for i in use:
         ball = balls[owner[i]]; stray = .02 + (.16 * r() if r() < .22 else 0); at = spots[i] + (spots[i] - ball[0]) * stray + V(r() - .5, r() - .5, r() - .5) * .25
         nrm = unit(unit((at - ball[0]) / ball[1]) * .85 + unit((at - mid) / round_) * .60 + UP * .22)
-        p.tuft(at, sz * (.80 + .38 * r()), (r() - .5) * 2 * hang, leaf, nrm, H, r(), flip=r() > .5)
+        p.tuft(at, sz * (.66 + .62 * r()), (r() - .5) * 2.8 * hang, leaf, nrm, H, r(), flip=r() > .5)
     p.shade(R * .30, 15 / (len(use) * sz * sz) * (R / 3.5) ** 2, .20)
     return p
 
@@ -266,6 +268,16 @@ def bed(name, leaf, w, h, n, far, seed, d=.5):
             for x, u in ((-1, u0), (1, u1)):
                 q = b + s * x * w / 2 + lean * h * t; vs.append(p.vert(q, UP + np.array([q[0], 0, q[2]]) * .4, (u, vv), t * .5, r(), 1)); p.co[-1][0] = .62 + .38 * t; p.co[-1][2:] = (.502, .502)
         p.t += [vs[0], vs[2], vs[1], vs[1], vs[2], vs[3]]
+    return p
+
+
+def fern(far):
+    """Fronds that rise from one root and lean out all round."""
+    rnd = random.Random(6); r = rnd.random; p = Plant("fern" + ("#far" if far else "")); n = 3 if far else 8; c = V(0, .2, 0)
+    for i in range(n):
+        a = i * 2.39996 + r() * .5; steep = .45 + .9 * (i % 2) + .3 * r(); d = V(math.cos(a), steep, math.sin(a)); size = (.72 + .25 * r()) * (1.25 if far else 1)
+        p.card(V(math.cos(a) * .05, -.03, math.sin(a) * .05), d, size * .80, size, 0, "fern", (c, V(.5, .5, .5)), (c, V(.5, .5, .5)), 1.0, r(), fold=0 if far else .16, uplift=.7, flip=r() > .5)
+        for q in range(-6 if not far else -4, 0): p.co[q][0] = (.52 if p.v[q][1] < .1 else 1.0) * (.82 + .18 * r())
     return p
 
 
@@ -399,7 +411,7 @@ def grow_all():
             for s in range(SHAPES[k]): out.append(broadleaf(k, s, far))
         for s in range(SHAPES["spruce"]): out.append(spruce(s, far))
         out += [bush("shrub0", "shrub", 1.5, 1.2, 46, .72, far, 1), bush("shrub1", "shrub", 1.1, 1.0, 34, .62, far, 2), bush("rosebush", "rose", 1.3, 1.15, 42, .70, far, 3),
-                bush("wildbush", "linden", 2.4, 1.9, 60, 1.05, far, 4), bed("lavender", "lavender", .75, .70, 5, far, 5, .35), bed("fern", "fern", 1.0, .75, 5, far, 6, .4)]
+                bush("wildbush", "linden", 2.4, 1.9, 60, 1.05, far, 4), bed("lavender", "lavender", .75, .70, 5, far, 5, .35), fern(far)]
     return out
 
 

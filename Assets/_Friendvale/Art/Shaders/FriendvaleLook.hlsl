@@ -31,6 +31,14 @@ half3 FvTone(half3 c)
     return lerp(l.xxx, c, _FvNight.y) * _FvGrade.rgb;
 }
 
+// No two trees have quite the same green: warmer, cooler, lighter or deeper from its place, slowly changing so that
+// the model and the flat picture of one tree agree.
+half3 FvOwnGreen(float2 foot)
+{
+    half a = sin(foot.x * 1.73 + foot.y * 2.31), b = sin(foot.x * 0.91 - foot.y * 1.37);
+    return half3(1.0h + 0.17h * a, 1.0h + 0.03h * a, 1.0h - 0.10h * a) * (1.0h + 0.11h * b);
+}
+
 half FvFogAmount(float3 positionWS)
 {
     float d = distance(positionWS, _WorldSpaceCameraPos);

@@ -27,7 +27,7 @@ SOURCES = dict(
     soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
 
 # The average colour a photo is brought to, where the scan's own hue is off.
-TINT = {"Grass005": (74, 112, 48)}
+TINT = {"Grass005": (82, 110, 50)}
 
 
 def lin(a):
