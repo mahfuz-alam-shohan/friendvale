@@ -347,7 +347,9 @@ namespace Friendvale.EditorTools
             if (shop) return;
             Run(p, sides, new Vector2(-hw, 0.3f), new Vector2(-hw, turn), wood);
             Run(p, sides, new Vector2(hw, 0.3f), new Vector2(hw, turn), wood);
-            if (front != null) Run(p, front, new Vector2(-hw, 0.3f), new Vector2(hw, 0.3f), wood);
+            // Neighbours' hedges grow into each other; fences end at their own posts.
+            float reach = front == "hedge_low" ? hw + 0.3f : hw;
+            if (front != null) Run(p, front, new Vector2(-reach, 0.3f), new Vector2(reach, 0.3f), wood);
         }
 
         static string FenceModel(string fence)
