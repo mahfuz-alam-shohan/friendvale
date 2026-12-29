@@ -60,8 +60,7 @@ namespace Friendvale
         }
 
         /// <summary>
-        /// A sky photo for one time of day, and what the world builder read from it: where its sun is,
-        /// its horizon colour (used for fog, so far land melts into the sky) and its sky colour.
+        /// A sky photo for one time of day, where its sun is, and the light and haze that go with it.
         /// </summary>
         [System.Serializable]
         public struct Look
@@ -101,34 +100,34 @@ namespace Friendvale
                 case TimeOfDay.Morning: // soft gold, long light
                     return new Mood
                     {
-                        sunColor = new Color(1.00f, 0.86f, 0.66f), sunIntensity = 2.3f, sunAngles = new Vector3(24f, -70f, 0f),
-                        skyLight = new Color(0.70f, 0.76f, 0.88f), horizonLight = new Color(0.68f, 0.62f, 0.58f), groundLight = new Color(0.42f, 0.40f, 0.34f),
-                        ambientStrength = 1f, skyColor = new Color(0.80f, 0.85f, 0.97f), fogColor = new Color(0.90f, 0.86f, 0.82f), fogStart = 70f, fogEnd = 620f,
-                        grade = new Color(1.02f, 1.00f, 0.95f, 0.86f), saturation = 1.0f, night = 0f,
+                        sunColor = new Color(1.0f, 0.87f, 0.68f), sunIntensity = 2.9f, sunAngles = new Vector3(24f, -70f, 0f),
+                        skyLight = new Color(0.76f, 0.79f, 0.86f), horizonLight = new Color(0.76f, 0.72f, 0.68f), groundLight = new Color(0.5f, 0.48f, 0.4f),
+                        ambientStrength = 1f, skyColor = new Color(0.8f, 0.85f, 0.97f), fogColor = new Color(0.92f, 0.87f, 0.78f), fogStart = 90f, fogEnd = 700f,
+                        grade = new Color(1.03f, 1.0f, 0.94f, 0.8f), saturation = 0.8f, night = 0.0f,
                     };
                 case TimeOfDay.Evening: // orange sun, violet shade, first windows lit
                     return new Mood
                     {
-                        sunColor = new Color(1.00f, 0.66f, 0.38f), sunIntensity = 2.3f, sunAngles = new Vector3(15f, 115f, 0f),
-                        skyLight = new Color(0.68f, 0.66f, 0.82f), horizonLight = new Color(0.76f, 0.62f, 0.58f), groundLight = new Color(0.46f, 0.40f, 0.37f),
-                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.70f, 0.56f), fogColor = new Color(0.94f, 0.74f, 0.62f), fogStart = 70f, fogEnd = 600f,
-                        grade = new Color(1.02f, 0.99f, 0.96f, 0.95f), saturation = 1.0f, night = 0.35f,
+                        sunColor = new Color(1.0f, 0.77f, 0.57f), sunIntensity = 2.9f, sunAngles = new Vector3(21f, 115f, 0f),
+                        skyLight = new Color(0.74f, 0.74f, 0.86f), horizonLight = new Color(0.82f, 0.71f, 0.68f), groundLight = new Color(0.54f, 0.47f, 0.42f),
+                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.7f, 0.56f), fogColor = new Color(0.95f, 0.76f, 0.62f), fogStart = 90f, fogEnd = 700f,
+                        grade = new Color(1.05f, 0.985f, 0.95f, 0.82f), saturation = 0.8f, night = 0.35f,
                     };
                 case TimeOfDay.Night: // clear moonlight: blue, but every street and face can be read
                     return new Mood
                     {
-                        sunColor = new Color(0.62f, 0.74f, 1.00f), sunIntensity = 0.75f, sunAngles = new Vector3(42f, 150f, 0f),
-                        skyLight = new Color(0.42f, 0.50f, 0.72f), horizonLight = new Color(0.36f, 0.42f, 0.60f), groundLight = new Color(0.24f, 0.27f, 0.36f),
-                        ambientStrength = 1f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.22f, 0.28f, 0.44f), fogStart = 60f, fogEnd = 560f,
-                        grade = new Color(0.97f, 1.00f, 1.04f, 1.05f), saturation = 0.92f, night = 1f,
+                        sunColor = new Color(0.62f, 0.76f, 1.0f), sunIntensity = 0.85f, sunAngles = new Vector3(42f, 150f, 0f),
+                        skyLight = new Color(0.46f, 0.54f, 0.72f), horizonLight = new Color(0.42f, 0.49f, 0.66f), groundLight = new Color(0.28f, 0.32f, 0.4f),
+                        ambientStrength = 1f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.2f, 0.28f, 0.44f), fogStart = 80f, fogEnd = 640f,
+                        grade = new Color(0.8f, 0.97f, 1.24f, 1.05f), saturation = 0.58f, night = 1.0f,
                     };
                 default: // Noon: clear and bright
                     return new Mood
                     {
-                        sunColor = new Color(1.00f, 0.95f, 0.86f), sunIntensity = 1.9f, sunAngles = new Vector3(52f, -35f, 0f),
-                        skyLight = new Color(0.70f, 0.78f, 0.90f), horizonLight = new Color(0.64f, 0.67f, 0.66f), groundLight = new Color(0.44f, 0.45f, 0.38f),
-                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.80f, 1.00f), fogColor = new Color(0.78f, 0.87f, 0.96f), fogStart = 80f, fogEnd = 680f,
-                        grade = new Color(1.01f, 1.00f, 0.97f, 0.62f), saturation = 1.0f, night = 0f,
+                        sunColor = new Color(1.0f, 0.955f, 0.87f), sunIntensity = 2.0f, sunAngles = new Vector3(52f, -35f, 0f),
+                        skyLight = new Color(0.78f, 0.83f, 0.9f), horizonLight = new Color(0.74f, 0.76f, 0.76f), groundLight = new Color(0.52f, 0.53f, 0.45f),
+                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.8f, 1.0f), fogColor = new Color(0.76f, 0.87f, 0.95f), fogStart = 100f, fogEnd = 700f,
+                        grade = new Color(1.01f, 1.0f, 0.97f, 0.6f), saturation = 0.8f, night = 0.0f,
                     };
             }
         }

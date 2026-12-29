@@ -110,7 +110,11 @@ namespace Friendvale.EditorTools
                 group.SetLODs(new[] { new LOD(0.5f, new[] { a }), new LOD(0.1f, new[] { b }) });
             }
             else group.SetLODs(new[] { new LOD(0.1f, new[] { a }) });
-            group.RecalculateBounds();
+            // The size of the whole piece, from the meshes themselves.
+            var whole = near.bounds;
+            if (hasFar) whole.Encapsulate(far.bounds);
+            group.localReferencePoint = whole.center;
+            group.size = Mathf.Max(whole.size.x, whole.size.y, whole.size.z);
             // LOD switches go by how much of the screen's height an object fills: size / (2 * distance * tan(half the view)).
             const float tan = 0.5543f, bias = 0.8f;   // 58 degree view; Medium's LOD bias
             float Share(float metres) => Mathf.Clamp(group.size / (2f * (metres + group.size * 0.35f) * tan) * bias, 0.012f, 0.95f);

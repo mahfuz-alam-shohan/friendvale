@@ -79,7 +79,6 @@ namespace Friendvale.Tests
             foreach (var guid in guids)
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-                if (mat.shader.name == "Skybox/Panoramic") continue; // the sky photos
                 if (mat.shader.name.StartsWith("Friendvale/")) // our own light shaders, colours graded inside
                 {
                     Assert.IsFalse(ShaderUtil.ShaderHasError(mat.shader), mat.shader.name + " has errors");

@@ -8,7 +8,7 @@ its big branches. Each has a near version, a light far version ("#far") and a fl
 
 Vertex data (same file format as the buildings, read by ModelLibrary.cs):
   uv = place in the sheet; layer = how much the wind moves it (0..1); spare = its own rhythm (0..1)
-  colour = shade, leaf (1) or wood (0), unused, unused
+  colour = shade, leaf (1) or wood (0), which way the leaf card faces (two numbers, so the shader can hide cards seen edge-on)
 """
 import math, os, random, struct, sys
 import numpy as np
@@ -22,6 +22,11 @@ UP = V(0, 1, 0)
 def unit(a):
     n = np.linalg.norm(a)
     return a / n if n > 1e-9 else UP.copy()
+
+
+def facing(n):
+    """A card's flat direction in two numbers 0..1; front and back count as the same."""
+    n = n if n[1] >= 0 else -n; k = np.abs(n).sum(); return n[0] / k * .5 + .5, n[2] / k * .5 + .5
 
 
 def side_of(d):
@@ -56,7 +61,7 @@ class Plant:
             for q in range(sides):
                 self.t += [r0[q], r0[q + 1], r1[q], r0[q + 1], r1[q + 1], r1[q]]
 
-    def card(self, base, d, w, l, roll, name, lobe, crown, height, phase, fold=.18, uplift=.2, flip=False):
+    def card(self, base, d, w, l, roll, name, lobe, crown, height, phase, fold=.18, uplift=.38, flip=False):
         """One leafy branch from its base outward, folded along the middle. lobe/crown = (centre, radius) for soft light."""
         u0, v0, u1, v1 = cell(name); d = unit(d); a = side_of(d); b = np.cross(d, a)
         across = a * math.cos(roll) + b * math.sin(roll); nrm = np.cross(d, across)
@@ -68,13 +73,13 @@ class Plant:
             for x in xs:
                 p = base + d * l * t + across * (w * .5 * x) - nrm * fold * w * abs(x) * (1 if fold else 0)
                 n = unit(p - lobe[0]) * .55 + unit((p - crown[0]) / crown[1]) * .55 + UP * uplift + nrm * .12
-                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1))
+                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1)); self.co[-1][2:] = facing(nrm)
             rows.append(row)
         for i in range(len(xs) - 1):
             self.t += [rows[0][i], rows[1][i], rows[0][i + 1], rows[0][i + 1], rows[1][i], rows[1][i + 1]]
         self.centers.append(base + d * l * .55)
 
-    def shade(self, reach, k, low=.34):
+    def shade(self, reach, k, low=.46):
         """Darker inside and under the crown, light on the outside and top: counts the leaves in the way of the sky."""
         c = np.array(self.centers); v = np.array(self.v)
         if not len(c): return
@@ -136,18 +141,18 @@ def broadleaf(kind, shape, far):
             y0 = max(bottom * .82, min(H * .66, c[1] - (.35 + .25 * r()) * np.hypot(c[0], c[2]) - .4)); s = on_trunk(y0)
             m = s + (c - s) * .5 + V(0, -.12 * lr, 0)
             br = tr * .36
-            p.limb([s, m, c + (c - s) * .15], [br, br * .7, br * .3], 5, barkc, H)
+            p.limb([s, m, s + (c - s) * .85], [br, br * .65, br * .2], 5, barkc, H)
             for _ in range(2):
-                e = c + unit(V(r() - .5, .2 + r() * .4, r() - .5) + (c - s) * .3) * lr * .75
+                e = c + unit(V(r() - .5, .2 + r() * .4, r() - .5) + (c - s) * .3) * lr * .45
                 p.limb([m, e], [br * .5, br * .16], 3, barkc, H)
-    n = max(4, round(per * .42)) if far else round(per * 1.6); k = 1.5 if far else .80
+    n = max(4, round(per * .42)) if far else round(per * 2.1); k = 1.5 if far else .68
     for c, lr in lobes:
         phase = r()
         for d in sphere_dirs(n, rnd, -.55):
             size = card * k * (.82 + .36 * r()); reach = lr + card * .15
-            tip = c + d * reach * (.92 + .16 * r()); dd = unit(d + V((r() - .5) * .7, .12 + (r() - .5) * .5, (r() - .5) * .7))
+            tip = c + d * reach * ((.92 + .16 * r()) if far else (.80 + .20 * r())); dd = unit(d + V((r() - .5) * .7, .12 + (r() - .5) * .5, (r() - .5) * .7))
             p.card(tip - dd * size * .72, dd, size, size, r() * math.pi, leaf, (c, lr), crown, H, (phase + r() * .2) % 1, 0, flip=r() > .5)
-    p.shade(R * .52, .19 * (2.0 if far else .625) * (17 / per) * (9 / nl))
+    p.shade(R * .36, .19 * (2.0 if far else .476) * 2.2 * (17 / per) * (9 / nl), .40)
     return p
 
 
@@ -166,6 +171,10 @@ def spruce(shape, far):
             d = V(math.cos(a), -.34 + .62 * f + .12 * (r() - .5), math.sin(a)); b = V(0, y + (r() - .5) * .8 * (1 - f), 0) + V(math.cos(a), 0, math.sin(a)) * .05
             w = LL * (1.15 if far else .82) + .3
             p.card(b, d, w, LL * 1.08, (r() - .5) * 1.5, "spruce", (V(0, y - .5, 0), R), crown, H, r(), 0 if far else -.13, .35, r() > .5)
+    # Sprays close round the trunk, so it is never bare from the side.
+    for i in range(3 if far else 12):
+        y = bottom + (H * .82 - bottom) * i / (3 if far else 12); a = i * 2.4; LL = R * (1 - y / H) * 1.1 + .7; b = V(math.cos(a), 0, math.sin(a)) * (.12 + LL * .16) + V(0, y, 0)
+        p.card(b, V(math.cos(a) * .32, 1, math.sin(a) * .32), LL, LL * 1.15, math.pi / 2 if abs(side_of(unit(V(math.cos(a) * .32, 1, math.sin(a) * .32))) @ V(math.cos(a), 0, math.sin(a))) > .7 else 0, "spruce", (V(0, y, 0), 1), crown, H, r(), 0)
     for q in range(2):
         p.card(V(0, H - 1.5, 0), UP, .95, 1.55, q * math.pi / 2 + .3, "spruce", (V(0, H - 2, 0), 1), crown, H, .3, 0)
     p.shade(1.5, .16 * (1.9 if far else 1)); return p
@@ -191,7 +200,7 @@ def bed(name, leaf, w, h, n, far, seed, d=.5):
         u0, v0, u1, v1 = cell(leaf); vs = []
         for t, vv in ((0, v0), (1, v1)):
             for x, u in ((-1, u0), (1, u1)):
-                q = b + s * x * w / 2 + lean * h * t; vs.append(p.vert(q, UP + np.array([q[0], 0, q[2]]) * .4, (u, vv), t * .5, r(), 1)); p.co[-1][0] = .62 + .38 * t
+                q = b + s * x * w / 2 + lean * h * t; vs.append(p.vert(q, UP + np.array([q[0], 0, q[2]]) * .4, (u, vv), t * .5, r(), 1)); p.co[-1][0] = .62 + .38 * t; p.co[-1][2:] = facing(np.cross(s, lean / np.linalg.norm(lean)))
         p.t += [vs[0], vs[2], vs[1], vs[1], vs[2], vs[3]]
     return p
 

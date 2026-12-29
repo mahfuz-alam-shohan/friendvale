@@ -343,7 +343,7 @@ def grade(im, kind):
     green = w & (rgb[..., 1] >= rgb[..., 2] * 1.05) & (rgb[..., 1] > rgb[..., 0] * .8)   # not blossoms or twigs
     m = rgb[green].mean(0); t = np.array(MEAN[kind], float)
     g = rgb[..., 1:2]; soft = t * (g / m[1]); own = rgb * (t / m)
-    out = np.where(green[..., None], soft * .45 + own * .55, rgb); return Image.fromarray(np.dstack([out, a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
+    out = np.where(green[..., None], (soft * .45 + own * .55) * np.clip((rgb.mean(-1, keepdims=True) / rgb[green].mean()), .3, 2.2) ** .45, rgb); return Image.fromarray(np.dstack([out, a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def bleed(im):

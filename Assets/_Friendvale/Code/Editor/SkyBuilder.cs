@@ -8,33 +8,38 @@ namespace Friendvale.EditorTools
 {
     /// <summary>
     /// Turns the four sky photos (Art/Sky/&lt;time&gt;/sky.hdr, fetched by tools/fetch_art.py) into
-    /// sky materials, and reads each photo so the rest of the scene matches it: the sun comes from
-    /// where the sun is in the photo, the fog is the colour of the photo's horizon, and the light
-    /// from above takes the photo's sky colour. Brightness stays as tuned in SkyMood.
+    /// sky materials, each graded to its mood, and finds the sun in each photo so the light and the
+    /// shadows come from where the sun is seen. Light and haze colours are set in SkyMood.
     /// </summary>
     public static class SkyBuilder
     {
         const string SkyDir = ProjectSetup.Root + "/Art/Sky";
 
-        // How bright the horizon should look (linear), per time of day.
-        static float HorizonTarget(TimeOfDay t)
+        /// <summary>How each photo is graded: brightness, colour strength, tone, and light added everywhere.</summary>
+        struct Grade
+        {
+            public float bright, colour, knee;
+            public Vector3 tone, lift;
+        }
+
+        static Grade GradeOf(TimeOfDay t)
         {
             switch (t)
             {
-                case TimeOfDay.Morning: return 0.55f;
-                case TimeOfDay.Evening: return 0.5f;
-                case TimeOfDay.Night: return 0.05f;
-                default: return 0.62f;
+                case TimeOfDay.Morning: return new Grade { bright = 0.74f, colour = 1.35f, knee = 1.15f, tone = new Vector3(1.08f, 1.00f, 0.93f) };
+                case TimeOfDay.Evening: return new Grade { bright = 0.37f, colour = 1.35f, knee = 1.40f, tone = new Vector3(1.30f, 0.94f, 0.80f) };
+                case TimeOfDay.Night: return new Grade { bright = 0.03f, colour = 0.80f, knee = 2.00f, tone = new Vector3(0.55f, 0.80f, 1.20f), lift = new Vector3(0.006f, 0.014f, 0.045f) };
+                default: return new Grade { bright = 1.27f, colour = 1.35f, knee = 1.55f, tone = new Vector3(0.78f, 1.00f, 1.06f) };
             }
         }
 
         public static SkyMood.Look[] MakeLooks(string materialDir)
         {
             var looks = new SkyMood.Look[4];
-            var shader = Shader.Find("Skybox/Panoramic");
+            var shader = LandBuilder.Find("Friendvale/Sky");
             if (shader == null)
             {
-                Debug.LogWarning("[Friendvale] Skybox/Panoramic shader not found; plain sky colour used.");
+                Debug.LogWarning("[Friendvale] Sky shader not found; plain sky colour used.");
                 return looks;
             }
 
@@ -57,41 +62,24 @@ namespace Friendvale.EditorTools
                 }
 
                 var mood = SkyMood.MoodFor(t);
-                float exposure = Mathf.Clamp(HorizonTarget(t) / Mathf.Max(Lum(info.horizon), 1e-5f), 0.01f, 60f);
-
+                var grade = GradeOf(t);
                 var mat = new Material(shader) { name = "Sky" + t };
                 mat.SetTexture("_MainTex", tex);
-                mat.SetFloat("_Mapping", 1f);
-                mat.EnableKeyword("_MAPPING_LATITUDE_LONGITUDE_LAYOUT");
-                mat.SetFloat("_ImageType", 0f);
-                mat.SetFloat("_MirrorOnBack", 0f);
-                mat.SetFloat("_Layout", 0f);
-                mat.SetFloat("_Rotation", 0f);
-                mat.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f, 0.5f)); // 0.5 is "unchanged" in this shader
-                // _Exposure is marked as a gamma value, so Unity raises it to the power 2.2 in a linear project.
-                float shown = PlayerSettings.colorSpace == ColorSpace.Linear ? Mathf.Pow(exposure, 1f / 2.2f) : exposure;
-                mat.SetFloat("_Exposure", Mathf.Min(shown, 8f));
+                mat.SetFloat("_Bright", grade.bright);
+                mat.SetFloat("_Colour", grade.colour);
+                mat.SetVector("_Tone", grade.tone * grade.knee);
+                mat.SetVector("_Lift", grade.lift * grade.knee);
                 AssetDatabase.CreateAsset(mat, $"{materialDir}/Sky{t}.mat");
 
-                var look = new SkyMood.Look { skybox = mat };
-                // Colours in SkyMood are written as seen (gamma), so convert from the photo's linear light.
-                look.fogColor = Clamp01(info.horizon * exposure).gamma;
-                look.skyLight = SameBrightness(Clamp01(info.upper * exposure).gamma, mood.skyLight);
-                look.horizonLight = SameBrightness(look.fogColor, mood.horizonLight);
-                if (t == TimeOfDay.Night && look.fogColor.grayscale < 0.14f)
-                {
-                    // Night is moonlit, never pitch black: lift the horizon (and the sky photo with it).
-                    float lift = 0.14f / Mathf.Max(look.fogColor.grayscale, 0.01f);
-                    look.fogColor = Clamp01(look.fogColor * lift);
-                    mat.SetFloat("_Exposure", Mathf.Min(shown * Mathf.Pow(lift, 1f), 8f));
-                }
+                // The light and the haze keep the mood's own colours; only the sun's place comes from the photo.
+                var look = new SkyMood.Look { skybox = mat, fogColor = mood.fogColor, skyLight = mood.skyLight, horizonLight = mood.horizonLight };
 
                 float minPeak = t == TimeOfDay.Night ? 40f : 8f;
                 float minHeight = t == TimeOfDay.Night ? 15f : 3f;
                 if (info.peakRatio >= minPeak && info.sunHeight >= minHeight)
                 {
                     // Keep the sun high enough to light the town well; the direction stays the photo's.
-                    float height = Mathf.Max(info.sunHeight, t == TimeOfDay.Night ? 25f : 14f);
+                    float height = Mathf.Max(info.sunHeight, t == TimeOfDay.Night ? 25f : 21f);
                     var flat = new Vector3(info.sunDir.x, 0f, info.sunDir.z).normalized;
                     var dir = Quaternion.AngleAxis(height, Vector3.Cross(flat, Vector3.up)) * flat;
                     look.hasSun = true;
@@ -99,23 +87,13 @@ namespace Friendvale.EditorTools
                 }
 
                 looks[(int)t] = look;
-                Debug.Log($"[Friendvale] Sky {t}: horizon {info.horizon.r:0.00},{info.horizon.g:0.00},{info.horizon.b:0.00} exposure {exposure:0.00} " +
+                Debug.Log($"[Friendvale] Sky {t}: horizon {info.horizon.r:0.00},{info.horizon.g:0.00},{info.horizon.b:0.00}; " +
                           $"sun {(look.hasSun ? $"at {info.sunHeight:0}° high" : "not clear, kept the set angle")} (peak x{info.peakRatio:0}).");
             }
             return looks;
         }
 
         static float Lum(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
-
-        static Color Clamp01(Color c) => new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
-
-        static Color SameBrightness(Color hue, Color like)
-        {
-            float a = hue.grayscale, b = like.grayscale;
-            if (a < 1e-4f) return like;
-            var c = hue * (b / a);
-            return Color.Lerp(like, new Color(c.r, c.g, c.b, 1f), 0.7f);
-        }
 
         // ---------------------------------------------------------------- reading the photo
 

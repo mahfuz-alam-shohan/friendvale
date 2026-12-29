@@ -68,21 +68,36 @@ namespace Friendvale.EditorTools
             mesh.SetVertexBufferParams(v.Count, Layout);
             mesh.SetVertexBufferData(v, 0, 0, v.Count);
             mesh.indexFormat = v.Count < 65536 ? IndexFormat.UInt16 : IndexFormat.UInt32;
-            mesh.SetTriangles(t, 0, true);
+            mesh.SetTriangles(t, 0, false);
             MeshUtility.Optimize(mesh);
+            // Unity works out no size for meshes in this packed form, so it is set here; without it a street
+            // disappears as soon as its middle leaves the screen.
+            if (v.Count > 0)
+            {
+                Vector3 lo = v[0].pos, hi = lo;
+                foreach (var c in v) { lo = Vector3.Min(lo, c.pos); hi = Vector3.Max(hi, c.pos); }
+                var size = new Bounds((lo + hi) * 0.5f, hi - lo);
+                var part = mesh.GetSubMesh(0);
+                part.bounds = size;
+                mesh.SetSubMesh(0, part, MeshUpdateFlags.DontRecalculateBounds);
+                mesh.bounds = size;
+            }
             return mesh;
         }
 
         /// <summary>Saves a mesh; one that nothing stands on gives its memory copy back in the game.</summary>
         public static void Save(Mesh mesh, string path, bool solid)
         {
+            var size = mesh.bounds;
             if (!solid)
             {
                 var so = new SerializedObject(mesh);
                 var p = so.FindProperty("m_IsReadable");
                 if (p != null) { p.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); }
             }
+            mesh.bounds = size;
             AssetDatabase.CreateAsset(mesh, path);
+            if ((mesh.bounds.size - size.size).sqrMagnitude > 0.01f) Debug.LogError($"[Friendvale] {mesh.name} lost its size: {mesh.bounds} instead of {size}.");
         }
     }
 }
