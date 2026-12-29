@@ -1,4 +1,5 @@
-// The soft dark patch under a person where the quality level has no sun shadows. Darkens what is there, writes no depth,
+// The soft dark patch where a person touches the ground: faint beside a sun shadow, strong where there is none. The height
+// of the object says how strong, so all patches share one material. Darkens what is there, writes no depth,
 // and is lifted towards the eye so it never fights with the ground.
 Shader "Friendvale/FootShade"
 {
@@ -26,13 +27,13 @@ Shader "Friendvale/FootShade"
                 Varyings o;
                 float3 w = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(w);
-                o.uvFog = half3(uv * 2.0 - 1.0, 1.0 - FvFogAmount(w));
+                o.uvFog = half3(uv * 2.0 - 1.0, _Strength * length(TransformObjectToWorldDir(float3(0, 1, 0), false)) * (1.0 - FvFogAmount(w)));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
             {
                 half r = saturate(1.0h - dot(i.uvFog.xy, i.uvFog.xy));
-                return half4((1.0h - _Strength * r * r * i.uvFog.z).xxx, 1);
+                return half4((1.0h - r * r * i.uvFog.z).xxx, 1);
             }
             ENDHLSL
         }

@@ -73,7 +73,7 @@ namespace Friendvale.EditorTools
             float floor = Ground(middle);
             try
             {
-                // Eight people on the square: some stand, some walk, one runs, one jumps.
+                // Eight people on the square: some stand, some walk, one runs.
                 for (int i = 0; i < 8; i++)
                 {
                     var p = new GameObject("Person " + i) { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
@@ -83,7 +83,7 @@ namespace Friendvale.EditorTools
                     float turn = 180f + (i * 37 % 50 - 25);
                     var spot = middle + new Vector3((i % 4 - 1.5f) * 1.5f, 0f, i < 4 ? 0f : 1.6f + i % 2 * 0.5f);
                     float speed = i == 1 || i == 6 ? 1.4f : i == 4 ? 4.4f : 0f;
-                    Bring(p, spot, turn, speed, i == 7);
+                    Bring(p, spot, turn, speed, false);
                 }
                 void Shot(string name, Vector3 eye, Vector3 at, float fov, TimeOfDay time)
                 {

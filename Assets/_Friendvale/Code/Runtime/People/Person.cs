@@ -231,33 +231,38 @@ namespace Friendvale.People
             material.SetFloat(DetailId, want >= 2 ? 0f : want == 1 ? 0.7f : 1f);
         }
 
-        /// <summary>On quality levels without sun shadows a soft patch keeps people on the ground.</summary>
+        /// <summary>A soft patch where somebody touches the ground: faint beside the sun's shadow, strong where that isn't drawn.</summary>
         void FootShade()
         {
-            bool want = NoSunShadows();
-            if (want && shade == null) shade = Feet.MakeShade(transform);
+            float away = Away();
+            bool on = !hidden && away < 60f;
+            if (on && shade == null) shade = Feet.MakeShade(transform);
             if (shade == null) return;
-            bool on = want && !hidden && Away() < 60f && Mover.Fine;
             if (shade.activeSelf != on) shade.SetActive(on);
             if (!on) return;
+            float reach = SunShadowReach(), strong = reach <= 0f ? 1f : Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(reach * 0.7f, reach * 0.95f, away));
+            strong *= Mathf.InverseLerp(60f, 50f, away);
             var hips = Mover.At[Bone.Hips];
             var spot = new Vector3(Mover.ShownPlace.X + hips.X, Mover.ShownPlace.Y, Mover.ShownPlace.Z + hips.Z);
             if (!Feet.Shared.Under(spot.x, spot.y, spot.z, out float ground, out var up)) { ground = spot.y; up = new Vec(0f, 1f, 0f); }
             // Higher up in a jump the patch grows and spreads thin; here it only shrinks, which looks the same and costs nothing.
             float size = 1.15f * Mathf.Clamp01(1.15f - (spot.y - ground) * 0.7f);
             shade.transform.SetPositionAndRotation(new Vector3(spot.x, ground + 0.015f, spot.z), Quaternion.FromToRotation(Vector3.up, new Vector3(up.X, up.Y, up.Z)));
-            shade.transform.localScale = new Vector3(size, 1f, size);
+            shade.transform.localScale = new Vector3(size, Mathf.Max(0.001f, strong), size);
         }
 
         static int askedAt = -1;
-        static bool noShadows;
-        static bool NoSunShadows()
+        static float sunReach;
+
+        /// <summary>How far from the camera the sun's shadows are drawn; 0 without any.</summary>
+        static float SunShadowReach()
         {
-            int q = QualitySettings.GetQualityLevel();
-            if (q == askedAt) return noShadows;
-            askedAt = q;
+            if (askedAt == Time.frameCount && Application.isPlaying) return sunReach;
+            askedAt = Time.frameCount;
+            var sun = RenderSettings.sun;
             var pipeline = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
-            return noShadows = pipeline != null && !pipeline.supportsMainLightShadows;
+            bool any = sun != null && sun.isActiveAndEnabled && sun.shadows != LightShadows.None && pipeline != null && pipeline.supportsMainLightShadows;
+            return sunReach = any ? pipeline.shadowDistance : 0f;
         }
 
         /// <summary>The place of a bone in the world, for things held in a hand or worn on the head.</summary>

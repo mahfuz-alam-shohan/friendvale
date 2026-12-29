@@ -31,14 +31,14 @@ frame with where the body is; the rest follows from that.
 | Per person | Near | from 7 m | from 18 m | from 50 m |
 |---|---|---|---|---|
 | Triangles | 7,400 | 3,500 | 1,700 | 700 |
-| Draws | 1, and 1 for the shadow with the 1,700 model | same | same | same |
+| Draws | 1, 1 for the patch under the feet, and 1 for the shadow with the 1,700 model | same | same | same |
 | Texture reads per pixel | 2 and the shadow | 2 and the shadow | 1 and the shadow | 1 |
 
 - Head, top, bottom and hair are layers of one texture array, so a dressed person is one draw. The body is bent in the vertex stage from
   33 bones; the phone's processor only works out the bones (about 0.01 ms on a computer).
 - Nothing flickers: the change to a lighter version stays under half a pixel; hair edges go through MSAA; hands, feet, neck and clothes share
   their skin weights where they lie on each other; people don't shade themselves with the coarse shadow map (their own shade is baked).
-- On levels without sun shadows a soft patch lies under the feet.
+- A soft patch lies where somebody touches the ground on every level: faint beside the sun's shadow, strong beyond its reach or without it.
 - Room for: the player close up and about 12 more people in sight.
 
 ## Ready for story scenes
