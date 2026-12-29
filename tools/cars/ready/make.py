@@ -45,7 +45,7 @@ def main(path, name, size=2048):
     body, wheel = paint.Maker(car, "Body", drop=light.PLATES | {"Wiper"}), paint.Maker(car, "Wheel_FL")
     spokes = {k for k in np.unique(wm) if k.startswith(("Alloy", "Cap", "Bolt", "Chrome", "Paint", "Hub"))}
     makers = dict(ext=(body, .012, .14, solid, .7), int=(body, .03, .10, solid, .6), away=(body, .02, .2, solid, .7), wheel=(paint.Maker(car, "Wheel_FL", keep=spokes), .004, .05, wr, .3), cap=(wheel, .02, .16, wr, .3),
-                  tyre=(paint.Maker(car, "Wheel_FL", keep=rubber), .01, .05, wr, .3), rim=(paint.Maker(car, "Wheel_FL", drop=rubber | (spokes - {"Alloy"})), .003, .06, wr, .3),
+                  tyre=(paint.Maker(car, "Wheel_FL", keep=rubber), .01, .05, wr, .3), rim=(paint.Maker(car, "Wheel_FL", drop=rubber | {k for k in spokes if not light.bright(np.array([k]))[0]}), .003, .06, wr, .3),
                   steer=(paint.Maker(car, "Steering_Wheel"), .004, .03, Rays(sv, st), .2), wiper=(paint.Maker(car, "Body", keep={"Wiper"}), .004, .02, solid, .1))
     colour, surface, clear = paint.paint(parts, makers, size)
     pack.panes_map = (np.minimum(clear["ext"][0], clear["away"][0]), clear["ext"][1] | clear["away"][1])

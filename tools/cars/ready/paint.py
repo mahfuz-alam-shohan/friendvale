@@ -113,7 +113,7 @@ class Maker:
                 w = todo[j]
                 P = M.get("pbrMetallicRoughness", {})
                 rgba = np.array(P.get("baseColorFactor", (1, 1, 1, 1)))
-                if name == "Glass":
+                if name.startswith("Glass"):
                     pane[w] = np.minimum(pane[w], dist[j]); go[j] = True
                     continue
                 if name.startswith("Lens"):
@@ -130,7 +130,7 @@ class Maker:
                     if M.get("alphaMode") == "MASK":
                         go[j] = t[:, 3] < .5
                     lin = np.where(t[:, :3] <= .04045, t[:, :3] / 12.92, ((t[:, :3] + .055) / 1.055) ** 2.4)
-                    c = c * (lin.mean(0) if name == "Mesh" else lin)
+                    c = c * (lin)
                 is_paint = name.startswith(light.PAINT)
                 col[w] = 0. if is_paint else c
                 paint[w] = is_paint

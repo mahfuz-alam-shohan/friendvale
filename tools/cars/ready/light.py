@@ -7,10 +7,15 @@ from trim import Rays, ball, drop_crumbs, face, grow, pack, seen, smooth
 from lighten import lighten
 
 PLATES = {"Plate", "Plate_Back"}
-GEAR = {"Steel", "Bolt", "Cast", "Chassis", "Spring", "Damper", "Pad", "Caliper_Grey", "Caliper_Red", "Caliper_Yellow", "Caliper", "Dark", "Exhaust"}
-CLEAR = {"Glass", "Lens", "Lens_Red", "Lens_Smoke", "Lens_Amber"}
+GEAR = {"Steel", "Bolt", "Cast", "Chassis", "Spring", "Damper", "Pad", "Caliper_Grey", "Caliper_Red", "Caliper_Yellow", "Caliper_Black", "Caliper", "Dark", "Exhaust"}
+CLEAR = {"Glass", "Glass_Dark", "Lens", "Lens_Red", "Lens_Smoke", "Lens_Amber"}
 INSIDE = ("Trim", "Skin", "Carpet", "Headliner", "Seat", "Wood", "Screen", "Speaker", "Belt", "Pedal", "Mirror_Case")
 PAINT = ("Paint",)
+
+
+def bright(m):
+    """The wheel's own metal, whatever colour the maker gave it; Alloy_Dark is its shaded side."""
+    return np.char.startswith(m.astype(str), "Alloy") & (m != "Alloy_Dark")
 
 
 def is_inside(name):
@@ -92,7 +97,7 @@ def inside(car, triangles, head):
     """The cabin as one skin, full width; `head` is a point in the free air of the cabin."""
     v, n, _, t, m = car.soup("Body")
     lo, hi = np.array([-1., .12, -2.0]), np.array([1., 1.5, 1.15])
-    V, T = skin(v, t, lo, hi, h=.008, r=.014, seed=head, fine=.004, extra=backed(v, n, t[m != "Glass"], .024, .008))
+    V, T = skin(v, t, lo, hi, h=.008, r=.014, seed=head, fine=.004, extra=backed(v, n, t[~np.isin(m, ["Glass", "Glass_Dark"])], .024, .008))
     R = Rays(V, T)
     fn, _ = face(V, T)
     c = V[T].mean(1) + fn * .002
@@ -107,7 +112,7 @@ def inside(car, triangles, head):
         keep[i[(h < 0) | (far > l[i])]] = True
     # The panes themselves are drawn from outside.
     i, *_ = Rays(v, t).hit(V[T].mean(1) + fn * .004, -fn, .02)
-    keep = grow(T, keep, len(V), 1) & ~np.isin(np.where(i >= 0, m[i], "-"), ["Glass"])
+    keep = grow(T, keep, len(V), 1) & ~np.isin(np.where(i >= 0, m[i], "-"), ["Glass", "Glass_Dark"])
     V, T, _ = pack(V, drop_crumbs(V, T[keep], .002))
     N = real_normals(V, T, v, n, t, Rays(v, t), .9)
     o, e = lighten(V, T, N, triangles, error=.08, weight=.012, prune=True, even=False)
@@ -120,7 +125,7 @@ def spokes(car, triangles):
     v, n, _, t, m = car.soup("Wheel_FL")
     far = np.hypot(v[:, 1], v[:, 2])
     al = np.isin(m, [k for k in np.unique(m) if k.startswith(("Alloy", "Cap", "Chrome", "Hub", "Paint"))])
-    rim = far[t[m == "Alloy"]].max()
+    rim = far[t[bright(m)]].max()
     fn, _ = face(v, t)
     keep = al & (v[t].mean(1)[:, 0] > .0) & (far[t].max(1) < rim * .97) & seen(v, t, Rays(v, t), low=-2, rays=300) & (fn[:, 0] > -.3)
     c = v[t].mean(1)
@@ -140,7 +145,7 @@ def tyre(car, around=28):
     v, n, _, t, m = car.soup("Wheel_FL")
     r = np.hypot(v[:, 1], v[:, 2])
     rubber = np.unique(t[np.isin(m, [k for k in np.unique(m) if k.startswith(("Tyre", "Sidewall", "Tread"))])])
-    metal = np.unique(t[m == "Alloy"])
+    metal = np.unique(t[bright(m)])
     R, rim = r[rubber].max(), r[metal].max()
     out = lambda q, s, w=.012: (v[rubber][np.abs(r[rubber] - q) < w, 0] * s).max() * s
     lip = v[metal][r[metal] > rim * .985, 0].max()
@@ -207,7 +212,7 @@ def cap(car, around=24):
     """The whole front of the wheel as one flat disc, for cars further away."""
     v, n, _, t, m = car.soup("Wheel_FL")
     r = np.hypot(v[:, 1], v[:, 2])
-    metal = np.unique(t[m == "Alloy"])
+    metal = np.unique(t[bright(m)])
     rim = r[metal].max()
     x = v[metal][r[metal] > rim * .985, 0].max() - .003
     a = np.linspace(0, 2 * np.pi, around, endpoint=False)
@@ -224,6 +229,6 @@ def head(car):
     v, _, _, t, m = car.soup("Body")
     seat = np.isin(m, [k for k in np.unique(m) if k.startswith("Seat")])
     q = v[np.unique(t[seat])]
-    roof = v[np.unique(t[m == "Headliner"])] if (m == "Headliner").any() else v
+    roof = v[np.unique(t[np.char.startswith(m.astype(str), "Headliner")])] if (np.char.startswith(m.astype(str), "Headliner")).any() else v
     front = q[q[:, 2] > np.median(q[:, 2])]
     return np.array([0, min(front[:, 1].max() - .16, roof[:, 1].max() - .22), np.median(front[:, 2]) - .05])

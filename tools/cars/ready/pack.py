@@ -15,8 +15,8 @@ def lamps(car, V):
     from hull import spots
     out = np.zeros((len(V), 3))
     v, _, _, t, m = car.soup("Body")
-    front = np.isin(m, ["LED", "Projector", "Lens", "LED_White"]) & (v[t].mean(1)[:, 2] > 0)
-    for k, w in enumerate((front, np.isin(m, ["LED_Red", "Lens_Red"]), np.isin(m, ["Lamp_Amber", "LED_Amber"]))):
+    front = np.isin(m, ["LED", "Projector", "Lens", "Lens_Smoke", "LED_White"]) & (v[t].mean(1)[:, 2] > 0)
+    for k, w in enumerate((front, np.isin(m, ["LED_Red", "Lens_Red"]) | ((m == "Lens_Smoke") & (v[t].mean(1)[:, 2] < 0)), np.isin(m, ["Lamp_Amber", "LED_Amber"]))):
         if w.any():
             d = cKDTree(spots(v, t[w], .008)).query(V * [1, 1, 1])[0]
             out[:, k] = d < .05
