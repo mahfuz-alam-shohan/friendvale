@@ -1,8 +1,9 @@
 """Starts the finished test app on a connected (pretend) phone and looks at what a player would see.
-usage: phone_check.py <app.apk> <folder for pictures>   Fails when the player has no body, no buttons, or still is the plain test shape."""
-import re, subprocess, sys, time
+usage: phone_check.py <app.apk> <folder for pictures> [file with the pretend phone's process number]   Fails when the player has no body, no buttons, or still is the plain test shape."""
+import os, re, subprocess, sys, time
 APP = "cc.softora.friendvale"
 apk, out = sys.argv[1:3]
+def gone(): return len(sys.argv) > 3 and not os.path.exists('/proc/' + open(sys.argv[3]).read().strip())
 def adb(*a, wait=120, raw=False):
     try: r = subprocess.run(["adb", *a], capture_output=True, timeout=wait)
     except subprocess.TimeoutExpired: return b"" if raw else ""
@@ -19,13 +20,17 @@ def said(what, seconds):
         if not adb("shell", "pidof", APP).strip(): print("the app is not running", flush=True)
         time.sleep(5)
 end = time.time() + 420
-while time.time() < end and adb("shell", "getprop", "sys.boot_completed").strip() != "1": time.sleep(4)
+while time.time() < end and adb("shell", "getprop", "sys.boot_completed").strip() != "1":
+    if gone(): sys.exit("the pretend phone stopped by itself")
+    time.sleep(4)
+if time.time() >= end: sys.exit("the pretend phone never got ready")
 print("booted", adb("shell", "getprop", "ro.product.cpu.abilist").strip(), flush=True)
 time.sleep(15)
 print(adb("install", "-r", "-g", apk, wait=400).strip()[-300:], flush=True)
 adb("logcat", "-G", "8M"); adb("logcat", "-c"); adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000"); adb("shell", "input", "keyevent", "82")
 print(adb("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1").strip()[-120:], flush=True)
-line = said("[Friendvale] App ", 480); picture("start")
+line = said("[Friendvale] App ", 100); picture("early")
+line = line or said("[Friendvale] App ", int(os.environ.get("WAIT", "400"))); picture("start")
 ok = bool(line) and all(k in line for k in ("body True", "dressed True", "test buttons True", "jump button True", "test shape False", "problem none"))
 if line:
     at = {k: (int(x), int(y)) for k, x, y in re.findall(r"(clothes|people|jump|crouch|screen) (\d+) (\d+)", line)}

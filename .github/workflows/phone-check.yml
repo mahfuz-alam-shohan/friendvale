@@ -40,18 +40,24 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; bin="$sdk/cmdline-tools/latest/bin"
           image="system-images;android-33;google_apis;x86_64"
-          "$bin/sdkmanager" --install emulator platform-tools "$image" < /dev/null | tail -3
-          "$bin/avdmanager" create avd -n phone -k "$image" -d pixel_5 < /dev/null
+          "$bin/sdkmanager" --install emulator platform-tools "$image" < /dev/null > /tmp/sdk.log; tr "\r" "\n" < /tmp/sdk.log | tail -1
+          "$bin/avdmanager" create avd -n phone -k "$image" -d pixel_5 < /dev/null | tail -1
+          echo "disk.dataPartition.size=6G" >> "$(find "$HOME" -maxdepth 6 -path "*phone.avd/config.ini" | head -1)"
           ls -la /dev/kvm; free -g
 
       - name: Start the app on it
         run: |
           set -uo pipefail
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; export PATH="$sdk/platform-tools:$PATH"
-          "$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 6144 > /tmp/emulator.log 2>&1 &
+          export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -maxdepth 5 -name phone.ini | head -1)")"
+          echo "made at $ANDROID_AVD_HOME"; ls "$ANDROID_AVD_HOME"; df -h / /tmp | cat
+          ldd "$sdk"/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless | grep "not found" || true
           mkdir -p Builds
-          python3 -I tools/phone_check.py /tmp/app/app.apk Builds; code=$?
-          tail -5 /tmp/emulator.log
+          adb start-server
+          nohup "$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 6144 -cores 4 -verbose > /tmp/emulator.log 2>&1 &
+          echo $! > /tmp/emulator.pid
+          python3 -I tools/phone_check.py /tmp/app/app.apk Builds /tmp/emulator.pid; code=$?
+          grep -vE "^\s*$" /tmp/emulator.log | (head -60; echo ...; tail -25) | cut -c1-260
           exit $code
 
       - name: Keep the pictures
