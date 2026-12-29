@@ -76,7 +76,9 @@ def set_fingers(R, q):
     for i, r in zip(FINGERS, q): R[:, i] = R[:, sk.PARENT[i]] @ r
 def stride(src, name, g, hands):
     """A loop of two steps, laid out so that the left foot reaches furthest forward at 0 and the right at the half."""
-    R, h = captured(src, g); n = len(R) - 1; P = places(R, h, g); step = h[-1] - h[0]; T = n / 30
+    return stride_of(*captured(src, g), name, g, hands)
+def stride_of(R, h, name, g, hands):
+    n = len(R) - 1; P = places(R, h, g); step = h[-1] - h[0]; T = n / 30
     if hands is not None: set_fingers(R, hands)
     fw = [P[:-1, I["Foot" + s], 2] - h[:-1, 2] for s in "LR"]; fine = np.linspace(0, n, n * 20, endpoint=False)
     def top(a): v = np.interp(fine, np.arange(n + 1), np.r_[a, a[:1]]); v = np.convolve(np.r_[v[-20:], v, v[:20]], np.ones(41) / 41, "valid"); return fine[np.argmax(v)]
@@ -85,6 +87,54 @@ def stride(src, name, g, hands):
     Rn = sample_turns(R, tt, True); hh = sample(np.concatenate([h[:-1], h[-1:]]) - np.outer(np.arange(n + 1) / n, step), np.minimum(tt, n)); d = np.linalg.norm(step); world_h = hh + np.outer(t / n, step)
     world_h[-1] = world_h[0] + step; down = feet_down(Rn, world_h, g, True, STEPS / T); x0 = hh[:, 0].mean(); z = np.linspace(world_h[0, 2], world_h[0, 2] + d, STEPS + 1); z += (world_h[:, 2] - z).mean()
     return finish(name, Rn, world_h, np.c_[np.full(STEPS + 1, x0), z], np.zeros(STEPS + 1), STEPS / T, down, True, d / T)
+def clip(path, g): return bvh.carry(f"{MOCAP}/{path}.bvh", bones(g)[0])
+def face(R, h, yaw, at):
+    """Turns a recording so that `yaw` becomes straight ahead, and starts it on the spot."""
+    T = turn_y(np.array([-yaw]))[0]; h = (h - np.asarray(at) * [1, 0, 1]) @ T.T; return T @ R, h
+def locals_of(R): L = R.copy(); p = sk.PARENT; L[:, 1:] = np.stack([np.swapaxes(R[:, p[i]], 1, 2) @ R[:, i] for i in range(1, len(sk.BONES))], 1); return L
+def compose(L):
+    R = L.copy()
+    for i in range(1, len(sk.BONES)): R[:, i] = R[:, sk.PARENT[i]] @ L[:, i]
+    return R
+def one_loop(R, h, lo, hi, shortest, longest):
+    """Finds the stretch that ends most like it began, and closes the small gap over its whole length."""
+    a = np.array([h[hi] - h[lo]])[0]; R, h = face(R, h, np.arctan2(a[0], a[2]), h[lo]); L = locals_of(R); D = L[:, [i for i in range(len(sk.BONES)) if i not in FINGERS]]; V = np.gradient(D, axis=0); best = None
+    for i in range(lo, hi - shortest):
+        for j in range(i + shortest, min(hi, i + longest) + 1):
+            e = np.abs(D[i] - D[j]).mean() + 2 * np.abs(V[i] - V[j]).mean() + 2 * abs(h[i, 1] - h[j, 1])
+            if best is None or e < best[0]: best = (e, i, j)
+    _, i, j = best; n = j - i; L, h = L[i:j + 1], h[i:j + 1].copy(); q = to_quat(L); w = np.linspace(-.5, .5, n + 1); gap = to_quat(np.swapaxes(L[0], 1, 2)[None] @ L[-1][None])[0]; gap *= np.sign(gap[:, 3:]); out = L.copy()
+    for k in range(n + 1):     # both ends move half the gap towards each other
+        g2 = gap * np.r_[1, 1, 1, 0] * -w[k]; g2[:, 3] = 1; out[k] = L[k] @ from_quat(g2 / np.linalg.norm(g2, axis=1, keepdims=True))
+    h[:, 1] -= w * (h[-1, 1] - h[0, 1]); h -= [h[0, 0], 0, h[0, 2]]; return compose(out), h, best
+def settle(R, h, g, on=.012):
+    """Puts the lowest toe of a recording on the ground."""
+    P = places(R, h, g); t = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); return h - [0, np.percentile(t, 10) - on, 0]
+def crouched(g, hands):
+    R, h = clip("136/136_09", g); R, h, best = one_loop(R, h, 90, 262, 28, 60); set_fingers(R, hands); return stride_of(R, settle(R, h, g), "crouch_walk", g, None)
+def crouch_still(g, hands):
+    """The quiet crouch before that walk; the breathing comes from standing still."""
+    R, h = clip("136/136_10", g); R, h = R[4:24], h[4:24]; R, h = face(R, h, yaw_of(R).mean(), h.mean(0)); set_fingers(R, hands); b, _ = captured(f"{g}_idle_neutral_01", g); t = np.linspace(0, len(b) - 1, int((len(b) - 1) / 2) + 1); L = locals_of(sample_turns(b, t)); m = closest_turn(L.mean(0)); out = np.repeat(closest_turn(locals_of(R).mean(0))[None], len(t), 0)
+    for i in range(1, len(sk.BONES)): out[:, i] = out[:, i] @ np.swapaxes(m[i], 0, 1) @ L[:, i]
+    out = compose(out); hh = np.repeat(h.mean(0)[None], len(t), 0); hh[:, [0, 2]] = 0; return finish("crouch", out, settle(out, hh, g), np.zeros((len(t), 2)), np.zeros(len(t)), 15, np.ones((len(t), 2), bool), True)
+def balancing(g, hands):
+    """Arms out and swaying, as on a beam. Only the upper body is used."""
+    R, h = clip("089/89_06", g); R, h, best = one_loop(R, h, 560, 900, 60, 200); set_fingers(R, hands); n = len(R); return finish("balance", R, h, np.c_[h[:, 0], h[:, 2]], np.zeros(n), 30, np.ones((n, 2), bool), True)
+def carried(name, R, h, g, hands, lift=None, marks=None, down=None):
+    """A one-off move that takes the body along: root along the ground from the hips, height from `lift`."""
+    set_fingers(R, hands); n = len(R); root = smooth(h[:, [0, 2]], 7); root -= root[0]; h = h - np.r_[h[0, 0], 0, h[0, 2]]; lift = np.zeros(n) if lift is None else lift; h = h - np.c_[np.zeros(n), lift, np.zeros(n)]
+    m = finish(name, R, h, root, np.zeros(n), 30, np.zeros((n, 2), bool) if down is None else down, False, marks=marks); m.lift = lift; return m
+def roll(g, hands):
+    R, h = clip("127/127_23", g); a, b = 8, 62; R, h = R[a:b], h[a:b]; d = h[-1] - h[0]; R, h = face(R, h, np.arctan2(d[0], d[2]), h[0]); return carried("roll", R, settle(R, h, g), g, hands)
+def land_hard(g, hands):
+    R, h = clip("082/82_02", g); a, b = 308, 372; R, h = R[a:b], h[a:b]; R, h = face(R, h, yaw_of(R)[:20].mean(), h[0]); P = places(R, h, g); toe = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); k = int(np.argmax(toe < np.percentile(toe, 10) + .04)); h = settle(R, h, g); fall = np.zeros(len(R)); fall[:k] = (toe[:k] - np.percentile(toe, 10)); h[:, 1] -= fall; return carried("land_hard", R, h, g, hands, marks=dict(land=k), down=np.repeat((np.arange(len(R)) >= k)[:, None], 2, 1))
+LEDGE = .60                     # how high the ledge was in the recording
+def climb(g, hands):
+    """Climbing backwards off a ledge, played the other way round: hands on top, a foot up, and up."""
+    R, h = clip("081/81_14", g); a, b = 386, 497; R, h = R[a:b][::-1].copy(), h[a:b][::-1].copy(); R, h = face(R, h, yaw_of(R)[:60].mean(), h[0]); P = places(R, h, g); t = np.minimum(P[:15, I["ToeL"], 1], P[:15, I["ToeR"], 1]); h = h - [0, np.median(t) - .012, 0]; P = places(R, h, g); n = len(R)
+    feet = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); top = np.median(feet[-8:]); lift = np.clip(smooth(np.maximum.accumulate(P[:, 0, 1] - P[0, 0, 1])[:, None], 9)[:, 0], 0, None); hips = h[:, 1]; s = np.clip((hips - hips.min()) / (hips[-1] - hips.min()), 0, 1); s[:int(np.argmin(hips))] = 0; s = np.maximum.accumulate(s); lift = smooth(s[:, None], 9)[:, 0]; lift = (lift - lift[0]) / (lift[-1] - lift[0]) * (top - .012)
+    hand = [P[:, I["Fingers" + x], :] for x in "LR"]; on = np.where((hand[0][:, 1] < top + .16) & (hand[0][:, 1] > top - .1))[0]; edge = min(hand[0][on[0]:, 2].min(), hand[1][on[0]:, 2].min()); print("   climb: top %.2f, hands on from %d of %d, edge %.2f" % (top, on[0], n, edge))
+    return carried("climb", R, h, g, hands, lift=lift, marks=dict(off=int(on[0]), land=n - 1, top=float(top - .012), edge=float(edge)))
 def still(src, name, g, hands, fps=15):
     R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); m = h.mean(0); return finish(name, R, h, np.tile([m[0], m[2]] if False else [0., 0.], (len(R), 1)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
 def smooth(a, n):
@@ -112,13 +162,15 @@ def everything(g):
     out += [still(f"{g}_idle_neutral_01", "idle", g, hands), still(f"{g}_idle_look_around_01", "idle_look", g, hands), still(f"{g}_idle_breathe_01", "idle_breathe", g, hands), still(f"{g}_idle_neutral_03", "idle_shift", g, hands)]
     for side in ("left", "right"): out += [turning(f"{g}_turn_{side}_{d}", f"turn_{side}_{d}", g, hands) for d in ("90", "180")]
     down = sitting(f"{g}_sit_down_chair_01", "sit_down", g, hands, False); out += [down, seated(f"{g}_sit_chair_idle_neutral_01", "sit", g, hands, down.hips[-1]), sitting(f"{g}_sit_stand_up_chair_01", "stand_up", g, hands, True)]
+    out += [crouched(g, hands), crouch_still(g, hands), balancing(g, hands), roll(g, hands), land_hard(g, hands), climb(g, hands)]
     out += [jump("013/13_39", "jump", g, 30, 41, 56, 76, hands), jump("075/75_03", "leap", g, 14, 23, 30, 40, hands)]
     return out
 def write(path, ms):
     head = []; blob = []; at = 0
     for m in ms:
         n = len(m.q); d = np.round(m.q * 32767).astype("<i2").tobytes() + np.round(np.c_[m.hips, m.root] * 4000).clip(-32767, 32767).astype("<i2").tobytes() + (m.down[:, 0] + 2 * m.down[:, 1]).astype("u1").tobytes(); d += b"\0" * (-len(d) % 2)
-        head.append(dict(name=m.name, frames=n, fps=round(float(m.fps), 4), loop=bool(m.loop), travel=round(float(m.travel), 4), at=at, off=int(m.marks.get("off", 0)), land=int(m.marks.get("land", 0)), apex=int(m.marks.get("apex", 0)))); blob.append(d); at += len(d)
+        lift = getattr(m, "lift", None); d += b"" if lift is None else np.round(lift * 4000).astype("<i2").tobytes()
+        head.append(dict(name=m.name, frames=n, fps=round(float(m.fps), 4), loop=bool(m.loop), travel=round(float(m.travel), 4), at=at, off=int(m.marks.get("off", 0)), land=int(m.marks.get("land", 0)), apex=int(m.marks.get("apex", 0)), lift=lift is not None, top=round(m.marks.get("top", 0.), 4), edge=round(m.marks.get("edge", 0.), 4))); blob.append(d); at += len(d)
     j = json.dumps(dict(motions=head)).encode(); j += b" " * (-len(j) % 4); open(path, "wb").write(struct.pack("<4sI", b"FVM1", len(j)) + j + b"".join(blob)); return at
 if __name__ == "__main__":
     import sys

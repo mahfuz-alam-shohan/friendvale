@@ -87,7 +87,7 @@ static class Film
         w.Write(frames); w.Write(fps);
         var toes = new Vec[2]; var ankles = new Vec[2]; var wasDown = new bool[2];
         var lastAt = new Vec[Bone.Count]; var lastV = new Vec[Bone.Count];
-        double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f, sinkAt = 0f;
+        double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f, sinkAt = 0f, hover = 0f, hoverAt = 0f; double knees = 0; int legs = 0;
         for (int f = 0; f < frames; f++)
         {
             float t = f * dt;
@@ -126,6 +126,13 @@ static class Film
                     if (v > worst) { worst = v; worstAt = $"{t:0.00}s {(k == 0 ? "left" : "right")}"; }
                 }
                 { float under = hills.At(toe.X, toe.Z) - toe.Y; if (under > sink) { sink = under; sinkAt = t; } }
+                if (down && f > 20)
+                {
+                    float up = Math.Min(toe.Y - hills.At(toe.X, toe.Z) - s.Rest[Bone.ToeL].Y, ankle.Y - hills.At(ankle.X, ankle.Z) - s.Rest[Bone.FootL].Y);
+                    if (up > hover) { hover = up; hoverAt = t; }
+                    var hip = m.At[k == 0 ? Bone.ThighL : Bone.ThighR]; var end = m.At[k == 0 ? Bone.FootL : Bone.FootR];
+                    if (Math.Abs(hip.X - end.X) + Math.Abs(hip.Z - end.Z) < 0.15f) { float d = (hip - end).Length, a = s.Thigh, b2 = s.Calf; knees += 180 - Math.Acos(Math.Clamp((a * a + b2 * b2 - d * d) / (2 * a * b2), -1, 1)) * 180 / Math.PI; legs++; }
+                }
                 toes[k] = toe; ankles[k] = ankle; wasDown[k] = down;
             }
             for (int i = 0; i < Bone.Count; i++)
@@ -136,7 +143,7 @@ static class Film
                 lastAt[i] = p; lastV[i] = v;
             }
         }
-        Console.WriteLine($"{sex} {name,-8} foot slide: mean {slide / Math.Max(1, count) * 100:0.0} cm/s, worst {worst * 100:0} cm/s at {worstAt,-12} | hardest jolt {shake:0} m/s2 at {shakeAt,-14} | toe under ground {sink * 100:0.0} cm at {sinkAt:0.00}s");
+        Console.WriteLine($"{sex} {name,-8} foot slide: mean {slide / Math.Max(1, count) * 100:0.0} cm/s, worst {worst * 100:0} cm/s at {worstAt,-12} | hardest jolt {shake:0} m/s2 at {shakeAt,-14} | toe under ground {sink * 100:0.0} cm at {sinkAt:0.00}s | hover {hover * 100:0.0} cm at {hoverAt:0.00}s | knee under the body {knees / Math.Max(1, legs):0} deg");
         return false;
     }
 

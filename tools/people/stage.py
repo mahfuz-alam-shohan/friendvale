@@ -13,7 +13,7 @@ COMMON = """
 uniform vec3 sunCol, sunDir, sky, hor, gnd, eye; uniform vec4 grade; uniform float sat; uniform sampler2DShadow shadowMap; uniform mat4 shadowVP;
 vec3 ambient(vec3 n){ return n.y>=0.? mix(hor,sky,n.y): mix(hor,gnd,-n.y); }
 vec3 tone(vec3 c){ c*=grade.a; c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.); float l=dot(c,vec3(.2126,.7152,.0722)); return mix(vec3(l),c,sat)*grade.rgb; }
-float shadowAt(vec3 w){ vec4 s=shadowVP*vec4(w,1.); vec3 p=s.xyz*.5+.5; float r=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++) r+=texture(shadowMap, vec3(p.xy+vec2(i,j)/2048., p.z-.0012)); return r/9.; }
+float shadowAt(vec3 w){ vec4 s=shadowVP*vec4(w,1.); vec3 p=s.xyz*.5+.5; float r=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++) r+=texture(shadowMap, vec3(p.xy+vec2(i,j)/2048., p.z-.0003)); return r/9.; }
 vec3 srgb(vec3 c){ return pow(clamp(c,0.,1.),vec3(1./2.2)); }
 """
 VS = """#version 330

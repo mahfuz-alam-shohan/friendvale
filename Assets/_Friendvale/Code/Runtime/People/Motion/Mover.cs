@@ -606,7 +606,9 @@ namespace Friendvale.People
         void FitFeet(float dt, in MoveInput now)
         {
             bool still = (mode == Mode.Ground && walking < 0.06f && stillTime > 0.22f) || mode == Mode.Sit;
-            float lowest = 0f;
+            float under = 0f, climbed = begun ? Bend.Clamp(ShownPlace.Y - lastY, -0.3f, 0.3f) : 0f;
+            lastY = ShownPlace.Y;
+            int carrying = 0;
             bool onGround = mode != Mode.Air && (now.OnGround || mode == Mode.Story);
             for (int f = 0; f < 2; f++)
             {
@@ -668,23 +670,29 @@ namespace Friendvale.People
                     if (n.Y > 0.6f) up = n;
                 }
                 float quick = Bend.Ease(dt, down ? 0.03f : 0.06f);
+                foot.Fit -= climbed;     // the body went up, the ground didn't
                 foot.Fit = Bend.Lerp(foot.Fit, fit, fit > foot.Fit ? Bend.Ease(dt, 0.022f) : quick);
                 // On a slope the ground comes up steadily: follow it closely. A kerb comes at once: give the foot its moment.
                 if (fit - foot.Fit < 0.07f) foot.Fit = Math.Max(foot.Fit, fit - 0.01f);
                 foot.Up = Vec.Lerp(foot.Up, up, quick).Unit;
                 foot.Spin = Turn.Between(new Vec(0, 1, 0), foot.Up) * Turn.AboutUp(foot.Yaw);
-                foot.Target = At[ankle] + new Vec(foot.X, foot.Fit + foot.Lift, foot.Z);
+                // The ground was looked up under the toes, so tilting the foot to it moves the heel, not the toes.
+                var toes = At[toe] - At[ankle];
+                foot.Target = At[ankle] + new Vec(foot.X, foot.Fit + foot.Lift + toes.Y - (foot.Spin * toes).Y, foot.Z);
                 if (mode != Mode.Air)
                 {
                     // Toes never dip into the ground.
-                    float toeAt = foot.Target.Y + (foot.Spin * (At[toe] - At[ankle])).Y - foot.Fit, low = Skeleton.Rest[toe].Y - 0.004f - toeAt;
+                    float toeAt = foot.Target.Y + (foot.Spin * toes).Y - foot.Fit, low = Skeleton.Rest[toe].Y - 0.004f - toeAt;
                     if (low > 0f) foot.Target.Y += low;
                 }
-                if (f == 0 || foot.Fit < lowest) lowest = foot.Fit;
+                if (down) { under += foot.Fit; carrying++; }
             }
 
-            // The hips follow the lower foot, then come down as far as the legs need to reach.
-            hipDrop = Bend.Lerp(hipDrop, mode == Mode.Air ? 0f : Math.Min(0.05f, lowest) + Math.Min(0f, Climb) * 0.06f, Bend.Ease(dt, 0.05f));
+            // The hips stand over the feet that carry, so the standing leg stays long on a slope, then come down as far as the other leg needs to reach.
+            float over = carrying > 0 ? under / carrying : 0f;
+            // Running, the body doesn't sink into every step.
+            float fast = Bend.Clamp01((gait - 1.8f) / 1.2f);
+            hipDrop = Bend.Lerp(hipDrop, mode == Mode.Air ? 0f : Bend.Clamp(over, -0.35f, 0.16f) * Bend.Lerp(1f, 0.8f, fast) + Math.Min(0f, Climb) * 0.03f, Bend.Ease(dt, 0.04f));
             float leg = Skeleton.Thigh + Skeleton.Calf - 0.004f, need = 0f;
             for (int f = 0; f < 2; f++)
             {
@@ -695,12 +703,15 @@ namespace Friendvale.People
                 if (flat >= leg * leg) continue;
                 need = Math.Max(need, -d.Y - (float)Math.Sqrt(leg * leg - flat));
             }
-            dip = need > dip ? Bend.Lerp(dip, need, Bend.Ease(dt, 0.012f)) : Bend.Lerp(dip, need, Bend.Ease(dt, 0.07f));
+            need = Math.Min(need, Bend.Lerp(0.16f, 0.11f, fast));
+            dip = Bend.Lerp(dip, need, Bend.Ease(dt, need > dip ? 0.012f : Bend.Lerp(0.05f, 0.03f, fast)));
             var shift = new Vec(0f, hipDrop - Math.Min(0.16f, dip), 0f);
             if (Math.Abs(shift.Y) > 1e-5f)
                 for (int i = 0; i < Bone.Count; i++) At[i] += shift;
             for (int f = 0; f < 2; f++) Leg(f == 0 ? Bone.ThighL : Bone.ThighR, feet[f]);
         }
+
+        float lastY;
 
         /// <summary>Bends hip and knee so that the ankle lands on its target.</summary>
         void Leg(int thigh, in Foot foot)
