@@ -18,16 +18,18 @@ the player.
 
 | Per car | Near | from about 10 m | from 40 m | from 105 m |
 |---|---|---|---|---|
-| Triangles | 10,400 | 3,300 | 1,300 | 550 |
+| Triangles | 11,500 | 3,300 | 1,300 | 550 |
 | Draws | 2 (body, windows) | 2 | 1 | 1 |
 | Shadow | 1 draw, 1,300 | same | 550 | 550 |
 
 - Three texture reads and one sun shadow a pixel: colour, surface, and a small picture of trees and houses that the paint mirrors. Sky and road in
   the mirror are sums. No reflection probe, no second pass, no extra light.
-- Wheels, steering wheel, springs and lamps move in the vertex stage from a few numbers, so nothing is uploaded per frame but those.
+- Wheels, steering wheel, front doors, springs and lamps move in the vertex stage from a few numbers, so nothing is uploaded per frame but those.
 - The change to a lighter version stays under half a pixel. Gaps and grilles are painted with smaller versions for far away, so thin lines can't
   flicker; `CarPictures` measures it with a moving camera on every world build.
 - One kind is 2 sheets of 2048 px, about 6 MB in ASTC; cars of one kind share them.
+
+- The front doors are cut out along the maker's own gap (`tools/cars/ready/doors.py`), in the finest version only; an open door always shows it.
 
 ## Driving
 

@@ -23,6 +23,8 @@ namespace Friendvale.Cars
         public float[] Errors;
         public Texture2D Sheet, Surface;
         public Vector4 Axles, Column;
+        /// <summary>Where the front doors turn: x to the side, y along the car. Zero for a car whose doors stay shut.</summary>
+        public Vector2 Hinge;
         public float WheelRadius;
         /// <summary>The space the body fills, wheels included.</summary>
         public Bounds Box;
@@ -56,12 +58,12 @@ namespace Friendvale.Cars
             at += numbers * 4;
             var m = new CarModel
             {
-                Axles = new Vector4(n[0], n[1], n[2], n[3]), WheelRadius = n[4], Column = new Vector4(n[5], n[6], n[7], n[8]),
+                Axles = new Vector4(n[0], n[1], n[2], n[3]), WheelRadius = n[4], Column = new Vector4(n[5], n[6], n[7], n[8]), Hinge = new Vector2(n[15], n[16]),
                 Box = new Bounds { min = new Vector3(n[9], n[10], n[11]), max = new Vector3(n[12], n[13], n[14]) },
                 Meshes = new Mesh[levels], Errors = new float[levels],
             };
             var room = m.Box;
-            room.Expand(0.5f);   // steered and hanging wheels stay inside
+            room.Expand(new Vector3(1.8f, 0.5f, 0.5f));   // steered wheels and open doors stay inside
             for (int i = 0; i < levels; i++)
             {
                 int points = BitConverter.ToInt32(d, at), solid = BitConverter.ToInt32(d, at + 4), glass = BitConverter.ToInt32(d, at + 8);

@@ -13,6 +13,7 @@ Shader "Friendvale/Car"
         _Turn ("Steer, front roll, rear roll, steering wheel (radians)", Vector) = (0, 0, 0, 0)
         _Drop ("How far each wheel hangs below its usual place", Vector) = (0, 0, 0, 0)
         _Column ("Steering wheel: middle, lean", Vector) = (-0.37, 0.8, 0.27, 0.38)
+        _Doors ("Left and right door (radians), hinge x and z", Vector) = (0, 0, 0.87, 0.93)
         _Lamps ("Front, tail, indicators, main beam", Vector) = (0.4, 0.35, 0, 0)
         [HideInInspector] _Src ("", Float) = 1
         [HideInInspector] _Dst ("", Float) = 0
@@ -29,7 +30,7 @@ Shader "Friendvale/Car"
         TEXTURE2D(_Street); SAMPLER(sampler_Street);
         CBUFFER_START(UnityPerMaterial)
             half4 _Paint;
-            float4 _Axles, _Turn, _Drop, _Column;
+            float4 _Axles, _Turn, _Drop, _Column, _Doors;
             half4 _Lamps;
             half _Src, _Dst;
         CBUFFER_END
@@ -45,7 +46,7 @@ Shader "Friendvale/Car"
 
         float2 Spin(float2 p, float a) { float s, c; sincos(a, s, c); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
 
-        // Turns the wheels and the steering wheel. Parts: 0 body, 1 to 4 wheels (left before right, front before rear), 5 steering wheel.
+        // Turns the wheels and the steering wheel. Parts: 0 body, 1 to 4 wheels (left before right, front before rear), 5 steering wheel, 6 and 7 the front doors.
         void Pose(half mark, inout float3 p, inout float3 n, inout float3 t)
         {
             float part = floor(mark * 255.0 + 0.5);
@@ -61,6 +62,13 @@ Shader "Friendvale/Car"
                 p.xz = Spin(p.xz, steer); n.xz = Spin(n.xz, steer); t.xz = Spin(t.xz, steer);
                 p += hub;
                 p.y -= part < 1.5 ? _Drop.x : part < 2.5 ? _Drop.y : part < 3.5 ? _Drop.z : _Drop.w;
+            }
+            else if (part > 5.5)
+            {
+                bool left = part < 6.5;
+                float2 hinge = float2(left ? -_Doors.z : _Doors.z, _Doors.w);
+                float open = left ? -_Doors.x : _Doors.y;
+                p.xz = Spin(p.xz - hinge, open) + hinge; n.xz = Spin(n.xz, open); t.xz = Spin(t.xz, open);
             }
             else if (part > 4.5)
             {

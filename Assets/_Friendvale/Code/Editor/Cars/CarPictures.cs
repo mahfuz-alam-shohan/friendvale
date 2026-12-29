@@ -72,6 +72,9 @@ namespace Friendvale.EditorTools
                 Shot("car-rear", new Vector3(-3.4f, 1.6f, -5.2f), new Vector3(0f, 0.65f, -0.1f), 36f, TimeOfDay.Noon);
                 Shot("car-side", new Vector3(-6.6f, 1.2f, 0.2f), new Vector3(0f, 0.7f, 0f), 42f, TimeOfDay.Noon);
                 Shot("car-close", new Vector3(-1.9f, 1.1f, 3.7f), new Vector3(-0.35f, 0.6f, 1.6f), 34f, TimeOfDay.Noon);
+                car.LeftDoor = 1f;
+                Shot("car-door", new Vector3(-3.6f, 1.6f, -2.6f), new Vector3(-0.5f, 0.75f, 0.2f), 40f, TimeOfDay.Noon);
+                car.LeftDoor = 0f;
                 Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 // All kinds side by side on the square.

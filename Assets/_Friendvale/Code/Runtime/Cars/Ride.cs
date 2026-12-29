@@ -1,3 +1,4 @@
+using System.Collections;
 using Friendvale.World.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -62,35 +63,65 @@ namespace Friendvale.Cars
 
         // ---------------------------------------------------------------- in and out
 
+        /// <summary>Getting in or out right now.</summary>
+        public bool Moving { get; private set; }
+
+        /// <summary>The door opens, the player gets in, the door shuts and the car is theirs.</summary>
         public void GetIn(CarBody car)
         {
-            if (In != null || car == null) return;
+            if (In != null || car == null || Moving) return;
+            StartCoroutine(Into(car));
+        }
+
+        IEnumerator Into(CarBody car)
+        {
+            Moving = true;
             In = car;
             player.enabled = false;
             player.HasCamera = false;
             feet.enabled = false;
-            foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
             car.Car.Main = true;
-            car.Drive(true);
             eye = player.cameraTransform;
             cam = eye != null ? eye.GetComponent<Camera>() : null;
             if (eye != null) { from = eye.position; fromLook = eye.rotation; }
             coming = 0f;
             yaw = car.transform.eulerAngles.y;
             looked = 0f; lookTurn = 0f; lookUp = 0f;
+            var here = transform.position;
+            var facing = transform.rotation;
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f)
+            {
+                car.Car.LeftDoor = t;
+                transform.SetPositionAndRotation(Vector3.Lerp(here, On(CarPark.Door(car, -1)), t), Quaternion.Slerp(facing, car.transform.rotation, t));
+                yield return null;
+            }
+            car.Car.LeftDoor = 1f;
+            foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
             Changed?.Invoke(car);
+            for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.4f) { car.Car.LeftDoor = t; yield return null; }
+            car.Car.LeftDoor = 0f;
+            car.Drive(true);
+            Moving = false;
         }
 
         /// <summary>Out on the driver's side, or the other one when something stands there.</summary>
         public void GetOut(bool atOnce = false)
         {
-            if (In == null || Mathf.Abs(In.Speed) > 2f && !atOnce) return;
+            if (In == null || (Moving || Mathf.Abs(In.Speed) > 2f) && !atOnce) return;
+            if (atOnce) StopAllCoroutines();
+            StartCoroutine(Out(atOnce));
+        }
+
+        IEnumerator Out(bool atOnce)
+        {
+            Moving = true;
             var car = In;
-            In = null;
             car.Drive(false);
-            car.Car.Main = false;
-            var place = CarPark.Door(car, -1);
-            if (!Free(place)) { var other = CarPark.Door(car, 1); if (Free(other)) place = other; else place = car.transform.position + Vector3.up * (car.Car.Model.Box.max.y + 0.1f); }
+            int side = Free(CarPark.Door(car, -1)) || !Free(CarPark.Door(car, 1)) ? -1 : 1;
+            var place = CarPark.Door(car, side);
+            if (!Free(place)) place = car.transform.position + Vector3.up * (car.Car.Model.Box.max.y + 0.1f);
+            if (!atOnce) for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f) { Door(car, side, t); yield return null; }
+            In = null;
             transform.SetPositionAndRotation(On(place), Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
             feet.enabled = true;
             player.enabled = true;
@@ -99,6 +130,16 @@ namespace Friendvale.Cars
             if (cam != null) cam.fieldOfView = usual;
             foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = true;
             Changed?.Invoke(null);
+            if (!atOnce) for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.5f) { Door(car, side, t); yield return null; }
+            Door(car, side, 0f);
+            car.Car.Main = false;
+            Moving = false;
+        }
+
+        static void Door(CarBody car, int side, float open)
+        {
+            if (car == null) return;
+            if (side < 0) car.Car.LeftDoor = open; else car.Car.RightDoor = open;
         }
 
         static bool Free(Vector3 place) => !Physics.CheckCapsule(place + Vector3.up * 0.55f, place + Vector3.up * 1.5f, 0.28f, ~0, QueryTriggerInteraction.Ignore);
@@ -130,12 +171,13 @@ namespace Friendvale.Cars
             if (SceneStage.Active) return;
             if (In == null)
             {
-                Beside = player.enabled && player.HasCamera && !player.Led ? park.InReach(transform.position, 1.9f) : null;
+                Beside = player.enabled && player.HasCamera && !player.Led && !Moving ? park.InReach(transform.position, 1.9f) : null;
                 if (Beside != null && Pressed(CarCircle, Keyboard.current?.eKey)) GetIn(Beside);
                 return;
             }
             Beside = null;
             if (player.Led) { GetOut(true); return; }   // the speed test takes the player elsewhere
+            if (Moving) return;
             player.HasCamera = false;   // a scene may have given it back to the walker
             // The world loads round the player, so the player goes along.
             transform.SetPositionAndRotation(In.transform.TransformPoint(In.Car.Kind.seats[0]), In.transform.rotation);
@@ -259,7 +301,7 @@ namespace Friendvale.Cars
                 if (Beside != null) Draw.Round(CarCircle, Draw.Car, 0.75f);
                 return;
             }
-            if (Led) return;
+            if (Led || Moving) return;
             Draw.Pedal(GasPedal, gas);
             Draw.Pedal(BrakePedal, brake);
             if (Mathf.Abs(In.Speed) < 2f) Draw.Round(OutCircle, Draw.Door, 0.65f);

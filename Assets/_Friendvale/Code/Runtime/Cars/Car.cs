@@ -11,7 +11,7 @@ namespace Friendvale.Cars
     public sealed class Car : MonoBehaviour
     {
         static readonly int PaintId = Shader.PropertyToID("_Paint"), AxlesId = Shader.PropertyToID("_Axles"), TurnId = Shader.PropertyToID("_Turn"), DropId = Shader.PropertyToID("_Drop"),
-            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
+            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), DoorsId = Shader.PropertyToID("_Doors"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
             SrcId = Shader.PropertyToID("_Src"), DstId = Shader.PropertyToID("_Dst"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>The one the camera follows: always the finest version.</summary>
@@ -22,6 +22,9 @@ namespace Friendvale.Cars
         public float FrontRoll, RearRoll;
         /// <summary>How far each wheel hangs below its usual place: front left, front right, rear left, rear right.</summary>
         public Vector4 Drop;
+        /// <summary>How far the front doors stand open, 0 to 1.</summary>
+        public float LeftDoor, RightDoor;
+        public const float WidestDoor = 62f;
         public bool Braking, LeftIndicator, RightIndicator;
         /// <summary>Lamps come on by themselves in the dark; null leaves it to the time of day.</summary>
         public bool? LampsOn;
@@ -34,6 +37,7 @@ namespace Friendvale.Cars
         MeshFilter filter, shadowFilter;
         MeshRenderer drawn, shadow;
         int level = -1;
+        bool opened;
         static Camera view;
 
         public void Show(CarKind kind, Color paint)
@@ -109,7 +113,11 @@ namespace Friendvale.Cars
             m.SetVector(TurnId, turn);
             m.SetVector(DropId, Drop);
             m.SetVector(LampsId, lamps);
+            const float wide = WidestDoor * Mathf.Deg2Rad;
+            m.SetVector(DoorsId, new Vector4(Ease(LeftDoor) * wide, Ease(RightDoor) * wide, Model.Hinge.x, Model.Hinge.y));
         }
+
+        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
 
         /// <summary>
         /// The lightest version that lies less than half a pixel beside the finest one. Going back to a finer one happens a
@@ -119,17 +127,19 @@ namespace Friendvale.Cars
         {
             if (view == null) view = Camera.main;
             int want = 0;
-            if (!Main && view != null)
+            bool open = LeftDoor > 0f || RightDoor > 0f;   // only the finest version has doors
+            if (!Main && !open && view != null)
             {
                 float pixel = 2f * Vector3.Distance(view.transform.position, transform.position) * Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, view.pixelHeight);
                 for (int i = 1; i < Model.Errors.Length; i++)
                     if (Model.Errors[i] < pixel * (i <= level ? 0.62f : 0.5f)) want = i;
             }
-            if (want == level) return;
+            if (want == level && open == opened) return;
             level = want;
+            opened = open;
             filter.sharedMesh = Model.Meshes[want];
             drawn.sharedMaterials = Model.Meshes[want].subMeshCount > 1 ? new[] { body, glass } : new[] { body };
-            shadowFilter.sharedMesh = Model.Meshes[Mathf.Clamp(want + 1, 2, Model.Meshes.Length - 1)];
+            shadowFilter.sharedMesh = Model.Meshes[open ? 0 : Mathf.Clamp(want + 1, 2, Model.Meshes.Length - 1)];
         }
 
         void OnDestroy()

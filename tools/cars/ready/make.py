@@ -1,4 +1,4 @@
-"""A ready-made car, made light for the game. python3 make.py car.glb name [sheet size]
+"""A ready-made car, made light for the game. python3 make.py car.glb name [finish]
 
 Writes name.bytes, name_color.png and name_surface.png into Art/Cars/Resources/Cars. Needs numpy, scipy, scikit-image, pillow,
 moderngl, trimesh, embreex, xatlas and meshoptimizer for node (see ../lighten.mjs). About two minutes a car."""
@@ -18,7 +18,7 @@ from source import Car
 from trim import Rays
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
-JOBS = {"ext": lambda c: light.outside(c, 2500, 400), "int": lambda c: light.inside(c, 1700, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
+JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1700, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
         "cap": light.cap, "steer": lambda c: light.direct(c, "Steering_Wheel", None, 260), "wiper": lambda c: light.direct(c, "Body", {"Wiper"}, 40, .0002, .1)}
 SCALE = dict(ext=1, away=.3, int=.5, wheel=1.1, tyre=.7, rim=.9, cap=.6, steer=.8, wiper=.4)
 
@@ -48,21 +48,27 @@ def main(path, name, size=2048):
                   tyre=(paint.Maker(car, "Wheel_FL", keep=rubber), .01, .05, wr, .3), rim=(paint.Maker(car, "Wheel_FL", drop=rubber | {k for k in spokes if not light.bright(np.array([k]))[0]}), .003, .06, wr, .3),
                   steer=(paint.Maker(car, "Steering_Wheel"), .004, .03, Rays(sv, st), .2), wiper=(paint.Maker(car, "Body", keep={"Wiper"}), .004, .02, solid, .1))
     colour, surface, clear = paint.paint(parts, makers, size)
-    pack.panes_map = (np.minimum(clear["ext"][0], clear["away"][0]), clear["ext"][1] | clear["away"][1])
-    pack.panes_size = size
-    levels = pack.build(car, parts, {k: paint.panes(parts[k][3], parts[k][1], clear[k], size) for k in ("ext", "away")})
+    os.makedirs("/tmp/car", exist_ok=True)
+    pickle.dump((parts, colour, surface, {k: (v[0].astype("f4"), v[1]) for k, v in clear.items()}), open(f"/tmp/car/{name}.parts.pkl", "wb"))
+    finish(path, name)
+
+
+def finish(path, name):
+    """The last step alone, from what main kept in /tmp/car: quick to repeat."""
+    car = Car(path)
+    parts, colour, surface, clear = pickle.load(open(f"/tmp/car/{name}.parts.pkl", "rb"))
+    levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
     os.makedirs(OUT, exist_ok=True)
-    pack.write(f"{OUT}/{name}.bytes", levels, pack.numbers(car, levels), [0, .008, .03, .08])
+    pack.write(f"{OUT}/{name}.bytes", levels, pack.numbers(car, name, levels), [0, .008, .03, .08])
     q = surface.copy()
     q[..., :2] = q[..., :2] * .5 + .5
     q[..., :2] = np.where(np.abs(q[..., :2] - .5) < .004, 128 / 255, q[..., :2])
     Image.fromarray(np.round(np.concatenate([paint.srgb(colour[..., :3]), colour[..., 3:]], 2).clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_color.png", optimize=True)
     Image.fromarray(np.round(q.clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_surface.png", optimize=True)
-    os.makedirs("/tmp/car", exist_ok=True)
     pickle.dump((levels, colour, surface), open(f"/tmp/car/{name}.game.pkl", "wb"))
     print("credit:", car.credit)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:4]))
+    (finish if sys.argv[3:] == ["finish"] else main)(sys.argv[1], sys.argv[2])

@@ -137,6 +137,9 @@ namespace Friendvale.Tests
             yield return null; yield return null;
             Assert.AreSame(near, ride.Beside, "The button should show beside the car");
             ride.GetIn(near);
+            for (float t = 0f; ride.Moving && t < 5f; t += Time.deltaTime) yield return null;
+            Assert.IsFalse(ride.Moving, "Getting in should take a second");
+            Assert.AreEqual(0f, near.Car.LeftDoor, "The door is shut again");
             ride.Led = true;
             var from = near.transform.position;
             for (int i = 0; i < 100; i++) { near.Gas = 0.7f; yield return new WaitForFixedUpdate(); }
@@ -146,6 +149,7 @@ namespace Friendvale.Tests
             for (int i = 0; i < 150; i++) { near.Brake = near.Speed > 0.4f ? 1f : 0f; yield return new WaitForFixedUpdate(); }
             ride.Led = false;
             ride.GetOut();
+            for (float t = 0f; ride.Moving && t < 5f; t += Time.deltaTime) yield return null;
             yield return null;
             Assert.IsNull(ride.In);
             Assert.IsTrue(start.player.enabled && start.player.HasCamera, "The player walks again");

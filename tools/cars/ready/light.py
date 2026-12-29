@@ -110,6 +110,10 @@ def inside(car, triangles, head):
         h, *_ = R.hit(c[i], d[i] / l[i, None], 9)
         _, far, *_ = R.hit(c[i], d[i] / l[i, None], 9)
         keep[i[(h < 0) | (far > l[i])]] = True
+    # With a door open, floor and the seats' sides show too.
+    low = V[T].mean(1)
+    keep |= (fn[:, 1] > .4) & (low[:, 1] < head[1] - .55)
+    keep |= (np.abs(fn[:, 0]) > .4) & (np.abs(low[:, 0]) < .74) & (low[:, 1] < head[1] - .3) & (low[:, 2] > head[2] - .55)
     # The panes themselves are drawn from outside.
     i, *_ = Rays(v, t).hit(V[T].mean(1) + fn * .004, -fn, .02)
     keep = grow(T, keep, len(V), 1) & ~np.isin(np.where(i >= 0, m[i], "-"), ["Glass", "Glass_Dark"])
