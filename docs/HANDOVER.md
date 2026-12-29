@@ -91,8 +91,9 @@ Not tried on a phone yet, so not proven: the frame time of the meadow, the shado
 meadow, nine parts and extra work that keeps the graphics chip at full speed.
 
 Next steps:
-1. Look at the pictures `docs/pictures/meadow-*.png`, `land-*.png` and `costs.csv` of the first build with this in it. The picture before is
-   `docs/pictures/land-9.png` at commit b329d8a.
+1. The first joint build (run 52575438941, 17:59 UTC) drew the pictures: ring gone, grass, colours and far trees as wanted, no flicker (meadow
+   0.107%), 201 of 202 tests passed. The one that failed: `tree-birch` was one draw over the land's share. Commit bf6bee3 on `land` fixes it
+   (grass on Medium to 28 m again). Join `land` into `all` once more and build. Low grass could be a little taller or denser if the phone has room.
 2. Ask the owner for one photo of the speed test's last screen; put it into `docs/speed-budget.md` and go down its list "Savings that keep the look".
 3. Add the meadow to the test screen's Place button (`FrameTimer.cs`): the land of kind `drymeadow`, 1150, 735.
 4. Sun shadows on High are meant to be soft, but the shaders only know the plain `_SHADOWS_SOFT` keyword while the pipeline may set the ones with
