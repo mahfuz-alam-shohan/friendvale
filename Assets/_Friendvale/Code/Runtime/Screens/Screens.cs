@@ -125,7 +125,7 @@ namespace Friendvale
             var paper = show.Open;
             show.Draw(Time.unscaledDeltaTime);
             easel.Show(pen);
-            if (Debug.isDebugBuild) Tell();
+            if (Debug.isDebugBuild && !Application.isEditor) Tell();
             if (before == Show.Page.Start && show.On != before) easel.Forget(Ink.Start);
             if (paper == Show.Paper.Clothes && show.Open != paper) easel.Forget(Ink.Clothes);
         }

@@ -107,6 +107,7 @@ namespace Friendvale.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
             PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.Android.forceInternetPermission = true;     // playing with friends
 
             // Vulkan first, OpenGL ES 3 as the fallback for phones with weak Vulkan drivers.
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);

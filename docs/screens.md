@@ -14,7 +14,7 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
   corners), and nothing to press is smaller than 132 units. `PlayerController` reads where jump and crouch are from `Show`.
 - **Driving:** `Wheel` is where the car code and the driving buttons meet. The car sets `Driving`, `CanGetIn`, `CanGetOut`, `Speed`; the screens set
   `Steer`, `Gas`, `Brake`, `Horn` and the door.
-- **Playing together:** `Code/Online/ScreensLink`. `Server` is empty until a server is live; until then Join and Friends say that it isn't open yet
+- **Playing together:** `Code/Online/ScreensLink`. The address goes into `ServerAddress.cs`, empty until a server is live; until then Join and Friends say that it isn't open yet
   and nothing is sent.
 - **Map picture:** painted from `map.json` on every build (`MapPainter`), never kept in the repo.
 - **Words** are all in `ShowWords`, ready for other languages. Names can use Latin letters for now; Bangla and others need their own letters in the sheet.

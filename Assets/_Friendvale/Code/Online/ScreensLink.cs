@@ -4,13 +4,13 @@ using UnityEngine;
 namespace Friendvale.Online
 {
     /// <summary>
-    /// Connects the join and friends screens with the online rooms. As long as Server is empty there is nowhere to play together:
+    /// Connects the join and friends screens with the online rooms. As long as ServerAddress.Players is empty there is nowhere to play together:
     /// nothing is sent, and the screens say that it isn't open yet.
     /// </summary>
     public sealed class ScreensLink : ITogether
     {
-        /// <summary>The address players' games use. Goes in when the server is live.</summary>
-        public static string Server = "";
+        /// <summary>From ServerAddress; tests may put their own here.</summary>
+        public static string Server = ServerAddress.Players;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Use() => Together.Link = new ScreensLink();

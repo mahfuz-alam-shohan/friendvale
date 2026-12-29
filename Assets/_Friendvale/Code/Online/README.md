@@ -20,11 +20,17 @@ room.Leave();
   player's own shape.
 - The world's seed is put in `WorldTime.Seed`, and only this module calls `WorldTime.Clock.AddServerTime`.
 
-## Still to connect in the game
+## Going live
 
-- Screens to make a world, show its code, join one, and see who is here.
-- Android's **Internet Access** set to **Require** in the player settings, before the first build that goes online.
-- The real server's address, once there is a live server. That needs Mahfuz's yes.
+Everything in the game is connected; only the address is missing.
+
+1. Put `server/` online (its README says how; only on Mahfuz's yes). Phones need a secure address, so it starts with `wss://`.
+2. Write that address into **`ServerAddress.cs`**, in this folder: `public const string Players = "wss://your-address";`
+   Only the start of it, without `/v1/...`: the game adds that itself.
+3. Build a new app. Older apps keep saying that playing together isn't open yet.
+
+`ScreensLink.cs` connects the Join and Friends screens: making a town, its code, joining, who is here, and for the owner closing the
+town and removing a friend. While the address is empty it never opens a connection. Android's Internet Access is set to Require (`ProjectSetup`).
 
 ## What is where
 
