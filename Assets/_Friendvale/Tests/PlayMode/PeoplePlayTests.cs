@@ -26,6 +26,20 @@ namespace Friendvale.Tests
             Assert.AreEqual(start.player.transform.position.x, feet.x, 0.1f);
             Assert.AreEqual(start.player.transform.position.y, feet.y, 0.25f);
 
+            // A small crowd walks about without errors and stays on the ground.
+            var crowd = start.player.GetComponent<TestPeople>();
+            Assert.IsNotNull(crowd);
+            crowd.Bring(8);
+            for (int i = 0; i < 240; i++) yield return null;
+            int dressed = 0;
+            foreach (var p in Object.FindObjectsByType<Person>(FindObjectsSortMode.None))
+            {
+                if (p.Dressed) dressed++;
+                Assert.Less(Mathf.Abs(p.transform.position.y - feet.y), 4f, p.name + " fell or flew");
+            }
+            Assert.Greater(dressed, 2);
+            crowd.Bring(0);
+
             PlayerBody.Current.Choose(new Look("f", "f01", "green_tee", "sky_jeans"));
             waited = 0f;
             while (person.Mover.Skeleton != Wardrobe.Skeleton("f") && waited < 20f) { waited += Time.unscaledDeltaTime; yield return null; }

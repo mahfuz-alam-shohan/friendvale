@@ -55,6 +55,7 @@ namespace Friendvale.People
             Person.Wear(look.Head == null ? new Look("m", "m03", "red_henley", "indigo_jeans") : look);
             player.InsteadOfJump = ClimbWhatIsInFront;
             if (GetComponent<JumpButton>() == null) gameObject.AddComponent<JumpButton>().player = player;
+            if (Debug.isDebugBuild && GetComponent<TestPeople>() == null) gameObject.AddComponent<TestPeople>();
         }
 
         void OnDestroy()
