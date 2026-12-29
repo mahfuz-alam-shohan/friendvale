@@ -13,7 +13,7 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
 - **Sizes** are in design units: 1080 high on every phone, at least 1800 wide. Nothing to press lies within 176 units of the sides (camera hole, round
   corners), and nothing to press is smaller than 132 units. `PlayerController` reads where jump and crouch are from `Show`.
 - **Driving:** `Wheel` is where the car code and the driving buttons meet. The car sets `Driving`, `CanGetIn`, `CanGetOut`, `Speed`; the screens set
-  `Steer`, `Gas`, `Brake`, `Horn` and the door.
+  `Steer`, `Gas`, `Brake`, `Horn` and the door. The horn's button shows once `HasHorn` is set, so when there is a sound for it.
 - **Playing together:** `Code/Online/ScreensLink`. The address goes into `ServerAddress.cs`, empty until a server is live; until then Join and Friends say that it isn't open yet
   and nothing is sent.
 - **Map picture:** painted from `map.json` on every build (`MapPainter`), never kept in the repo.

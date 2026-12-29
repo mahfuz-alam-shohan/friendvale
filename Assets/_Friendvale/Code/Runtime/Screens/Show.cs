@@ -81,6 +81,7 @@ namespace Friendvale
         public void Draw(float seconds)
         {
             dt = Mathf.Min(seconds, 0.1f);
+            Wheel.LetGo();      // the driving buttons say again what is held, if they are shown
             since += dt;
             hand.Open = !Busy;
             game.MakeRoom(Style.Soft(paperShare));
@@ -98,7 +99,7 @@ namespace Friendvale
         /// <summary>The phone's back button.</summary>
         public void Back()
         {
-            if (Busy) return;
+            if (Busy || Wheel.Busy) return;
             if (Open == Paper.Credits) Turn(Paper.Settings);
             else if (Open != Paper.None) Close();
             else if (On == Page.Map) On = Page.Play;

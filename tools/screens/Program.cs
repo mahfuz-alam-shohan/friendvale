@@ -114,7 +114,7 @@ static class Program
         game.Open = true; game.State = Company.Here; Shot("friends-open", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
         Shot("clothes", "clothesbg", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Clothes)); Shot("faces", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 220, 250); }); Shot("trousers", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 620, 250); });
         Shot("settings", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Settings)); Shot("credits", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Credits));
-        Wheel.Driving = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = false; Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;
+        Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = false; Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;
         Shot("wipe", "menu", (s, h) => { s.Jump(Show.Page.Menu); h.Begin(.03f); Finger(h, 300, 420, true, false); Step(s, .03f); Finger(h, 300, 420, false, true); Step(s, .03f); h.Count = 0; for (int i = 0; i < 4; i++) Step(s, .03f); });
     }
 }

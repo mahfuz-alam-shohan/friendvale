@@ -91,7 +91,7 @@ namespace Friendvale
             var safe = Screen.safeArea;
             float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f, Screens.TestLeft), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
             if (test == null) test = gameObject.AddComponent<SpeedTest>();
-            if (test.Showing) { test.Draw(left, top, style, buttonStyle); return; }
+            if (test.Showing) { test.Draw(Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f), top, style, buttonStyle); return; }
             if (!Screens.Walks) return;     // only while playing, never over a menu
             float line = style.fontSize * 1.5f;
             GUI.Label(new Rect(left, top, Screen.width, line), text, style);

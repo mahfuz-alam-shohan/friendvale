@@ -45,7 +45,7 @@ namespace Friendvale
                     if (game.OnScreen(together.HeadOf(i), out var head))
                         pen.Outlined(together.NameOf(i), head.x / pen.Scale, pen.Tall - head.y / pen.Scale - 14f, 36f, Weight.Strong, Style.White, Style.Dark(0.62f), 0.5f);
 
-            bool free = Open == Paper.None;
+            bool free = Open == Paper.None && !Wheel.Busy;
             if (Round(KeyMenu, "menu", right - 54f, 116f, 54f, 62f) && free) ToMenu();
             if (Round(KeyFriends, "friends", right - 194f, 115f, 54f, 66f) && free) OpenPaper(Paper.Friends);
             if (together.Open && together.Count > 0)
@@ -129,10 +129,13 @@ namespace Friendvale
 
             Wheel.Gas = Pedal(KeyGas, "gas", right - 226f, low - 412f, 206f, 316f, 210f, mine);
             Wheel.Brake = Pedal(KeyBrake, "brake", right - 496f, low - 304f, 230f, 208f, 190f, mine);
-            float horn = hand.Down(KeyHorn), hx = right - 638f, hy = low - 162f;
-            pen.Disc(hx, hy, 62f, Style.Dark(0.50f + 0.25f * horn));
-            pen.Icon("horn", hx, hy, 80f, Style.White);
-            Wheel.Horn = mine && hand.Hold(KeyHorn, hx - 76f, hy - 76f, 152f, 152f) >= 0;
+            if (Wheel.HasHorn)
+            {
+                float horn = hand.Down(KeyHorn), hx = right - 638f, hy = low - 162f;
+                pen.Disc(hx, hy, 62f, Style.Dark(0.50f + 0.25f * horn));
+                pen.Icon("horn", hx, hy, 80f, Style.White);
+                Wheel.Horn = mine && hand.Hold(KeyHorn, hx - 76f, hy - 76f, 152f, 152f) >= 0;
+            }
             if (Wheel.CanGetOut && Round(KeyDoor, "door", right - 74f, low - 530f, 62f, 82f)) Wheel.PressDoor();
 
             // What is left of the right half looks around.

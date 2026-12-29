@@ -38,3 +38,6 @@ Assets/_Friendvale/Art/Nature/**   !filter !diff !merge -text
 Assets/_Friendvale/Art/People/**   !filter !diff !merge -text
 Assets/_Friendvale/Art/Screens/**  !filter !diff !merge -text
 tools/art/fonts/*.otf              !filter !diff !merge -text
+
+# Made by tools/cars, also pushed from a machine that can't reach Git LFS storage.
+Assets/_Friendvale/Art/Cars/**     !filter !diff !merge -text

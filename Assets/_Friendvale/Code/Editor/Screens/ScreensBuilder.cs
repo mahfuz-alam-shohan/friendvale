@@ -91,7 +91,7 @@ namespace Friendvale.EditorTools
                 Shot("play", Show.Page.Play, Show.Paper.None, () => game.Walking = true);
                 Shot("friends", Show.Page.Play, Show.Paper.Friends, () => { game.Online = true; game.With = Company.Here; });
                 Shot("map", Show.Page.Map, Show.Paper.None);
-                Shot("driving", Show.Page.Play, Show.Paper.None, () => Wheel.Driving = true);
+                Shot("driving", Show.Page.Play, Show.Paper.None, () => { Wheel.Driving = Wheel.CanGetOut = true; Wheel.Speed = 11.7f; });
             }
             catch (Exception e)
             {

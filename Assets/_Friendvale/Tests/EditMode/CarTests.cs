@@ -1,0 +1,106 @@
+using System.IO;
+using Friendvale.Cars;
+using Friendvale.People;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Friendvale.Tests
+{
+    /// <summary>Holds the cars to their share of the phone (docs/speed-budget.md) and their papers in order.</summary>
+    public class CarTests
+    {
+        [Test]
+        public void EveryKind_KeepsItsShare()
+        {
+            int[] most = { 11600, 3400, 1500, 700 };
+            foreach (var kind in CarKinds.All)
+            {
+                var m = CarModel.Get(kind.file);
+                Assert.AreEqual(4, m.Meshes.Length, kind.id);
+                for (int i = 0; i < 4; i++)
+                {
+                    long tris = 0;
+                    for (int s = 0; s < m.Meshes[i].subMeshCount; s++) tris += m.Meshes[i].GetIndexCount(s) / 3;
+                    Assert.LessOrEqual(tris, most[i], $"{kind.id}, version {i}");
+                    Assert.LessOrEqual(m.Meshes[i].subMeshCount, i < 2 ? 2 : 1, $"{kind.id}: draws of version {i}");
+                }
+                Assert.IsNotNull(m.Sheet, kind.id + ": colour sheet");
+                Assert.IsNotNull(m.Surface, kind.id + ": surface sheet");
+                Assert.LessOrEqual(m.Sheet.width, 2048);
+                Assert.Greater(m.Sheet.mipmapCount, 8, "Smaller versions for far away keep it from flickering");
+            }
+        }
+
+        [Test]
+        public void EveryKind_IsWhole()
+        {
+            foreach (var kind in CarKinds.All)
+            {
+                var m = CarModel.Get(kind.file);
+                Assert.IsTrue(CarModel.Shader.isSupported);
+                Assert.That(m.WheelRadius, Is.InRange(0.28f, 0.45f), kind.id);
+                Assert.AreEqual(m.WheelRadius, m.Axles.y, 0.02f, kind.id + ": wheels stand on the ground");
+                Assert.That(m.Box.size.z, Is.InRange(3.6f, 5.4f), kind.id);
+                Assert.GreaterOrEqual(kind.colours.Length, 4);
+                foreach (var seat in kind.seats) Assert.IsTrue(m.Box.Contains(seat), kind.id + ": a seat outside the car");
+                Assert.Less(kind.seats[0].x, 0f, "Traffic keeps right, so the driver sits on the left");
+            }
+        }
+
+        [Test]
+        public void EverybodyFits_WithBothHandsOnTheWheel()
+        {
+            foreach (var kind in CarKinds.All)
+            {
+                Assert.AreEqual(kind.seats.Length, kind.leans.Length, kind.id);
+                Assert.AreEqual(kind.seats.Length, kind.roofs.Length, kind.id);
+                var car = new GameObject("Car").AddComponent<Car>();
+                car.Show(kind, Color.white);
+                foreach (string sex in new[] { "m", "f" })
+                    foreach (float steer in new[] { -30f, 0f, 30f })
+                    {
+                        car.Steer = steer;
+                        var bones = Wardrobe.Skeleton(sex);
+                        var body = new SeatedBody();
+                        body.Make(bones, car.Seat(0));
+                        var wheel = new Vector3(car.Model.Column.x, car.Model.Column.y, car.Model.Column.z);
+                        foreach (int hand in new[] { Bone.FingersL, Bone.FingersR })
+                        {
+                            var at = new Vector3(body.At[hand].X, body.At[hand].Y, body.At[hand].Z);
+                            Assert.AreEqual(0.185f, Vector3.Distance(at, wheel), 0.05f, $"{kind.id}, {sex}, steering {steer}: a hand is off the wheel");
+                        }
+                        Assert.Less(body.At[Bone.EyeL].Y + 0.12f, kind.roofs[0] + 0.03f, $"{kind.id}, {sex}: the head goes through the roof");
+                        // Bones keep their length on the way in.
+                        body.StandsHere(bones, Straight(), (Vec[])bones.Rest.Clone());
+                        for (float t = 0f; t <= 1f; t += 0.25f)
+                        {
+                            body.Make(bones, car.Seat(0), t);
+                            for (int i = 1; i < Bone.Count; i++) Assert.AreEqual(bones.Offset[i].Length, (body.At[i] - body.At[bones.Parent[i]]).Length, 0.004f, $"{kind.id}: bone {i} at {t}");
+                        }
+                    }
+                Object.DestroyImmediate(car.gameObject);
+            }
+        }
+
+        static Turn[] Straight()
+        {
+            var t = new Turn[Bone.Count];
+            for (int i = 0; i < t.Length; i++) t[i] = Turn.None;
+            return t;
+        }
+
+        [Test]
+        public void EveryKind_HasItsCreditLine()
+        {
+            string text = File.ReadAllText("Assets/_Friendvale/Art/Cars/LICENCES.md");
+            foreach (var kind in CarKinds.All) StringAssert.Contains($"| {kind.id} | \"", text);
+        }
+
+        [Test]
+        public void Steering_GetsCalmer_WithSpeed()
+        {
+            Assert.AreEqual(35f, CarBody.MostSteer(2f, 3f), 0.01f);
+            Assert.Less(CarBody.MostSteer(30f, 3f), 4f);
+        }
+    }
+}

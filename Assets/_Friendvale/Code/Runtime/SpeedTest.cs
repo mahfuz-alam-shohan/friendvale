@@ -20,7 +20,7 @@ namespace Friendvale
         struct Result { public double cpu, gpu; public float slow, fps; }
 
         const float Settle = 1.2f, Measure = 3.5f;
-        static readonly string[] PartNames = { "shadows", "grass", "trees", "town", "ground", "sky", "people", "smooth edges", "half size" };
+        static readonly string[] PartNames = { "shadows", "grass", "trees", "town", "ground", "sky", "people", "smooth edges", "half size", "cars" };
 
         public bool Showing => running || table != null;
         bool running;
@@ -229,7 +229,7 @@ namespace Friendvale
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 return () => cam.clearFlags = keep;
             }
-            if (part >= 7)
+            if (part == 7 || part == 8)
             {
                 var urp = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
                 int edges = urp.msaaSampleCount; float size = urp.renderScale;
@@ -248,6 +248,7 @@ namespace Friendvale
                 Away<FarWorld>();
             }
             else if (part == 6) Away<People.Person>();
+            else if (part == 9) Away<Cars.Car>();
             else foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
                 foreach (var r in b.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
             if (part == 3) foreach (var r in FindFirstObjectByType<TownFar>().GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }

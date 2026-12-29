@@ -105,6 +105,7 @@ namespace Friendvale
             tallCentre = body.center;
             // Here and not on a scene event: on a phone the first scene doesn't announce itself like one loaded later.
             if (GetComponent<People.PlayerBody>() == null) gameObject.AddComponent<People.PlayerBody>();
+            if (GetComponent<Cars.Ride>() == null) gameObject.AddComponent<Cars.Ride>();
             yaw = transform.eulerAngles.y;
         }
 

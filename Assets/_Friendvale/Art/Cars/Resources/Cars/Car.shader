@@ -1,0 +1,194 @@
+// A whole car in one draw, its windows in a second one. Wheels and steering wheel turn in the vertex stage (Car.cs sets the
+// angles). Paint, chrome, lamps and seats all come from one sheet per car: three texture reads and one sun shadow a pixel.
+// Light, haze and grading are the world's own (Art/Shaders/FriendvaleLook.hlsl). tools/cars/ready/show.py draws with the same sums.
+Shader "Friendvale/Car"
+{
+    Properties
+    {
+        [NoScaleOffset] _Sheet ("Colour (rgb), paint and glass (a)", 2D) = "grey" {}
+        [NoScaleOffset] _Surface ("Bump (rg), metal or glow (b), smooth (a)", 2D) = "grey" {}
+        [NoScaleOffset] _Street ("What paint mirrors at eye height", 2D) = "black" {}
+        _Paint ("Paint", Color) = (0.05, 0.15, 0.36, 1)
+        _Axles ("Half track, axle height, front z, rear z", Vector) = (0.8, 0.345, 1.49, -1.49)
+        _Turn ("Steer, front roll, rear roll, steering wheel (radians)", Vector) = (0, 0, 0, 0)
+        _Drop ("How far each wheel hangs below its usual place", Vector) = (0, 0, 0, 0)
+        _Column ("Steering wheel: middle, lean", Vector) = (-0.37, 0.8, 0.27, 0.38)
+        _Doors ("Left and right door (radians), hinge x and z", Vector) = (0, 0, 0.87, 0.93)
+        _Under ("Strength of the soft shade on the ground", Float) = 0.8
+        _Lamps ("Front, tail, indicators, main beam", Vector) = (0.4, 0.35, 0, 0)
+        [HideInInspector] _Src ("", Float) = 1
+        [HideInInspector] _Dst ("", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #pragma target 3.5
+        #include "Assets/_Friendvale/Art/Shaders/FriendvaleLook.hlsl"
+        TEXTURE2D(_Sheet); SAMPLER(sampler_Sheet);
+        TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
+        TEXTURE2D(_Street); SAMPLER(sampler_Street);
+        CBUFFER_START(UnityPerMaterial)
+            half4 _Paint;
+            float4 _Axles, _Turn, _Drop, _Column, _Doors;
+            half4 _Lamps;
+            half _Src, _Dst, _Under;
+        CBUFFER_END
+
+        struct Attributes
+        {
+            float4 positionOS : POSITION;
+            float4 normalOS : NORMAL;
+            float4 tangentOS : TANGENT;
+            half4 marks : COLOR;           // part (and 16 for windows), front lamps, tail lamps, indicators
+            float2 uv : TEXCOORD0;
+        };
+
+        float2 Spin(float2 p, float a) { float s, c; sincos(a, s, c); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+
+        // Turns the wheels and the steering wheel. Parts: 0 body, 1 to 4 wheels (left before right, front before rear), 5 steering wheel, 6 and 7 the front doors,
+        // 8 the soft shade on the ground (drawn with the windows).
+        void Pose(half mark, inout float3 p, inout float3 n, inout float3 t)
+        {
+            float part = floor(mark * 255.0 + 0.5);
+            part -= part > 15.5 ? 16.0 : 0.0;
+            if (part > 0.5 && part < 4.5)
+            {
+                bool front = part < 2.5;
+                bool left = part < 1.5 || (part > 2.5 && part < 3.5);
+                float3 hub = float3(left ? -_Axles.x : _Axles.x, _Axles.y, front ? _Axles.z : _Axles.w);
+                float roll = front ? _Turn.y : _Turn.z, steer = front ? -_Turn.x : 0.0;
+                p -= hub;
+                p.yz = Spin(p.yz, roll); n.yz = Spin(n.yz, roll); t.yz = Spin(t.yz, roll);
+                p.xz = Spin(p.xz, steer); n.xz = Spin(n.xz, steer); t.xz = Spin(t.xz, steer);
+                p += hub;
+                p.y -= part < 1.5 ? _Drop.x : part < 2.5 ? _Drop.y : part < 3.5 ? _Drop.z : _Drop.w;
+            }
+            else if (part > 5.5 && part < 7.5)
+            {
+                bool left = part < 6.5;
+                float2 hinge = float2(left ? -_Doors.z : _Doors.z, _Doors.w);
+                float open = left ? -_Doors.x : _Doors.y;
+                p.xz = Spin(p.xz - hinge, open) + hinge; n.xz = Spin(n.xz, open); t.xz = Spin(t.xz, open);
+            }
+            else if (part > 4.5 && part < 5.5)
+            {
+                // Lean the column flat, turn, lean back.
+                p -= _Column.xyz;
+                p.yz = Spin(p.yz, _Column.w); n.yz = Spin(n.yz, _Column.w); t.yz = Spin(t.yz, _Column.w);
+                p.xy = Spin(p.xy, -_Turn.w); n.xy = Spin(n.xy, -_Turn.w); t.xy = Spin(t.xy, -_Turn.w);
+                p.yz = Spin(p.yz, -_Column.w); n.yz = Spin(n.yz, -_Column.w); t.yz = Spin(t.yz, -_Column.w);
+                p += _Column.xyz;
+            }
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend [_Src] [_Dst]
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 uv : TEXCOORD0;         // u, v, window (1) or shade (2)
+                float4 worldFog : TEXCOORD1;   // position, fog
+                half3 normal : TEXCOORD2;
+                half4 tangent : TEXCOORD3;
+                half3 lamps : TEXCOORD4;
+                float4 shadow : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                float3 p = v.positionOS.xyz, n = v.normalOS.xyz, t = v.tangentOS.xyz;
+                Pose(v.marks.x, p, n, t);
+                float3 w = TransformObjectToWorld(p);
+                o.positionCS = TransformWorldToHClip(w);
+                // The shade is lifted a little towards the eye, so it never fights with the street.
+                if (v.marks.x * 255.0 > 23.5) o.positionCS = TransformWorldToHClip(w + normalize(_WorldSpaceCameraPos - w) * (0.02 + 0.004 * distance(w, _WorldSpaceCameraPos)));
+                o.uv = float3(v.uv, v.marks.x * 255.0 > 23.5 ? 2.0 : v.marks.x * 255.0 > 15.5 ? 1.0 : 0.0);
+                o.worldFog = float4(w, FvFogAmount(w));
+                o.normal = TransformObjectToWorldNormal(n);
+                o.tangent = half4(TransformObjectToWorldDir(t), v.tangentOS.w);
+                o.lamps = v.marks.yzw;
+                o.shadow = FvShadowCoord(w);
+                return o;
+            }
+
+            // What the surface mirrors: sky, brighter low down; one row of trees and houses (a small picture); the road.
+            half3 Mirror(half3 r, half smooth_)
+            {
+                half3 sky = lerp(_FvHorizon.rgb * 2.3h, _FvSky.rgb * half3(0.85h, 1.0h, 1.25h), smoothstep(0.0h, 0.6h, r.y));
+                float2 uv = float2(atan2(r.x, r.z) * 0.1591549 + 0.5, saturate(r.y * 1.6 + 0.5));
+                half4 row = SAMPLE_TEXTURE2D_LOD(_Street, sampler_Street, uv, (1.0h - smooth_) * 6.0h);
+                half3 low = lerp(row.rgb * _FvHorizon.rgb, _FvGround.rgb * 0.42h, smoothstep(0.02h, -0.26h + 0.2h * smooth_, r.y));
+                return lerp(sky, low, r.y < -0.05h ? 1.0h : row.a);
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                if (i.uv.z > 1.5) return half4(0, 0, 0, i.lamps.x * i.lamps.x * (3.0h - 2.0h * i.lamps.x) * _Under * (1.0h - i.worldFog.w));
+                half4 c = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, i.uv.xy);
+                half4 s = SAMPLE_TEXTURE2D(_Surface, sampler_Surface, i.uv.xy);
+                half3 v = normalize(_WorldSpaceCameraPos - i.worldFog.xyz);
+                half3 g = normalize(i.normal), t = normalize(i.tangent.xyz), b = cross(g, t) * i.tangent.w;
+                half3 n = normalize(g + t * (s.r * 2.0h - 1.0h) + b * (s.g * 2.0h - 1.0h));
+                half pm = saturate(c.a * 2.0h - 1.0h), open = (1.0h - saturate(c.a * 2.0h)) * i.uv.z;
+                half lamp = saturate(i.lamps.x + i.lamps.y + i.lamps.z);
+                half metal = s.b * (1.0h - lamp);
+                half3 paint = _Paint.rgb;
+                half3 base = c.rgb + paint * (pm * 0.72h);
+                half clean = c.a < 0.55h ? 1.0h : saturate(pm * 1.3h);
+
+                Light sun = GetMainLight();
+                half ns = dot(n, sun.direction);
+                half direct = saturate(ns) * FvShadow(i.shadow, i.worldFog.xyz);
+                half nv = saturate(dot(n, v));
+                half3 colour = base * (1.0h - metal) * (sun.color * direct + FvAmbient(n));
+
+                half3 r = reflect(-v, n);
+                half nh = saturate(dot(n, normalize(v + sun.direction)));
+                // Metal flakes under the lacquer.
+                colour += pm * paint * (sun.color * (direct * pow(nh, 12.0h) * 1.4h) + FvAmbient(normalize(r + n * 0.5h)) * (0.62h * nv));
+                half3 f0 = lerp((0.04h + 0.03h * pm).xxx, c.rgb, metal);
+                half f5 = pow(1.0h - nv, 5.0h);
+                half3 fres = (f0 + saturate(s.a - f0) * f5) * smoothstep(0.1h, 0.6h, s.a + metal);
+                half power = exp2(1.0h + s.a * 9.0h);
+                colour += Mirror(r, s.a) * fres * clean + sun.color * fres * (direct * pow(nh, power) * (power * 0.04h + 0.3h));
+
+                half3 glow = c.rgb * (smoothstep(0.75h, 0.95h, s.b) * dot(i.lamps, _Lamps.xyz) + smoothstep(0.3h, 0.45h, s.b) * i.lamps.x * _Lamps.w);
+                half alpha = lerp(1.0h, saturate(0.42h + fres.g * 1.2h), open);
+                return half4(lerp(FvTone(colour) + glow, _FvFogColor.rgb, i.worldFog.w), alpha);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Assets/_Friendvale/Art/Shaders/FriendvaleShadow.hlsl"
+            float4 vert(Attributes v) : SV_POSITION
+            {
+                float3 p = v.positionOS.xyz, n = v.normalOS.xyz, t = v.tangentOS.xyz;
+                Pose(v.marks.x, p, n, t);
+                return FvShadowClip(TransformObjectToWorld(p), TransformObjectToWorldNormal(n));
+            }
+            half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+}

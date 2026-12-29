@@ -10,6 +10,8 @@ namespace Friendvale
     {
         /// <summary>From the car: somebody drives, a car is near enough to get in, the car is slow enough to get out, metres a second.</summary>
         public static bool Driving, CanGetIn, CanGetOut;
+        /// <summary>From the car: getting in or out right now, so no menu opens in between. And whether the horn can be heard: without a sound there is no button.</summary>
+        public static bool Busy, HasHorn;
         public static float Speed;
 
         /// <summary>From the screen: true while it shows the buttons. When false the car reads keys and thumbs itself.</summary>
@@ -25,6 +27,9 @@ namespace Friendvale
         /// <summary>Get in or get out was pressed. Says so once.</summary>
         public static bool TakeDoor() { bool was = door; door = false; return was; }
         internal static void PressDoor() => door = true;
-        internal static void LetGo() { Steer = Gas = Brake = 0f; Horn = door = false; Look = Vector2.zero; }
+        internal static void LetGo()
+        {
+            Steer = Gas = Brake = 0f; Horn = door = false; Look = Vector2.zero;
+        }
     }
 }

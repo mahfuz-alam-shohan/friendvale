@@ -29,6 +29,13 @@ The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding
 from NSF EIA-0196217.
 
+# Cars
+"Executive Sedan", "Sport Sedan", "Hot Hatchback",
+"Luxury SUV", "Electric Fastback" and "Grand Tourer",
+each by vinish.dev (vinish.dev/free-3d-models),
+CC BY 4.0 (creativecommons.org/licenses/by/4.0),
+each changed by us.
+
 # Letters
 Anek, copyright 2021 The Anek Project Authors
 (github.com/EkType/Anek). Crimson Pro and Inter on signs
