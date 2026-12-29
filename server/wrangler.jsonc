@@ -13,7 +13,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorldRoom"] }],
   "ratelimits": [
     // Many phones can share one internet address on a mobile network, so these are generous.
-    { "name": "JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
-    { "name": "MAKE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+    // The ids are shared by the whole Cloudflare account: one used by another worker would share its counts.
+    { "name": "JOIN_LIMIT", "namespace_id": "7201", "simple": { "limit": 120, "period": 60 } },
+    { "name": "MAKE_LIMIT", "namespace_id": "7202", "simple": { "limit": 20, "period": 60 } }
   ]
 }
