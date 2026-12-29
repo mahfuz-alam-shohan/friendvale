@@ -14,6 +14,8 @@ namespace Friendvale
         public const int Most = 10;
         public readonly Finger[] Fingers = new Finger[Most];
         public int Count;
+        /// <summary>How many buttons were pressed since the start; the sound listens to it.</summary>
+        public static int Taps;
 
         /// <summary>False while screens change, so that nothing is pressed by mistake.</summary>
         public bool Open = true;
@@ -43,6 +45,7 @@ namespace Friendvale
                 tapped |= inside && Fingers[i].Ended && Open;
             }
             Settle(key, on);
+            if (tapped) Taps++;
             return tapped;
         }
 
