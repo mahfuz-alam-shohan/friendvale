@@ -2,7 +2,7 @@
 // No real lights are used, so a whole street of lamps costs next to nothing. By day the discs fold away.
 Shader "Friendvale/LampLight"
 {
-    Properties { _Color ("Light", Color) = (1, 0.52, 0.16, 1) _Strength ("Strength", Range(0, 20)) = 9 }
+    Properties { _Color ("Light", Color) = (1, 0.62, 0.30, 1) _Strength ("Strength", Range(0, 20)) = 8 }
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" }

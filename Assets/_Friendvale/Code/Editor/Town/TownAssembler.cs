@@ -65,24 +65,39 @@ namespace Friendvale.EditorTools
                 root.far.AddWithout(p.far, p.origin - root.go.transform.position, least);
             }
             var distant = new List<MeshRenderer>();
+            var districts = new List<MeshRenderer>(); var districtOf = new List<int>();
+            var districtKeys = new Dictionary<(int, int), (int number, Vector3 at, MeshBatch all)>();
+            MeshRenderer One(string name, Vector3 at, MeshBatch batch)
+            {
+                var mesh = MeshPacker.Building(name, batch);
+                MeshPacker.Save(mesh, $"{dir}/{name}.asset", false);
+                var one = new GameObject(name);
+                one.transform.position = at;
+                one.transform.SetParent(farTown.transform, true);
+                one.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = one.AddComponent<MeshRenderer>();
+                LandBuilder.Quiet(r, Material);
+                r.forceRenderingOff = true;
+                return r;
+            }
             foreach (var pair in roots)
             {
                 var (go, far) = pair.Value;
                 var block = go.AddComponent<Friendvale.TownBlock>();
                 block.close = go.GetComponentsInChildren<MeshRenderer>();
                 block.number = distant.Count;
-                var mesh = MeshPacker.Building(go.name + "_distant", far);
-                MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
-                var one = new GameObject(go.name);
-                one.transform.position = go.transform.position;
-                one.transform.SetParent(farTown.transform, true);
-                one.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = one.AddComponent<MeshRenderer>();
-                LandBuilder.Quiet(r, Material);
-                r.forceRenderingOff = true;
-                distant.Add(r);
+                distant.Add(One(go.name + "_distant", go.transform.position, far));
+                var key = (Mathf.FloorToInt(pair.Key.Item1 / 4f), Mathf.FloorToInt(pair.Key.Item2 / 4f));
+                if (!districtKeys.TryGetValue(key, out var d))
+                    districtKeys[key] = d = (districtKeys.Count, new Vector3((key.Item1 * 4 + 2) * TownBuilder.BlockSize, 0f, (key.Item2 * 4 + 2) * TownBuilder.BlockSize), new MeshBatch());
+                d.all.AddWithout(far, go.transform.position - d.at, 4f);
+                districtOf.Add(d.number);
                 place(go);
             }
+            foreach (var d in districtKeys.Values) districts.Add(One($"District_{d.number:00}", d.at + Vector3.up * 0.35f, d.all));
+            farTown.districts = districts.ToArray();
+            farTown.districtOf = districtOf.ToArray();
+            farTown.districtHalf = TownBuilder.BlockSize * 2f;
             farTown.blocks = distant.ToArray();
             farTown.half = TownBuilder.BlockSize * 0.5f;
             Glows(town, dir, place);
