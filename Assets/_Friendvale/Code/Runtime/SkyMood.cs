@@ -124,8 +124,8 @@ namespace Friendvale
                 default: // Noon: clear and bright
                     return new Mood
                     {
-                        sunColor = new Color(1.0f, 0.93f, 0.80f), sunIntensity = 3.0f, sunAngles = new Vector3(52f, -35f, 0f),
-                        skyLight = new Color(0.55f, 0.62f, 0.73f), horizonLight = new Color(0.57f, 0.59f, 0.61f), groundLight = new Color(0.44f, 0.42f, 0.34f),
+                        sunColor = new Color(1.0f, 0.93f, 0.80f), sunIntensity = 2.9f, sunAngles = new Vector3(52f, -35f, 0f),
+                        skyLight = new Color(0.60f, 0.665f, 0.77f), horizonLight = new Color(0.62f, 0.635f, 0.65f), groundLight = new Color(0.48f, 0.455f, 0.365f),
                         ambientStrength = 1f, skyColor = new Color(0.62f, 0.8f, 1.0f), fogColor = new Color(0.76f, 0.87f, 0.95f), fogStart = 200f, fogEnd = 720f,
                         grade = new Color(1.0f, 1.0f, 1.0f, 0.55f), saturation = 0.85f, night = 0.0f,
                     };

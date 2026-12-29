@@ -88,7 +88,8 @@ namespace Friendvale.EditorTools
             Matrix4x4 to = sunCam.projectionMatrix * sunCam.worldToCameraMatrix;
             bool turned = SystemInfo.usesReversedZBuffer;
             var eye = cam.transform.position;
-            float bias = 0.17f / (sunCam.farClipPlane - sunCam.nearClipPlane);
+            // The lower the sun, the further apart two neighbouring points of level ground stand in its view.
+            float low = Mathf.Max(0.3f, -sun.transform.forward.y), bias = (0.08f + 0.10f * Mathf.Sqrt(1f - low * low) / low) / (sunCam.farClipPlane - sunCam.nearClipPlane);
             long dark = 0;
             Parallel.For(0, H, y =>
             {
