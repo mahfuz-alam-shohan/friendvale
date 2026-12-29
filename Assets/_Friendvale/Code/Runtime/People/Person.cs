@@ -181,17 +181,58 @@ namespace Friendvale.People
             FootShade();
         }
 
+        SeatedBody seated;
+
+        /// <summary>Remembers how the body stands now beside something with a seat, to go from there into it (SitIn below).</summary>
+        public void Board(Transform on)
+        {
+            if (outfit == null) return;
+            seated ??= new SeatedBody();
+            var turn = Quaternion.Inverse(on.rotation);
+            var q = new Turn(turn.x, turn.y, turn.z, turn.w);
+            var world = new Turn[Bone.Count];
+            var at = new Vec[Bone.Count];
+            for (int i = 0; i < Bone.Count; i++)
+            {
+                var p = on.InverseTransformPoint(transform.TransformPoint(new Vector3(Mover.At[i].X, Mover.At[i].Y, Mover.At[i].Z)));
+                world[i] = q * Mover.World[i];
+                at[i] = new Vec(p.x, p.y, p.z);
+            }
+            seated.StandsHere(Mover.Skeleton, world, at);
+        }
+
+        /// <summary>Where it will stand after getting out, in the space of what it sits in.</summary>
+        public void WillStand(Vector3 place) => seated?.StandsAt(place.x, place.z);
+
+        /// <summary>Sits in something that moves; call it every frame in place of Move. `inside` goes from 0, beside it, to 1, seated.</summary>
+        public void SitIn(Transform on, in Seat seat, float inside = 1f)
+        {
+            if (outfit == null) return;
+            seated ??= new SeatedBody();
+            transform.SetPositionAndRotation(on.position, on.rotation);
+            if (shade != null && shade.activeSelf) shade.SetActive(false);
+            if (Application.isPlaying && inside >= 1f && !drawn.isVisible && !shadow.isVisible) return;
+            seated.Make(Mover.Skeleton, seat, inside);
+            Show(seated.World, seated.At);
+            PickLevel();
+        }
+
         void Pose(float dt)
         {
             waited = 0f;
             Mover.Step(Mathf.Min(dt, 0.25f), now);
             var at = Mover.ShownPlace;
             transform.SetPositionAndRotation(new Vector3(at.X, at.Y, at.Z), Quaternion.identity);
+            Show(Mover.World, Mover.At);
+        }
+
+        void Show(Turn[] world, Vec[] at)
+        {
             var rest = Mover.Skeleton.Rest;
             for (int i = 0, k = 0; i < Bone.Count; i++, k += 3)
             {
-                var q = Mover.World[i];
-                var p = Mover.At[i];
+                var q = world[i];
+                var p = at[i];
                 var r = rest[i];
                 float x2 = q.X + q.X, y2 = q.Y + q.Y, z2 = q.Z + q.Z;
                 float xx = q.X * x2, yy = q.Y * y2, zz = q.Z * z2, xy = q.X * y2, xz = q.X * z2, yz = q.Y * z2, wx = q.W * x2, wy = q.W * y2, wz = q.W * z2;

@@ -1,5 +1,6 @@
 using System.IO;
 using Friendvale.Cars;
+using Friendvale.People;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -44,6 +45,48 @@ namespace Friendvale.Tests
                 foreach (var seat in kind.seats) Assert.IsTrue(m.Box.Contains(seat), kind.id + ": a seat outside the car");
                 Assert.Less(kind.seats[0].x, 0f, "Traffic keeps right, so the driver sits on the left");
             }
+        }
+
+        [Test]
+        public void EverybodyFits_WithBothHandsOnTheWheel()
+        {
+            foreach (var kind in CarKinds.All)
+            {
+                Assert.AreEqual(kind.seats.Length, kind.leans.Length, kind.id);
+                Assert.AreEqual(kind.seats.Length, kind.roofs.Length, kind.id);
+                var car = new GameObject("Car").AddComponent<Car>();
+                car.Show(kind, Color.white);
+                foreach (string sex in new[] { "m", "f" })
+                    foreach (float steer in new[] { -30f, 0f, 30f })
+                    {
+                        car.Steer = steer;
+                        var bones = Wardrobe.Skeleton(sex);
+                        var body = new SeatedBody();
+                        body.Make(bones, car.Seat(0));
+                        var wheel = new Vector3(car.Model.Column.x, car.Model.Column.y, car.Model.Column.z);
+                        foreach (int hand in new[] { Bone.FingersL, Bone.FingersR })
+                        {
+                            var at = new Vector3(body.At[hand].X, body.At[hand].Y, body.At[hand].Z);
+                            Assert.AreEqual(0.185f, Vector3.Distance(at, wheel), 0.05f, $"{kind.id}, {sex}, steering {steer}: a hand is off the wheel");
+                        }
+                        Assert.Less(body.At[Bone.EyeL].Y + 0.12f, kind.roofs[0] + 0.03f, $"{kind.id}, {sex}: the head goes through the roof");
+                        // Bones keep their length on the way in.
+                        body.StandsHere(bones, Straight(), (Vec[])bones.Rest.Clone());
+                        for (float t = 0f; t <= 1f; t += 0.25f)
+                        {
+                            body.Make(bones, car.Seat(0), t);
+                            for (int i = 1; i < Bone.Count; i++) Assert.AreEqual(bones.Offset[i].Length, (body.At[i] - body.At[bones.Parent[i]]).Length, 0.004f, $"{kind.id}: bone {i} at {t}");
+                        }
+                    }
+                Object.DestroyImmediate(car.gameObject);
+            }
+        }
+
+        static Turn[] Straight()
+        {
+            var t = new Turn[Bone.Count];
+            for (int i = 0; i < t.Length; i++) t[i] = Turn.None;
+            return t;
         }
 
         [Test]

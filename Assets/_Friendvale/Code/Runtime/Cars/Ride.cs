@@ -1,4 +1,5 @@
 using System.Collections;
+using Friendvale.People;
 using Friendvale.World.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +20,7 @@ namespace Friendvale.Cars
         public CarBody In { get; private set; }
         /// <summary>The car whose button shows.</summary>
         public CarBody Beside { get; private set; }
-        /// <summary>Told when the player gets in (the car) or out (null), for whoever draws the person.</summary>
+        /// <summary>Told when the player gets in (the car) or out (null).</summary>
         public static event System.Action<CarBody> Changed;
         /// <summary>A program at the wheel (speed test, tests): the thumbs are left out while this is set.</summary>
         public bool Led;
@@ -29,6 +30,10 @@ namespace Friendvale.Cars
         Transform eye;
         Camera cam;
         CarPark park;
+
+        Person person;          // the player's body while this class shows it
+        float inside;           // 0 beside the car, 1 in the seat
+        MeshRenderer[] plain = System.Array.Empty<MeshRenderer>();   // the test shape, where there is no body yet
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Begin()
@@ -96,7 +101,16 @@ namespace Friendvale.Cars
                 yield return null;
             }
             car.Car.LeftDoor = 1f;
-            foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
+            Show(false);
+            var body = PlayerBody.Current;
+            if (body != null && body.Person != null && body.Person.Dressed)
+            {
+                person = body.Person;
+                person.Board(car.transform);
+                body.Away = true;
+                for (inside = 0f; inside < 1f; inside += Time.deltaTime / 0.85f) yield return null;
+                inside = 1f;
+            }
             Changed?.Invoke(car);
             for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.4f) { car.Car.LeftDoor = t; yield return null; }
             car.Car.LeftDoor = 0f;
@@ -121,6 +135,13 @@ namespace Friendvale.Cars
             var place = CarPark.Door(car, side);
             if (!Free(place)) place = car.transform.position + Vector3.up * (car.Car.Model.Box.max.y + 0.1f);
             if (!atOnce) for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f) { Door(car, side, t); yield return null; }
+            if (person != null)
+            {
+                person.WillStand(car.transform.InverseTransformPoint(place));
+                if (!atOnce) for (; inside > 0f; inside -= Time.deltaTime / 0.85f) yield return null;
+                person = null;
+                PlayerBody.Current.Away = false;
+            }
             In = null;
             transform.SetPositionAndRotation(On(place), Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
             feet.enabled = true;
@@ -128,12 +149,19 @@ namespace Friendvale.Cars
             player.HasCamera = true;
             player.Face(car.transform.eulerAngles.y);
             if (cam != null) cam.fieldOfView = usual;
-            foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = true;
+            Show(true);
             Changed?.Invoke(null);
             if (!atOnce) for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.5f) { Door(car, side, t); yield return null; }
             Door(car, side, 0f);
             car.Car.Main = false;
             Moving = false;
+        }
+
+        void Show(bool on)
+        {
+            if (!on) plain = System.Array.FindAll(GetComponentsInChildren<MeshRenderer>(), r => r.enabled);
+            foreach (var r in plain) if (r != null) r.enabled = on;
+            if (on) plain = System.Array.Empty<MeshRenderer>();
         }
 
         static void Door(CarBody car, int side, float open)
@@ -261,6 +289,7 @@ namespace Friendvale.Cars
 
         void LateUpdate()
         {
+            if (In != null && person != null) In.Car.Hold(person, 0, Mathf.Clamp01(inside));
             if (In == null || eye == null || SceneStage.Active) return;
             float dt = Time.deltaTime, speed = In.Speed;
             var car = In.transform;

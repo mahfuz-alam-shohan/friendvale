@@ -140,6 +140,9 @@ namespace Friendvale.Tests
             for (float t = 0f; ride.Moving && t < 5f; t += Time.deltaTime) yield return null;
             Assert.IsFalse(ride.Moving, "Getting in should take a second");
             Assert.AreEqual(0f, near.Car.LeftDoor, "The door is shut again");
+            var body = Friendvale.People.PlayerBody.Current;
+            Assert.IsTrue(body.Away && !body.Person.Hidden, "The player's body sits in the car");
+            Assert.Less(Vector3.Distance(body.Person.transform.position, near.transform.position), 0.1f, "The body goes with the car");
             ride.Led = true;
             var from = near.transform.position;
             for (int i = 0; i < 100; i++) { near.Gas = 0.7f; yield return new WaitForFixedUpdate(); }
@@ -152,6 +155,7 @@ namespace Friendvale.Tests
             for (float t = 0f; ride.Moving && t < 5f; t += Time.deltaTime) yield return null;
             yield return null;
             Assert.IsNull(ride.In);
+            Assert.IsFalse(body.Away, "The body walks by itself again");
             Assert.IsTrue(start.player.enabled && start.player.HasCamera, "The player walks again");
             var p = start.player.transform.position;
             Assert.Greater(Vector3.Distance(p, near.transform.position), 1f, "The player stands beside the car");

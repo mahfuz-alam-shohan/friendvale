@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Friendvale.Cars;
+using Friendvale.People;
 using Friendvale.World;
 using Friendvale.World.Map;
 using UnityEditor;
@@ -45,6 +46,7 @@ namespace Friendvale.EditorTools
             QualitySettings.SetQualityLevel(1, true);
             Physics.SyncTransforms();
             Car car = null;
+            Person driver = null, friend = null;
             var row = new List<Car>();
             try
             {
@@ -76,9 +78,16 @@ namespace Friendvale.EditorTools
                 Shot("car-close", new Vector3(-1.9f, 1.1f, 3.7f), new Vector3(-0.35f, 0.6f, 1.6f), 34f, TimeOfDay.Noon);
                 car.LeftDoor = 1f;
                 Shot("car-door", new Vector3(-3.6f, 1.6f, -2.6f), new Vector3(-0.5f, 0.75f, 0.2f), 40f, TimeOfDay.Noon);
+                // Somebody at the wheel and a friend beside them.
+                driver = Somebody(new Look("m", "m03", "red_henley", "indigo_jeans"));
+                friend = Somebody(new Look("f", "f04", "green_tee", "sky_jeans"));
+                car.Hold(driver, 0); car.Hold(friend, 1);
+                Shot("car-door-driver", new Vector3(-3.4f, 1.55f, -0.6f), new Vector3(-0.5f, 0.85f, 0f), 40f, TimeOfDay.Noon);
                 car.LeftDoor = 0f;
-                Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
+                Shot("car-driver", new Vector3(-1.9f, 1.5f, 3.4f), new Vector3(-0.1f, 0.95f, 0.1f), 34f, TimeOfDay.Noon);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
+                driver.Hidden = friend.Hidden = true;
+                Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
                 // All kinds side by side on the square.
                 var square = MapLayout.Current.town.square;
                 Vector3 On(float x, float z) { var p = new Vector3(square.x + x, 0f, square.z - square.depth * 0.5f + z); p.y = Ground(p); return p; }
@@ -101,6 +110,7 @@ namespace Friendvale.EditorTools
             finally
             {
                 foreach (var c in row) if (c != null) Object.DestroyImmediate(c.gameObject);
+                foreach (var p in new[] { driver, friend }) if (p != null) Object.DestroyImmediate(p.gameObject);
                 if (car != null) Object.DestroyImmediate(car.gameObject);
                 grass.EndStill();
                 cam.fieldOfView = 58f;
@@ -152,6 +162,14 @@ namespace Friendvale.EditorTools
         }
 
         static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
+
+        static Person Somebody(Look look)
+        {
+            var p = new GameObject("Person") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
+            p.Main = true;
+            p.Wear(look);
+            return p;
+        }
 
         /// <summary>A free piece of street beside the town's square: the middle of the lane, looking along it.</summary>
         static (Vector3, float) Place()

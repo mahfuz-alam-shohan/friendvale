@@ -10,8 +10,10 @@ namespace Friendvale.Cars
         public string id, name, file;
         public float topSpeed = 38f, pull = 3.6f, brake = 9f;    // m/s and m/s²
         public string[] colours;
-        /// <summary>The driver first.</summary>
+        /// <summary>Where the hips go, the driver first.</summary>
         public Vector3[] seats;
+        /// <summary>For each seat: how far its backrest leans (radians) and how low the roof is.</summary>
+        public float[] leans, roofs;
 
         public Color Colour(int i)
         {

@@ -20,25 +20,40 @@ KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#1B3F78", "#B9BEC4", 
 
 
 def seats(car):
+    """The driver first: where the hips are, how far the backrest leans (radians) and how low the roof is."""
     v, _, _, t, m = car.soup("Body")
-    k = np.char.startswith(m.astype(str), "Seat")
-    r, q = Rays(v, t[k]), v[np.unique(t[k])]
+    names = m.astype(str)
+    k = np.char.startswith(names, "Seat")
+    r, rest = Rays(v, t[k]), Rays(v, t[~k])
     st = car.at["Steering_Wheel"][:3, 3]
-    out = []
-    for x, z in ((st[0], st[2] - .56), (-st[0], st[2] - .56), (st[0], q[:, 2].min() + .46), (-st[0], q[:, 2].min() + .46)):
-        O = np.array([[x + a, st[1] + .05, z + b] for a in (-.08, 0, .08) for b in (-.06, 0, .06)])
-        i, d, *_ = r.hit(O, np.tile([0, -1., 0], (9, 1)))
-        out.append(dict(x=round(float(-x), 2), y=round(float(np.median(O[i >= 0, 1] - d[i >= 0])), 2), z=round(float(z), 2)))
-    return out
+    q = v[np.unique(t[k])]
+    out, leans, roofs = [], [], []
+
+    def ray(rays, places, way):
+        i, d, *_ = rays.hit(np.array(places, float), np.tile(np.array(way, float), (len(places), 1)))
+        return np.where(i >= 0, d, np.nan)
+    for x, z in ((st[0], st[2] - .5), (-st[0], st[2] - .5), (st[0], q[:, 2].min() + .5), (-st[0], q[:, 2].min() + .5)):
+        y = st[1] + .05 - np.nanmedian(ray(r, [[x + a, st[1] + .05, z + b] for a in (-.08, 0, .08) for b in (-.06, 0, .06)], [0, -1, 0]))
+        high = np.array([.14, .24, .34, .44, .54])
+        back = z + .1 - ray(r, [[x, y + h, z + .1] for h in high], [0, 0, -1])
+        ok = np.isfinite(back) & (back > z - .6)
+        slope, foot = np.polyfit(high[ok], back[ok], 1)
+        if slope > -.1: continue                   # no backrest there: only for bags
+        hip = foot + slope * .1 + .15
+        roof = y + .5 + np.nanmin(ray(rest, [[x + a, y + .5, hip - .16 + b] for a in (-.06, .06) for b in (-.12, 0, .08)], [0, 1, 0]))
+        out.append(dict(x=round(float(-x), 2), y=round(float(y), 2), z=round(float(hip), 2)))
+        leans.append(round(float(np.arctan(-slope)), 2))
+        roofs.append(round(float(roof), 2))
+    return dict(seats=out, leans=leans, roofs=roofs)
 
 
 if __name__ == "__main__":
     kinds, rows = [], ""
     for i, name, f, top, pull, colours in KINDS:
         c = Car(f"{sys.argv[1]}/{f}.glb")
-        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), topSpeed=top, pull=pull, brake=9, colours=colours, seats=seats(c)))
+        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), topSpeed=top, pull=pull, brake=9, colours=colours, **seats(c)))
         rows += f"| {i} | {c.credit}, changed |\n"
-        print(name, kinds[-1]["seats"])
+        print(name, [(*s.values(), a, b) for s, a, b in zip(*(kinds[-1][k] for k in ("seats", "leans", "roofs")))])
     json.dump(dict(kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)
     s = open(ART + "/LICENCES.md").read()
     a, b = s.index("|---|---|\n") + 10, s.index("\nChanges made")
