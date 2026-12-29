@@ -1,5 +1,7 @@
 # Friendvale handover (Dec 29, 2026)
 
+**Start with [NOW.md](NOW.md): where things stand and what comes next.**
+
 Written for whoever picks up the game work next. The owner wants the next steps done without being asked
 before each GitHub run; ask the owner only for things only they can do (sign-ins, keys, terms, money, look choices).
 
