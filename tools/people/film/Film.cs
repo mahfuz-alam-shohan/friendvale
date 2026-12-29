@@ -63,6 +63,7 @@ static class Film
         ["high"] = ("ledge1.8", 7f, new[] { new Beat(0, 1.5f, 0) }),
         ["dropsoft"] = ("cliff2.2", 5f, new[] { new Beat(0, 1.2f, 0) , new Beat(1.75f, 0f, 0) }),
         ["droproll"] = ("cliff2.6", 5f, new[] { new Beat(0, 4.2f, 0) }),
+        ["ladder"] = ("ladder", 8f, new[] { new Beat(0, 0.45f, 0), new Beat(4.5f, 0f, 0), new Beat(5.3f, -0.6f, 0) }),
         ["story"] = ("flat", 8f, new[] { new Beat(0, 1.5f, 0), new Beat(1.6f, 0, 0), new Beat(2.2f, 0, 0, "P"), new Beat(6.4f, 1.5f, 0) }),
     };
 
@@ -88,7 +89,7 @@ static class Film
         var hills = new Hills { Kind = kind };
         var m = new Mover(s, set, sex == "m" ? 7u : 23u) { Ground = hills };
         float dt = 1f / fps, x = 0, z = 0, y = 0, rise = 0, speed = 0, facing = 0, ready = -1f;
-        bool sit = false, onGround = true, low = false, beam = false, climbs = kind.StartsWith("ledge");
+        float rung = 0f; if (kind == "ladder") z = 2f; bool sit = false, onGround = true, low = false, beam = false, climbs = kind.StartsWith("ledge");
         int beat = -1;
         using var w = new BinaryWriter(File.Create($"{outDir}/{sex}_{name}.film"));
         int frames = (int)(seconds * fps);
@@ -120,6 +121,7 @@ static class Film
             if (m.Carried(out float carried)) speed = carried;
             if (climbs && z > 1.62f && m.Story == null) { climbs = false; m.ClimbOnto(new Vec(x, 0f, 2f), 0f, hills.High, 0f); }
             if (climbs) { } 
+            if (kind == "ladder") speed = 0f;
             x += MathF.Sin(facing) * speed * dt; z += MathF.Cos(facing) * speed * dt;
             float g = hills.At(x, z);
             if (onGround && kind.StartsWith("cliff") && y - g > .3f) { onGround = false; rise = 0f; }
@@ -127,7 +129,7 @@ static class Film
             else { rise = 0f; y = kind == "steps" ? Bend.Lerp(y, g, 1f - MathF.Exp(-dt * 14f)) : g; }
             bool story = m.Story != null;
             if (story && !m.Story.OnTheBody) { x = m.ShownPlace.X; z = m.ShownPlace.Z; y = m.ShownPlace.Y; facing = m.ShownTurn; speed = 0f; }
-            m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit, Crouching = low, Balancing = beam });
+            m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit, Crouching = low, Balancing = beam, Ladder = kind == "ladder" ? rung = Math.Max(0f, rung + b.Speed * dt) : (float?)null });
 
             w.Write(m.ShownPlace.X); w.Write(m.ShownPlace.Y); w.Write(m.ShownPlace.Z);
             for (int i = 0; i < Bone.Count; i++) { var q = m.World[i]; var p = m.At[i]; w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }

@@ -92,7 +92,7 @@ namespace Friendvale.People
         readonly Dictionary<string, Motion> all = new Dictionary<string, Motion>();
         /// <summary>Walks and runs, slowest first.</summary>
         public readonly Motion[] Gaits;
-        public readonly Motion Idle, SitDown, Sit, StandUp, Jump, Leap, Crouch, CrouchWalk, Balance, Roll, LandHard, Climb;
+        public readonly Motion Idle, SitDown, Sit, StandUp, Jump, Leap, Crouch, CrouchWalk, Balance, Roll, LandHard, Climb, Ladder;
         public readonly Motion[] Fidgets;
 
         public Motion this[string name] => all[name];
@@ -121,6 +121,7 @@ namespace Friendvale.People
             Roll = all["roll"];
             LandHard = all["land_hard"];
             Climb = all["climb"];
+            Ladder = all["ladder"];
         }
 
         static IEnumerable<Motion> Read(byte[] d)

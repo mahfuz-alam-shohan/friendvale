@@ -128,7 +128,9 @@ def roll(g, hands):
     R, h = clip("127/127_23", g); a, b = 8, 62; R, h = R[a:b], h[a:b]; d = h[-1] - h[0]; R, h = face(R, h, np.arctan2(d[0], d[2]), h[0]); return carried("roll", R, settle(R, h, g), g, hands)
 def land_hard(g, hands):
     R, h = clip("082/82_02", g); a, b = 308, 372; R, h = R[a:b], h[a:b]; R, h = face(R, h, yaw_of(R)[:20].mean(), h[0]); P = places(R, h, g); toe = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); k = int(np.argmax(toe < np.percentile(toe, 10) + .04)); h = settle(R, h, g); fall = np.zeros(len(R)); fall[:k] = (toe[:k] - np.percentile(toe, 10)); h[:, 1] -= fall; return carried("land_hard", R, h, g, hands, marks=dict(land=k), down=np.repeat((np.arange(len(R)) >= k)[:, None], 2, 1))
-LEDGE = .60                     # how high the ledge was in the recording
+def ladder(g, hands):
+    """How the back and hips are held on a ladder. Hands and feet are put on the rungs by the game."""
+    R, h = clip("143/143_37", g); R, h = R[34:49], h[34:49]; R, h = face(R, h, yaw_of(R).mean(), h.mean(0)); set_fingers(R, hands); L = locals_of(R); n = len(R); c, d = np.cos(np.radians(-16)), np.sin(np.radians(-16)); up = np.array([[1, 0, 0], [0, c, -d], [0, d, c]]); L[:, 0] = up @ L[:, 0]; L[:, I["Neck"]] = up.T @ L[:, I["Neck"]]; k = np.r_[np.arange(n), np.arange(n - 2, -1, -1)]; L = L[k]; hh = np.repeat([[0, .93 if g == "m" else .95, 0]], len(k), 0); return finish("ladder", compose(L), hh, np.zeros((len(k), 2)), np.zeros(len(k)), 30, np.zeros((len(k), 2), bool), True)
 def climb(g, hands):
     """Climbing backwards off a ledge, played the other way round: hands on top, a foot up, and up."""
     R, h = clip("081/81_14", g); a, b = 402, 497; R, h = R[a:b][::-1].copy(), h[a:b][::-1].copy(); R, h = face(R, h, yaw_of(R)[:60].mean(), h[0]); P = places(R, h, g); t = np.minimum(P[:15, I["ToeL"], 1], P[:15, I["ToeR"], 1]); h = h - [0, np.median(t) - .012, 0]; P = places(R, h, g); n = len(R)
@@ -162,7 +164,7 @@ def everything(g):
     out += [still(f"{g}_idle_neutral_01", "idle", g, hands), still(f"{g}_idle_look_around_01", "idle_look", g, hands), still(f"{g}_idle_breathe_01", "idle_breathe", g, hands), still(f"{g}_idle_neutral_03", "idle_shift", g, hands)]
     for side in ("left", "right"): out += [turning(f"{g}_turn_{side}_{d}", f"turn_{side}_{d}", g, hands) for d in ("90", "180")]
     down = sitting(f"{g}_sit_down_chair_01", "sit_down", g, hands, False); out += [down, seated(f"{g}_sit_chair_idle_neutral_01", "sit", g, hands, down.hips[-1]), sitting(f"{g}_sit_stand_up_chair_01", "stand_up", g, hands, True)]
-    out += [crouched(g, hands), crouch_still(g, hands), balancing(g, hands), roll(g, hands), land_hard(g, hands), climb(g, hands)]
+    out += [crouched(g, hands), crouch_still(g, hands), balancing(g, hands), roll(g, hands), land_hard(g, hands), climb(g, hands), ladder(g, hands)]
     out += [jump("013/13_39", "jump", g, 30, 41, 56, 76, hands), jump("075/75_03", "leap", g, 14, 23, 30, 40, hands)]
     return out
 def write(path, ms):

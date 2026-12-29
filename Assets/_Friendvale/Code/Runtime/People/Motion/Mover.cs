@@ -18,6 +18,8 @@ namespace Friendvale.People
         public bool Crouching;
         /// <summary>On something narrow: arms out.</summary>
         public bool Balancing;
+        /// <summary>On a ladder: Place is the foot of the ladder's middle, Turn faces it, and this is how high (m) the feet are. Below 0: not on one.</summary>
+        public float? Ladder;
         /// <summary>Something to look at, or null to look where it goes.</summary>
         public Vec? LookAt;
     }
@@ -59,7 +61,7 @@ namespace Friendvale.People
         /// <summary>How far behind the standing spot the hips end up on a seat.</summary>
         public const float SeatBehind = 0.46f;
 
-        enum Mode { Ground, Turning, Ready, Air, SitDown, Sit, StandUp, Story }
+        enum Mode { Ground, Turning, Ready, Air, SitDown, Sit, StandUp, Story, Ladder }
 
         struct Foot
         {
@@ -210,6 +212,10 @@ namespace Friendvale.People
             velocity = default;
         }
 
+        /// <summary>From the rungs to the middle of the body, and from rung to rung.</summary>
+        public const float LadderReach = 0.40f, Rung = 0.30f;
+        float rungs;
+
         Vec storyGap;
         float storyTurn, storyFor;
 
@@ -241,8 +247,18 @@ namespace Friendvale.People
                 if (Story.Time >= Story.Motion.Seconds - Story.FadeOut * 0.5f * Story.Speed) StopStory();
             }
             else if (mode == Mode.Story) StepStory(dt);
+            else if (now.Ladder is float high)
+            {
+                if (mode != Mode.Ladder) { Go(Mode.Ladder, 0.3f); storyGap = ShownPlace - now.Place; storyFor = 0f; }
+                rungs = high;
+                storyFor += dt;
+                // The body hangs back from the rungs.
+                ShownPlace = now.Place + Turn.AboutUp(now.Turn) * new Vec(0f, high, -LadderReach) + storyGap * (1f - Bend.Smooth(storyFor / 0.35f));
+                FaceTowards(dt, now, 1f);
+            }
             else
             {
+                if (mode == Mode.Ladder) { Go(Mode.Ground, 0.3f); climbed = true; }
                 ShownPlace = now.Place;
                 ChooseMode(dt, now, speed);
                 FaceTowards(dt, now, speed);
@@ -460,6 +476,7 @@ namespace Friendvale.People
                 case Mode.SitDown: Motions.SitDown.Sample(modeTime, pose); break;
                 case Mode.Sit: Motions.Sit.Sample(idleTime, pose); break;
                 case Mode.StandUp: Motions.StandUp.Sample(modeTime, pose); break;
+                case Mode.Ladder: Motions.Ladder.Sample(rungs / (2f * Rung) * Motions.Ladder.Seconds, pose); break;
                 case Mode.Air:
                 {
                     if (leaping) { Leap(now); break; }
@@ -595,8 +612,10 @@ namespace Friendvale.People
             var lean = face * (Turn.About(new Vec(0, 0, 1), leanSide) * Turn.About(new Vec(1, 0, 0), leanFront));
 
             Look(dt, now, face);
-            if (GripLeft > 0f) Grip(Bone.ThumbL, GripLeft, 1f);
-            if (GripRight > 0f) Grip(Bone.ThumbR, GripRight, -1f);
+            float left = GripLeft, right = GripRight;
+            if (mode == Mode.Ladder) left = right = 1f;
+            if (left > 0f) Grip(Bone.ThumbL, left, 1f);
+            if (right > 0f) Grip(Bone.ThumbR, right, -1f);
             if (JawOpen > 0f) pose.Local[Bone.Jaw] = pose.Local[Bone.Jaw] * Turn.About(new Vec(1, 0, 0), JawOpen * 0.35f);
 
             var parent = Skeleton.Parent;
@@ -610,6 +629,7 @@ namespace Friendvale.People
                 At[i] = At[p] + World[p] * offset[i];
             }
             if (mode == Mode.Story && Story.Motion.Top > 0f) { FitClimb(); climbed = true; }
+            else if (mode == Mode.Ladder) { FitLadder(); climbed = true; }
             else if (Fine)
             {
                 if (climbed) { climbed = false; ForgetFeet(); }
@@ -665,6 +685,7 @@ namespace Friendvale.People
             switch (mode)
             {
                 case Mode.Air: return false;
+                case Mode.Ladder: return false;
                 case Mode.Story: return Story.Motion.FootDown(Story.Time, f);
                 case Mode.Turning: return turning.FootDown(modeTime * TurnSpeed, f);
                 case Mode.SitDown: return Motions.SitDown.FootDown(modeTime, f);
@@ -837,6 +858,37 @@ namespace Friendvale.People
                 // Hands hold the edge itself until the body is up.
                 past = Math.Max(0f, Vec.Dot(At[hand + 2], ahead) - (wall + 0.05f)) * below;
                 Arm(hand - 2, At[hand] + new Vec(0f, to - y, 0f) - ahead * past);
+            }
+        }
+
+        /// <summary>
+        /// Hands and feet go from rung to rung, the left hand with the right foot. Each limb holds its rung while the body
+        /// rises past it, then moves two rungs up. Works at any speed, upwards and downwards.
+        /// </summary>
+        void FitLadder()
+        {
+            var ahead = Turn.AboutUp(ShownTurn) * new Vec(0f, 0f, 1f);
+            var right = new Vec(ahead.Z, 0f, -ahead.X);
+            float round = rungs / (2f * Rung);
+            float Hold(float shift, float over)
+            {
+                // Where this limb is, measured from the body, for a rung about `over` above the feet.
+                float u = round + shift, k = (float)Math.Floor(u), at = (k + Bend.Smooth((u - k - 0.5f) / 0.5f)) * 2f * Rung;
+                float first = (float)Math.Ceiling(over / Rung) * Rung;
+                return at - shift * 2f * Rung + first - rungs;
+            }
+            float away(float shift) { float u = round + shift; u -= (float)Math.Floor(u); return u > 0.5f ? 0.07f * (float)Math.Sin((u - 0.5f) * 2f * Math.PI) : 0f; }
+            for (int f = 0; f < 2; f++)
+            {
+                float side = f == 0 ? -1f : 1f, foot = f == 0 ? 0f : 0.5f, hand = f == 0 ? 0.5f : 0f;
+                int ankle = f == 0 ? Bone.FootL : Bone.FootR, wrist = f == 0 ? Bone.HandL : Bone.HandR;
+                // The rung lies under the ball of the foot, so the ankle stays a little behind and above.
+                var to = right * (side * 0.12f) + ahead * (LadderReach - 0.15f - away(foot)) + new Vec(0f, Hold(foot, 0.15f) + 0.09f, 0f);
+                World[ankle] = Turn.AboutUp(ShownTurn);
+                World[ankle + 1] = World[ankle];
+                Leg(ankle - 2, new Foot { Target = to, Spin = Turn.None }, ahead * 0.5f + right * (side * 0.55f) + new Vec(0f, 0.3f, 0f), 0.8f);
+                to = right * (side * 0.19f) + ahead * (LadderReach - 0.075f - away(hand)) + new Vec(0f, Hold(hand, 1.42f) - 0.03f, 0f);
+                Arm(wrist - 2, to);
             }
         }
 
