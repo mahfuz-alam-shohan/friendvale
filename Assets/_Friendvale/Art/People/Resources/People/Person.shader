@@ -158,9 +158,9 @@ Shader "Friendvale/Person"
                 // The shadow map is too coarse for the folds of a sleeve: a person shading themself with it would crawl with
                 // every step. So the caster slides away along the light, never as far as the ground: the shadow on the ground
                 // keeps its shape, and the person only gets the shade baked into them and that of houses and trees.
-                // Half a metre before the ground is left alone, or the shadow map takes legs and feet for the ground itself and
-                // the shadow starts a step beside the shoes.
-                w -= _LightDirection * min(0.45, max(0.0, max(0.0, o.y) / max(0.15, _LightDirection.y) - 0.5));
+                // It stops 30 cm before the ground, more than the map's own error, or the shadow of legs and feet is lost and
+                // the rest starts a step beside the shoes.
+                w -= _LightDirection * min(0.45, max(0.0, max(0.0, o.y) / max(0.15, _LightDirection.y) - 0.3));
                 return FvShadowClip(w, _LightDirection);
             }
             half4 frag() : SV_Target { return 0; }
