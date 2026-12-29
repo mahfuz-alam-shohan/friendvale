@@ -18,13 +18,17 @@ Shader "Friendvale/FarLand"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_TexelSize;
             CBUFFER_END
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; };
+            float _FvLoaded[16];   // one number per row of cells: a bit for each cell whose real land is there
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; float2 cell : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 light : TEXCOORD1; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 float3 w = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(w);
+                // Where the real cell is loaded, this simple piece folds away to nothing.
+                float row = _FvLoaded[(int)(v.cell.y + 0.5)];
+                if (fmod(floor(row / exp2(floor(v.cell.x + 0.5)) + 0.001), 2.0) >= 1.0) o.positionCS = float4(2, 2, 2, 1);
                 o.uv = v.uv;
                 half3 n = TransformObjectToWorldNormal(v.normalOS);
                 Light sun = GetMainLight();

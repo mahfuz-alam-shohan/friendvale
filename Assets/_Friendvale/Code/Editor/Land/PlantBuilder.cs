@@ -163,12 +163,15 @@ namespace Friendvale.EditorTools
             }
         }
 
-        /// <summary>All trees of one cell as flat pictures in one mesh; null if it has none.</summary>
-        public static GameObject Flat(int cx, int cz, string dir, Material mat)
+        /// <summary>All trees of n by n cells as flat pictures in one mesh; null if there are none.</summary>
+        public static GameObject Flat(int cx, int cz, int n, string dir, Material mat)
         {
             var v = new List<Vector3>(); var col = new List<Color32>(); var uv = new List<Vector2>(); var corner = new List<Vector2>(); var t = new List<int>();
             float ox = cx * MapLayout.CellSize, oz = cz * MapLayout.CellSize, low = float.MaxValue, high = float.MinValue;
-            foreach (var e in cells[cz * MapLayout.CellsPerSide + cx])
+            float wide = n * MapLayout.CellSize;
+            for (int dz = 0; dz < n; dz++)
+            for (int dx = 0; dx < n; dx++)
+            foreach (var e in cells[(cz + dz) * MapLayout.CellsPerSide + cx + dx])
             {
                 if (e.shape >= FirstSmall) continue;
                 var m = lib.Get(Shapes[e.shape] + "#flat");
@@ -186,7 +189,7 @@ namespace Friendvale.EditorTools
             var mesh = new Mesh { name = $"FlatTrees_{cx:00}_{cz:00}" };
             if (v.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(v); mesh.SetColors(col); mesh.SetUVs(0, uv); mesh.SetUVs(1, corner); mesh.SetTriangles(t, 0);
-            mesh.bounds = new Bounds(new Vector3(MapLayout.CellSize * 0.5f, (low + high) * 0.5f, MapLayout.CellSize * 0.5f), new Vector3(MapLayout.CellSize + 12f, high - low + 1f, MapLayout.CellSize + 12f));
+            mesh.bounds = new Bounds(new Vector3(wide * 0.5f, (low + high) * 0.5f, wide * 0.5f), new Vector3(wide + 12f, high - low + 1f, wide + 12f));
             MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
             var go = new GameObject($"Flat trees {cx},{cz}");
             go.transform.position = new Vector3(ox, 0f, oz);

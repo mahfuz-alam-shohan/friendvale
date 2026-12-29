@@ -185,17 +185,20 @@ namespace Friendvale.EditorTools
 
             // The distance: simple land everywhere, flat trees everywhere. Cells without a scene can still be walked on.
             var far = new GameObject("Far world").AddComponent<Friendvale.FarWorld>();
-            far.land = new GameObject[MapLayout.CellsPerSide * MapLayout.CellsPerSide];
             var flatMat = PlantBuilder.LeafMaterial(MaterialDir + "/FarTrees.mat", "Friendvale/FarTrees", Root + "/Art/Nature/fartrees.png", false);
-            for (int cz = 0; cz < MapLayout.CellsPerSide; cz++)
-            for (int cx = 0; cx < MapLayout.CellsPerSide; cx++)
+            // Large pieces keep the number of draws low: 512 m of land, 256 m of trees.
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz += 4)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx += 4)
+                LandBuilder.FarPiece(cx, cz, 4).transform.SetParent(far.transform, true);
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz += 2)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx += 2)
             {
-                var land = LandBuilder.FarCell(cx, cz, !cells.Contains(Key(cx, cz)));
-                land.transform.SetParent(far.transform, true);
-                far.land[cz * MapLayout.CellsPerSide + cx] = land;
-                var flat = PlantBuilder.Flat(cx, cz, PlantDir, flatMat);
+                var flat = PlantBuilder.Flat(cx, cz, 2, PlantDir, flatMat);
                 if (flat != null) flat.transform.SetParent(far.transform, true);
             }
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz++)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx++)
+                if (!cells.Contains(Key(cx, cz))) LandBuilder.FarFloor(cx, cz).transform.SetParent(far.transform, true);
             return cam;
         }
 

@@ -299,8 +299,55 @@ namespace Friendvale.EditorTools
             AssetDatabase.CreateAsset(farMat, dir + "/FarLand.mat");
         }
 
-        /// <summary>One cell's simple land with its tiny houses. solid: walkable, for cells that have no real scene.</summary>
-        public static GameObject FarCell(int cx, int cz, bool solid)
+        /// <summary>Several cells' simple land with its tiny houses, as one object: from cell (x0, z0), n by n.</summary>
+        public static GameObject FarPiece(int x0, int z0, int n)
+        {
+            var origin = new Vector3(x0 * MapLayout.CellSize, 0f, z0 * MapLayout.CellSize);
+            var pos = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color32>(); var cell = new List<Vector2>(); var tris = new List<int>();
+            for (int cz = z0; cz < z0 + n; cz++)
+            for (int cx = x0; cx < x0 + n; cx++)
+            {
+                var one = FarCell(cx, cz);
+                int k = pos.Count;
+                var move = new Vector3((cx - x0) * MapLayout.CellSize, 0f, (cz - z0) * MapLayout.CellSize);
+                foreach (var p in one.pos) { pos.Add(p + move); cell.Add(new Vector2(cx, cz)); }
+                nrm.AddRange(one.nrm); uv.AddRange(one.uv); col.AddRange(one.col);
+                foreach (int i in one.tris) tris.Add(k + i);
+            }
+            var mesh = new Mesh { name = $"Far_{x0:00}_{z0:00}" };
+            if (pos.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(pos); mesh.SetNormals(nrm); mesh.SetColors(col); mesh.SetUVs(0, uv); mesh.SetUVs(1, cell); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
+            var go = new GameObject($"Far {x0},{z0}");
+            go.transform.position = origin;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Quiet(go.AddComponent<MeshRenderer>(), farMat);
+            return go;
+        }
+
+        /// <summary>Something to stand on in a cell that has no real scene.</summary>
+        public static GameObject FarFloor(int cx, int cz)
+        {
+            var one = FarCell(cx, cz);
+            var mesh = new Mesh { name = $"FarFloor_{cx:00}_{cz:00}" };
+            mesh.SetVertices(one.pos); mesh.SetTriangles(one.tris, 0);
+            MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", true);
+            var go = new GameObject($"Floor {cx},{cz}");
+            go.transform.position = new Vector3(cx * MapLayout.CellSize, 0f, cz * MapLayout.CellSize);
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
+        }
+
+        sealed class Simple
+        {
+            public readonly List<Vector3> pos = new List<Vector3>(), nrm = new List<Vector3>();
+            public readonly List<Vector2> uv = new List<Vector2>();
+            public readonly List<Color32> col = new List<Color32>();
+            public readonly List<int> tris = new List<int>();
+        }
+
+        static Simple FarCell(int cx, int cz)
         {
             const int n = 32, grid = n + 1;
             const float step = 4f;
@@ -309,7 +356,8 @@ namespace Friendvale.EditorTools
             for (int z = 0; z < grid; z++)
             for (int x = 0; x < grid; x++) { h[z * grid + x] = MapLayout.HeightAt(ox + x * step, oz + z * step); care[z * grid + x] = 1f; }
             var cut = coarse.Cut(h, care, 0.7f);
-            var pos = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color32>();
+            var one = new Simple();
+            var pos = one.pos; var nrm = one.nrm; var uv = one.uv; var col = one.col; var tris = one.tris;
             foreach (int p in cut.points)
             {
                 float x = p % grid * step, z = p / grid * step;
@@ -318,20 +366,10 @@ namespace Friendvale.EditorTools
                 uv.Add(new Vector2((ox + x) / MapLayout.MapSize, (oz + z) / MapLayout.MapSize));
                 col.Add(new Color32(255, 255, 255, 255));
             }
-            var tris = new List<int>(cut.tris);
+            tris.AddRange(cut.tris);
             Skirt(pos, nrm, uv, col, tris, tris.Count, MapLayout.CellSize, 2.5f);
             foreach (var p in town.plots) TinyHouse(p, cx, cz, new Vector3(ox, 0f, oz), pos, nrm, uv, col, tris);
-
-            var mesh = new Mesh { name = $"Far_{cx:00}_{cz:00}" };
-            mesh.SetVertices(pos); mesh.SetNormals(nrm); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateBounds();
-            MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", solid);
-            var go = new GameObject($"Far {cx},{cz}");
-            go.transform.position = new Vector3(ox, 0f, oz);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            Quiet(go.AddComponent<MeshRenderer>(), farMat);
-            if (solid) go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            return go;
+            return one;
         }
 
         /// <summary>Walls and a pitched roof in the house's own colours: 10 triangles.</summary>
