@@ -123,6 +123,9 @@ namespace Friendvale.EditorTools
                 var org = pso.FindProperty("organizationId");
                 if (org != null) org.stringValue = UnityOrganizationId;
                 else Debug.LogWarning("[Friendvale] Setting not found: organizationId");
+                // Draw straight to the screen where the phone allows it (2 = Auto). Unity's own choice (0 = Always) draws
+                // beside it and then copies every pixel over.
+                SetInt(pso, "androidBlitType", 2);
                 pso.ApplyModifiedPropertiesWithoutUndo();
             }
         }
