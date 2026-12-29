@@ -1,0 +1,23 @@
+name: Art lab
+# Fetches free CC0 art (Poly Haven, ambientCG) to choose from. Lives only on the art-lab branch; nothing here is in the game.
+on:
+  push:
+    branches: [art-lab]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    if: contains(github.event.head_commit.message, '[fetch]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: python3 lab.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Fetched art" || exit 0
+          git pull --rebase -q origin art-lab
+          git push -q origin HEAD:art-lab
