@@ -144,7 +144,7 @@ namespace Friendvale.EditorTools
 
         static readonly Tier[] Tiers =
         {
-            new Tier { Name = "Low",    RenderScale = 0.75f, Shadows = false, ShadowResolution = 512,  ShadowDistance = 0f,  SoftShadows = false, Msaa = 2 },
+            new Tier { Name = "Low",    RenderScale = 0.75f, Shadows = true,  ShadowResolution = 1024, ShadowDistance = 26f, SoftShadows = false, Msaa = 4 },
             new Tier { Name = "Medium", RenderScale = 0.85f, Shadows = true,  ShadowResolution = 1024, ShadowDistance = 35f, SoftShadows = false, Msaa = 4 },
             new Tier { Name = "High",   RenderScale = 1.0f,  Shadows = true,  ShadowResolution = 2048, ShadowDistance = 50f, SoftShadows = true,  Msaa = 4 },
         };
@@ -217,7 +217,7 @@ namespace Friendvale.EditorTools
                 SetRel(level, "anisotropicTextures", p => p.intValue = i == 2 ? 1 : 0);
                 SetRel(level, "skinWeights", p => p.intValue = i == 0 ? 1 : 2);
                 SetRel(level, "lodBias", p => p.floatValue = i == 0 ? 0.6f : (i == 1 ? 0.8f : 1.0f));
-                SetRel(level, "globalTextureMipmapLimit", p => p.intValue = i == 0 ? 1 : 0);
+                SetRel(level, "globalTextureMipmapLimit", p => p.intValue = 0); // the same art on every level
             }
 
             var defaults = so.FindProperty("m_PerPlatformDefaultQuality");
@@ -608,6 +608,28 @@ namespace Friendvale.EditorTools
                 cam.targetTexture = null;
                 RenderTexture.active = null;
                 rt.Release();
+            }
+        }
+
+        /// <summary>A small picture as colours, to compare with the next one.</summary>
+        internal static Color32[] Look(Camera cam, int w, int h)
+        {
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            try
+            {
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                return tex.GetPixels32();
+            }
+            finally
+            {
+                cam.targetTexture = null;
+                RenderTexture.active = null;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(tex);
             }
         }
 

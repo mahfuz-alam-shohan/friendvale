@@ -61,7 +61,7 @@ Mahfuz's rule: no flicker anywhere. For everything that is added:
 - A light model takes over only where the change is under 2 pixels, with the same colours and the same outline, or sinks or fades in.
 - A thing's shadow is chosen by where the shadow falls, not by whether the thing itself is in view (`TreeField.ShadowSeen`).
 
-High quality may target 60 frames a second on stronger phones. Low must still look good: same art, simpler light.
+High quality may target 60 frames a second on stronger phones. Low must still look good: same art, the same light and colours, a shorter shadow and a smaller picture.
 
 ## Memory and size
 
@@ -82,7 +82,7 @@ High quality may target 60 frames a second on stronger phones. Low must still lo
 
 | Level | Render size | Sun shadows | Soft shadows | Smooth edges (MSAA) | Full trees to |
 |---|---|---|---|---|---|
-| Low | 75% | off | off | 2x | 20 m |
+| Low | 75% | 1024, 26 m | off | 4x | 20 m |
 | Medium (default) | 85% | 1024, 35 m | off | 4x | 38 m |
 | High | 100% | 2048, 50 m | on | 4x | 55 m |
 
@@ -96,7 +96,20 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 ## How it is measured
 
 - Test builds (development builds) show a frame timer in the top-left corner: average ms, slow ms, frames a second,
-  and on the second line the real CPU and GPU time per frame (the room left under the 30 fps cap).
-  Buttons step through the times of day and the quality levels.
+  and on the second line the real CPU and GPU time per frame. Buttons step through the times of day, the quality levels
+  and the places worth measuring.
+- **Speed test** (a button of test builds, `SpeedTest.cs`) walks through five places and all times of day on every quality
+  level by itself, with the frame cap off, and also leaves out shadows, grass, trees and town in turn to show what each
+  costs. It ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
 - Players never see it.
-- Every world build logs what each of its pictures costs (`Cost <view>`): triangles and draws in sight on Medium, sun shadows not counted.
+- Every world build writes what each of its pictures costs into `docs/pictures/costs.csv` (Medium, sun shadows not counted).
+  `BudgetTests` fails the build when a view goes over the share of land or town.
+- The same build walks slowly along six ways and compares neighbouring pictures: a spot that flashes fails the build. The
+  far models' hand-over is measured too. Sun shadows can't be drawn on GitHub's computers, so shadow edges are only proven on the phone.
+
+## Numbers from the phone (NIC-LX2)
+
+| Build | Place, quality | GPU | CPU | Note |
+|---|---|---|---|---|
+| 0.1.34, Dec 29 | Oak wood, High, morning | 31.6 ms | 11.1 ms | 30 fps cap on, so the GPU ran slowed down; steady 30 fps |
+| 0.1.34, Dec 29 | Village, High, morning | 31.5 ms | 11.3 ms | the same |

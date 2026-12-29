@@ -20,7 +20,7 @@ namespace Friendvale
         static readonly float[] Share = { 0.55f, 0.9f, 1f };
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
-        sealed class Patch { public int tx, tz; public Mesh mesh; public GameObject go; }
+        sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; }
 
         struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv; }
 
@@ -50,12 +50,19 @@ namespace Friendvale
             if (cam == null) cam = Camera.main;
             if (cam == null || MapLayout.Current == null) return;
             int now = Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 2);
-            if (now != level || LandCell.Version != landVersion)
+            if (now != level)
             {
-                // Quality changed or a cell came or went: check every tile again, one per frame.
-                level = now; landVersion = LandCell.Version;
+                level = now;
                 foreach (var p in live.Values) { p.go.SetActive(false); spare.Push(p); }
                 live.Clear();
+            }
+            if (LandCell.Version != landVersion)
+            {
+                // A cell came or went: only the tiles on it are made again, or all grass would blink.
+                landVersion = LandCell.Version;
+                gone.Clear();
+                foreach (var pair in live) if (pair.Value.land != LandOf(pair.Value.tx, pair.Value.tz)) gone.Add(pair.Key);
+                foreach (long k in gone) { var p = live[k]; live.Remove(k); p.go.SetActive(false); spare.Push(p); }
             }
             Fill(cam.transform.position, 1);
         }
@@ -95,6 +102,12 @@ namespace Friendvale
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
+        static LandCell LandOf(int tx, int tz)
+        {
+            int cell = (int)MapLayout.CellSize;
+            return LandCell.At(Mathf.FloorToInt(tx * Tile / (float)cell), Mathf.FloorToInt(tz * Tile / (float)cell));
+        }
+
         static uint Hash(int x, int z)
         {
             unchecked
@@ -113,6 +126,7 @@ namespace Friendvale
             int cell = (int)MapLayout.CellSize;
             int cx = Mathf.FloorToInt(ox / cell), cz = Mathf.FloorToInt(oz / cell);
             var land = LandCell.At(cx, cz);
+            p.land = land;
             int nv = 0, nt = 0;
             float low = float.MaxValue, high = float.MinValue;
             if (land != null && land.growth != null && land.growth.Length == cell * cell)
@@ -184,6 +198,16 @@ namespace Friendvale
                 tris[nt++] = (ushort)k; tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 1);
                 tris[nt++] = (ushort)(k + 1); tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 3);
             }
+        }
+
+        /// <summary>For the speed test: grass away, or back.</summary>
+        public void Hide(bool on)
+        {
+            enabled = !on;
+            foreach (var p in live.Values) p.go.SetActive(false);
+            if (on) return;
+            foreach (var p in live.Values) spare.Push(p);
+            live.Clear();
         }
 
         Patch NewPatch()

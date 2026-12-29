@@ -37,11 +37,13 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void LowQuality_HasNoSunShadows()
+        public void LowQuality_KeepsAShortSunShadow()
         {
             var low = QualitySettings.GetRenderPipelineAssetAt(0) as UniversalRenderPipelineAsset;
             Assert.IsNotNull(low);
-            Assert.IsFalse(low.supportsMainLightShadows);
+            Assert.IsTrue(low.supportsMainLightShadows, "Low must still look good");
+            Assert.LessOrEqual(low.shadowDistance, 30f);
+            Assert.LessOrEqual(low.mainLightShadowmapResolution, 1024);
         }
 
         [Test]

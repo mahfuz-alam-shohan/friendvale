@@ -65,13 +65,36 @@ namespace Friendvale
             Pick(cam, level, true, sun != null ? -sun.transform.forward : Vector3.up, shadows ? pipeline.shadowDistance : 0f);
             for (int s = 0; s < farLists.Length; s++)
             {
-                for (int k = 0; k < Sides; k++) Draw(plants.near[s], k, nearLists[s * Sides + k], ShadowCastingMode.Off);
-                Draw(plants.far[s], 0, farLists[s], ShadowCastingMode.Off);
-                Draw(plants.far[s], 0, shadowLists[s], ShadowCastingMode.ShadowsOnly);
+                for (int k = 0; k < Sides; k++) Draw(plants.near[s], k, nearLists[s * Sides + k], ShadowCastingMode.Off, NearProps(level));
+                Draw(plants.far[s], 0, farLists[s], ShadowCastingMode.Off, FarProps(level, plants.small[s]));
+                Draw(plants.far[s], 0, shadowLists[s], ShadowCastingMode.ShadowsOnly, Whole);
             }
         }
 
-        void Draw(Mesh mesh, int part, List<Matrix4x4> list, ShadowCastingMode shadows)
+        const float Band = 6f;       // metres over which the full model hands over to the light one
+        const float SmallShare = 0.75f;
+        static readonly int SwapId = Shader.PropertyToID("_FvSwap");
+        MaterialPropertyBlock whole, nearProps, farProps, bushProps;
+        int propsLevel = -1;
+
+        MaterialPropertyBlock Whole { get { Props(propsLevel); return whole; } }
+        MaterialPropertyBlock NearProps(int level) { Props(level); return nearProps; }
+        MaterialPropertyBlock FarProps(int level, bool small) { Props(level); return small ? bushProps : farProps; }
+
+        /// <summary>The distances of the hand-over for the shader (_FvSwap in Foliage.shader).</summary>
+        void Props(int level)
+        {
+            if (whole != null && level == propsLevel) return;
+            propsLevel = level;
+            float near = NearTo[Mathf.Clamp(level, 0, 2)], far = FarRange(level);
+            whole = new MaterialPropertyBlock(); nearProps = new MaterialPropertyBlock(); farProps = new MaterialPropertyBlock(); bushProps = new MaterialPropertyBlock();
+            whole.SetVector(SwapId, Vector4.zero);
+            nearProps.SetVector(SwapId, new Vector4(0f, 0f, near - 3f, 1f / 3f));
+            farProps.SetVector(SwapId, new Vector4(near - Band, 1f / 3.5f, far - 4f, 1f / 4f));
+            bushProps.SetVector(SwapId, new Vector4(near - Band, 1f / 3.5f, far * SmallShare - 8f, -1f / 8f));
+        }
+
+        void Draw(Mesh mesh, int part, List<Matrix4x4> list, ShadowCastingMode shadows, MaterialPropertyBlock props)
         {
             if (list.Count == 0) return;
             var rp = new RenderParams(plants.leaves)
@@ -79,6 +102,7 @@ namespace Friendvale
                 camera = cam,
                 shadowCastingMode = shadows,
                 receiveShadows = true,
+                matProps = props,
                 worldBounds = new Bounds(cam.transform.position, Vector3.one * 260f),
             };
             for (int i = 0; i < list.Count; i += Batch)
@@ -110,7 +134,7 @@ namespace Friendvale
                     var p = plants.at[i];
                     float dx = p.x - eye.x, dz = p.z - eye.z, d = dx * dx + dz * dz;
                     int s = plants.shape[i];
-                    float reach = plants.small[s] ? far * 0.75f : far;
+                    float reach = plants.small[s] ? far * SmallShare : far;
                     if (d >= reach * reach) continue;
                     float size = plants.size[i], h = plants.height[s] * size, r = h * 0.62f;
                     var middle = new Vector3(p.x, p.y + h * 0.5f, p.z);
@@ -122,7 +146,7 @@ namespace Friendvale
                     if (casts) { shadowLists[s].Add(m); casters?.Add(i); }
                     if (!seen) continue;
                     if (d < near * near) nearLists[s * Sides + Side(dx, dz, yaw)].Add(m);
-                    else farLists[s].Add(m);
+                    if (d > (near - Band) * (near - Band)) farLists[s].Add(m);
                 }
             }
         }
@@ -172,20 +196,22 @@ namespace Friendvale
             var root = new GameObject("Still trees");
             for (int s = 0; s < farLists.Length; s++)
             {
-                for (int k = 0; k < Sides; k++) foreach (var m in nearLists[s * Sides + k]) Stand(root, plants.near[s], m);
-                foreach (var m in farLists[s]) Stand(root, plants.far[s], m);
+                for (int k = 0; k < Sides; k++) foreach (var m in nearLists[s * Sides + k]) Stand(root, plants.near[s], m, NearProps(level));
+                foreach (var m in farLists[s]) Stand(root, plants.far[s], m, FarProps(level, plants.small[s]));
             }
             return root;
         }
 
-        void Stand(GameObject root, Mesh mesh, Matrix4x4 m)
+        void Stand(GameObject root, Mesh mesh, Matrix4x4 m, MaterialPropertyBlock props)
         {
             var go = new GameObject("t");
             go.transform.SetParent(root.transform, false);
             go.transform.SetPositionAndRotation(m.GetColumn(3), m.rotation);
             go.transform.localScale = m.lossyScale;
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = plants.leaves;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = plants.leaves;
+            r.SetPropertyBlock(props);
         }
     }
 }

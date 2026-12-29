@@ -7,7 +7,7 @@ namespace Friendvale
     /// Line 1: average and slow (95th percentile) frame time and frames a second.
     /// Line 2: how long the phone's CPU and GPU really worked per frame. The frame rate is capped
     /// at 30, so line 1 stays at 33.3 ms; line 2 shows how much room is left under the cap.
-    /// Buttons step through the four set times of day and the quality levels.
+    /// Buttons step through the four set times of day, the quality levels and the places, and start the speed test.
     /// Players never see it: in release builds it removes itself.
     /// </summary>
     public sealed class FrameTimer : MonoBehaviour
@@ -87,29 +87,37 @@ namespace Friendvale
                 buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = style.fontSize };
                 mood = FindFirstObjectByType<SkyMood>();
             }
+            // Clear of the camera hole and the round corners.
+            var safe = Screen.safeArea;
+            float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
+            if (test == null) test = gameObject.AddComponent<SpeedTest>();
+            if (test.Showing) { test.Draw(left, top, style, buttonStyle); return; }
             float line = style.fontSize * 1.5f;
-            GUI.Label(new Rect(12, 8, Screen.width, line), text, style);
-            GUI.Label(new Rect(12, 8 + line, Screen.width, line), workText, style);
+            GUI.Label(new Rect(left, top, Screen.width, line), text, style);
+            GUI.Label(new Rect(left, top + line, Screen.width, line), workText, style);
 
-            float h = Mathf.Min(style.fontSize * 2.2f, (Screen.width - 24f) / 12.6f);
-            float y = 16 + line * 2f;
+            float h = Mathf.Min(style.fontSize * 2.2f, (Screen.width - left * 2f) / 16.9f);
+            float y = top + 8f + line * 2f;
 
             // Step through the four set times of day.
-            if (GUI.Button(new Rect(12, y, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
+            if (GUI.Button(new Rect(left, y, h * 4f, h), mood != null ? mood.time.ToString() : "Time", buttonStyle))
             {
                 if (mood == null) mood = FindFirstObjectByType<SkyMood>();
                 if (mood != null) { mood.followWorldClock = false; mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4)); }
             }
 
             // Jump to the places worth measuring: the square, the flyover, a wood, a village.
-            if (GUI.Button(new Rect(12 + h * 8.6f, y, h * 4f, h), "Place", buttonStyle))
+            if (GUI.Button(new Rect(left + h * 8.6f, y, h * 4f, h), "Place", buttonStyle))
             {
                 var start = FindFirstObjectByType<WorldStart>();
                 if (start != null && start.Ready) NextPlace(start);
             }
 
+            // Walks round by itself and ends on one screen of numbers.
+            if (GUI.Button(new Rect(left + h * 12.9f, y, h * 4f, h), "Speed test", buttonStyle)) test.Begin();
+
             // Step through the quality levels (Low, Medium, High).
-            if (GUI.Button(new Rect(12 + h * 4.3f, y, h * 4f, h), "Quality", buttonStyle))
+            if (GUI.Button(new Rect(left + h * 4.3f, y, h * 4f, h), "Quality", buttonStyle))
             {
                 int levels = QualitySettings.names.Length;
                 QualitySettings.SetQualityLevel((QualitySettings.GetQualityLevel() + 1) % levels, true);
@@ -117,6 +125,7 @@ namespace Friendvale
         }
 
         int place;
+        SpeedTest test;
 
         void NextPlace(WorldStart start)
         {

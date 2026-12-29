@@ -23,7 +23,7 @@ Shader "Friendvale/Land"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "FriendvaleLook.hlsl"
             TEXTURE2D_ARRAY(_Grounds); SAMPLER(sampler_Grounds);
-            TEXTURE2D(_Map); SAMPLER(sampler_Map);
+            TEXTURE2D(_Map); SAMPLER(sampler_Map); SAMPLER(sampler_LinearRepeat);
             CBUFFER_START(UnityPerMaterial)
                 float4 _Map_TexelSize;
             CBUFFER_END
@@ -60,8 +60,8 @@ Shader "Friendvale/Land"
                     half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
                     c = lerp(cb, c, saturate(lead + (c.g - cb.g) * 0.8h));
                 }
-                half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.071 + 0.37, 1).g;
-                half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.0137, 1).g;
+                half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_LinearRepeat, p * 0.071 + 0.37, 1).g;
+                half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_LinearRepeat, p * 0.0137, 1).g;
                 half vary = (wide + wider) * 3.3h;      // about 1 on average
                 half wild = 1.0h - m.r * 0.75h;
                 c *= lerp(1.0h, 0.45h + 0.55h * vary, wild);

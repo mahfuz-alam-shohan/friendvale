@@ -30,11 +30,19 @@ namespace Friendvale
         public Vector2 StickMove { get; private set; }
         Vector2 moveTouchStart;
 
+        /// <summary>The speed test walks by itself: how it pushes the stick and swipes (per second), while Led is on.</summary>
+        public bool Led { get; set; }
+        public Vector2 LedMove { get; set; }
+        public Vector2 LedLook { get; set; }
+
         void Awake()
         {
             body = GetComponent<CharacterController>();
             yaw = transform.eulerAngles.y;
         }
+
+        /// <summary>Turns the view to a direction in degrees.</summary>
+        public void Face(float degrees) { yaw = degrees; pitch = 8f; }
 
         void Update()
         {
@@ -43,6 +51,7 @@ namespace Friendvale
             ReadTouch(ref move, ref look);
             StickMove = move;
             ReadKeyboardMouse(ref move, ref look);
+            if (Led) { move = LedMove; look = LedLook * (Time.deltaTime * Screen.height / 1080f); }
 
             // The same swipe turns the view the same way on every phone, sharp screen or not.
             float perPixel = lookSpeed * 1080f / Mathf.Max(1, Screen.height);

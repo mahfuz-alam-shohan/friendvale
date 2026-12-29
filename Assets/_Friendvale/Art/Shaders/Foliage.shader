@@ -38,21 +38,35 @@ Shader "Friendvale/Foliage"
             float a = sin(t * 0.9 + p) + 0.5 * sin(t * 2.3 + p * 2.1), b = sin(t * 3.7 + p * 5.0);
             return w + float3(a, b * 0.35, a * 0.6 + b * 0.3) * (amount * _Wind);
         }
+        // Light and full models swap over a few metres: leaves of one grow while those of the other shrink away, and the
+        // wood changes at once while leaves hide it. x, y: where this model starts to grow and how fast; z, w: to shrink.
+        float4 _FvSwap;
+        float3 Swap(float3 w, bool leaf, inout float size)
+        {
+            float3 foot = TransformObjectToWorld(float3(0, 0, 0));
+            float d = distance(foot.xz, _WorldSpaceCameraPos.xz);
+            float grow = _FvSwap.y > 0 ? saturate((d - _FvSwap.x) * _FvSwap.y) : 1, shrink = _FvSwap.w != 0 ? saturate((d - _FvSwap.z) * abs(_FvSwap.w)) : 0;
+            if (_FvSwap.w < 0) return lerp(w, foot, shrink);        // bushes: nothing takes over, they sink away whole
+            size *= min(grow, 1 - shrink);
+            return leaf || (grow > 0.99 && shrink < 0.5) ? w : foot;
+        }
         // Puts a corner in its place, facing `way` (0: the viewer); `n` bends outward from the tuft's middle so light rolls over it.
         float3 Spread(Attributes v, float3 way, out half3 n)
         {
             float3 w = TransformObjectToWorld(v.positionOS.xyz);
             n = TransformObjectToWorldNormal(v.normalOS);
-            if (v.color.g > 0.25h)
+            bool leaf = v.color.g > 0.25h;
+            float size = length(TransformObjectToWorldDir(float3(0, 1, 0), false)), full = size;
+            w = Swap(w, leaf, size);
+            if (leaf)
             {
-                float size = length(TransformObjectToWorldDir(float3(0, 1, 0), false));
                 float2 o = (float2(v.color.ba) - 0.502) * (3.2 * size);
                 float3 f = dot(way, way) > 0.5 ? way : normalize(_WorldSpaceCameraPos - w);
                 float3 up = v.color.g > 0.75h ? float3(0, 1, 0) : float3(n.x, n.y * 0.3 - 0.25, n.z);
                 float3 right = normalize(cross(up, f) + float3(1e-5, 0, 0));
                 float3 off = right * o.x + cross(f, right) * o.y;
                 w += off;
-                n = normalize(n + half3(off * (0.75 / size)));
+                n = normalize(n + half3(off * (0.75 / full)));
             }
             return Sway(w, v.kind.x, v.kind.y);
         }
