@@ -20,14 +20,14 @@ SOURCES = dict(
     siding=("WoodSiding009", 0.78, 0.15, 0.25, 1.0), claytile=("RoofingTiles014A", 0.50, 0.85, 0.2, 1.0),
     slate=("grey_roof_tiles_02", 0.58, 0.4, 0.3, 1.0), shingle=("roof_slates_02", 0.62, 0.3, 0.15, 1.0),
     stone=("plaster_stone_wall_02", None, 0.75, 0.1, 1.0), wood=("hinoki_planks", None, 0.8, 0.25, 1.0),
-    paving=("PavingStones126A", 0.60, 0.5, 0.15, 1.0), asphalt=("asphalt_04", 0.36, 0.25, 0.12, 0.8),
+    paving=("PavingStones126A", 0.62, 0.28, 0.15, 1.0), asphalt=("asphalt_04", 0.36, 0.04, 0.12, 0.8),
     cobble=("cobblestone_floor_08", None, 0.7, 0.2, 1.0), metal=("box_profile_metal_sheet", 0.45, 0.0, 0.5, 1.0),
     palebrick=("red_brick", 0.72, 0.12, 0.15, 0.9),
     lawn=("Grass005", 0.40, 0.62, 0.06, 0.7), planks=("brown_planks_03", 0.55, 0.5, 0.15, 1.0),
     soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
 
 # The average colour a photo is brought to, where the scan's own hue is off.
-TINT = {"Grass005": (97, 115, 59)}
+TINT = {"Grass005": (82, 110, 50)}
 
 
 def lin(a):
@@ -154,8 +154,8 @@ def hedge(src):
                     out.paste(l, (x + dx, y + dy), m)
     a = lin(np.asarray(out, float) / 255)
     l = a @ np.array([0.2126, 0.7152, 0.0722])
-    a = l[..., None] * 0.25 + a * 0.75
-    a = srgb(a * lin(np.array(0.31)) / l.mean() * np.array([0.92, 1.0, 0.9]))
+    a = l[..., None] * 0.12 + a * 0.88
+    a = srgb(a * lin(np.array(0.31)) / l.mean() * np.array([0.80, 1.05, 0.62]))
     lum = np.asarray(out.convert("L").filter(ImageFilter.GaussianBlur(2)), float) / 255
     gx, gy = np.roll(lum, 1, 1) - np.roll(lum, -1, 1), np.roll(lum, -1, 0) - np.roll(lum, 1, 0)
     return a, np.dstack([np.clip(0.5 + gx * 1.6, 0, 1), np.clip(0.5 + gy * 1.6, 0, 1), np.full((S, S), 0.2)])

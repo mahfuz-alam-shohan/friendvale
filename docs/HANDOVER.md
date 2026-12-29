@@ -16,6 +16,9 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
 - **Roads:** proper roads and a flyover, "in lightest possible way so our devices run this game very smooth and then feel realistic."
 - **Variety and beauty:** many kinds of natural trees and land, never dull or the same everywhere.
 - **Town:** "single floor houses variants a lots of and well organized not dense but properly made city like real games."
+- **No flicker anywhere**, "need perfection in visual experience". The rules for it are in `docs/speed-budget.md`; a check walks slowly through the map and compares pictures.
+- **Work per pixel stays low, and Low quality looks great too.** Every part of the game has a fixed share of the phone in `docs/speed-budget.md`; ask before going over one.
+- **Stories with filmed scenes come later:** what is ready for them is in `docs/scenes.md`.
 - **They work only on the web/phone**, never on a PC. All builds run on GitHub.
 
 ## State of main
@@ -54,10 +57,15 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
   `pack_land.py`, `make_library.py`. `tools/plan_town.py` and `plan_land.py` write the town and the woods into the map data.
 - `tools/preview` + `tools/art/town_preview.py` show the town without Unity.
 - Own shaders in `Art/Shaders`. Light, haze and colour grading happen in the shader, so there is no full-screen effect on the phone.
-- The log of each run lists what every picture's view costs in triangles and draws ("Cost ...").
+- `docs/pictures/costs.csv` lists what every picture's view costs and what flickers; `BudgetTests` holds it against the shares.
 - The town is drawn in 64 m blocks: single plots and streets near the player, one light mesh per block from about 80 m, and one mesh per
   256 m far out (`TownFar`). Those far meshes are always loaded, so the town never pops up out of nothing.
-- The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village).
+- Trees (`TreeField`, `Foliage.shader`): a crown is made of leaf tufts, each two triangles that the shader turns to the viewer. The full
+  model keeps its leaves in four orders, front ones first for each side one can look from, so hidden leaves are never worked out. The light
+  model throws the shadow for both. Shadows are picked by where they fall, so they stay when the tree itself has left the picture. Full, light
+  and flat trees hand over softly. `tools/art/overdraw.py` stops a tree that costs too much hidden work.
+- Ground and far land are drawn last, behind everything that stands on them.
+- The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village), and the speed test.
 - Land variety is data: `landKinds` and `lands` in `map.json` (see `docs/map/README.md`).
 
 ## Asset Store
@@ -70,7 +78,7 @@ yet. Asset Store files must never be committed (the repo is public); import them
 
 ## Next jobs
 
-1. **Speed on the owner's phone (NIC-LX2):** read the CPU and GPU times of the test build at the square, on the flyover and in a wood, by day and at night.
+1. **Speed on the owner's phone (NIC-LX2):** the owner presses Speed test in the test build and sends one photo of the last screen; put the numbers into `docs/speed-budget.md` and make lighter what is over its share.
 2. **Look:** go by the owner's answers on the pictures.
 3. **More map:** other village styles, the lake, river and sea, landmarks, the planned main roads.
 4. **People and cars** on the streets, and a real player figure instead of the capsule.

@@ -91,7 +91,7 @@ namespace Friendvale.EditorTools
             set.mipmapEnabled = true;
             set.sRGBTexture = color;
             set.wrapMode = TextureWrapMode.Repeat;
-            set.filterMode = FilterMode.Bilinear;
+            set.filterMode = FilterMode.Trilinear;   // or a line where the copies change size walks along with the viewer
             set.aniso = 3;
             importer.SetTextureSettings(set);
             importer.maxTextureSize = size;

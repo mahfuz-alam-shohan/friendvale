@@ -10,7 +10,7 @@ Shader "Friendvale/Land"
     }
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+5" }
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest+20" }
         Pass
         {
             Name "ForwardLit"
@@ -23,7 +23,7 @@ Shader "Friendvale/Land"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "FriendvaleLook.hlsl"
             TEXTURE2D_ARRAY(_Grounds); SAMPLER(sampler_Grounds);
-            TEXTURE2D(_Map); SAMPLER(sampler_Map);
+            TEXTURE2D(_Map); SAMPLER(sampler_Map); SAMPLER(sampler_fv_linear_repeat);
             CBUFFER_START(UnityPerMaterial)
                 float4 _Map_TexelSize;
             CBUFFER_END
@@ -51,17 +51,23 @@ Shader "Friendvale/Land"
                 if (w.z > a) { second = first; b = a; first = 2; a = w.z; } else if (w.z > b) { second = 2; b = w.z; }
                 if (w.w > a) { second = first; b = a; first = 3; a = w.w; } else if (w.w > b) { second = 3; b = w.w; }
                 float2 dx = ddx(p), dy = ddy(p);
-                half3 ca = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, first, dx, dy).rgb;
-                half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
-                // Blend by brightness too, so blades and leaves poke through instead of melting together.
-                half edge = saturate((a - b) * 1.4h + 0.5h + (ca.g - cb.g) * 0.8h);
-                half3 c = lerp(cb, ca, edge);
-                half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.071 + 0.37, 1).g;
-                half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.0137, 1).g;
+                half3 c = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p, first).rgb;
+                // The second ground is read only where two really meet. Blend by brightness too, so blades and
+                // leaves poke through instead of melting together.
+                half lead = (a - b) * 1.4h + 0.5h;
+                UNITY_BRANCH if (lead < 1.35h)
+                {
+                    half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
+                    c = lerp(cb, c, saturate(lead + (c.g - cb.g) * 0.8h));
+                }
+                half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_fv_linear_repeat, p * 0.071 + 0.37, 1).g;
+                half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_fv_linear_repeat, p * 0.0137, 1).g;
                 half vary = (wide + wider) * 3.3h;      // about 1 on average
                 half wild = 1.0h - m.r * 0.75h;
                 c *= lerp(1.0h, 0.45h + 0.55h * vary, wild);
                 c *= lerp(half3(1, 1, 1), half3(1.32h, 1.12h, 0.80h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
+                // Yellower and browner here, deeper green there, in patches of ten to seventy metres.
+                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.22h, 1.02h, 0.84h), half3(0.86h, 0.98h, 0.98h), saturate(vary * 1.6h - 1.1h)), wild);
                 half3 n = normalize(i.normal);
                 Light sun = GetMainLight();
                 half shadow = FvShadow(i.shadow, i.worldFog.xyz);

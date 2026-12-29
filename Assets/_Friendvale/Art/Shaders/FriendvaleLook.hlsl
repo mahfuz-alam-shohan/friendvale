@@ -31,11 +31,19 @@ half3 FvTone(half3 c)
     return lerp(l.xxx, c, _FvNight.y) * _FvGrade.rgb;
 }
 
+// No two trees have quite the same green: warmer, cooler, lighter or deeper from its place, slowly changing so that
+// the model and the flat picture of one tree agree.
+half3 FvOwnGreen(float2 foot)
+{
+    half a = sin(foot.x * 1.73 + foot.y * 2.31), b = sin(foot.x * 0.91 - foot.y * 1.37);
+    return half3(1.0h + 0.17h * a, 1.0h + 0.03h * a, 1.0h - 0.10h * a) * (1.0h + 0.11h * b);
+}
+
 half FvFogAmount(float3 positionWS)
 {
     float d = distance(positionWS, _WorldSpaceCameraPos);
     half f = saturate((d - _FvFog.x) * _FvFog.y);
-    return f * f * (3.0h - 2.0h * f) * _FvFog.z;
+    return f * f * _FvFog.z;   // clear air for a long way, then quickly thicker
 }
 
 half3 FvFinish(half3 lit, half fog)
@@ -55,8 +63,10 @@ float4 FvShadowCoord(float3 positionWS)
 half FvShadow(float4 coord, float3 positionWS)
 {
 #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
-    half s = MainLightRealtimeShadow(coord);
-    return lerp(s, 1.0h, GetMainLightShadowFade(positionWS));
+    // Past the shadows' reach nothing is read from the shadow map at all: most of a wide view.
+    half fade = GetMainLightShadowFade(positionWS);
+    UNITY_BRANCH if (fade > 0.996h) return 1.0h;
+    return lerp(MainLightRealtimeShadow(coord), 1.0h, fade);
 #else
     return 1.0h;
 #endif

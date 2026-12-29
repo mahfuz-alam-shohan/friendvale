@@ -263,8 +263,8 @@ namespace Friendvale.EditorTools
         // ---------------------------------------------------------------- the distance
 
         const int Pixels = 1024;
-        static readonly Color32 Lawn = new Color32(97, 115, 60, 255), Meadow = new Color32(98, 112, 56, 255), Dry = new Color32(126, 120, 62, 255),
-            Forest = new Color32(84, 90, 50, 255), Stone = new Color32(127, 123, 102, 255), Road = new Color32(98, 97, 95, 255), Lane = new Color32(128, 108, 82, 255);
+        static readonly Color32 Lawn = new Color32(80, 117, 46, 255), Meadow = new Color32(94, 124, 46, 255), Dry = new Color32(134, 134, 56, 255),
+            Forest = new Color32(74, 92, 42, 255), Stone = new Color32(127, 123, 102, 255), Road = new Color32(98, 97, 95, 255), Lane = new Color32(128, 108, 82, 255);
 
         /// <summary>One picture of the world from above: 2 m a pixel, roads included.</summary>
         public static void FarPicture()

@@ -47,11 +47,11 @@ namespace Friendvale
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || player == null) return;
+            if (Event.current.type != EventType.Repaint || player == null || player.Led || !player.HasCamera) return;
             float size = Screen.height * 0.24f;
             bool on = player.Walking;
             seen = Mathf.MoveTowards(seen, on ? 1f : 0.45f, Time.unscaledDeltaTime * 3f);
-            var centre = on ? player.StickCentre : new Vector2(Screen.height * 0.26f, Screen.height * 0.26f);
+            var centre = on ? player.StickCentre : new Vector2(Screen.safeArea.xMin + Screen.height * 0.26f, Screen.safeArea.yMin + Screen.height * 0.26f);
             Draw(ring, centre, size, 0.38f * seen);
             Draw(knob, centre + player.StickMove * size * 0.5f, size * 0.42f, 0.5f * seen);
         }

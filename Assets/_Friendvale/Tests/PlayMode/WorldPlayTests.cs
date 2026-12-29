@@ -58,6 +58,41 @@ namespace Friendvale.Tests
             Assert.AreEqual(ground, start.player.transform.position.y, 0.5f, "Should stand on the street under the flyover");
         }
 
+        /// <summary>A story scene takes the camera to a village the player has never been near, and gives everything back.</summary>
+        [UnityTest]
+        public IEnumerator SceneCamera_CanGoAnywhere_AndComesBack()
+        {
+            yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
+            var start = Object.FindFirstObjectByType<WorldStart>();
+            float waited = 0f;
+            while (!start.Ready && waited < 30f) { waited += Time.unscaledDeltaTime; yield return null; }
+            Assert.IsTrue(start.Ready, "World didn't finish loading in 30 s");
+            yield return null;
+
+            VillageData there = null;
+            foreach (var v in MapLayout.Current.villages) if (v.built) there = v;
+            var cam = Camera.main;
+            var home = start.player.transform.position;
+            var sky = Object.FindFirstObjectByType<SkyMood>();
+            var stage = new GameObject("stage").AddComponent<SceneStage>();
+            var eye = new Vector3(there.x, MapLayout.HeightAt(there.x, there.z) + 3f, there.z);
+            yield return stage.Prepare(eye);
+            MapLayout.CellOf(eye.x, eye.z, out int cx, out int cz);
+            Assert.IsNotNull(LandCell.At(cx, cz), "The place should be loaded before the cut");
+            stage.Take();
+            stage.HoldTime(Friendvale.World.TimeOfDay.Night, true);
+            stage.CutTo(eye, Quaternion.identity, 25f);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.Less(Vector3.Distance(cam.transform.position, eye), 0.01f, "Nobody else may move the scene's camera");
+            Assert.AreEqual(Friendvale.World.TimeOfDay.Night, sky.time);
+            Assert.IsNotNull(LandCell.At(cx, cz), "The place must stay loaded");
+
+            stage.GiveBack();
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.Less(Vector3.Distance(cam.transform.position, home), 12f, "The camera should be back with the player");
+            Assert.AreEqual(Friendvale.World.DayCycle.At(WorldTime.Now).Time, sky.time);
+        }
+
         static IEnumerator Drop(PlayerController player, Vector3 at)
         {
             var body = player.GetComponent<CharacterController>();

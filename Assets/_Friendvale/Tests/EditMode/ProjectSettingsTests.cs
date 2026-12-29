@@ -37,11 +37,13 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void LowQuality_HasNoSunShadows()
+        public void LowQuality_KeepsAShortSunShadow()
         {
             var low = QualitySettings.GetRenderPipelineAssetAt(0) as UniversalRenderPipelineAsset;
             Assert.IsNotNull(low);
-            Assert.IsFalse(low.supportsMainLightShadows);
+            Assert.IsTrue(low.supportsMainLightShadows, "Low must still look good");
+            Assert.LessOrEqual(low.shadowDistance, 30f);
+            Assert.LessOrEqual(low.mainLightShadowmapResolution, 1024);
         }
 
         [Test]
@@ -148,8 +150,8 @@ namespace Friendvale.Tests
             Assert.LessOrEqual(set.near.Length, 32, "Every shape is one more draw");
             for (int i = 0; i < set.near.Length; i++)
             {
-                Assert.LessOrEqual(set.near[i].GetIndexCount(0) / 3, 1100, set.near[i].name);
-                Assert.LessOrEqual(set.far[i].GetIndexCount(0) / 3, 180, set.far[i].name);
+                Assert.LessOrEqual(set.near[i].GetIndexCount(0) / 3, 2000, set.near[i].name);
+                Assert.LessOrEqual(set.far[i].GetIndexCount(0) / 3, 230, set.far[i].name);
             }
             Assert.AreEqual(set.at.Length, set.cellStart[set.cellStart.Length - 1]);
             Assert.Greater(set.at.Length, 3000, "The map should have woods");

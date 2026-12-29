@@ -20,7 +20,7 @@ namespace Friendvale
         static readonly float[] Share = { 0.55f, 0.9f, 1f };
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
-        sealed class Patch { public int tx, tz; public Mesh mesh; public GameObject go; }
+        sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; }
 
         struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv; }
 
@@ -34,8 +34,8 @@ namespace Friendvale
         readonly Dictionary<long, Patch> live = new Dictionary<long, Patch>();
         readonly Stack<Patch> spare = new Stack<Patch>();
         readonly List<long> gone = new List<long>();
-        Vertex[] verts = new Vertex[Tile * Tile * 8];
-        ushort[] tris = new ushort[Tile * Tile * 12];
+        Vertex[] verts = new Vertex[Tile * Tile * 12];
+        ushort[] tris = new ushort[Tile * Tile * 18];
         Camera cam;
         int level = -1, landVersion = -1;
 
@@ -50,14 +50,28 @@ namespace Friendvale
             if (cam == null) cam = Camera.main;
             if (cam == null || MapLayout.Current == null) return;
             int now = Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 2);
-            if (now != level || LandCell.Version != landVersion)
+            if (now != level)
             {
-                // Quality changed or a cell came or went: check every tile again, one per frame.
-                level = now; landVersion = LandCell.Version;
+                level = now;
                 foreach (var p in live.Values) { p.go.SetActive(false); spare.Push(p); }
                 live.Clear();
             }
+            if (LandCell.Version != landVersion)
+            {
+                // A cell came or went: only the tiles on it are made again, or all grass would blink.
+                landVersion = LandCell.Version;
+                gone.Clear();
+                foreach (var pair in live) if (pair.Value.land != LandOf(pair.Value.tx, pair.Value.tz)) gone.Add(pair.Key);
+                foreach (long k in gone) { var p = live[k]; live.Remove(k); p.go.SetActive(false); spare.Push(p); }
+            }
             Fill(cam.transform.position, 1);
+        }
+
+        /// <summary>All grass in reach of a place at once, for a camera that has jumped there.</summary>
+        public void FillNow(Vector3 eye)
+        {
+            if (level < 0) level = Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 2);
+            Fill(eye, int.MaxValue);
         }
 
         void Fill(Vector3 eye, int most)
@@ -95,6 +109,12 @@ namespace Friendvale
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
+        static LandCell LandOf(int tx, int tz)
+        {
+            int cell = (int)MapLayout.CellSize;
+            return LandCell.At(Mathf.FloorToInt(tx * Tile / (float)cell), Mathf.FloorToInt(tz * Tile / (float)cell));
+        }
+
         static uint Hash(int x, int z)
         {
             unchecked
@@ -113,6 +133,7 @@ namespace Friendvale
             int cell = (int)MapLayout.CellSize;
             int cx = Mathf.FloorToInt(ox / cell), cz = Mathf.FloorToInt(oz / cell);
             var land = LandCell.At(cx, cz);
+            p.land = land;
             int nv = 0, nt = 0;
             float low = float.MaxValue, high = float.MinValue;
             if (land != null && land.growth != null && land.growth.Length == cell * cell)
@@ -149,26 +170,51 @@ namespace Friendvale
             float y = MapLayout.HeightAt(x, z) - 0.03f;
             low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1f);
             float size = 0.75f + ((h >> 5) & 127) / 127f * 0.55f;
-            float w = Width[kind] * size * 0.5f, tall = Height[kind] * size;
-            float turn = ((h >> 11) & 255) / 255f * Mathf.PI;
             float u0 = (kind % 4) / 4f + 0.004f, v0 = 1f - (kind / 4 + 1) / 2f + 0.004f, u1 = u0 + 0.242f, v1 = v0 + 0.488f;
-            // Greens and golds that shift slowly over the land, plus a little of each clump's own.
+            // Fresh and deep greens that shift slowly over the land, plus a little of each clump's own.
             float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f), own = ((h >> 19) & 63) / 63f;
-            byte r = (byte)(188f + 58f * drift + 9f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
-            for (int q = 0; q < 2; q++)
+            byte r = (byte)(188f + 46f * drift + 14f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
+            // Plain grass: three small tufts of their own, each somewhere else, so no block of blades is seen.
+            // Flowers and tall grass: two crossing pictures round one root.
+            bool plain = kind == 0;
+            int cards = plain ? 3 : 2;
+            float turn = ((h >> 11) & 255) / 255f * Mathf.PI;
+            for (int q = 0; q < cards; q++)
             {
-                float a = turn + q * Mathf.PI * 0.5f, dx = Mathf.Cos(a) * w, dz = Mathf.Sin(a) * w;
-                float lean = (((h >> (3 + q * 7)) & 31) / 31f - 0.5f) * 0.35f * tall;
-                var root = new Vector3(x - ox, y, z - oz);
+                uint k2 = Hash((int)(h & 0xFFFFF) + q * 7919, q * 104729 + 13);
+                float a = plain ? (k2 & 255) / 255f * Mathf.PI : turn + q * Mathf.PI * 0.5f;
+                float mine = plain ? size * (0.42f + 0.38f * ((k2 >> 8) & 255) / 255f) : size * 0.86f;
+                float w = Width[kind] * mine * 0.5f * (plain ? 1.12f : 1f), tall = Height[kind] * mine * (plain ? 1.1f : 1.08f);
+                float rx = x, rz = z, ry = y;
+                if (plain)
+                {
+                    rx += (((k2 >> 16) & 127) / 127f - 0.5f) * 1.3f; rz += (((k2 >> 23) & 127) / 127f - 0.5f) * 1.3f;
+                    ry = MapLayout.HeightAt(rx, rz) - 0.03f;
+                }
+                float dx = Mathf.Cos(a) * w, dz = Mathf.Sin(a) * w;
+                float lean = (((h >> (3 + q * 7)) & 31) / 31f - 0.5f) * 0.5f * tall;
+                bool flip = ((k2 >> 30) & 1) == 1;
+                float ul = flip ? u1 : u0, ur = flip ? u0 : u1;
+                var root = new Vector3(rx - ox, ry, rz - oz);
                 int k = nv;
-                verts[nv++] = new Vertex { pos = root + new Vector3(-dx, 0f, -dz), col = new Color32(r, g, b, 0), uv = new Vector2(u0, v0) };
-                verts[nv++] = new Vertex { pos = root + new Vector3(dx, 0f, dz), col = new Color32(r, g, b, 0), uv = new Vector2(u1, v0) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(-dx, 0f, -dz), col = new Color32(r, g, b, 0), uv = new Vector2(ul, v0) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(dx, 0f, dz), col = new Color32(r, g, b, 0), uv = new Vector2(ur, v0) };
                 byte up = (byte)Mathf.Min(255f, tall * 255f);
-                verts[nv++] = new Vertex { pos = root + new Vector3(-dx - dz / w * lean, tall, -dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(u0, v1) };
-                verts[nv++] = new Vertex { pos = root + new Vector3(dx - dz / w * lean, tall, dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(u1, v1) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(-dx - dz / w * lean, tall, -dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(ul, v1) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(dx - dz / w * lean, tall, dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(ur, v1) };
                 tris[nt++] = (ushort)k; tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 1);
                 tris[nt++] = (ushort)(k + 1); tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 3);
             }
+        }
+
+        /// <summary>For the speed test: grass away, or back.</summary>
+        public void Hide(bool on)
+        {
+            enabled = !on;
+            foreach (var p in live.Values) p.go.SetActive(false);
+            if (on) return;
+            foreach (var p in live.Values) spare.Push(p);
+            live.Clear();
         }
 
         Patch NewPatch()

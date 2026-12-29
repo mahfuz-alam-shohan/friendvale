@@ -16,7 +16,7 @@ Shader "Friendvale/Building"
         #pragma target 3.5
         #include "FriendvaleLook.hlsl"
         TEXTURE2D_ARRAY(_Albedo); SAMPLER(sampler_Albedo);
-        TEXTURE2D_ARRAY(_Surface); SAMPLER(sampler_Surface);
+        TEXTURE2D_ARRAY(_Surface); SAMPLER(sampler_fv_linear_repeat);
         CBUFFER_START(UnityPerMaterial)
             half _Bump;
         CBUFFER_END
@@ -67,7 +67,7 @@ Shader "Friendvale/Building"
             {
                 float layer = floor(i.uv.z + 0.5);
                 half3 albedo = SAMPLE_TEXTURE2D_ARRAY(_Albedo, sampler_Albedo, i.uv.xy, layer).rgb * i.paint.rgb;
-                half3 surf = SAMPLE_TEXTURE2D_ARRAY(_Surface, sampler_Surface, i.uv.xy, layer).rgb;
+                half3 surf = SAMPLE_TEXTURE2D_ARRAY(_Surface, sampler_fv_linear_repeat, i.uv.xy, layer).rgb;
                 half3 g = normalize(i.normal);
                 // The bump's directions follow from the face alone, the same way the builder lays its texture.
                 half3 t = abs(g.y) > 0.99h ? half3(1, 0, 0) : normalize(cross(g, half3(0, 1, 0)));
@@ -89,9 +89,12 @@ Shader "Friendvale/Building"
                 half power = exp2(3.0h + shine * 6.0h);
                 c += sun.color * (pow(saturate(dot(n, h)), power) * shine * 0.45h * direct);
                 half glass = layer == 9.0 ? 1.0h : 0.0h;
-                half fres = 0.06h + 0.60h * pow(1.0h - saturate(dot(g, v)), 4.0h);
-                half3 r = reflect(-v, g);
-                c = lerp(c, FvAmbient(normalize(r + half3(0, 0.25h, 0))) * (0.55h + 0.45h * shade), glass * fres);
+                UNITY_BRANCH if (glass > 0.5h)
+                {
+                    half fres = 0.06h + 0.60h * pow(1.0h - saturate(dot(g, v)), 4.0h);
+                    half3 r = reflect(-v, g);
+                    c = lerp(c, FvAmbient(normalize(r + half3(0, 0.25h, 0))) * (0.55h + 0.45h * shade), fres);
+                }
 
                 // Evening: some windows and every lamp light up.
                 half on = step(0.26h, frac(i.uv.w * 7.31h)) * glass;

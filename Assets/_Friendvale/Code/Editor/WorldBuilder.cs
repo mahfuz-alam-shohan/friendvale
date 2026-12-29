@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Friendvale.World.Map;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -7,6 +9,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace Friendvale.EditorTools
 {
@@ -275,6 +278,32 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>Every kind of tree from close by: the one that stands freest of its kind. The oak also from under it and from far.</summary>
+        static IEnumerable<View> TreeViews(Friendvale.PlantSet set)
+        {
+            foreach (string kind in new[] { "oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "wildbush" })
+            {
+                int best = -1; float free = 0f;
+                for (int c = 0; c + 1 < set.cellStart.Length; c++)
+                for (int i = set.cellStart[c]; i < set.cellStart[c + 1]; i++)
+                {
+                    if (!set.shapeNames[set.shape[i]].StartsWith(kind) || !cells.Contains(CellKey(set.at[i].x, set.at[i].z))) continue;
+                    float near = 400f;
+                    for (int j = set.cellStart[c]; j < set.cellStart[c + 1]; j++)
+                        if (j != i) near = Mathf.Min(near, (set.at[j] - set.at[i]).sqrMagnitude);
+                    if (near > free) { free = near; best = i; }
+                }
+                if (best < 0) continue;
+                var p = set.at[best];
+                float h = set.height[set.shape[best]] * set.size[best], back = kind == "wildbush" ? 4f : 10f;
+                View From(string name, float d, float look) => new View { name = name, eye = new Vector3(p.x + d * 0.6f, 1.7f, p.z - d * 0.8f), target = new Vector3(p.x, look, p.z) };
+                yield return From("tree-" + kind, back, h * 0.42f);
+                if (kind != "oak") continue;
+                yield return From("tree-oak-under", 3.2f, h * 0.55f);
+                yield return From("tree-oak-far", 40f, h * 0.4f);
+            }
+        }
+
         static long CellKey(float x, float z)
         {
             MapLayout.CellOf(x, z, out int cx, out int cz);
@@ -294,11 +323,12 @@ namespace Friendvale.EditorTools
             var farTown = Object.FindFirstObjectByType<Friendvale.TownFar>();
             farTown.Take(Object.FindObjectsByType<Friendvale.TownBlock>(FindObjectsSortMode.None));
             const int level = 1; // as on a Medium phone
+            costs.Clear();
             QualitySettings.SetQualityLevel(level, true);
             bool first = true;
             try
             {
-                foreach (var v in Views(map))
+                foreach (var v in Views(map).Concat(TreeViews(trees.plants)))
                 {
                     var t = cam.transform;
                     t.position = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
@@ -325,6 +355,10 @@ namespace Friendvale.EditorTools
                     Cost(cam, v.name, still, grass.transform);
                     Object.DestroyImmediate(still);
                 }
+                Qualities(cam, mood, trees, grass, farTown);
+                QualitySettings.SetQualityLevel(level, true);
+                Motion(cam, mood, trees, grass, farTown, level);
+                File.WriteAllLines(Path.Combine(ProjectSetup.OutputDir, "costs.csv"), costs);
             }
             finally
             {
@@ -350,21 +384,113 @@ namespace Friendvale.EditorTools
                 for (int i = 0; i < lods.Length; i++) if (i != show) foreach (var r in lods[i].renderers) hidden.Add(r);
             }
             long town = 0, land = 0, trees = 0, blades = 0;
-            int draws = 0;
+            int draws = 0, townDraws = 0;
             var shapes = new HashSet<Mesh>();
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
                 if (!r.enabled || r.forceRenderingOff || hidden.Contains(r) || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 long n = 0;
-                for (int i = 0; i < mesh.subMeshCount; i++) n += mesh.GetIndexCount(i) / 3;
+                for (int i = 0; i < Mathf.Min(mesh.subMeshCount, r.sharedMaterials.Length); i++) n += mesh.GetIndexCount(i) / 3;
                 if (r.transform.IsChildOf(still.transform)) { trees += n; if (shapes.Add(mesh)) draws++; continue; }
                 draws++;
                 if (r.transform.IsChildOf(grass)) blades += n;
-                else if (r.sharedMaterial == TownAssembler.Material) town += n;
+                else if (r.sharedMaterial == TownAssembler.Material) { town += n; townDraws++; }
                 else land += n;
             }
-            Debug.Log($"[Friendvale] Cost {name}: {(town + land + trees + blades) / 1000f:0}k triangles (town {town / 1000f:0}k, trees {trees / 1000f:0}k, grass {blades / 1000f:0}k, land and far trees {land / 1000f:0}k), {draws} draws.");
+            Debug.Log($"[Friendvale] Cost {name}: {(town + land + trees + blades) / 1000f:0}k triangles (town {town / 1000f:0}k, trees {trees / 1000f:0}k, grass {blades / 1000f:0}k, land and far trees {land / 1000f:0}k), {draws} draws ({townDraws} town).");
+            costs.Add($"view,{name},{draws - townDraws},{land + trees + blades},{townDraws},{town}");
         }
+
+        static readonly List<string> costs = new List<string>();
+
+        /// <summary>The same places on Low and on High, to see that Low keeps its looks (without sun shadows, as everywhere here).</summary>
+        static void Qualities(Camera cam, Friendvale.SkyMood mood, Friendvale.TreeField trees, Friendvale.GrassField grass, Friendvale.TownFar town)
+        {
+            mood.SetTime(Friendvale.World.TimeOfDay.Noon, instant: true);
+            foreach (var v in Views(MapLayout.Current).Where(v => v.name == "town-street" || v.name == "land-1").ToList())
+            foreach (int q in new[] { 0, 2 })
+            {
+                QualitySettings.SetQualityLevel(q, true);
+                cam.transform.position = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
+                cam.transform.LookAt(v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z));
+                var still = trees.Still(cam, q);
+                grass.Still(cam.transform.position, q);
+                town.LookAll(cam.transform.position);
+                ProjectSetup.Render(cam, $"quality-{v.name}-{(q == 0 ? "low" : "high")}.png");
+                Object.DestroyImmediate(still);
+            }
+        }
+
+        // ---------------------------------------------------------------- does anything flicker or pop?
+
+        /// <summary>
+        /// Walks slowly along a few ways, one for each time of day, and compares neighbouring pictures. A spot that
+        /// flashes for one picture is a flicker: two surfaces fighting, or a thin thing coming and going. Then the same
+        /// picture again with every hand-over between full and light models moved by some metres: what changes is a pop.
+        /// The numbers go into costs.csv, where the tests hold them against docs/speed-budget.md. Sun shadows can't
+        /// be drawn here, so theirs are only proven on the phone.
+        /// </summary>
+        static void Motion(Camera cam, Friendvale.SkyMood mood, Friendvale.TreeField trees, Friendvale.GrassField grass, Friendvale.TownFar town, int level)
+        {
+            var map = MapLayout.Current;
+            var ways = Views(map).Concat(TreeViews(trees.plants)).Where(v => v.name == "town-street" || v.name == "town-flyover" || v.name == "town-homes" ||
+                v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "tree-oak-far").ToList();
+            float bias = QualitySettings.lodBias;
+            // No wind: moving leaves are no flicker.
+            var windy = new[] { trees.plants.leaves, grass.material };
+            var wind = windy.Select(m => m.GetFloat("_Wind")).ToArray();
+            foreach (var m in windy) m.SetFloat("_Wind", 0f);
+            Color32[] Shot(Vector3 eye, Vector3 to, float other)
+            {
+                cam.transform.position = eye;
+                cam.transform.LookAt(to);
+                town.LookAll(eye - (to - eye).normalized * other);
+                QualitySettings.lodBias = bias * (1f - other * 0.01f);
+                return ProjectSetup.Look(cam, 640, 360);
+            }
+            for (int w = 0; w < ways.Count; w++)
+            {
+                var v = ways[w];
+                mood.SetTime((Friendvale.World.TimeOfDay)(w % 4), instant: true);
+                var eye = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
+                var to = v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z);
+                var ahead = (to - eye).normalized;
+                cam.transform.position = eye;
+                var still = trees.Still(cam, level);
+                grass.Still(eye, level);
+                var shots = new List<Color32[]>();
+                for (int i = 0; i < 4; i++) shots.Add(Shot(eye + ahead * (i * 0.03f), to + ahead * (i * 0.03f), 0f));
+                float flash = 0f; int worst = 0;
+                for (int i = 1; i < 3; i++) Differ(shots[i - 1], shots[i], shots[i + 1], ref flash, ref worst);
+                float pop = 0f; int patch = 0;
+                Differ(shots[0], Shot(eye, to, 8f), shots[0], ref pop, ref patch);
+                QualitySettings.lodBias = bias;
+                town.LookAll(eye);
+                Object.DestroyImmediate(still);
+                Debug.Log($"[Friendvale] Motion {v.name} {mood.time}: flicker {flash:0.000}% of the picture (worst spot {worst} of 64), hand-over {pop:0.000}% (worst spot {patch} of 64).");
+                costs.Add(FormattableString.Invariant($"motion,{v.name},{flash:0.000},{worst},{pop:0.000},{patch}"));
+            }
+            for (int i = 0; i < windy.Length; i++) windy[i].SetFloat("_Wind", wind[i]);
+        }
+
+        /// <summary>Spots that differ in the middle picture but not between the outer two: percent of the picture, and the most in one 8 x 8 square.</summary>
+        static void Differ(Color32[] a, Color32[] b, Color32[] c, ref float most, ref int worst)
+        {
+            const int w = 640, h = 360;
+            var squares = new int[w / 8 * (h / 8)];
+            int n = 0;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                if (Far(a[i], b[i]) < 40 || Far(b[i], c[i]) < 40 || Far(a[i], c[i]) > 16) continue;
+                n++; squares[y / 8 * (w / 8) + x / 8]++;
+            }
+            most = Mathf.Max(most, n * 100f / (w * h));
+            foreach (int s in squares) worst = Mathf.Max(worst, s);
+        }
+
+        static int Far(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
     }
 }

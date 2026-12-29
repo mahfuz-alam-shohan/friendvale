@@ -4,7 +4,7 @@ Shader "Friendvale/FarLand"
     Properties { [NoScaleOffset] _BaseMap ("World from above", 2D) = "white" {} }
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+10" }
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest+25" }
         Pass
         {
             Name "ForwardLit"

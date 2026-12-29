@@ -27,6 +27,18 @@ namespace Friendvale
 
         public int LoadedCount => loaded.Count;
 
+        Vector3? also;
+
+        /// <summary>A second place whose cells stay loaded although nobody is there yet (the next view of a scene); null ends it.</summary>
+        public void AlsoKeep(Vector3? place) { also = place; lastCx = int.MinValue; }
+
+        bool Kept(int x, int z)
+        {
+            if (also == null) return false;
+            MapLayout.CellOf(also.Value.x, also.Value.z, out int ax, out int az);
+            return Mathf.Abs(x - ax) <= unloadRadius && Mathf.Abs(z - az) <= unloadRadius;
+        }
+
         void Awake()
         {
             Application.backgroundLoadingPriority = ThreadPriority.Low;
@@ -61,7 +73,7 @@ namespace Friendvale
             foreach (var name in loaded)
             {
                 ParseCell(name, out int x, out int z);
-                if (Mathf.Abs(x - cx) > unloadRadius || Mathf.Abs(z - cz) > unloadRadius) toUnload.Add(name);
+                if ((Mathf.Abs(x - cx) > unloadRadius || Mathf.Abs(z - cz) > unloadRadius) && !Kept(x, z)) toUnload.Add(name);
             }
             foreach (var name in toUnload)
             {
