@@ -41,6 +41,23 @@ def sun(angles=(50, -35), power=3.2, color=(1, .95, .87)):
     o.rotation_euler = Vector((d[0], d[2], d[1])).to_track_quat("-Z", "Y").to_euler()
 
 
+def split(i, kind):
+    """One layer cut out of the sheet, kept in /tmp (bumps get their blue channel back)."""
+    from PIL import Image
+    src = f"{LAYER_DIR}/buildings_{kind}.jpg"
+    out = f"/tmp/layers/{i:02d}_{kind}.png"
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        os.makedirs("/tmp/layers", exist_ok=True)
+        im = Image.open(src)
+        s = im.width // 4
+        im = im.crop((i % 4 * s, i // 4 * s, i % 4 * s + s, i // 4 * s + s))
+        if kind == "surface":
+            r, g, _ = im.split()
+            im = Image.merge("RGB", (r, g, Image.new("L", im.size, 245)))
+        im.save(out)
+    return out
+
+
 _mats = {}
 
 
@@ -54,7 +71,7 @@ def layer_material(i, paint):
     N = nt.nodes
     b = N["Principled BSDF"]
     tex = N.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(f"{LAYER_DIR}/{i:02d}_{LAYERS[i]}_albedo.png", check_existing=True)
+    tex.image = bpy.data.images.load(split(i, "albedo"), check_existing=True)
     col = N.new("ShaderNodeVertexColor")
     col.layer_name = "Col"
     sep = N.new("ShaderNodeSeparateColor")
@@ -79,8 +96,8 @@ def layer_material(i, paint):
     nt.links.new(comb.outputs[0], ao.inputs[7])
     nt.links.new(ao.outputs[2], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.08 if LAYERS[i] == "glass" else 0.75
-    nrm = f"{LAYER_DIR}/{i:02d}_{LAYERS[i]}_normal.png"
-    if os.path.exists(nrm):
+    nrm = split(i, "surface")
+    if True:
         nt_ = N.new("ShaderNodeTexImage")
         nt_.image = bpy.data.images.load(nrm, check_existing=True)
         nt_.image.colorspace_settings.name = "Non-Color"

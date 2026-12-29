@@ -16,10 +16,12 @@ import numpy as np
 
 # Order of the layers in the building texture array (tools/art/pack_layers.py makes it).
 LAYERS = ["plaster", "brick", "siding", "claytile", "slate", "shingle", "stone", "wood",
-          "paint", "glass", "paving", "asphalt", "cobble", "metal", "palebrick", "hedge"]
+          "paint", "glass", "paving", "asphalt", "cobble", "metal", "palebrick", "hedge",
+          "lawn", "planks", "soil", "signs"]
 # Metres one repeat covers.
-TILE = dict(plaster=3.0, brick=2.0, siding=2.0, claytile=2.4, slate=2.4, shingle=2.4, stone=2.0, wood=2.0,
-            paint=1.5, glass=1.0, paving=2.4, asphalt=5.0, cobble=3.0, metal=1.0, palebrick=2.0, hedge=1.6)
+TILE = dict(plaster=3.0, brick=2.0, siding=1.7, claytile=2.6, slate=2.2, shingle=2.4, stone=2.0, wood=2.0,
+            paint=1.5, glass=1.0, paving=2.4, asphalt=5.0, cobble=3.0, metal=1.6, palebrick=2.0, hedge=1.5,
+            lawn=4.0, planks=1.6, soil=2.5, signs=1.0)
 NONE, WALL, ROOF, ACCENT = (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -38,6 +40,8 @@ def across(n):
 
 
 class Model:
+    detail = 0   # 0: everything, for near; 1: the far version (flat windows, no small parts)
+
     def __init__(self, name):
         self.name = name
         self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
@@ -48,6 +52,9 @@ class Model:
     def poly(self, pts, normal, layer, tint=NONE, uvs=None, spare=0.0, normals=None, origin=None):
         """A flat convex face. Winding is fixed here, so points may come in either order."""
         pts = [np.asarray(p, float) for p in pts]
+        if layer == "glass" and uvs is not None:  # one of four rooms behind the window
+            q = int(spare * 4) % 4
+            uvs = [((q % 2 + 0.01 + 0.98 * a) / 2, (q // 2 + 0.01 + 0.98 * b) / 2) for a, b in uvs]
         normal = unit(np.asarray(normal, float))
         if np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[0]), normal) < 0:
             pts = pts[::-1]
@@ -73,6 +80,8 @@ class Model:
     def grid(self, o, u, w, us, vs, normal, layer, tint=NONE, holes=(), origin=None):
         """A flat face from o, spanning us along u and vs along w, cut at those lines, without the holes."""
         us, vs = sorted(set(round(x, 4) for x in us)), sorted(set(round(x, 4) for x in vs))
+        if self.detail:
+            us, vs, holes = [us[0], us[-1]], [vs[0], vs[-1]], ()
         for i in range(len(us) - 1):
             for j in range(len(vs) - 1):
                 cu, cv = (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2
@@ -108,6 +117,10 @@ class Model:
 
     def tube(self, a, b, ra, rb, sides, layer, tint=NONE, cap=False, arc=(0, 360)):
         a, b = np.asarray(a, float), np.asarray(b, float)
+        if self.detail:
+            if max(ra, rb) < 0.08:
+                return
+            sides = min(sides, 5)
         d = unit(b - a)
         s1 = unit(np.cross(d, V(0, 0, 1) if abs(d[2]) < 0.9 else V(1, 0, 0)))
         s2 = np.cross(d, s1)
@@ -267,12 +280,16 @@ def wall(m, w, h, layer, tint, openings=(), base=0.45, base_layer="stone", corne
     vs = [base, h, h - 0.45, base + 0.5] + [x for a in holes for x in (a[1], a[3])]
     vs = [v for v in vs if base <= v <= h]
     m.grid(w.a, w.u, UP, us, vs, w.n, layer, tint, holes)
-    if base > 0:
+    if base > 0 and m.detail:
+        m.poly([w.at(0, 0, 0.04), w.at(w.w, 0, 0.04), w.at(w.w, base, 0.04), w.at(0, base, 0.04)], w.n, base_layer)
+    elif base > 0:
         low = [q for q in holes if q[1] < base]
         m.grid(w.at(0, 0, 0.05), w.u, UP, [-0.05, w.w + 0.05] + [x for a in low for x in (a[0], a[2])], [0, base], w.n, base_layer, NONE, low)
         cuts = sorted([-0.05, w.w + 0.05] + [x for a in low for x in (a[0], a[2])])
         for i in range(0, len(cuts), 2):
             m.poly([w.at(cuts[i], base, 0.05), w.at(cuts[i + 1], base, 0.05), w.at(cuts[i + 1], base, 0), w.at(cuts[i], base, 0)], UP + w.n * 0.3, base_layer)
+    if m.detail:
+        return
     for a in holes:  # the thickness of the wall inside each opening
         for p, q, n in (((a[0], a[1]), (a[0], a[3]), w.u), ((a[2], a[1]), (a[2], a[3]), -w.u),
                         ((a[0], a[3]), (a[2], a[3]), -UP), ((a[0], a[1]), (a[2], a[1]), UP)):
@@ -282,11 +299,25 @@ def wall(m, w, h, layer, tint, openings=(), base=0.45, base_layer="stone", corne
             m.obox(w.at(u, (h + base) / 2, 0.0), w.u, UP, w.n, (0.2, h - base, 0.06), "paint", NONE, skip="yYz")
 
 
+def flat_opening(m, w, o, layer, frame, trim):
+    """A window or door for the far version: two flat faces on the wall."""
+    u, y, wd, hg = o
+    t = (trim or 0) + 0.04
+    P = lambda a, b, d: w.at(a, b, d)
+    m.poly([P(u - wd / 2 - t, y - (0.1 if layer == "glass" else 0), 0.03), P(u + wd / 2 + t, y - (0.1 if layer == "glass" else 0), 0.03), P(u + wd / 2 + t, y + hg + t, 0.03), P(u - wd / 2 - t, y + hg + t, 0.03)], w.n, "paint", frame)
+    spare = m.rnd.random() * 0.98 + 0.01
+    m.poly([P(u - wd / 2, y, 0.05), P(u + wd / 2, y, 0.05), P(u + wd / 2, y + hg, 0.05), P(u - wd / 2, y + hg, 0.05)], w.n, layer,
+           NONE if layer == "glass" or trim == 0.1 else ACCENT, [(0, 0), (1, 0), (1, 1), (0, 1)], spare=spare if layer == "glass" else 0.0)
+
+
 def window(m, w, o, bars=(2, 2), shutters=False, sill="stone", box=False, trim=0.11, accent_frame=False, head=False):
     """The window that fills opening o = (u, y, width, height): casing, sash bars, glass set back."""
     u, y, wd, hg = o
     fr = ACCENT if accent_frame else NONE
     f = 0.055
+    if m.detail:
+        flat_opening(m, w, o, "glass", fr, trim)
+        return
     # glass (texture: a dim room with curtains; the shader adds the sky's reflection)
     g = -0.085
     spare = m.rnd.random() * 0.98 + 0.01
@@ -331,6 +362,9 @@ def window(m, w, o, bars=(2, 2), shutters=False, sill="stone", box=False, trim=0
 
 def door(m, w, o, style="panel", glass=True, transom=False, double=False, trim=0.13):
     u, y, wd, hg = o
+    if m.detail:
+        flat_opening(m, w, o, "paint", NONE, trim)
+        return
     d = -0.09
     m.poly([w.at(u - wd / 2, y, d), w.at(u + wd / 2, y, d), w.at(u + wd / 2, y + hg, d), w.at(u - wd / 2, y + hg, d)], w.n, "paint", ACCENT)
     leaves = 2 if double else 1
@@ -354,6 +388,9 @@ def door(m, w, o, style="panel", glass=True, transom=False, double=False, trim=0
 
 def garage_door(m, w, o):
     u, y, wd, hg = o
+    if m.detail:
+        flat_opening(m, w, o, "paint", NONE, 0.1)
+        return
     d = -0.1
     n = 4
     for i in range(n):
@@ -394,7 +431,7 @@ def gable_roof(m, x0, x1, z0, z1, y, pitch, layer, axis="x", eave=0.5, rake=0.4,
     ea, eb = a0 - (0 if open_end[0] else rake), a1 + (0 if open_end[1] else rake)
     run = half + eave
     n_len = math.hypot(1, pitch)
-    k = max(1, round((eb - ea) / 4))
+    k = 1 if m.detail else max(1, round((eb - ea) / 4))
     for s in (-1, 1):
         n = unit(UP + B * s * pitch)
         low = lambda a, t=0.0: P(a, ridge - pitch * run, mid + s * run) + n * t
@@ -407,6 +444,11 @@ def gable_roof(m, x0, x1, z0, z1, y, pitch, layer, axis="x", eave=0.5, rake=0.4,
             m.poly([mid_p(p, THICK), mid_p(q, THICK), top(q, THICK), top(p, THICK)], n, layer, ROOF, origin=o)
             m.poly([low(p, THICK), low(q, THICK), mid_p(q, THICK), mid_p(p, THICK)], n, layer, ROOF, origin=o)
         m.poly([low(ea), low(eb), mid_p(eb, 0), mid_p(ea, 0)], -n, "paint")  # soffit
+        if m.detail:
+            m.poly([low(ea), low(eb), low(eb, THICK), low(ea, THICK)], B * s, "paint")
+            for e, d in ((ea, -A), (eb, A)):
+                m.poly([low(e), top(e), top(e, THICK), low(e, THICK)], d, "paint")
+            continue
         for e, d in ((ea, -A), (eb, A)):
             m.poly([mid_p(e, 0), top(e), P(e, ridge, mid) - UP * 0.001, mid_p(e, 0) - UP * 0.001], -n, "paint")
             # underside at the rake
@@ -414,20 +456,20 @@ def gable_roof(m, x0, x1, z0, z1, y, pitch, layer, axis="x", eave=0.5, rake=0.4,
             m.poly([mid_p(e, 0), mid_p(inner, 0), top(inner), top(e)], -n, "paint")
             # barge board
             pa, pb = low(e, THICK * 0.45), top(e, THICK * 0.45)
-            m.beam(pa + d * 0.02, pb + d * 0.02, 0.05, 0.24, "paint", NONE, up=n)
+            m.beam(pa + d * 0.02, pb + d * 0.02 + unit(pb - pa) * 0.11, 0.05, 0.24, "paint", NONE, up=n)
         # fascia and gutter along the eave
         m.beam(low(ea, 0.03) + B * s * 0.02, low(eb, 0.03) + B * s * 0.02, 0.04, 0.2, "paint", NONE)
         if gutter:
             g = lambda a: low(a, 0.05) + B * s * 0.09
             m.tube(g(ea), g(eb), 0.065, 0.065, 5, "metal", NONE)
-    if cap:
+    if cap and not m.detail:
         m.beam(P(ea - 0.02, ridge + THICK * n_len + 0.02, mid), P(eb + 0.02, ridge + THICK * n_len + 0.02, mid), 0.26, 0.09, layer, ROOF, skip="y")
     if wall_layer:
         for i, (e, d) in enumerate(((a0, -A), (a1, A))):
             if not ends[i]:
                 continue
             m.poly([P(e, y, b0), P(e, y, b1), P(e, ridge, mid)], d, wall_layer, wall_tint)
-            if vent:
+            if vent and not m.detail:
                 c = P(e, y + pitch * half * 0.52, mid)
                 m.obox(c + d * 0.02, across(d), UP, d, (0.62, 0.62, 0.06), "paint", NONE, skip="z")
                 m.obox(c + d * 0.05, across(d), UP, d, (0.44, 0.44, 0.03), "wood", NONE, skip="z")
@@ -449,12 +491,14 @@ def hip_roof(m, x0, x1, z0, z1, y, pitch, layer, over=0.55, gutter=True, flat_to
         pts = [a, b, c] if np.linalg.norm(c - d) < 0.01 else [a, b, c, d]
         m.poly(pts, n, layer, ROOF, origin=a)
         m.beam(a + UP * -0.09, b + UP * -0.09, 0.05, 0.2, "paint", NONE)
+        if m.detail:
+            continue
         if gutter:
             o = unit(V(n[0], 0, n[2]))
             m.tube(a + o * 0.1 - UP * 0.04, b + o * 0.1 - UP * 0.04, 0.065, 0.065, 5, "metal", NONE)
-    for a, b in ((e[0], r0), (e[1], r1), (e[2], r2), (e[3], r3)):
+    for a, b in () if m.detail else ((e[0], r0), (e[1], r1), (e[2], r2), (e[3], r3)):
         m.beam(a + UP * 0.03, b + UP * 0.03, 0.22, 0.09, layer, ROOF, skip="yxX")
-    for a, b in ((r0, r1), (r1, r2), (r2, r3), (r3, r0)):
+    for a, b in () if m.detail else ((r0, r1), (r1, r2), (r2, r3), (r3, r0)):
         if np.linalg.norm(a - b) > 0.05:
             m.beam(a + UP * 0.03, b + UP * 0.03, 0.24, 0.1, layer, ROOF, skip="y")
     if flat_top:
@@ -508,13 +552,13 @@ def parapet_roof(m, x0, x1, z0, z1, y, h=0.55, layer="paint", tint=NONE, wall_la
 def chimney(m, x, z, y0, y1, layer="brick", w=0.75, d=0.6, tint=NONE):
     m.box(V(x, (y0 + y1) / 2, z), (w, y1 - y0, d), layer, tint, skip="yY")
     m.box(V(x, y1 + 0.06, z), (w + 0.16, 0.14, d + 0.16), "stone")
-    for s in (-1, 1):
+    for s in () if m.detail else (-1, 1):
         m.tube(V(x + s * w * 0.22, y1 + 0.12, z), V(x + s * w * 0.22, y1 + 0.42, z), 0.1, 0.085, 7, "claytile", NONE, cap=True)
 
 
 def steps(m, x, z, w, h, n=None):
     """Steps going down towards -z from height h at z."""
-    n = n or max(1, round(h / 0.16))
+    n = 1 if m.detail else n or max(1, round(h / 0.16))
     for i in range(n):
         hh = h * (n - i) / (n + 0.0)
         dz = 0.32
@@ -523,6 +567,10 @@ def steps(m, x, z, w, h, n=None):
 
 def post(m, x, z, y0, y1, kind="square", w=0.16):
     h = y1 - y0
+    if m.detail:
+        w = 0.4 if kind == "craftsman" else w
+        m.box(V(x, y0 + h / 2, z), (w, h, w), "wood" if kind == "timber" else "paint", NONE, skip="yY")
+        return
     if kind == "square":
         m.box(V(x, y0 + h / 2, z), (w, h, w), "paint", NONE, skip="yY")
         m.box(V(x, y0 + 0.12, z), (w + 0.08, 0.24, w + 0.08), "paint", NONE, skip="y")
@@ -549,6 +597,8 @@ def rail(m, a, b, y, h=0.85, step=0.14, layer="paint", tint=NONE):
     """A porch railing between two points at floor height y."""
     a, b = V(a[0], y, a[1]), V(b[0], y, b[1])
     m.beam(a + UP * h, b + UP * h, 0.08, 0.06, layer, tint)
+    if m.detail:
+        return
     m.beam(a + UP * 0.12, b + UP * 0.12, 0.05, 0.05, layer, tint)
     L = np.linalg.norm(b - a)
     n = max(1, int(L / step))

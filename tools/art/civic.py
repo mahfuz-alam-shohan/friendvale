@@ -1,0 +1,438 @@
+"""Shops and town buildings (single floor), and the street and garden pieces."""
+from houses import *
+from pack_layers import SIGNS, signs
+
+signs()  # fills SIGNS with where each board sits in the signs layer
+
+
+def board(m, name, c, n, w, h=None, depth=0.06, frame=True, tint=NONE):
+    """A lettered board centred at c facing n."""
+    col, row, cw, ch = SIGNS[name]
+    h = h or w * (ch / 16) / (cw / 8)
+    n = unit(np.asarray(n, float))
+    u = across(n)
+    c = np.asarray(c, float)
+    if frame:
+        m.obox(c, u, UP, n, (w + 0.12, h + 0.12, depth), "paint", ACCENT if tint == NONE else tint, skip="z")
+    f = c + n * (depth / 2 + 0.012)
+    e = 0.004
+    u0, u1, v0, v1 = col / 8 + e, (col + cw) / 8 - e, 1 - (row + ch) / 16 + e, 1 - row / 16 - e
+    m.poly([f - u * w / 2 - UP * h / 2, f + u * w / 2 - UP * h / 2, f + u * w / 2 + UP * h / 2, f - u * w / 2 + UP * h / 2], n, "signs", NONE,
+           [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+
+
+def awning(m, x0, x1, y, z, out=1.25, drop=0.5, stripes=True):
+    n = max(3, round((x1 - x0) / 0.42)) if stripes and not m.detail else 1
+    nrm = unit(V(0, out, -drop))
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        t = ACCENT if i % 2 == 0 else NONE
+        p = [V(a, y - drop, z - out), V(b, y - drop, z - out), V(b, y, z), V(a, y, z)]
+        m.poly(p, nrm, "paint", t)
+        m.poly([q - UP * 0.02 for q in p], -nrm, "paint", t)
+        m.poly([V(a, y - drop - 0.22, z - out), V(b, y - drop - 0.22, z - out), V(b, y - drop, z - out), V(a, y - drop, z - out)], V(0, 0, -1), "paint", t)
+    for x, d in ((x0, -1), (x1, 1)):
+        m.poly([V(x, y - drop, z - out), V(x, y, z), V(x, y - drop, z)], V(d, 0, 0), "paint", ACCENT)
+
+
+def shop(name, sign, wall_layer="brick", wall_tint=NONE, top="parapet", w=11.0, d=9.5, roof="slate", canopy=True, base="stone"):
+    m = Model(name)
+    x0, x1, z0, z1 = -w / 2, w / 2, -d / 2, d / 2
+    b = block_walls(x0, x1, z0, z1)
+    h = 3.9
+    f = b["front"]
+    big = dict(bars=(3, 1), sill="paint", trim=0.12, accent_frame=True)
+    side = w * 0.5 - 1.9
+    items = [win(m, f, 0.75 + side / 2, wd=side, hg=2.15, y=0.75, **big), front_door(m, f, w / 2, base=0.12, wd=1.5, hg=2.5, double=True, style="shop"),
+             win(m, f, w - 0.75 - side / 2, wd=side, hg=2.15, y=0.75, **big)]
+    dress(m, f, h, wall_layer, wall_tint, items, base=0.55, base_layer=base)
+    s = dict(bars=(2, 2), wd=1.2, hg=1.4, y=1.3)
+    for k in ("left", "right"):
+        dress(m, b[k], h, wall_layer, wall_tint, [win(m, b[k], 2.4, wd=2.0, hg=2.0, y=0.9, bars=(2, 1), accent_frame=True), win(m, b[k], 6.8, **s)], base=0.55, base_layer=base)
+    dress(m, b["back"], h, wall_layer, wall_tint, [win(m, b["back"], 2.4, **s), front_door(m, b["back"], 5.5, base=0.12, glass=False), win(m, b["back"], 8.6, **s)], base=0.55, base_layer=base)
+    # shopfront: pilasters, a long board with the name, a cornice
+    for x in (x0 + 0.22, -1.15, 1.15, x1 - 0.22):
+        m.box(V(x, 1.6, z0 - 0.05), (0.26, 3.2, 0.12), "paint", ACCENT, skip="yYZ")
+    m.box(V(0, 3.45, z0 - 0.08), (w - 0.1, 0.62, 0.16), "paint", ACCENT, skip="Z")
+    board(m, sign, V(0, 3.45, z0 - 0.19), V(0, 0, -1), 4.6, 0.52, 0.04, frame=False)
+    m.box(V(0, 3.82, z0 - 0.16), (w + 0.1, 0.12, 0.34), "paint")
+    if canopy:
+        awning(m, x0 + 0.5, -1.3, 3.1, z0 - 0.02)
+        awning(m, 1.3, x1 - 0.5, 3.1, z0 - 0.02)
+    if top == "parapet":
+        parapet_roof(m, x0, x1, z0, z1, h, 0.75, wall_layer=wall_layer, wall_tint=wall_tint)
+        m.box(V(0, h + 1.05, z0 + 0.1), (w * 0.42, 0.7, 0.24), wall_layer, wall_tint, skip="y")
+        m.box(V(0, h + 1.44, z0 + 0.1), (w * 0.42 + 0.2, 0.12, 0.4), "paint")
+    elif top == "gable":
+        gable_roof(m, x0, x1, z0, z1, h, 0.75, roof, axis="z", eave=0.45, rake=0.35, wall_layer="siding", wall_tint=WALL, vent=True)
+    elif top == "side":
+        gable_roof(m, x0, x1, z0, z1, h, 0.62, roof, eave=0.5, rake=0.35, wall_layer=wall_layer, wall_tint=wall_tint)
+    else:
+        hip_roof(m, x0, x1, z0, z1, h, 0.55, roof)
+    return m
+
+
+def townhall():
+    """Town hall: long front with columns, a pediment and a small clock turret. One floor, grand."""
+    m = Model("townhall")
+    h = 4.9
+    b = block_walls(-12, 12, -4.5, 5.5)
+    s = dict(bars=(2, 4), wd=1.25, hg=2.6, y=1.25, head=True)
+    f = b["front"]
+    dress(m, f, h, "palebrick", WALL, [win(m, f, u, **s) for u in (2.0, 4.8, 7.4)] + [front_door(m, f, 12, base=0.75, wd=1.9, hg=2.9, double=True)] + [win(m, f, u, **s) for u in (16.6, 19.2, 22.0)], base=0.75, corner=True)
+    for k in ("left", "right"):
+        dress(m, b[k], h, "palebrick", WALL, [win(m, b[k], u, **s) for u in (2.4, 5.0, 7.6)], base=0.75, corner=True)
+    dress(m, b["back"], h, "palebrick", WALL, [win(m, b["back"], u, **s) for u in (2.4, 6.4, 10.4, 14.4, 18.4, 21.8)], base=0.75, corner=True)
+    hip_roof(m, -12, 12, -4.5, 5.5, h, 0.5, "slate", over=0.6)
+    # portico
+    deck(m, -4.2, 4.2, -7.6, -4.5, 0.75, "paving")
+    steps(m, 0, -7.6, 7.0, 0.75, 5)
+    for x in (-3.8, -1.45, 1.45, 3.8):
+        m.lathe(V(x, 0.75, -7.1), [(0.36, 0), (0.36, 0.16), (0.27, 0.26), (0.26, 2.0), (0.22, 3.7), (0.33, 3.85), (0.33, 3.98)], 6 if m.detail else 12, "paint")
+    m.box(V(0, 4.95, -5.95), (8.6, 0.5, 2.9), "paint", NONE, skip="Z")
+    gable_roof(m, -4.2, 4.2, -7.3, -1.0, 5.2, 0.42, "slate", axis="z", eave=0.25, rake=0.25, gutter=False, wall_layer="plaster", wall_tint=NONE, ends=(True, False), open_end=(False, True))
+    board(m, "hall", V(0, 4.95, -7.43), V(0, 0, -1), 3.6, 0.42, 0.04, frame=False)
+    # clock turret on the ridge
+    m.box(V(0, 7.9, 0.5), (2.3, 2.4, 2.3), "palebrick", WALL, skip="yY")
+    m.box(V(0, 9.16, 0.5), (2.7, 0.16, 2.7), "paint")
+    for n in (V(0, 0, -1), V(0, 0, 1), V(1, 0, 0), V(-1, 0, 0)):
+        c = V(0, 8.35, 0.5) + n * 1.16
+        col, row, cw, ch = SIGNS["clock"]
+        u = across(n)
+        m.poly([c - u * 0.72 - UP * 0.72, c + u * 0.72 - UP * 0.72, c + u * 0.72 + UP * 0.72, c - u * 0.72 + UP * 0.72], n, "signs", NONE,
+               [(col / 8, 1 - (row + ch) / 16), ((col + cw) / 8, 1 - (row + ch) / 16), ((col + cw) / 8, 1 - row / 16), (col / 8, 1 - row / 16)])
+    m.lathe(V(0, 9.24, 0.5), [(0.95, 0), (0.95, 1.2)], 4 if m.detail else 8, "paint")
+    m.lathe(V(0, 10.44, 0.5), [(1.3, 0), (0.95, 0.5), (0.35, 1.25), (0.06, 1.6), (0.05, 2.5)], 4 if m.detail else 10, "metal", ROOF)
+    return m
+
+
+def school():
+    """Village school: a long low building with a gabled entrance hall."""
+    m = Model("school")
+    b = block_walls(-13, 13, -4.2, 4.2)
+    h = 3.7
+    s = dict(bars=(3, 3), wd=2.2, hg=1.9, y=1.1, head=True)
+    f = b["front"]
+    dress(m, f, h, "brick", NONE, [win(m, f, u, **s) for u in (2.0, 5.0, 8.0, 18.0, 21.0, 24.0)])
+    for k in ("left", "right"):
+        dress(m, b[k], h, "brick", NONE, [win(m, b[k], u, **s) for u in (2.4, 6.0)])
+    dress(m, b["back"], h, "brick", NONE, [win(m, b["back"], u, **s) for u in (2.4, 6.2, 10.0, 16.0, 19.8, 23.6)])
+    gable_roof(m, -13, 13, -4.2, 4.2, h, 0.6, "claytile", wall_layer="brick", wall_tint=NONE, vent=True)
+    g = block_walls(-3.4, 3.4, -6.4, -4.2)
+    dress(m, g["front"], h, "siding", WALL, [front_door(m, g["front"], 3.4, wd=1.9, hg=2.4, double=True), win(m, g["front"], 1.2, wd=0.8, bars=(1, 3), hg=1.9, y=0.9), win(m, g["front"], 5.6, wd=0.8, bars=(1, 3), hg=1.9, y=0.9)])
+    for k in ("left", "right"):
+        dress(m, g[k], h, "siding", WALL, [])
+    gable_roof(m, -3.4, 3.4, -6.4, 0.0, h, 0.9, "claytile", axis="z", wall_layer="siding", ends=(True, False), open_end=(False, True))
+    board(m, "school", V(0, h + 0.5, -6.45), V(0, 0, -1), 4.6, 0.5)
+    c = V(0, h + 1.75, -6.42)
+    if not m.detail:
+        m.tube(c, c + V(0, 0, -0.08), 0.5, 0.5, 14, "paint", cap=True)
+    path_step(m, 0, -6.4, 2.6)
+    # bell cote
+    m.box(V(0, 7.0, 0), (1.3, 1.5, 1.3), "siding", WALL, skip="yY")
+    m.lathe(V(0, 7.75, 0), [(1.1, 0), (0.05, 1.3), (0.04, 2.0)], 4, "claytile", ROOF)
+    return m
+
+
+SHOPS = [
+    lambda: shop("shop_bakery", "bakery", "brick", NONE, "parapet"),
+    lambda: shop("shop_cafe", "cafe", "plaster", WALL, "hip", roof="claytile"),
+    lambda: shop("shop_market", "market", "palebrick", WALL, "parapet", w=14.0),
+    lambda: shop("shop_florist", "florist", "siding", WALL, "gable", roof="shingle", w=9.6),
+    lambda: shop("shop_books", "books", "brick", NONE, "side"),
+    lambda: shop("shop_post", "post", "brick", NONE, "hip", canopy=False),
+    lambda: shop("shop_clinic", "clinic", "plaster", WALL, "parapet", canopy=False, w=12.0),
+    lambda: shop("shop_toys", "toys", "siding", WALL, "gable", roof="claytile", w=10.0),
+    lambda: shop("shop_barber", "barber", "plaster", WALL, "side", roof="shingle", w=9.6),
+    lambda: shop("shop_tools", "tools", "palebrick", WALL, "gable", roof="shingle", w=12.0),
+]
+CIVIC = [townhall, school]
+
+
+# ---------------------------------------------------------------- street pieces
+
+def lamp():
+    """Street light: slim post with a lantern."""
+    m = Model("lamp")
+    m.lathe(V(0, 0, 0), [(0.17, 0), (0.17, 0.12), (0.1, 0.3), (0.075, 0.9), (0.06, 1.0), (0.045, 3.6)], 6 if m.detail else 9, "metal", ACCENT)
+    if m.detail:
+        m.box(V(0, 3.95, 0), (0.34, 0.55, 0.34), "paint", NONE, spare=2.0)
+        return m
+    m.box(V(0, 3.62, 0), (0.3, 0.06, 0.3), "metal", ACCENT)
+    a, b = 0.13, 0.2
+    for d, s in ((V(1, 0, 0), V(0, 0, 1)), (V(-1, 0, 0), V(0, 0, 1)), (V(0, 0, 1), V(1, 0, 0)), (V(0, 0, -1), V(1, 0, 0))):
+        m.poly([V(0, 3.65, 0) + d * a - s * a, V(0, 3.65, 0) + d * a + s * a, V(0, 4.1, 0) + d * b + s * b, V(0, 4.1, 0) + d * b - s * b], d, "paint", NONE, spare=2.0)
+        for t in (-1, 1):
+            m.beam(V(0, 3.65, 0) + d * a + s * a * t, V(0, 4.1, 0) + d * b + s * b * t, 0.03, 0.03, "metal", ACCENT)
+    m.lathe(V(0, 4.1, 0), [(0.33, 0), (0.12, 0.2), (0.04, 0.26), (0.03, 0.38)], 4, "metal", ACCENT)
+    return m
+
+
+def tall_lamp():
+    """Road light for the main road and the flyover: a tall mast with an arm."""
+    m = Model("tall_lamp")
+    m.tube(V(0, 0, 0), V(0, 6.6, 0), 0.1, 0.06, 6 if m.detail else 8, "metal")
+    m.box(V(0, 0.2, 0), (0.3, 0.4, 0.3), "metal", NONE, skip="y")
+    m.beam(V(0, 6.5, 0), V(0, 7.0, -1.7), 0.08, 0.08, "metal")
+    m.box(V(0, 7.0, -1.95), (0.26, 0.1, 0.7), "metal")
+    m.poly([V(-0.1, 6.94, -2.25), V(0.1, 6.94, -2.25), V(0.1, 6.94, -1.7), V(-0.1, 6.94, -1.7)], V(0, -1, 0), "paint", NONE, spare=2.0)
+    return m
+
+
+def bench():
+    m = Model("bench")
+    for i in range(1 if m.detail else 4):
+        m.box(V(0, 0.45, -0.18 + i * 0.12) if not m.detail else V(0, 0.45, 0), (1.8, 0.04, 0.095 if not m.detail else 0.46), "planks", WALL)
+    for i in range(1 if m.detail else 3):
+        m.box(V(0, 0.62 + i * 0.13, 0.27 + i * 0.03) if not m.detail else V(0, 0.75, 0.3), (1.8, 0.1 if not m.detail else 0.36, 0.035), "planks", WALL)
+    for x in (-0.75, 0.75):
+        m.box(V(x, 0.22, 0), (0.06, 0.42, 0.44), "metal", ACCENT, skip="yY")
+        m.beam(V(x, 0.42, 0.26), V(x, 0.95, 0.38), 0.05, 0.05, "metal", ACCENT)
+    return m
+
+
+def bin_():
+    m = Model("bin")
+    m.tube(V(0, 0, 0), V(0, 0.85, 0), 0.24, 0.27, 6 if m.detail else 10, "metal", ACCENT)
+    m.lathe(V(0, 0.85, 0), [(0.3, 0), (0.3, 0.06), (0.1, 0.14), (0.0001, 0.15)], 6 if m.detail else 10, "metal", ACCENT)
+    return m
+
+
+def mailbox():
+    m = Model("mailbox")
+    m.box(V(0, 0.5, 0), (0.09, 1.0, 0.09), "planks", NONE, skip="yY")
+    m.box(V(0, 1.12, 0), (0.2, 0.24, 0.46), "paint", ACCENT)
+    if not m.detail:
+        m.tube(V(0, 1.24, -0.23), V(0, 1.24, 0.23), 0.1, 0.1, 8, "paint", ACCENT, arc=(0, 180))
+        m.box(V(0.12, 1.28, 0.08), (0.02, 0.18, 0.06), "paint", (0, 1, 0))
+    return m
+
+
+def pole_sign(name, sign, size, h, w=None):
+    m = Model(name)
+    m.tube(V(0, 0, 0.03), V(0, h + size / 2, 0.03), 0.035, 0.035, 6, "metal")
+    m.box(V(0, h / 2, 0.03), (0.07, h, 0.07), "metal", NONE, skip="yY") if m.detail else None
+    c = V(0, h, 0)
+    col, row, cw, ch = SIGNS[sign]
+    k = 8 if sign == "stop" else 14
+    if sign in ("stop", "limit"):
+        pts, uvs = [], []
+        for i in range(k):
+            a = 2 * math.pi * (i + 0.5) / k
+            r = size / 2 / math.cos(math.pi / k)
+            pts.append(c + V(math.cos(a) * r, math.sin(a) * r, 0))
+            uvs.append(((col + cw * (0.5 + 0.49 * math.cos(a) / math.cos(math.pi / k))) / 8, 1 - (row + ch * (0.5 - 0.49 * math.sin(a) / math.cos(math.pi / k))) / 16))
+        m.poly(pts, V(0, 0, -1), "signs", NONE, uvs)
+        m.poly([p + V(0, 0, 0.012) for p in pts], V(0, 0, 1), "metal")
+    else:
+        board(m, sign, c, V(0, 0, -1), w or size, size, 0.02, frame=False)
+        m.poly([c + V(x * (w or size) / 2, y * size / 2, 0.02) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], V(0, 0, 1), "metal")
+    return m
+
+
+def street_name(i):
+    """A street name plate on a post, lettered on both sides."""
+    m = Model("street%d" % i)
+    m.tube(V(0, 0, 0), V(0, 2.7, 0), 0.04, 0.035, 6, "metal", ACCENT)
+    if m.detail:
+        m.box(V(0, 1.35, 0), (0.07, 2.7, 0.07), "metal", ACCENT, skip="yY")
+    for n in (V(0, 0, -1), V(0, 0, 1)):
+        board(m, "street%d" % i, V(0, 2.55, 0) + n * 0.035, n, 1.3, 0.34, 0.02, frame=False)
+    return m
+
+
+def welcome():
+    m = Model("welcome")
+    for x in (-2.3, 2.3):
+        m.box(V(x, 0.95, 0.05), (0.5, 1.9, 0.5), "stone", NONE, skip="yY")
+        m.box(V(x, 1.95, 0.05), (0.62, 0.12, 0.62), "paving")
+    board(m, "welcome", V(0, 1.2, 0), V(0, 0, -1), 4.0, 1.0, 0.12)
+    m.poly([V(-2.06, 0.6, 0.07), V(2.06, 0.6, 0.07), V(2.06, 1.8, 0.07), V(-2.06, 1.8, 0.07)], V(0, 0, 1), "planks")
+    return m
+
+
+def busstop():
+    m = Model("busstop")
+    m.box(V(0, 2.45, 0.1), (4.2, 0.12, 1.8), "paint", ACCENT)
+    for x in (-1.95, 1.95):
+        for z in (-0.55, 0.85):
+            m.box(V(x, 1.2, z), (0.08, 2.4, 0.08), "metal", NONE, skip="yY")
+    for x0, x1 in ((-1.9, -0.02), (0.02, 1.9)):
+        for n, z in ((V(0, 0, -1), 0.84), (V(0, 0, 1), 0.86)):
+            m.poly([V(x0, 0.35, z), V(x1, 0.35, z), V(x1, 2.2, z), V(x0, 2.2, z)], n, "paint", (0.35, 0.35, 0), spare=0.0)
+    m.box(V(0, 0.48, 0.5), (3.2, 0.06, 0.42), "planks", WALL)
+    for x in (-1.3, 1.3):
+        m.box(V(x, 0.24, 0.5), (0.06, 0.45, 0.36), "metal", NONE, skip="yY")
+    board(m, "bus", V(0, 2.45, -0.82), V(0, 0, -1), 1.3, 0.2, 0.03, frame=False)
+    return m
+
+
+def fountain():
+    m = Model("fountain")
+    k = 8 if m.detail else 20
+    m.lathe(V(0, 0, 0), [(3.4, 0), (3.4, 0.5), (3.55, 0.55), (3.55, 0.68), (3.05, 0.68), (3.05, 0.3)], k, "stone")
+    m.lathe(V(0, 0, 0), [(3.06, 0.5), (0.0001, 0.5)], k, "glass", NONE)
+    m.lathe(V(0, 0, 0), [(0.6, 0.3), (0.5, 0.7), (0.3, 0.9), (0.24, 1.6), (0.45, 1.75), (1.35, 2.0), (1.4, 2.12), (1.2, 2.12), (0.3, 1.95), (0.16, 2.1), (0.14, 2.6), (0.5, 2.8), (0.52, 2.88), (0.1, 2.8), (0.05, 3.2), (0.0001, 3.25)], 6 if m.detail else 14, "paving")
+    return m
+
+
+def planter():
+    m = Model("planter")
+    m.box(V(0, 0.28, 0), (1.7, 0.56, 0.75), "stone", NONE, skip="y")
+    m.box(V(0, 0.68, 0), (1.5, 0.34, 0.58), "hedge", NONE, skip="y")
+    return m
+
+
+def shed():
+    m = Model("shed")
+    b = block_walls(-1.5, 1.5, -1.2, 1.2)
+    dress(m, b["front"], 2.1, "planks", WALL, [front_door(m, b["front"], 1.0, base=0.08, wd=0.95, hg=1.85, glass=False), win(m, b["front"], 2.3, wd=0.6, hg=0.6, y=1.1, sill=None, trim=0.07)], base=0.08)
+    for k in ("left", "right", "back"):
+        dress(m, b[k], 2.1, "planks", WALL, [], base=0.08)
+    gable_roof(m, -1.5, 1.5, -1.2, 1.2, 2.1, 0.6, "shingle", eave=0.2, rake=0.18, gutter=False, wall_layer="planks")
+    return m
+
+
+def picnic():
+    m = Model("picnic")
+    m.box(V(0, 0.74, 0), (1.8, 0.05, 0.78), "planks")
+    for z in (-0.72, 0.72):
+        m.box(V(0, 0.44, z), (1.8, 0.05, 0.28), "planks")
+    if not m.detail:
+        for x in (-0.6, 0.6):
+            m.beam(V(x, 0, -0.62), V(x, 0.72, -0.25), 0.08, 0.05, "planks")
+            m.beam(V(x, 0, 0.62), V(x, 0.72, 0.25), 0.08, 0.05, "planks")
+            m.beam(V(x, 0.4, -0.72), V(x, 0.4, 0.72), 0.08, 0.05, "planks")
+    return m
+
+
+def swings():
+    m = Model("swings")
+    for x in (-1.9, 1.9):
+        for z in (-0.9, 0.9):
+            m.beam(V(x, 0, z), V(x, 2.4, 0), 0.09, 0.09, "paint", ACCENT)
+    m.beam(V(-2, 2.4, 0), V(2, 2.4, 0), 0.1, 0.1, "paint", ACCENT)
+    for x in (-0.8, 0.8):
+        for s in (-0.22, 0.22):
+            if not m.detail:
+                m.beam(V(x + s, 0.5, 0), V(x + s, 2.36, 0), 0.015, 0.015, "metal")
+        m.box(V(x, 0.48, 0), (0.5, 0.04, 0.2), "planks", ROOF)
+    return m
+
+
+def slide():
+    m = Model("slide")
+    m.beam(V(0, 1.6, -0.3), V(0, 0.25, 2.3), 0.6, 0.05, "paint", ACCENT)
+    for s in (-0.3, 0.3):
+        m.beam(V(s, 1.72, -0.3), V(s, 0.37, 2.3), 0.05, 0.2, "paint", ROOF)
+        for z in (-0.9, -0.3):
+            m.beam(V(s, 0, z), V(s, 2.3 if z > -0.5 else 1.6, z), 0.06, 0.06, "paint", WALL)
+        m.beam(V(s, 2.3, -0.3), V(s, 1.6, -1.6), 0.05, 0.05, "paint", WALL)
+        m.beam(V(s, 1.6, -0.9), V(s, 0, -1.7), 0.05, 0.05, "paint", WALL)
+    m.box(V(0, 1.6, -0.6), (0.6, 0.05, 0.6), "planks")
+    for i in range(0 if m.detail else 4):
+        m.box(V(0, 0.35 + i * 0.32, -1.55 + i * 0.16), (0.6, 0.04, 0.1), "planks")
+    return m
+
+
+def gazebo():
+    m = Model("gazebo")
+    k = 8
+    m.lathe(V(0, 0, 0), [(3.1, 0), (3.1, 0.4), (0.0001, 0.4)], k, "stone")
+    for i in range(k):
+        a = 2 * math.pi * i / k
+        x, z = math.cos(a) * 2.75, math.sin(a) * 2.75
+        m.box(V(x, 1.65, z), (0.14, 2.5, 0.14), "paint", NONE, yaw=-math.degrees(a), skip="yY")
+        b = 2 * math.pi * (i + 1) / k
+        x2, z2 = math.cos(b) * 2.75, math.sin(b) * 2.75
+        m.beam(V(x, 2.85, z), V(x2, 2.85, z2), 0.12, 0.2, "paint")
+        if i != 5:
+            rail(m, (x, z), (x2, z2), 0.4, 0.8, 0.16)
+    m.lathe(V(0, 2.9, 0), [(3.4, 0), (1.2, 1.25), (0.5, 1.9), (0.0001, 2.3)], k, "shingle", ROOF)
+    m.lathe(V(0, 2.88, 0), [(3.4, 0), (0.0001, 0.6)], k, "planks")
+    return m
+
+
+def bollard():
+    m = Model("bollard")
+    m.lathe(V(0, 0, 0), [(0.09, 0), (0.09, 0.75), (0.12, 0.8), (0.11, 0.9), (0.0001, 0.96)], 5 if m.detail else 8, "metal", ACCENT)
+    return m
+
+
+# Fences: one 2 m panel each, running along x from 0 to 2, seen from both sides.
+
+def fence_picket():
+    m = Model("fence_picket")
+    for y in (0.28, 0.72):
+        m.beam(V(0, y, 0.02), V(2, y, 0.02), 0.04, 0.07, "paint")
+    if m.detail:
+        for d in (1, -1):
+            m.poly([V(0, 0.1, 0), V(2, 0.1, 0), V(2, 0.85, 0), V(0, 0.85, 0)], V(0, 0, -d), "paint")
+        return m
+    for i in range(12):
+        x = 0.083 + i * 0.1667
+        m.box(V(x, 0.46, -0.012), (0.085, 0.8, 0.022), "paint", NONE, skip="yY")
+        m.poly([V(x - 0.0425, 0.86, -0.023), V(x + 0.0425, 0.86, -0.023), V(x, 0.95, -0.023)], V(0, 0, -1), "paint")
+        m.poly([V(x - 0.0425, 0.86, -0.001), V(x + 0.0425, 0.86, -0.001), V(x, 0.95, -0.001)], V(0, 0, 1), "paint")
+    return m
+
+
+def fence_board():
+    m = Model("fence_board")
+    for d, z in ((-1, -0.03), (1, 0.03)):
+        m.poly([V(0, 0.05, z), V(2, 0.05, z), V(2, 1.6, z), V(0, 1.6, z)], V(0, 0, d), "planks", WALL)
+    m.box(V(1, 1.63, 0), (2.0, 0.06, 0.12), "planks", WALL)
+    m.box(V(0, 0.85, 0), (0.12, 1.7, 0.12), "planks", WALL, skip="y")
+    return m
+
+
+def fence_iron():
+    m = Model("fence_iron")
+    m.box(V(1, 0.15, 0), (2, 0.3, 0.24), "brick", NONE, skip="yxX")
+    m.box(V(1, 0.32, 0), (2, 0.06, 0.3), "paving", NONE, skip="yxX")
+    for y in (0.5, 1.12):
+        m.beam(V(0, y, 0), V(2, y, 0), 0.03, 0.04, "metal", ACCENT)
+    for i in range(0 if m.detail else 13):
+        m.box(V(i * 0.1538 + 0.077, 0.8, 0), (0.022, 0.95, 0.022), "metal", ACCENT, skip="yY")
+    m.box(V(0, 0.68, 0), (0.3, 1.36, 0.3), "brick", NONE, skip="y")
+    m.box(V(0, 1.39, 0), (0.38, 0.08, 0.38), "paving")
+    return m
+
+
+def fence_wall():
+    m = Model("fence_wall")
+    m.box(V(1, 0.35, 0), (2, 0.7, 0.24), "stone", NONE, skip="yxX")
+    m.box(V(1, 0.73, 0), (2, 0.08, 0.34), "paving", NONE, skip="yxX")
+    return m
+
+
+def hedge_low():
+    m = Model("hedge_low")
+    if m.detail:
+        m.box(V(1, 0.45, 0), (2, 0.9, 0.6), "hedge", NONE, skip="y")
+        return m
+    # soft, slightly bulging box
+    n = 5
+    r = random.Random(4)
+    prof = [(-0.3, 0.0), (-0.34, 0.45), (-0.29, 0.82), (0.0, 0.93), (0.29, 0.82), (0.34, 0.45), (0.3, 0.0)]
+    pts = [[V(2 * i / n, y * (1 + (0.05 * math.sin(i * 2.1 + j) if 0 < i < n else 0)), z * (1 + (0.1 * math.sin(i * 3.7 + j * 1.3) if 0 < i < n else 0))) for j, (z, y) in enumerate(prof)] for i in range(n + 1)]
+    for i in range(n):
+        for j in range(len(prof) - 1):
+            a, b, c, d = pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]
+            nn = np.cross(b - a, d - a)
+            mid = (a + c) / 2 - V(a[0] + 0.2, 0.45, 0)
+            if np.dot(nn, mid) < 0:
+                nn = -nn
+            k = TILE["hedge"]
+            uv = [(a[0] / k, j * 0.4 / k), (b[0] / k, j * 0.4 / k), (b[0] / k, (j + 1) * 0.4 / k), (a[0] / k, (j + 1) * 0.4 / k)]
+            ns = [unit(V(0, (p[1] - 0.4) * 1.2 + 0.25, p[2] * 2.4)) for p in (a, b, c, d)]
+            m.poly([a, b, c, d], nn, "hedge", NONE, uv, normals=ns)
+    for x, d in ((0, -1), (2, 1)):
+        m.poly([p for p in pts[0 if x == 0 else n]], V(d, 0, 0), "hedge")
+    return m
+
+
+PROPS = [lamp, tall_lamp, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard,
+         fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
+         lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
+        [(lambda i: lambda: street_name(i))(i) for i in range(1, 9)]

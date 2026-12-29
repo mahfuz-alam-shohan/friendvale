@@ -424,14 +424,17 @@ def gambrel():
 HOUSES = [cottage, lhouse, bungalow, craftsman, crossgable, tcottage, ranch, monopitch, flatmodern, stonecottage, gablefront, ushape, gambrel]
 
 
-def build(fn, rays=48):
-    return fn().bake(rays).weld()
+def build(fn, rays=48, detail=0):
+    Model.detail = detail
+    m = fn().bake(rays).weld()
+    Model.detail = 0
+    return m
 
 
 if __name__ == "__main__":
     import time
     for f in HOUSES:
         t = time.time()
-        m = build(f)
+        m, far = build(f), build(f, 16, 1)
         lo, hi = m.size()
-        print(f"{m.name:14s} {m.tris:5d} tris {len(m.v):5d} corners  {hi[0]-lo[0]:.1f} x {hi[2]-lo[2]:.1f} x {hi[1]:.1f} m  {time.time()-t:.1f}s")
+        print(f"{m.name:14s} {m.tris:5d} tris {len(m.v):5d} corners, far {far.tris:4d} tris  {hi[0]-lo[0]:.1f} x {hi[2]-lo[2]:.1f} x {hi[1]:.1f} m  {time.time()-t:.1f}s")
