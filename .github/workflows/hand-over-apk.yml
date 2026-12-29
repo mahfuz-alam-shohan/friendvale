@@ -1,0 +1,58 @@
+# Puts the APK of a finished Unity check on the branch phone-build (one commit, in parts), as the check itself does after a pass.
+# For an app the owner asks for although a check failed: say in the note which one.
+name: Hand over an APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "Number of the Unity check run"
+        required: true
+      artifact:
+        description: "Name of its stored files, such as friendvale-check-66"
+        required: true
+      note:
+        description: "What did not pass"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: hand-over-apk
+
+jobs:
+  hand-over:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          path: got
+
+      - name: Put it on phone-build
+        shell: bash
+        env:
+          RUN: ${{ inputs.run }}
+          NOTE: ${{ inputs.note }}
+        run: |
+          set -euo pipefail
+          apk="$(find got -name '*.apk' | head -1)"
+          [ -n "$apk" ] || { echo "No APK in these files"; exit 1; }
+          dir="$RUNNER_TEMP/phone-build"; mkdir -p "$dir"
+          split -b 90m -d "$apk" "$dir/$(basename "$apk").part"
+          sha256sum "$apk" | cut -d' ' -f1 > "$dir/sha256.txt"
+          url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
+          cd "$dir"
+          git init -q -b phone-build
+          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Test build $(basename "$apk"), run $RUN. Did not pass: $NOTE"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" phone-build
