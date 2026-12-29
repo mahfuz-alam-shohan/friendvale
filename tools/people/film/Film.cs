@@ -12,11 +12,12 @@ static class Film
     {
         public string Kind = "flat";
         public float High => Kind.StartsWith("ledge") || Kind.StartsWith("cliff") ? float.Parse(Kind.Substring(5)) : 0f;
-        public float At(float x, float z) => Kind.StartsWith("ledge") ? (z >= 2f ? High : 0f) : Kind.StartsWith("cliff") ? (z < 2f ? High : 0f) : Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "hill" ? 2.4f * (1f - MathF.Cos(Math.Clamp(z - 2f, 0f, 24f) / 24f * MathF.PI * 2f)) * .5f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
+        public float At(float x, float z) => Kind.StartsWith("ledge") ? (z >= 2f ? High : 0f) : Kind.StartsWith("cliff") ? (z < 2f ? High : 0f) : Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "kerb" ? (z < 3f ? 0.15f : 0f) : Kind == "offslope" ? Math.Max(0f, 4f - z) * 0.25f : Kind == "hill" ? 2.4f * (1f - MathF.Cos(Math.Clamp(z - 2f, 0f, 24f) / 24f * MathF.PI * 2f)) * .5f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
         public bool Under(float x, float y, float z, out float h, out Vec up)
         {
             h = At(x, z); up = new Vec(0, 1, 0);
             if (Kind == "slope" && z > 2f) up = new Vec(0f, 1f, -0.25f).Unit;
+            if (Kind == "offslope" && z < 4f) up = new Vec(0f, 1f, 0.25f).Unit;
             if (Kind == "hill") up = new Vec(0f, 1f, -(At(x, z + .05f) - At(x, z - .05f)) * 10f).Unit;
             return true;
         }
@@ -41,6 +42,11 @@ static class Film
     static readonly Dictionary<string, (string ground, float seconds, Beat[] beats)> Scripts = new()
     {
         ["idle"] = ("flat", 12f, new[] { new Beat(0, 0, 0) }),
+        // Standing: everybody has to end up upright after all of these (tools/people/upright.py).
+        ["stand"] = ("flat", 90f, new[] { new Beat(0, 0, 0) }),
+        ["rest"] = ("flat", 36f, new[] { new Beat(0, 1.5f, 0), new Beat(2f, 1.5f, 90), new Beat(3.5f, 0, 90), new Beat(8f, 0, 180), new Beat(13f, 0, 130), new Beat(18f, 0, 130, "J"), new Beat(23f, 4.6f, 130), new Beat(25f, 0, 130), new Beat(30f, 0, 150) }),
+        ["kerb"] = ("kerb", 9f, new[] { new Beat(0, 1.5f, 0), new Beat(2.2f, 0, 0) }),
+        ["offslope"] = ("offslope", 9f, new[] { new Beat(0, 1.5f, 0), new Beat(3.2f, 0, 0) }),
         ["walk"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(4.6f, 0, 0) }),
         ["far"] = ("flat", 7f, new[] { new Beat(0, 1.4f, 0), new Beat(5f, 0, 0) }),   // feet not fitted between 1.5 and 4 s, as for people far away
         ["run"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.6f, 4.6f, 0), new Beat(4.2f, 0, 0) }),

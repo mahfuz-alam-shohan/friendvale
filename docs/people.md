@@ -19,6 +19,8 @@ frame with where the body is; the rest follows from that.
   lifts; feet fit to slopes and steps; nobody walks in step with anybody else.
 - It knows: standing, walking to sprinting, turning on the spot, jumping from standing and from a run, sitting, slopes, steps, crouching,
   balancing, climbing onto edges from 0.5 to 2.15 m, ladders, a hard landing and a roll.
+- Standing means upright: `upright` in `motions.py` levels hips and shoulders of every recorded standing pose, and nobody leans with a slope unless
+  they walk. `tools/people/upright.py` and the test `EverybodyStandsUpright` measure it after stops, turns, a kerb and a slope.
 - What can be climbed is found by its shape when the player presses jump in front of it. Put `NoClimb` in a thing's name to forbid it.
 - New movements are data: a line in `tools/people/motions.py`, no new code. Moves for one moment (waving, a handshake, a scene) are a
   `StoryMove`: any person, an exact place and time, two people on one clock, and it fades back into normal play from any pose.

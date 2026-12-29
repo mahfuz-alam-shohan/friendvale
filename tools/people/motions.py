@@ -143,8 +143,29 @@ def climb(g, hands):
     feet = np.maximum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); top = np.median(feet[-8:]); lift = np.clip(smooth(np.maximum.accumulate(P[:, 0, 1] - P[0, 0, 1])[:, None], 9)[:, 0], 0, None); hips = h[:, 1]; s = np.clip((hips - hips.min()) / (hips[-1] - hips.min()), 0, 1); s[:int(np.argmin(hips))] = 0; s = np.maximum.accumulate(s); lift = smooth(s[:, None], 9)[:, 0]; lift = (lift - lift[0]) / (lift[-1] - lift[0]) * (top - .012)
     hand = [P[:, I["Fingers" + x], :] for x in "LR"]; on = np.where(hips < hips[0] - .12)[0]; low = int(np.argmin(hips)); edge = P[low, [I["ToeL"], I["ToeR"]], 2].max() + .09; print("   climb: top %.2f, hands on from %d of %d, edge %.2f" % (top, on[0], n, edge))
     return carried("climb", R, h, g, hands, lift=lift, marks=dict(off=int(on[0]), land=n - 1, top=float(top - .012), edge=float(edge)))
+def turn_z(a): c, s = np.cos(a), np.sin(a); z, o = np.zeros_like(c), np.ones_like(c); return np.stack([np.stack([c, -s, z], -1), np.stack([s, c, z], -1), np.stack([z, z, o], -1)], -2)
+def upright(R, h, g, sway=.55, most=np.radians(50)):
+    """Takes the lean out of a standing pose: level hips and shoulders, back and head straight up on average, a little less sway, and no looking further round than is natural. The feet stay where they are."""
+    P = places(R, h, g); R0 = R; R = R.copy(); h = h.copy(); head = R0[:, I["Head"]] @ np.array([0, 0, 1.]); y = np.unwrap(np.arctan2(head[:, 0], head[:, 2])); calm = min(1., most / np.abs(y - np.median(y)).max()); fix = {}
+    for b in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"):
+        A = R0[:, I[b]]; f = A[:, :, 2]; yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 2])); mid = np.median(yaw); T = turn_y((yaw - mid) * calm - yaw); A = T @ A
+        Y = turn_y((yaw - mid) * calm); D = np.einsum("nji,njk->nik", Y, A); side = np.arctan2(D[:, 1, 0], D[:, 0, 0]) if b in ("Hips", "UpperChest") else np.arctan2(-D[:, 0, 1], D[:, 1, 1])
+        if b == "UpperChest": u = P[:, I["ArmR"]] - P[:, I["ArmL"]]; side = np.arctan2(u[:, 1], np.hypot(u[:, 0], u[:, 2]))
+        lim = np.radians(6 if b == "Head" else 3)
+        fix[b] = Y @ turn_z(lim * np.tanh((side - side.mean()) * sway / lim) - side) @ np.swapaxes(Y, 1, 2) @ T
+    for i, n in enumerate(sk.NAMES):
+        if any(k in n for k in ("Thigh", "Calf", "Foot", "Toe")): continue
+        b = n if n in fix else "Head" if n in ("Jaw", "EyeL", "EyeR", "LidL", "LidR") else "UpperChest"; R[:, i] = fix[b] @ R0[:, i]
+    rest = bones(g)[0]; N = places(R, h, g)[:, I["Neck"]]; h[:, 0] += (P[:, I["FootL"], 0] + P[:, I["FootR"], 0]).mean() / 2 - N[:, 0].mean()
+    for x in "LR":                                                         # legs reach from the levelled hips to the same ankles
+        t, c, a = I["Thigh" + x], I["Calf" + x], I["Foot" + x]; top = h + np.einsum("nij,j->ni", R[:, 0], rest[t] - rest[0]); la, lb = np.linalg.norm(rest[c] - rest[t]), np.linalg.norm(rest[a] - rest[c]); v = P[:, a] - top; d = np.linalg.norm(v, axis=1); e = np.minimum(d, la + lb - .002); v = v / d[:, None]
+        side = P[:, c] - P[:, t]; side = side - (side * v).sum(1, keepdims=True) * v; w = R0[:, a] @ np.array([0, 0, 1.]); w = w - (w * v).sum(1, keepdims=True) * v; side = side + w * .02; side /= np.linalg.norm(side, axis=1, keepdims=True); k = (la * la + e * e - lb * lb) / (2 * e); knee = top + v * k[:, None] + side * np.sqrt(np.maximum(la * la - k * k, 0))[:, None]; end = top + v * e[:, None]
+        for b, u0, u1 in ((t, P[:, c] - P[:, t], knee - top), (c, P[:, a] - P[:, c], end - knee)): R[:, b] = between(u0, u1) @ R0[:, b]
+    return R, h
+def between(a, b):
+    a = a / np.linalg.norm(a, axis=1, keepdims=True); b = b / np.linalg.norm(b, axis=1, keepdims=True); v = np.cross(a, b); c = (a * b).sum(1); K = np.zeros((len(a), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -v[:, 2], v[:, 1], v[:, 2], -v[:, 0], -v[:, 1], v[:, 0]; return np.eye(3) + K + K @ K / (1 + c)[:, None, None]
 def still(src, name, g, hands, fps=15):
-    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); m = h.mean(0); return finish(name, R, h, np.tile([m[0], m[2]] if False else [0., 0.], (len(R), 1)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
+    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); R, h = upright(R, h, g); return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
 def smooth(a, n):
     if n < 2: return a
     k = np.hanning(n + 2)[1:-1]; k /= k.sum(); p = n // 2; b = np.concatenate([np.repeat(a[:1], p, 0), a, np.repeat(a[-1:], n - 1 - p, 0)]); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(a.shape[1])], 1)

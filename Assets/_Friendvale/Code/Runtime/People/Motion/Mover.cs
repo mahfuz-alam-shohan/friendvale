@@ -599,8 +599,8 @@ namespace Friendvale.People
             {
                 side = Bend.Clamp(-turnRate * speed / 9.8f * 0.55f, -0.22f, 0.22f) * Bend.Clamp01((speed - 0.8f) / 1.5f);
                 front = Bend.Clamp(pull * 0.012f, -0.10f, 0.10f);
-                // Uphill the chest goes forward, downhill the weight stays back; more so the faster one goes.
-                front += Climb * (Climb > 0f ? 0.42f : 0.22f) * Bend.Clamp01(0.35f + speed * 0.25f);
+                // Uphill the chest goes forward, downhill the weight stays back; more so the faster one goes. Standing, one stands upright on any ground.
+                front += Climb * (Climb > 0f ? 0.42f : 0.22f) * Bend.Clamp01(speed * 0.45f);
             }
             leanSide = Bend.Lerp(leanSide, side, Bend.Ease(dt, 0.08f));
             leanFront = Bend.Lerp(leanFront, front, Bend.Ease(dt, 0.09f));

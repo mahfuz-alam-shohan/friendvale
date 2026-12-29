@@ -76,6 +76,49 @@ namespace Friendvale.Tests
             finally { Wardrobe.Release(o); }
         }
 
+        /// <summary>A slope down to flat ground at z = 4, and a kerb of 15 cm down at z = 9.</summary>
+        sealed class Yard : IGround
+        {
+            public static float At(float z) => z < 4f ? (4f - z) * 0.25f + 0.15f : z < 9f ? 0.15f : 0f;
+            public bool Under(float x, float y, float z, out float height, out Vec up)
+            {
+                height = At(z);
+                up = z < 4f ? new Vec(0f, 1f, 0.25f).Unit : new Vec(0f, 1f, 0f);
+                return true;
+            }
+        }
+
+        [Test]
+        public void EverybodyStandsUpright([Values(1, 2, 3, 4, 5, 6, 7, 8)] int number)
+        {
+            string sex = (number & 1) == 0 ? "m" : "f";
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), (uint)number * 7u) { Ground = new Yard() };
+            const float dt = 1f / 30f;
+            float x = 0f, z = 0f, way = 0f;
+            // Off the slope and stop, a turn on the spot, down the kerb and stop, a turn while walking and stop, a run and stop.
+            var plan = new (float seconds, float speed, float way)[] { (3.4f, 1.5f, 0f), (12f, 0f, 0f), (4f, 0f, 90f), (4f, 0f, 0f), (4f, 1.4f, 0f), (12f, 0f, 0f), (1.5f, 1.5f, 0f), (1.5f, 1.5f, 90f), (6f, 0f, 90f), (2f, 4.6f, 90f), (30f, 0f, 90f) };
+            foreach (var part in plan)
+            {
+                float still = 0f;
+                for (float t = 0f; t < part.seconds; t += dt)
+                {
+                    way = Mathf.MoveTowards(way, part.way, 400f * dt);
+                    x += Mathf.Sin(way * Mathf.Deg2Rad) * part.speed * dt;
+                    z += Mathf.Cos(way * Mathf.Deg2Rad) * part.speed * dt;
+                    m.Step(dt, new MoveInput { Place = new Vec(x, Yard.At(z), z), Turn = way * Mathf.Deg2Rad, OnGround = true });
+                    still = part.speed == 0f ? still + dt : 0f;
+                    if (still < 2.4f) continue;     // time for the last steps and a turn on the spot
+                    var feet = (m.At[Bone.FootL] + m.At[Bone.FootR]) * 0.5f;
+                    string when = $"{sex}{number}, at {x:0.0} {z:0.0}, {still:0.0} s after stopping";
+                    Assert.Less(Off(m.At[Bone.Neck] - feet), 3.5f, "body, " + when);
+                    Assert.Less(Hang(m.At[Bone.ThighR] - m.At[Bone.ThighL]), 3f, "hips, " + when);
+                    Assert.Less(Hang(m.At[Bone.ArmR] - m.At[Bone.ArmL]), 4f, "shoulders, " + when);
+                }
+            }
+            float Off(Vec v) => Mathf.Atan2(v.Flat, v.Y) * Mathf.Rad2Deg;
+            float Hang(Vec v) => Mathf.Abs(Mathf.Atan2(v.Y, v.Flat)) * Mathf.Rad2Deg;
+        }
+
         [Test]
         public void ComingNearerLegsStayWhereTheyBelong([Values(0f, 1.4f, 4.6f)] float speed)
         {
