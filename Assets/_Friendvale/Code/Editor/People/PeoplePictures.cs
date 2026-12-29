@@ -181,7 +181,7 @@ namespace Friendvale.EditorTools
         static int Far(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
 
         /// <summary>Lets somebody move for a while so that they reach the spot in the middle of what they do.</summary>
-        static void Bring(Person p, Vector3 spot, float turn, float speed, bool jumps)
+        internal static void Bring(Person p, Vector3 spot, float turn, float speed, bool jumps)
         {
             var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
             const int frames = 75;
@@ -200,7 +200,7 @@ namespace Friendvale.EditorTools
         // What one sees under the feet, near the middle of the pictures. The solid shapes can't be asked while the world is being built.
         static readonly List<Vector3> flat = new List<Vector3>();
 
-        static void FindGround(Vector3 middle, float reach)
+        internal static void FindGround(Vector3 middle, float reach)
         {
             flat.Clear();
             float land = MapLayout.HeightAt(middle.x, middle.z);

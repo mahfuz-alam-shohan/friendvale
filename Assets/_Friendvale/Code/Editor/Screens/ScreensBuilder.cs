@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Friendvale.People;
 using Friendvale.World.Map;
 using UnityEditor;
 using UnityEngine;
@@ -47,6 +49,12 @@ namespace Friendvale.EditorTools
             float lens = cam.fieldOfView;
             var holder = new GameObject("Screen pictures");
             Easel easel = null;
+            GameObject still = null;
+            var people = new List<Person>();
+            var sun = RenderSettings.sun;
+            var shadows = sun != null ? sun.shadows : LightShadows.None;
+            if (sun != null) sun.shadows = LightShadows.None;       // the build server can't draw them
+            var grass = UnityEngine.Object.FindFirstObjectByType<GrassField>();
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             try
             {
@@ -62,11 +70,31 @@ namespace Friendvale.EditorTools
                 cam.transform.SetPositionAndRotation(new Vector3(1100f, MapLayout.HeightAt(1100f, 1080f) + 1.7f, 1080f), Quaternion.Euler(0f, -80.27f, 0f));
                 cam.fieldOfView = 47.6f;
 
+                // The street as the menu shows it: four friends walk up it towards the camera.
+                UnityEngine.Object.FindFirstObjectByType<TownFar>()?.LookAll(cam.transform.position);
+                still = UnityEngine.Object.FindFirstObjectByType<TreeField>()?.Still(cam, 1);
+                grass?.Still(cam.transform.position, 1);
+                Physics.SyncTransforms();
+                PeoplePictures.FindGround(new Vector3(1096f, 0f, 1081f), 9f);
+                var spots = new[] { new Vector3(3.15f, 0.55f, -4f), new Vector3(3.5f, 1.45f, 4f), new Vector3(5.0f, 0.15f, 3f), new Vector3(4.7f, 2.5f, 10f) };
+                var looks = new[] { new Look("m", "m03", "red_henley", "indigo_jeans"), new Look("f", "f03", "long_kurta", "olive_trousers"),
+                    new Look("m", "m01", "denim_jacket", "light_jeans"), new Look("f", "f02", "pink_shirt", "sky_jeans") };
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    var p = new GameObject("Somebody") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
+                    people.Add(p);
+                    p.Main = true;
+                    p.Wear(looks[i]);
+                    var at = cam.transform.position + cam.transform.forward * spots[i].x + cam.transform.right * spots[i].y;
+                    PeoplePictures.Bring(p, new Vector3(at.x, 0f, at.z), 90f + spots[i].z * 0.4f, 1.38f, false);
+                }
+
                 void Shot(string name, Show.Page page, Show.Paper paper, Action set = null)
                 {
                     game.Online = false; game.With = Company.Alone; game.Walking = false;
                     Wheel.Driving = Wheel.CanGetIn = false;
                     set?.Invoke();
+                    foreach (var p in people) p.Hidden = page != Show.Page.Menu || paper == Show.Paper.Clothes;
                     show.Jump(page, paper);
                     for (int i = 0; i < 30; i++) { pen.Begin(w, h); hand.Begin(0.033f); show.Draw(0.033f); }
                     easel.Show(pen);
@@ -105,6 +133,10 @@ namespace Friendvale.EditorTools
                 cam.transform.SetPositionAndRotation(keep, turn);
                 cam.fieldOfView = lens;
                 easel?.Close();
+                foreach (var p in people) if (p != null) UnityEngine.Object.DestroyImmediate(p.gameObject);
+                if (still != null) UnityEngine.Object.DestroyImmediate(still);
+                grass?.EndStill();
+                if (sun != null) sun.shadows = shadows;
                 UnityEngine.Object.DestroyImmediate(holder);
                 rt.Release();
             }

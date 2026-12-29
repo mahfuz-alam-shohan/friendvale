@@ -15,6 +15,7 @@ namespace Friendvale.EditorTools
             if (assetPath.StartsWith(IconFolder))
             {
                 var icon = (TextureImporter)assetImporter;
+                icon.textureShape = TextureImporterShape.Texture2D;
                 icon.npotScale = TextureImporterNPOTScale.None;
                 icon.mipmapEnabled = false;
                 icon.alphaIsTransparency = true;
@@ -25,6 +26,7 @@ namespace Friendvale.EditorTools
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             var importer = (TextureImporter)assetImporter;
             bool sheet = file == "sheet", map = file == "map", clothes = file == "clothes";
+            importer.textureShape = TextureImporterShape.Texture2D;
             importer.textureType = sheet ? TextureImporterType.SingleChannel : TextureImporterType.Default;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
