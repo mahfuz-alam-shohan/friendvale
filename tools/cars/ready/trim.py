@@ -78,11 +78,12 @@ def pack(V, T):
     return V[u], to[T], u
 
 
-def drop_crumbs(V, T, small):
-    """Leaves out loose bits smaller than `small` square metres."""
+def drop_crumbs(V, T, small, whole=False):
+    """Leaves out loose bits smaller than `small` square metres; with `whole` only says which triangles stay."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     g = coo_matrix((np.ones(len(T) * 2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), (len(V), len(V)))
     _, l = connected_components(g, False)
     a = np.bincount(l[T[:, 0]], face(V, T)[1], l.max() + 1)
-    return T[a[l[T[:, 0]]] > small]
+    keep = a[l[T[:, 0]]] > small
+    return keep if whole else T[keep]

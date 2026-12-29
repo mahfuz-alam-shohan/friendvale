@@ -4,7 +4,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 
-from trim import Rays, face, pack
+from trim import Rays, drop_crumbs, face, pack
 
 # The gap round the front left door seen from the left, in pixels of 4 mm from z = 1.6 (towards the tail) and y = 1.9 (down).
 GAPS = {
@@ -29,7 +29,7 @@ def cut(V, T, A, glass, poly, side, inner):
     n, _ = face(V, T)
     n[:, 0] *= side
     x = V[T][:, :, 0] * side
-    may = (x.max(1) > .52) & (n[:, 0] < -.12 if inner else n[:, 0] > .02) & (x.min(1) > .40)
+    may = (x.max(1) > .52) & (n[:, 0] < -.12 if inner else n[:, 0] > .02) & (x.min(1) > (.58 if inner else .40))
     zy = V[:, [2, 1]]
     out_v, out_a, out_t, out_g, out_d = [V], [A], [T[~may]], [glass[~may]], [np.zeros((~may).sum(), bool)]
     k = len(V)
@@ -156,6 +156,11 @@ def open_up(car, name, m, colour):
                 c = v[t].mean(1) * [side, 1, 1]
                 body = np.interp(c[:, 1], [.9, 1.2], [.90, .80])
                 d |= (np.linalg.norm(c - glass_mid, axis=1) < .30) & (c[:, 0] > body)
+            else:             # loose bits stay in the car
+                k = np.flatnonzero(d)
+                _, one = np.unique(np.round(v * 2e3).astype(np.int64), axis=0, return_inverse=True)
+                stay = drop_crumbs(v, one.ravel()[t[k]], .03, whole=True)
+                d[k[~stay]] = False
             groups.append((v, t, a, g, np.where(d, part, 0)))
         ev, et, en = edges(poly, *rays, side, dash)
         extra.append((ev, et, plain(en, painted), np.zeros(len(et), bool), np.full(len(et), part)))
