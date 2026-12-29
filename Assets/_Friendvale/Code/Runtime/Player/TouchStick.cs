@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Friendvale
 {
@@ -11,60 +10,58 @@ namespace Friendvale
     {
         public PlayerController player;
 
-        RectTransform ring, knob;
-        Image ringImage, knobImage;
+        Texture2D ring, knob;
         float seen = 1f;
 
-        void Start()
+        void Awake()
         {
+            useGUILayout = false;   // only draws, so the layout pass can be skipped
             if (player == null) player = GetComponent<PlayerController>();
-            var root = new GameObject("Touch stick", typeof(Canvas));
-            root.transform.SetParent(transform, false);
-            var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
-            ringImage = Circle(root.transform, true, out ring);
-            knobImage = Circle(root.transform, false, out knob);
+            ring = Circle(true);
+            knob = Circle(false);
         }
 
-        static Image Circle(Transform parent, bool hollow, out RectTransform rect)
+        void OnDestroy()
+        {
+            Destroy(ring);
+            Destroy(knob);
+        }
+
+        static Texture2D Circle(bool hollow)
         {
             const int n = 128;
-            var tex = new Texture2D(n, n, TextureFormat.Alpha8, false) { wrapMode = TextureWrapMode.Clamp };
-            var a = new byte[n * n];
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var a = new Color32[n * n];
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float r = Mathf.Sqrt((x - 63.5f) * (x - 63.5f) + (y - 63.5f) * (y - 63.5f)) / 62f;
                 float edge = Mathf.Clamp01((1f - r) * 30f);
                 float fill = hollow ? Mathf.Lerp(0.22f, 1f, Mathf.Clamp01((r - 0.93f) * 30f)) : 1f;
-                a[y * n + x] = (byte)(255f * edge * fill);
+                a[y * n + x] = new Color32(255, 255, 255, (byte)(255f * edge * fill));
             }
-            tex.SetPixelData(a, 0);
+            tex.SetPixels32(a);
             tex.Apply(false, true);
-            var go = new GameObject(hollow ? "Ring" : "Knob", typeof(Image));
-            go.transform.SetParent(parent, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
-            image.raycastTarget = false;
-            rect = image.rectTransform;
-            rect.anchorMin = rect.anchorMax = Vector2.zero;
-            return image;
+            return tex;
         }
 
-        void LateUpdate()
+        void OnGUI()
         {
-            if (player == null || ring == null) return;
+            if (Event.current.type != EventType.Repaint || player == null) return;
             float size = Screen.height * 0.24f;
             bool on = player.Walking;
-            var home = new Vector2(Screen.height * 0.26f, Screen.height * 0.26f);
-            ring.sizeDelta = new Vector2(size, size);
-            knob.sizeDelta = new Vector2(size, size) * 0.42f;
-            ring.anchoredPosition = on ? player.StickCentre : home;
-            knob.anchoredPosition = ring.anchoredPosition + player.StickMove * size * 0.5f;
             seen = Mathf.MoveTowards(seen, on ? 1f : 0.45f, Time.unscaledDeltaTime * 3f);
-            ringImage.color = new Color(1f, 1f, 1f, 0.38f * seen);
-            knobImage.color = new Color(1f, 1f, 1f, 0.5f * seen);
+            var centre = on ? player.StickCentre : new Vector2(Screen.height * 0.26f, Screen.height * 0.26f);
+            Draw(ring, centre, size, 0.38f * seen);
+            Draw(knob, centre + player.StickMove * size * 0.5f, size * 0.42f, 0.5f * seen);
+        }
+
+        static void Draw(Texture2D tex, Vector2 at, float size, float alpha)
+        {
+            // Touches count from the bottom of the screen, drawing from the top.
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            GUI.DrawTexture(new Rect(at.x - size * 0.5f, Screen.height - at.y - size * 0.5f, size, size), tex);
+            GUI.color = Color.white;
         }
     }
 }
