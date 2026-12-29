@@ -6,7 +6,7 @@ Shader "Friendvale/Land"
     Properties
     {
         [NoScaleOffset] _Grounds ("Grounds", 2DArray) = "" {}
-        [NoScaleOffset] _Map ("What grows where: lawn, forest, stone, dryness", 2D) = "black" {}
+        [NoScaleOffset] _Map ("What grows where: lawn, forest, stone, dry (over half) or shaded by trees (under half)", 2D) = "black" {}
     }
     SubShader
     {
@@ -61,11 +61,12 @@ Shader "Friendvale/Land"
                 half vary = (wide + wider) * 3.3h;      // about 1 on average
                 half wild = 1.0h - m.r * 0.75h;
                 c *= lerp(1.0h, 0.45h + 0.55h * vary, wild);
-                c *= lerp(half3(1, 1, 1), half3(1.32h, 1.12h, 0.80h), saturate(m.a * (0.4h + 0.6h * vary)));
+                c *= lerp(half3(1, 1, 1), half3(1.32h, 1.12h, 0.80h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
                 half3 n = normalize(i.normal);
                 Light sun = GetMainLight();
                 half shadow = FvShadow(i.shadow, i.worldFog.xyz);
-                half3 light = sun.color * (saturate(dot(n, sun.direction)) * shadow) + FvAmbient(n);
+                half dim = saturate(1.0h - m.a * 2.0h);         // crowns above take sky and sun away, also past the real shadows
+                half3 light = sun.color * (saturate(dot(n, sun.direction)) * min(shadow, 1.0h - dim * 0.8h)) + FvAmbient(n) * (1.0h - dim * 0.7h);
                 return half4(FvFinish(c * light, i.worldFog.w), 1);
             }
             ENDHLSL

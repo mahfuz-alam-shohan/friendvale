@@ -102,6 +102,34 @@ namespace Friendvale.EditorTools
             cells[cz * MapLayout.CellsPerSide + cx].Add(new Entry { at = at, shape = ShapeOf(kind, seed), yaw = yaw, size = size });
         }
 
+        /// <summary>How much of the sky each square metre of a cell loses to the crowns above it (0 open, 1 closed).</summary>
+        internal static float[] Shade(int cx, int cz, int side)
+        {
+            var open = new float[side * side];
+            for (int i = 0; i < open.Length; i++) open[i] = 1f;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int nx = cx + dx, nz = cz + dz;
+                if (nx < 0 || nz < 0 || nx >= MapLayout.CellsPerSide || nz >= MapLayout.CellsPerSide) continue;
+                foreach (var e in cells[nz * MapLayout.CellsPerSide + nx])
+                {
+                    if (e.shape >= FirstRock) continue;
+                    var m = lib.Get(Shapes[e.shape]);
+                    float r = Mathf.Max(0.8f, (m.max.x + m.max.z) * 0.5f * e.size * 0.85f), k = e.shape >= FirstSmall ? 0.35f : 0.62f;
+                    float x = e.at.x - cx * MapLayout.CellSize, z = e.at.z - cz * MapLayout.CellSize, reach = r * 1.8f;
+                    for (int iz = Mathf.Max(0, (int)(z - reach)); iz <= Mathf.Min(side - 1, (int)(z + reach)); iz++)
+                    for (int ix = Mathf.Max(0, (int)(x - reach)); ix <= Mathf.Min(side - 1, (int)(x + reach)); ix++)
+                    {
+                        float ax = ix + 0.5f - x, az = iz + 0.5f - z;
+                        open[iz * side + ix] *= 1f - k * Mathf.Exp(-(ax * ax + az * az) / (r * r));
+                    }
+                }
+            }
+            for (int i = 0; i < open.Length; i++) open[i] = Mathf.Min(0.75f, 1f - open[i]);
+            return open;
+        }
+
         /// <summary>Wild trees over the whole map, as each land kind asks: one chance per 16 m², from the place itself.</summary>
         static void Wild(TownBuilder town)
         {

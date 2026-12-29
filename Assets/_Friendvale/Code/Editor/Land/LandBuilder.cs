@@ -145,6 +145,7 @@ namespace Friendvale.EditorTools
 
             var paint = new Color32[N * N];
             var growth = new byte[N * N];
+            var shade = PlantBuilder.Shade(cx, cz, N);
             for (int z = 0; z < N; z++)
             for (int x = 0; x < N; x++)
             {
@@ -152,7 +153,8 @@ namespace Friendvale.EditorTools
                 float gx = h[z * grid + x + 1] - h[z * grid + x], gz = h[(z + 1) * grid + x] - h[z * grid + x];
                 var s = At(wx, wz, Mathf.Sqrt(gx * gx + gz * gz));
                 if (s.lawn < 0.99f && town.Lawn(wx, wz, 0.4f)) { s.lawn = 1f; s.forest = s.stone = s.dry = 0f; }
-                paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, s.dry);
+                float dim = shade[z * N + x];
+                paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, 0.5f + 0.5f * s.dry * (1f - dim) - 0.5f * dim);
                 growth[z * N + x] = Growth(wx, wz, s);
             }
             var map = new Texture2D(N, N, TextureFormat.RGBA32, false, true) { name = $"LandMap_{cx:00}_{cz:00}", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
