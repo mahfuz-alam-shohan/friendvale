@@ -1,6 +1,7 @@
 """Pictures of the whole town from tools/preview's output, drawn by Blender (no Unity needed).
 python3 tools/art/town_preview.py /tmp/town.bin <view> <out.jpg>"""
 import math
+import os
 import struct
 import sys
 
@@ -10,8 +11,10 @@ import numpy as np
 import preview as P
 from kit import LAYERS
 
+LEAVES = os.path.join(os.path.dirname(__file__), "../../Assets/_Friendvale/Art/Nature/leaves.png")
 VIEWS = dict(
-    above=((1024, 190, 690), (1024, 0, 985), 58), flyover=((985, 1.7, 838), (1040, 5, 890), 68), under=((1027, 1.7, 846), (1022, 4, 905), 65),
+    fly1=((975, 9.5, 858), (1034, 3.2, 893), 72), fly2=((1000, 8.2, 884), (1040, 6.8, 885), 70),
+    above=((1130, 120, 770), (1010, 0, 1000), 58), flyover=((985, 1.7, 838), (1040, 5, 890), 68), under=((1027, 1.7, 846), (1022, 4, 905), 65),
     deck=((960, 8.0, 885), (1060, 5.5, 960), 62), street=((1000, 1.7, 1080), (930, 2.2, 1092), 62), square=((1027, 1.8, 968), (1020, 4, 1040), 64),
     shops=((965, 1.8, 975), (948, 2.5, 1030), 64), junction=((1010, 9, 950), (1040, 0, 985), 60), homes=((890, 1.7, 1155), (1000, 2, 1166), 60),
     low=((900, 45, 830), (1010, 0, 930), 55))
@@ -127,25 +130,23 @@ def main(path, views, out):
         lm.node_tree.links.new(mp.outputs[0], x.inputs[0])
     lm.node_tree.links.new(tx[0].outputs[0], lm.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     go.data.materials.append(lm)
-    # stand-in trees
-    leaf = bpy.data.materials.new("leaf")
-    leaf.use_nodes = True
-    leaf.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.07, 0.15, 0.03, 1)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
-    ball = bpy.context.object
-    ball.data.materials.append(leaf)
-    ball.hide_render = True
-    for kind, x, y, z, yaw, s in plants:
-        small = kind in ("shrub", "flowers")
-        ob = bpy.data.objects.new(kind, ball.data)
-        r = (0.45 if small else 2.4) * s
-        ob.location, ob.scale = (x, z, y + (0.3 if small else 5.0 * s)), (r, r, r * (0.8 if small else 1.1))
+    # the real trees and plants
+    import nature
+    leaf = nature.leaf_material(os.path.abspath(LEAVES), "game")
+    lib = {m.name: nature.to_mesh(m, leaf) for m in nature.grow_all() if "#" not in m.name}
+    for i, (kind, x, y, z, yaw, size) in enumerate(plants):
+        if kind == "flowers":
+            nm = ("lavender", "rosebush", "fern")[i % 3]
+        elif kind == "shrub":
+            nm = ("shrub0", "shrub1", "rosebush")[i % 3]
+        else:
+            nm = f"{kind}{i % nature.SHAPES[kind]}"
+        ob = bpy.data.objects.new(kind, lib[nm])
+        ob.location, ob.rotation_euler, ob.scale = (x, z, y), (0, 0, -math.radians(yaw)), (size,) * 3
         bpy.context.collection.objects.link(ob)
-        if not small:
-            bpy.ops.mesh.primitive_cylinder_add(radius=0.14, depth=4 * s, vertices=8, location=(x, z, y + 2 * s))
     for w in views.split(","):
         eye, to, fov = VIEWS[w]
-        P.shoot(f"{out}/{w}.jpg", eye, to, 960, 540, 8, fov)
+        P.shoot(f"{out}/{w}.jpg", eye, to, 1280, 720, 10, fov)
 
 
 main(sys.argv[1], sys.argv[2], sys.argv[3])

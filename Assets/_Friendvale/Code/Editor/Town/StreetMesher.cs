@@ -23,6 +23,7 @@ namespace Friendvale.EditorTools
         static readonly Color32 Kerb = new Color32(205, 203, 198, 255);
         static readonly Color32 Concrete = new Color32(196, 194, 188, 255);
         static readonly Color32 White = MeshBatch.White;
+        public static readonly Color32 DrivePaint = new Color32(228, 222, 214, 255);
 
         readonly RoadNet net;
         readonly Func<Vector3, MeshBatch> batchAt;
@@ -43,7 +44,7 @@ namespace Friendvale.EditorTools
                 {
                     Carriage(e);
                     foreach (int side in new[] { -1, 1 })
-                        Side(Kerbline(e, side, e.trimFrom, e.Length - e.trimTo), e.Street);
+                        Side(Lowered(e, side, e.trimFrom, e.Length - e.trimTo), e.Street);
                 }
             }
             foreach (var n in net.nodes) if (n.Junction) Junction(n);
@@ -51,7 +52,36 @@ namespace Friendvale.EditorTools
 
         // ---------------------------------------------------------------- lines along a road
 
-        struct Step { public Vector3 p; public Vector3 outward; }
+        struct Step { public Vector3 p; public Vector3 outward; public float drop; }
+
+        /// <summary>A driveway meeting a street: the kerb and verge are lowered and paved there.</summary>
+        public struct Driveway { public Vector3 at; public float half; }
+
+        public readonly List<Driveway> driveways = new List<Driveway>();
+
+        /// <summary>How far a point beside the road is from the pavement's outer edge (positive: further out), at the nearest street.</summary>
+        public static float FromPavement(RoadNet net, Vector3 w)
+        {
+            float best = float.MaxValue;
+            foreach (var e in net.edges)
+                if (e.Street && !e.Flyover && Beside(e, w, out _, out float lateral))
+                    best = Mathf.Abs(Mathf.Abs(lateral) - e.Half - WalkEnd) < Mathf.Abs(best) ? Mathf.Abs(lateral) - e.Half - WalkEnd : best;
+            return best;
+        }
+
+        /// <summary>Where along an edge a point lies, and how far to its right.</summary>
+        static bool Beside(RoadNet.Edge e, Vector3 w, out float along, out float lateral)
+        {
+            along = 0f; lateral = float.MaxValue;
+            for (float s = 0f; s <= e.Length; s += 0.25f)
+            {
+                var d = w - e.At(s); d.y = 0f;
+                if (Mathf.Abs(Vector3.Dot(d, e.Dir(s))) > 0.2f) continue;
+                float x = Vector3.Dot(d, Right(e.Dir(s)));
+                if (Mathf.Abs(x) < Mathf.Abs(lateral)) { lateral = x; along = s; }
+            }
+            return lateral < float.MaxValue;
+        }
 
         static List<float> Stops(RoadNet.Edge e, float a, float b, float step)
         {
@@ -72,6 +102,30 @@ namespace Friendvale.EditorTools
             {
                 var o = Right(e.Dir(s)) * side;
                 list.Add(new Step { p = e.At(s) + o * e.Half, outward = o });
+            }
+            return list;
+        }
+
+        /// <summary>The kerb line with its driveways: extra steps where the kerb goes down and comes up again.</summary>
+        List<Step> Lowered(RoadNet.Edge e, int side, float a, float b)
+        {
+            if (!e.Street) return Kerbline(e, side, a, b);
+            var stops = new List<(float s, float drop)>();
+            foreach (float s in Stops(e, a, b, StepOf(e))) stops.Add((s, 0f));
+            foreach (var d in driveways)
+            {
+                if (!Beside(e, d.at, out float s, out float lateral) || lateral * side <= 0f || Mathf.Abs(Mathf.Abs(lateral) - e.Half - WalkEnd) > 1.5f) continue;
+                float outer = d.half + 0.7f;
+                if (s - outer < a || s + outer > b) continue;
+                stops.RemoveAll(x => Mathf.Abs(x.s - s) < outer + 0.3f && x.s > a + 0.01f && x.s < b - 0.01f);
+                stops.Add((s - outer, 0f)); stops.Add((s - d.half, 1f)); stops.Add((s + d.half, 1f)); stops.Add((s + outer, 0f));
+            }
+            stops.Sort((x, y) => x.s.CompareTo(y.s));
+            var list = new List<Step>();
+            foreach (var (s, drop) in stops)
+            {
+                var o = Right(e.Dir(s)) * side;
+                list.Add(new Step { p = e.At(s) + o * e.Half, outward = o, drop = drop });
             }
             return list;
         }
@@ -169,11 +223,14 @@ namespace Friendvale.EditorTools
             for (int i = 0; i + 1 < line.Count; i++)
             {
                 Step p = line[i], q = line[i + 1];
-                Vector3 a0 = p.p + p.outward * b.d0 + Vector3.up * b.y0, a1 = p.p + p.outward * b.d1 + Vector3.up * b.y1;
-                Vector3 c0 = q.p + q.outward * b.d0 + Vector3.up * b.y0, c1 = q.p + q.outward * b.d1 + Vector3.up * b.y1;
+                // At a driveway the kerb's top comes down almost to the road.
+                Vector3 H(float y, float drop) => Vector3.up * (Mathf.Abs(y - KerbHeight) < 0.001f ? Mathf.Lerp(y, 0.03f, drop) : y);
+                Vector3 a0 = p.p + p.outward * b.d0 + H(b.y0, p.drop), a1 = p.p + p.outward * b.d1 + H(b.y1, p.drop);
+                Vector3 c0 = q.p + q.outward * b.d0 + H(b.y0, q.drop), c1 = q.p + q.outward * b.d1 + H(b.y1, q.drop);
+                bool drive = p.drop > 0.5f && q.drop > 0.5f && b.s == Surface.Lawn;
                 // The visible side: up for flat parts, towards the road for the kerb, away from it for the outer edge.
                 var facing = Vector3.up + (b.y1 > b.y0 + 0.05f ? -p.outward : b.y1 < b.y0 - 0.05f ? p.outward : Vector3.zero);
-                batchAt((a0 + c1) * 0.5f).Face(a0, c0, c1, a1, facing, b.s, b.c, 0f, b.a0, b.a0, b.a1, b.a1);
+                batchAt((a0 + c1) * 0.5f).Face(a0, c0, c1, a1, facing, drive ? Surface.Paving : b.s, drive ? DrivePaint : b.c, 0f, b.a0, b.a0, b.a1, b.a1);
             }
         }
 

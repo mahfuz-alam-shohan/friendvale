@@ -220,7 +220,7 @@ class Model:
                 cache[key] = 1.0 - strength * occ / rays
             c = self.co[i]
             # Roof corners hidden under ridge caps would darken the whole slope: keep roofs open.
-            self.co[i] = (max(cache[key], 0.74 if c[2] > 0 else 0.0),) + c[1:]
+            self.co[i] = (max(cache[key], 0.74 if c[2] > 0 else 0.30),) + c[1:]
         return self
 
     def weld(self):

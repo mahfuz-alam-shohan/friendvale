@@ -417,7 +417,7 @@ def hedge_low():
     def wob(i, j):
         e = math.sin(math.pi * i / n)   # none at the ends, so panels meet
         return 1 + e * (0.07 * math.sin(i * 1.9 + j * 0.7) + 0.05 * math.sin(i * 3.3 + j * 1.9))
-    pts = [[V(2 * i / n, y * (wob(i, j) if y > 0.5 else 1), z * wob(i, j + 3)) for j, (z, y) in enumerate(prof)] for i in range(n + 1)]
+    pts = [[V(-0.06 + 2.12 * i / n, y * (wob(i, j) if y > 0.5 else 1), z * wob(i, j + 3)) for j, (z, y) in enumerate(prof)] for i in range(n + 1)]
     k = TILE["hedge"]
     run = [0]
     for a, b in zip(prof, prof[1:]):
@@ -430,7 +430,7 @@ def hedge_low():
             uv = [(2 * i / n / k, run[j] / k), (2 * (i + 1) / n / k, run[j] / k), (2 * (i + 1) / n / k, run[j + 1] / k), (2 * i / n / k, run[j + 1] / k)]
             m.poly(q, sum(nrm(p) for p in q), "hedge", NONE, uv, normals=[nrm(p) for p in q])
     for x, d in ((0, -1), (n, 1)):
-        m.poly(pts[x], V(d, 0, 0), "hedge")
+        m.poly(pts[x], V(d, 0, 0), "hedge")   # shown only at a run's end
     return m
 
 

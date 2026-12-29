@@ -60,7 +60,10 @@ namespace Friendvale.EditorTools
 
         public void Build()
         {
-            new StreetMesher(net, p => BlockAt(p).streets).Build();
+            var streets = new StreetMesher(net, p => BlockAt(p).streets);
+            foreach (var d in map.town.plots)
+                if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
+            streets.Build();
             foreach (var p in map.town.plots) BuildPlot(p);
             if (map.town.square != null) Square(map.town.square);
             foreach (var e in net.edges) AlongStreet(e);
@@ -170,9 +173,8 @@ namespace Friendvale.EditorTools
             int id = d.id * 131;
 
             // Leave room for a driveway: shift the house a little to the other side.
-            float driveSide = d.drive == "left" ? -1f : d.drive == "right" ? 1f : 0f;
+            float driveSide = DriveSide(d);
             bool garage = d.building == "ranch";
-            if (garage) driveSide = d.mirror ? -1f : 1f;
             float hx = garage ? 0f : -driveSide * Mathf.Clamp(hw - (model.max.x - model.min.x) * 0.5f - 4.2f, 0f, 2.2f);
             Put(p, d.building, hx, back, 0f, paints, true, d.mirror);
             float mx = d.mirror ? -1f : 1f;
@@ -206,10 +208,9 @@ namespace Friendvale.EditorTools
 
             if (driveSide != 0f)
             {
-                float dx = garage ? hx + 5.8f * driveSide : driveSide * (hw - 2.5f);
+                DriveOf(d, out float dx, out float half);
                 float end = garage ? d.setback + 1.4f : back + 1f;
-                float half = garage ? 1.9f : 1.6f;
-                Flat(p, dx - half, dx + half, -0.05f, end, 0.05f, Surface.Paving, new Color32(228, 222, 214, 255));
+                Flat(p, dx - half, dx + half, 0.55f, end, 0.05f, Surface.Paving, StreetMesher.DrivePaint);
                 Solid(d, dx, end * 0.5f, half, end * 0.5f);
                 Drive(d, dx, half);
                 gates.Add(World(d, dx, 0f));
@@ -263,21 +264,30 @@ namespace Friendvale.EditorTools
             }
         }
 
-        /// <summary>A driveway crossing the verge and pavement down to the road.</summary>
+        static float DriveSide(PlotData d) => d.building == "ranch" ? (d.mirror ? -1f : 1f) : d.drive == "left" ? -1f : d.drive == "right" ? 1f : 0f;
+
+        /// <summary>Where a plot's driveway crosses its front edge, and half its width.</summary>
+        static bool DriveOf(PlotData d, out float along, out float half)
+        {
+            float side = DriveSide(d);
+            bool garage = d.building == "ranch";
+            along = garage ? 5.8f * side : side * (d.width * 0.5f - 2.5f);
+            half = garage ? 1.9f : 1.6f;
+            return side != 0f;
+        }
+
+        /// <summary>From the pavement's back edge down onto the plot, wherever that edge runs.</summary>
         void Drive(PlotData d, float along, float half)
         {
-            var b = BlockAt(World(d, along, -2f)).streets;
-            var paint = new Color32(214, 210, 202, 255);
-            float w = StreetMesher.WalkHeight + RoadNet.Lift + 0.012f;
-            float road = -StreetMesher.WalkEnd - 0.1f;       // the kerb line, seen from the plot
-            void Q(float z0, float y0, float z1, float y1, float flare0, float flare1)
+            var at = World(d, along, 0f);
+            var b = BlockAt(at).streets;
+            Vector3 P(float x, float y) 
             {
-                Vector3 P(float x, float z, float y) => World(d, along + x, z, y);
-                b.Quad(P(-half - flare0, z0, y0), P(half + flare0, z0, y0), P(half + flare1, z1, y1), P(-half - flare1, z1, y1), Vector3.up, Surface.Paving, paint);
+                float gap = Mathf.Clamp(StreetMesher.FromPavement(net, World(d, along + x, 0f)), -1.5f, 1.5f);
+                return World(d, along + x, -gap - 0.06f, y);
             }
-            Q(road - 0.25f, RoadNet.Lift + 0.01f, road + 0.45f, w, 0.9f, 0.5f);
-            Q(road + 0.45f, w, road + 1.8f, w, 0.5f, 0f);
-            Q(-0.1f, w, 0.5f, 0.05f, 0f, 0f);
+            float w = StreetMesher.WalkHeight + RoadNet.Lift + 0.004f;
+            b.Quad(P(-half, w), P(half, w), World(d, along + half, 0.6f, 0.05f), World(d, along - half, 0.6f, 0.05f), Vector3.up, Surface.Paving, StreetMesher.DrivePaint);
         }
 
         void Playground(PlotData d, Plot p)
