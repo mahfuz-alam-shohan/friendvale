@@ -3,6 +3,16 @@ guid: 7d542e6d4b6a842a61af52ed3a7e2e70
 AudioImporter:
   externalObjects: {}
   serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 44100
+    compressionFormat: 2
+    quality: 0.45
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
   forceToMono: 1
   normalize: 0
   loadInBackground: 0

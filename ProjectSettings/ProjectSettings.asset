@@ -323,6 +323,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 432
       m_Height: 432
       m_Kind: 2
@@ -330,6 +331,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 324
       m_Height: 324
       m_Kind: 2
@@ -337,6 +339,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 216
       m_Height: 216
       m_Kind: 2
@@ -344,6 +347,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 162
       m_Height: 162
       m_Kind: 2
@@ -351,6 +355,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 108
       m_Height: 108
       m_Kind: 2
@@ -358,6 +363,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
       - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
+      - {fileID: 0}
       m_Width: 81
       m_Height: 81
       m_Kind: 2
