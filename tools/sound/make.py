@@ -162,12 +162,12 @@ def engine(rpm, load):
     y = around(y, h)
     f = np.fft.rfftfreq(n, 1 / SR); top = 1000 if load else 480
     # Less of the deep hum that a small speaker can't play anyway, more of the growl above it.
-    y = np.fft.irfft(np.fft.rfft(y) * (f / 100) ** 1.15 / (1 + (f / top) ** 2) * (f / np.sqrt(f * f + 60 ** 2)), n)
+    y = np.fft.irfft(np.fft.rfft(y) * (f / 100) ** 1.7 / (1 + (f / top) ** 2) * (f / np.sqrt(f * f + 60 ** 2)), n)
     y /= np.sqrt((y ** 2).mean())
     whirr = noise(n, 500, 2600, -4); whirr /= np.sqrt((whirr ** 2).mean())
     beat = 1 + 0.35 * np.cos(2 * np.pi * np.arange(n) / n * fires)
-    y += whirr * beat * (0.10 if load else 0.07) * (rpm / 3000) ** 0.5
-    return np.tanh(y * 0.55)
+    y += whirr * beat * (0.16 if load else 0.11) * (rpm / 3000) ** 0.5
+    return np.tanh(y * 0.8)
 
 for rpm in (800, 1700, 3000, 4800):
     for pull in (0, 1):
@@ -251,7 +251,7 @@ n = int(19 * SR)
 gust = slow(n, (1, 2, 3, 5, 7), 0.25)
 low, mid = noise(n, 60, 260, -4), noise(n, 220, 900, -5)
 wind = low / low.std() * gust + 0.55 * mid / mid.std() * gust ** 2
-save('wind', signal.resample_poly(wind, 2, 3), 0.5, A)
+save('wind', signal.resample(wind, n * 2 // 3), 0.5, A)
 n = int(13 * SR)
 gust = slow(n, (1, 2, 3, 4, 7, 11), 0.12)
 rustle = noise(n, 1300, 5200, -2); rustle /= rustle.std()
@@ -261,7 +261,7 @@ for i in range(2600):                             # single leaves that touch
     m = int(rng.uniform(.002, .012) * SR); at = rng.integers(0, n)
     g = band(rng.normal(size=m), 1800, 7500, 1) * np.hanning(m) * rng.lognormal(-.2, .7) * gust[at] ** 1.5
     leaves[(at + np.arange(m)) % n] += g * 0.9
-save('leaves', signal.resample_poly(leaves, 2, 3), 0.5, A)
+save('leaves', signal.resample(leaves, n * 2 // 3), 0.5, A)
 
 # ------------------------------------------------------------------ buttons
 
