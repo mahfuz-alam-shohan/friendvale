@@ -18,7 +18,7 @@ PlayerSettings:
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.12156863, g: 0.12156863, b: 0.1254902, a: 1}
-  m_ShowUnitySplashScreen: 1
+  m_ShowUnitySplashScreen: 0
   m_ShowUnitySplashLogo: 1
   m_SplashScreenOverlayOpacity: 1
   m_SplashScreenAnimation: 1
@@ -199,7 +199,7 @@ PlayerSettings:
   stripEngineCode: 1
   iPhoneStrippingLevel: 0
   iPhoneScriptCallOptimization: 0
-  ForceInternetPermission: 0
+  ForceInternetPermission: 1
   ForceSDCardPermission: 0
   CreateWallpaper: 0
   androidSplitApplicationBinary: 0
@@ -320,57 +320,79 @@ PlayerSettings:
   m_BuildTargetPlatformIcons:
   - m_BuildTarget: Android
     m_Icons:
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 432
       m_Height: 432
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 324
       m_Height: 324
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 216
       m_Height: 216
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 162
       m_Height: 162
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 108
       m_Height: 108
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 81
       m_Height: 81
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 640
       m_Height: 360
       m_Kind: 3
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 480
       m_Height: 270
       m_Kind: 3
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 320
       m_Height: 180
       m_Kind: 3
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 240
       m_Height: 135
       m_Kind: 3
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 1a42fdb5db1b27a6788e3c9637704bad, type: 3}
+      - {fileID: 2800000, guid: 8aacce871536ce78bb02911f4be2ceb8, type: 3}
       m_Width: 160
       m_Height: 90
       m_Kind: 3
