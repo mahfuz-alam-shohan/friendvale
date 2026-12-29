@@ -33,7 +33,7 @@ namespace Friendvale.People
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || player == null) return;
+            if (Event.current.type != EventType.Repaint || player == null || player.Led || !player.HasCamera) return;
             seen = Mathf.MoveTowards(seen, player.JumpHeld ? 0.9f : 0.5f, Time.unscaledDeltaTime * 5f);
             var r = PlayerController.JumpCircle;
             GUI.color = new Color(1f, 1f, 1f, seen);

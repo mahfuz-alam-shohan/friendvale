@@ -46,8 +46,10 @@ namespace Friendvale.People
             DontDestroyOnLoad(person);
             Person = person.AddComponent<Person>();
             Person.Main = true;
+            Person.KeepShadow = true;   // when the camera is right behind the head
             var look = Look.Read(PlayerPrefs.GetString(Saved, ""));
             Person.Wear(look.Head == null ? new Look("m", "m03", "red_henley", "indigo_jeans") : look);
+            player.InsteadOfJump = ClimbWhatIsInFront;
             if (GetComponent<JumpButton>() == null) gameObject.AddComponent<JumpButton>().player = player;
         }
 
@@ -68,15 +70,96 @@ namespace Friendvale.People
         {
             if (Person.Dressed) Plain(false);
             if (player.GettingReady && Person.Mover != null) Person.Mover.GetReady(player.ReadySeconds);
-            // The capsule floats its skin's width above the ground.
-            var place = transform.position + body.center - Vector3.up * (body.height * 0.5f + body.skinWidth);
-            Person.Move(place, transform.eulerAngles.y, player.OnGround, player.Rise, Sitting);
+            var mover = Person.Mover;
+            if (climbing)
+            {
+                // The climb moves the body; the player's own place follows it.
+                var on = mover.ShownPlace;
+                transform.position = new Vector3(on.X, on.Y + body.skinWidth, on.Z);
+                Person.Move(new Vector3(on.X, on.Y, on.Z), mover.ShownTurn * Mathf.Rad2Deg, true, 0f, false);
+                if (mover.Story == null) EndClimb();
+            }
+            else
+            {
+                player.CarriedSpeed = mover != null && mover.Carried(out float carried) ? carried : -1f;
+                // The capsule floats its skin's width above the ground.
+                var place = transform.position + body.center - Vector3.up * (body.height * 0.5f + body.skinWidth);
+                Person.Crouching = player.Crouching;
+                Person.Balancing = OnSomethingNarrow(place);
+                Person.Move(place, transform.eulerAngles.y, player.OnGround, player.Rise, Sitting);
+            }
             // With the camera pushed right up to the player there is nothing good to see of them.
-            if (Person.Dressed && player.cameraTransform != null)
+            if (Person.Dressed && player.HasCamera)
             {
                 Person.Hidden = player.CameraReach < (Person.Hidden ? 1f : 0.85f);
             }
         }
+
+        // ---------------------------------------------------------------- climbing and balancing
+
+        const float LowestClimb = 0.5f, HighestClimb = 2.15f, Near = 0.95f;
+        bool climbing, narrow;
+        int nextLook;
+
+        /// <summary>
+        /// Looks for an edge in front that a person can get onto. Nothing has to be marked in the map: walls, fences, benches
+        /// and steps are found by their shape. Things that are not to be climbed get NoClimb in their name.
+        /// </summary>
+        bool ClimbWhatIsInFront()
+        {
+            if (climbing || Person.Mover == null || !Person.Dressed || Person.Mover.Busy) return false;
+            var feet = transform.position - Vector3.up * body.skinWidth;
+            var ahead = transform.forward;
+            ahead.y = 0f;
+            ahead.Normalize();
+            const int all = ~0;
+            // The front of it: something upright, faced more or less straight.
+            if (!Physics.CapsuleCast(feet + Vector3.up * 0.55f, feet + Vector3.up * 1.7f, 0.12f, ahead, out var front, Near, all, QueryTriggerInteraction.Ignore)) return false;
+            var into = new Vector3(-front.normal.x, 0f, -front.normal.z);
+            if (Mathf.Abs(front.normal.y) > 0.5f || into.sqrMagnitude < 0.01f) return false;
+            into.Normalize();
+            if (Vector3.Dot(into, ahead) < 0.7f || !MayClimb(front.collider)) return false;
+            // Its top, a little behind the front.
+            var over = front.point + into * 0.12f;
+            over.y = feet.y + HighestClimb + 0.35f;
+            if (!Physics.Raycast(over, Vector3.down, out var top, HighestClimb + 0.35f - LowestClimb, all, QueryTriggerInteraction.Ignore)) return false;
+            float height = top.point.y - feet.y;
+            if (top.normal.y < 0.8f || height < LowestClimb || height > HighestClimb || !MayClimb(top.collider)) return false;
+            // Room to rise in front of it and to stand up on it.
+            var stand = new Vector3(front.point.x, top.point.y, front.point.z) + into * 0.3f;
+            if (Physics.CheckCapsule(stand + Vector3.up * 0.45f, stand + Vector3.up * 1.55f, 0.28f, all, QueryTriggerInteraction.Ignore)) return false;
+            if (Physics.Raycast(feet + Vector3.up * 1.7f, Vector3.up, height, all, QueryTriggerInteraction.Ignore)) return false;
+
+            climbing = true;
+            player.Held = true;
+            player.Crouching = false;
+            body.enabled = false;
+            float turn = Mathf.Atan2(into.x, into.z);
+            Person.Mover.ClimbOnto(new Vec(front.point.x, 0f, front.point.z), turn, height, feet.y);
+            transform.rotation = Quaternion.Euler(0f, turn * Mathf.Rad2Deg, 0f);
+            return true;
+        }
+
+        static bool MayClimb(Collider c) => !(c is CharacterController) && c.attachedRigidbody == null && !c.name.Contains("NoClimb");
+
+        void EndClimb()
+        {
+            climbing = false;
+            player.Held = false;
+            body.enabled = true;
+        }
+
+        /// <summary>True when the ground falls away on both sides within half a step.</summary>
+        bool OnSomethingNarrow(Vector3 place)
+        {
+            if (!player.OnGround) return narrow = false;
+            if (Time.frameCount < nextLook) return narrow;
+            nextLook = Time.frameCount + 6;
+            var side = transform.right * 0.34f;
+            return narrow = Falls(place + side) && Falls(place - side);
+        }
+
+        static bool Falls(Vector3 at) => !Physics.Raycast(at + Vector3.up * 0.3f, Vector3.down, 0.75f, ~0, QueryTriggerInteraction.Ignore);
 
         bool plain = true;
 

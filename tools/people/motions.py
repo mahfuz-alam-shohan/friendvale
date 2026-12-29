@@ -131,8 +131,8 @@ def land_hard(g, hands):
 LEDGE = .60                     # how high the ledge was in the recording
 def climb(g, hands):
     """Climbing backwards off a ledge, played the other way round: hands on top, a foot up, and up."""
-    R, h = clip("081/81_14", g); a, b = 386, 497; R, h = R[a:b][::-1].copy(), h[a:b][::-1].copy(); R, h = face(R, h, yaw_of(R)[:60].mean(), h[0]); P = places(R, h, g); t = np.minimum(P[:15, I["ToeL"], 1], P[:15, I["ToeR"], 1]); h = h - [0, np.median(t) - .012, 0]; P = places(R, h, g); n = len(R)
-    feet = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); top = np.median(feet[-8:]); lift = np.clip(smooth(np.maximum.accumulate(P[:, 0, 1] - P[0, 0, 1])[:, None], 9)[:, 0], 0, None); hips = h[:, 1]; s = np.clip((hips - hips.min()) / (hips[-1] - hips.min()), 0, 1); s[:int(np.argmin(hips))] = 0; s = np.maximum.accumulate(s); lift = smooth(s[:, None], 9)[:, 0]; lift = (lift - lift[0]) / (lift[-1] - lift[0]) * (top - .012)
+    R, h = clip("081/81_14", g); a, b = 402, 497; R, h = R[a:b][::-1].copy(), h[a:b][::-1].copy(); R, h = face(R, h, yaw_of(R)[:60].mean(), h[0]); P = places(R, h, g); t = np.minimum(P[:15, I["ToeL"], 1], P[:15, I["ToeR"], 1]); h = h - [0, np.median(t) - .012, 0]; P = places(R, h, g); n = len(R)
+    feet = np.maximum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); top = np.median(feet[-8:]); lift = np.clip(smooth(np.maximum.accumulate(P[:, 0, 1] - P[0, 0, 1])[:, None], 9)[:, 0], 0, None); hips = h[:, 1]; s = np.clip((hips - hips.min()) / (hips[-1] - hips.min()), 0, 1); s[:int(np.argmin(hips))] = 0; s = np.maximum.accumulate(s); lift = smooth(s[:, None], 9)[:, 0]; lift = (lift - lift[0]) / (lift[-1] - lift[0]) * (top - .012)
     hand = [P[:, I["Fingers" + x], :] for x in "LR"]; on = np.where(hips < hips[0] - .12)[0]; low = int(np.argmin(hips)); edge = P[low, [I["ToeL"], I["ToeR"]], 2].max() + .09; print("   climb: top %.2f, hands on from %d of %d, edge %.2f" % (top, on[0], n, edge))
     return carried("climb", R, h, g, hands, lift=lift, marks=dict(off=int(on[0]), land=n - 1, top=float(top - .012), edge=float(edge)))
 def still(src, name, g, hands, fps=15):

@@ -24,6 +24,9 @@ namespace Friendvale.People
         /// <summary>The one the camera follows: always the full mesh and full sheets.</summary>
         public bool Main;
 
+        /// <summary>Set by whoever owns the person, before Move.</summary>
+        public bool Crouching, Balancing;
+
         public Look Look { get; private set; }
         public Mover Mover { get; private set; }
         public Renderer Body => drawn;
@@ -34,7 +37,8 @@ namespace Friendvale.People
         Outfit outfit;
         Material material;
         MeshFilter filter;
-        MeshRenderer drawn;
+        MeshRenderer drawn, shadow;
+        MeshFilter shadowFilter;
         GameObject shade;
         int level = -1;
         float waited, height;
@@ -45,7 +49,8 @@ namespace Friendvale.People
         int number;
 
         bool hidden;
-        /// <summary>Not drawn, but still there.</summary>
+        /// <summary>Not drawn, but still there. With KeepShadow the shadow stays.</summary>
+        public bool KeepShadow;
         public bool Hidden
         {
             get => hidden;
@@ -54,6 +59,7 @@ namespace Friendvale.People
                 if (hidden == value) return;
                 hidden = value;
                 drawn.enabled = Dressed && !hidden;
+                shadow.enabled = Dressed && (!hidden || KeepShadow);
                 if (shade != null && hidden) shade.SetActive(false);
             }
         }
@@ -68,10 +74,21 @@ namespace Friendvale.People
             filter = gameObject.AddComponent<MeshFilter>();
             drawn = gameObject.AddComponent<MeshRenderer>();
             drawn.enabled = false;
-            drawn.shadowCastingMode = ShadowCastingMode.On;
+            drawn.shadowCastingMode = ShadowCastingMode.Off;
             drawn.lightProbeUsage = LightProbeUsage.Off;
             drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
             drawn.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+
+            // The shadow map can't show the folds of a sleeve, so the shadow is thrown by a lighter model.
+            var thrower = new GameObject("Shadow") { hideFlags = gameObject.hideFlags };
+            thrower.transform.SetParent(transform, false);
+            shadowFilter = thrower.AddComponent<MeshFilter>();
+            shadow = thrower.AddComponent<MeshRenderer>();
+            shadow.enabled = false;
+            shadow.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            shadow.receiveShadows = false;
+            shadow.lightProbeUsage = LightProbeUsage.Off;
+            shadow.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
         /// <summary>Puts on a look; the old one stays until the new one is ready.</summary>
@@ -109,6 +126,7 @@ namespace Friendvale.People
             {
                 material = new Material(Wardrobe.Shader) { hideFlags = HideFlags.HideAndDontSave };
                 drawn.sharedMaterial = material;
+                shadow.sharedMaterial = material;
             }
             material.SetTexture(SheetsId, o.Sheets);
             material.SetTexture(SurfacesId, o.Surfaces);
@@ -117,6 +135,7 @@ namespace Friendvale.People
             Pose(1f / 30f);
             PickLevel();
             drawn.enabled = !hidden;
+            shadow.enabled = !hidden || KeepShadow;
         }
 
         void OnDestroy()
@@ -140,13 +159,13 @@ namespace Friendvale.People
             standing = onGround;
             now = new MoveInput
             {
-                Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting,
+                Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting, Crouching = Crouching, Balancing = Balancing,
                 LookAt = lookAt is Vector3 l ? new Vec(l.x, l.y, l.z) : (Vec?)null
             };
             if (outfit == null) return;
 
             waited += dt;
-            bool seen = !Application.isPlaying || drawn.isVisible;
+            bool seen = !Application.isPlaying || drawn.isVisible || shadow.isVisible;
             float away = Away();
             Mover.Fine = away < FeetUntil;
             if ((!seen && waited < 0.2f) || (away > HalfRateFrom && ((Time.frameCount + number) & 1) != 0 && waited < 0.1f))
@@ -206,6 +225,7 @@ namespace Friendvale.People
             if (want == level) return;
             level = want;
             filter.sharedMesh = outfit.Meshes[want];
+            shadowFilter.sharedMesh = outfit.Meshes[Mathf.Clamp(want + 1, 2, outfit.Meshes.Count - 1)];
             material.SetFloat(DetailId, want >= 2 ? 0f : want == 1 ? 0.7f : 1f);
         }
 

@@ -814,15 +814,29 @@ namespace Friendvale.People
         {
             float top = Story.Motion.Top, height = Story.Height > 0f ? Story.Height : top, lift = Story.Motion.LiftAt(Story.Time), shownLift = lift * height / top;
             float Fitted(float y) { y += lift; return (y <= top ? y * height / top : y - top + height) - shownLift; }
+            // How far ahead the wall is, along the way the body faces.
+            var ahead = Turn.AboutUp(Story.Turn) * new Vec(0f, 0f, 1f);
+            var toWall = Story.Place + ahead * Story.Motion.Edge - ShownPlace;
+            float wall = toWall.X * ahead.X + toWall.Z * ahead.Z;
+            // While the chest is still below the edge it stays in front of the wall.
+            float chest = Vec.Dot(At[Bone.UpperChest], ahead), below = Bend.Smooth((height - shownLift - At[Bone.UpperChest].Y + 0.02f) / 0.25f);
+            float back = Math.Max(0f, chest - (wall - 0.24f)) * below;
+            if (back > 0f) for (int i = 0; i < Bone.Count; i++) At[i] = At[i] - ahead * back;
             for (int f = 0; f < 2; f++)
             {
                 int ankle = f == 0 ? Bone.FootL : Bone.FootR;
-                float y = At[ankle + 1].Y;
-                var foot = new Foot { Target = At[ankle] + new Vec(0f, Fitted(y) - y, 0f), Spin = Turn.None };
-                Leg(ankle - 2, foot);
+                float y = At[ankle + 1].Y, to = Fitted(y), under = Bend.Smooth((height - shownLift - to) / 0.08f);
+                float past = Math.Max(0f, Vec.Dot(At[ankle + 1], ahead) - (wall - 0.09f)) * under;
+                var foot = new Foot { Target = At[ankle] + new Vec(0f, to - y, 0f) - ahead * past, Spin = Turn.None };
+                // In front of a wall the knees go up and out to the side.
+                var beside = new Vec(ahead.Z, 0f, -ahead.X) * (f == 0 ? -1f : 1f);
+                Leg(ankle - 2, foot, ahead * 0.45f + beside * 0.6f + new Vec(0f, 0.35f, 0f), below);
                 int hand = f == 0 ? Bone.HandL : Bone.HandR;
                 y = At[hand + 2].Y;
-                Arm(hand - 2, At[hand] + new Vec(0f, Fitted(y) - y, 0f));
+                to = Fitted(y);
+                // Hands hold the edge itself until the body is up.
+                past = Math.Max(0f, Vec.Dot(At[hand + 2], ahead) - (wall + 0.05f)) * below;
+                Arm(hand - 2, At[hand] + new Vec(0f, to - y, 0f) - ahead * past);
             }
         }
 
@@ -849,7 +863,7 @@ namespace Friendvale.People
         }
 
         /// <summary>Bends hip and knee so that the ankle lands on its target.</summary>
-        void Leg(int thigh, in Foot foot)
+        void Leg(int thigh, in Foot foot, Vec pole = default, float poled = 0f)
         {
             int calf = thigh + 1, ankle = thigh + 2, toe = thigh + 3;
             Vec hip = At[thigh], knee = At[calf], end = At[ankle], to = foot.Target;
@@ -862,6 +876,11 @@ namespace Friendvale.People
             var dir0 = (end - hip).Unit;
             var side = (knee - hip) + World[thigh] * new Vec(0, 0, 0.03f);
             side = Turn.Between(dir0, dir) * (side - dir0 * Vec.Dot(side, dir0)).Unit;
+            if (poled > 0f)
+            {
+                side = Vec.Lerp(side, pole, poled);
+                side = (side - dir * Vec.Dot(side, dir)).Unit;
+            }
             float x = (a * a + d * d - b * b) / (2f * d), y = (float)Math.Sqrt(Math.Max(0f, a * a - x * x));
             var newKnee = hip + dir * x + side * y;
             var newEnd = hip + dir * d;
