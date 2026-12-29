@@ -23,22 +23,22 @@ class Cast:
         r=math.radians(turn); M=np.array([[math.cos(r),0,math.sin(r)],[0,1,0],[-math.sin(r),0,math.cos(r)]])
         q.Tskin=np.c_[q.Tskin[:,:3]@M.T,q.Tskin[:,3]]
         return q,P@M.T+np.array([place[0],lift,place[1]]),N@M.T
-def compose(bg,people,eye,to,mood,out,fov=58,top=None,sun=None,shade=1.,gy=0.):
+def compose(bg,people,eye,to,mood,out,fov=58,top=None,sun=None,shade=1.,gy=0.,zoom=1.,left=0):
     """bg: 1280x720 game picture. top: first row of the crop in the full picture (0..1356-1080)."""
-    fh=round(720*W/1280); SS=2; size=(W*SS//2*1,fh); 
+    W=round(2412*zoom); fh=round(720*W/1280)
     st=stage.Stage(Cast.one.w,(W,fh))
     # own draw: transparent background
     st.gb.write(np.array([-80,gy,-80,-80,gy,80,80,gy,-80,80,gy,80],'f4').tobytes())
     old=st.ms.clear
     img=draw(st,people,eye,to,fov,mood,sun)
-    b=Image.open(bg).convert('RGB').resize((W,fh),Image.LANCZOS).filter(ImageFilter.UnsharpMask(2.2,70,2)).convert('RGBA')
+    b=Image.open(bg).convert('RGB').resize((W,fh),Image.LANCZOS).filter(ImageFilter.UnsharpMask(2.2,70 if zoom==1 else 0,2)).convert('RGBA')
     img=np.asarray(img).astype(float); a=img[...,3:]/255; rgb=img[...,:3]
     B=np.asarray(b).astype(float)[...,:3]
     # contact shade under the feet
     o=B*(1-a)+rgb   # premultiplied
     im=Image.fromarray(np.clip(o,0,255).astype('u1'))
     top=(fh-H)//2 if top is None else top
-    im.crop((0,top,W,top+H)).save(out); return im
+    im.crop((left,top,left+2412,top+H)).save(out); return im
 def draw(st,people,eye,to,fov,mood,sun):
     c=st.c; ms=st.ms
     class F:  # clear to transparent

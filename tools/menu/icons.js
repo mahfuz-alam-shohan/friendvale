@@ -12,5 +12,15 @@ const I={
  gear(c){c.beginPath();const n=8;for(let i=0;i<n;i++){const a=i/n*Math.PI*2-Math.PI/2,w=Math.PI/n;for(const [k,r] of [[-.62,27],[-.42,37],[.42,37],[.62,27]])c.lineTo(Math.cos(a+k*w)*r,Math.sin(a+k*w)*r)}c.closePath();c.moveTo(12,0);c.arc(0,0,12,0,7,true);st(c,3);c.fill('evenodd');},
  back(c){st(c,10);L(c,10,-24,-14,0,10,24)},
  person(c){O(c,0,-17,14);c.beginPath();c.moveTo(-27,32);c.bezierCurveTo(-27,10,-16,3,0,3);c.bezierCurveTo(16,3,27,10,27,32);c.closePath();c.fill()},
+ share(c){st(c,9);L(c,-30,0,-30,30,30,30,30,0);L(c,0,14,0,-32);L(c,-17,-16,0,-33,17,-16)},
+ close(c){st(c,9);L(c,-20,-20,20,20);L(c,20,-20,-20,20)},
+ erase(c){c.beginPath();c.moveTo(-40,0);c.lineTo(-16,-26);c.lineTo(38,-26);c.lineTo(38,26);c.lineTo(-16,26);c.closePath();st(c,6);c.stroke();st(c,7);L(c,-3,-11,19,11);L(c,19,-11,-3,11)},
+ pen(c){c.save();c.rotate(Math.PI/4);c.fillRect(-8,-38,16,12);c.fillRect(-8,-22,16,42);c.beginPath();c.moveTo(-8,24);c.lineTo(8,24);c.lineTo(0,40);c.closePath();c.fill();c.restore()},
+ find(c){st(c,8);c.beginPath();c.arc(0,0,22,0,7);c.stroke();O(c,0,0,8);for(const [x,y] of [[0,-1],[0,1],[1,0],[-1,0]])L(c,x*22,y*22,x*36,y*36)},
+ door(c){st(c,7);c.beginPath();c.moveTo(-26,32);c.lineTo(-26,4);c.lineTo(-6,-30);c.lineTo(22,-30);c.lineTo(22,32);c.closePath();c.stroke();c.beginPath();c.moveTo(-15,2);c.lineTo(-1,-20);c.lineTo(12,-20);c.lineTo(12,2);c.closePath();c.fill();st(c,7);L(c,2,15,12,15)},
+ horn(c){O(c,-30,10,13);st(c,8);c.beginPath();c.moveTo(-20,6);c.lineTo(2,2);c.stroke();c.beginPath();c.moveTo(-2,-3);c.quadraticCurveTo(16,-5,24,-24);c.lineTo(24,26);c.quadraticCurveTo(16,8,-2,8);c.closePath();st(c,5);c.fill();c.stroke();st(c,6);L(c,34,-20,42,-26);L(c,36,1,45,1);L(c,34,22,42,28)},
+ gas(c){c.beginPath();c.roundRect(-19,-42,38,84,9);c.moveTo(-10,-30);for(const y of [-28,-12,4,20]){c.rect(-10,y,20,7)}c.fill('evenodd')},
+ brake(c){c.beginPath();c.roundRect(-34,-26,68,52,9);for(const x of [-23,-9,5,19]){c.rect(x-1,-16,7,32)}c.fill('evenodd')},
+ lock(c){c.beginPath();c.roundRect(-24,-6,48,40,7);c.fill();st(c,8);c.beginPath();c.moveTo(-14,-8);c.lineTo(-14,-18);c.arc(0,-18,14,Math.PI,0);c.lineTo(14,-8);c.stroke()},
 };
 module.exports=(c,name,x,y,size,col)=>{c.save();c.translate(x,y);c.scale(size/100,size/100);c.fillStyle=c.strokeStyle=col;I[name](c);c.restore()};

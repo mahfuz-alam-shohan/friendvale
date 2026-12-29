@@ -1,7 +1,7 @@
 # Menu design pictures
 
-Draws the logo, icons and screens as pictures (`docs/menu`), before anything is built in Unity. Two directions wait for Mahfuz's choice:
-`a.js` "Open air" and `b.js` "Town signs"; `t.js` draws the starting screen and the logo sheet. Nothing here goes into the app.
+Draws the logo, icons and screens as pictures (`docs/menu`), before they are built in Unity. Mahfuz picked `a.js` "Open air" on Dec 29, 2026;
+`b.js` "Town signs" was the other one. `c.js` draws the other screens in the same look, `t.js` draws the starting screen and the logo sheet. Nothing here goes into the app.
 
 - Everything on a screen is ours: the logo (`mark.js`) and the icons (`icons.js`) are drawn from scratch as shapes.
 - Fonts, both SIL Open Font License 1.1 (may be used in a game that is sold): Anek Latin (direction A; the same family has Bangla and other
