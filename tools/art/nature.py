@@ -237,7 +237,7 @@ def spruce(shape, far):
         for j in range(n):
             a = turn + j / n * math.tau + (r() - .5) * .5; out = V(math.cos(a), 0, math.sin(a)); LL = L * (.80 + .34 * r()); drop = .34 - .75 * f
             for t in ((.60,) if far or LL < .9 else (.70, .34)):
-                size = (LL * (1.25 if far else 1.02 if t > .5 else .95) + .22) * (1 if t > .5 else .86); at = V(0, y, 0) + out * LL * t - UP * LL * t * drop
+                size = (LL * (1.25 if far else .97 if t > .5 else .86) + .20) * (1 if t > .5 else .86); at = V(0, y, 0) + out * LL * t - UP * LL * t * drop
                 p.tuft(at, size, (r() - .5) * .35, "spruce", unit(out + UP * (.35 + .5 * f)), H, r(), outward=True, flip=r() > .5, wide=.86)
             if not far and L > 1.3 and j % 2: p.limb([V(0, y, 0), V(0, y, 0) + out * LL * .5 - UP * LL * .5 * drop], [.028, .010], 3, "bark_oak", H)
         y += (.95 if far else .56) * (1 - .45 * f)
@@ -407,5 +407,6 @@ if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]; SHEET = src + "/leaves.png"; os.makedirs(dst, exist_ok=True); os.makedirs("/tmp/nat", exist_ok=True)
     models = grow_all() + rocks(os.path.dirname(os.path.abspath(sys.argv[3])) + "/models")
     for m in models: print(m.name, len(m.t) // 3, "triangles", end="; ")
+    import overdraw; overdraw.check(models, SHEET)
     models += flat_pictures(models, src + "/leaves.png", dst + "/fartrees.png")
     save(dst + "/plants.bytes", models); print("\nsaved", len(models))

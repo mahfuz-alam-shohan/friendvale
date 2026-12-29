@@ -38,7 +38,7 @@ The screen has 2.6 million pixels, so one texture read more on every pixel costs
 |---|---|---|---|
 | Ground | 4, or 5 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
 | Houses and streets | 2 | 1 (High: 9, soft) | 1.3 |
-| Leaves and bark | 1 | 1 | 2.2 inside a crown |
+| Leaves and bark | 1 | 1 | 2.5 inside a crown (`tools/art/overdraw.py`; it was 2.9 to 3.7) |
 | Grass and flowers | 1 | 1 | 2 |
 | Far trees, far land, sky | 1 | 0 | 1.3 |
 | People | 3 | 1 | 1.2 |
