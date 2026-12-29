@@ -23,3 +23,106 @@ def places(R, hips, g):
 def matrices(R, hips, g):
     """What the skin needs: rest pose -> pose, for every frame."""
     rest = bones(g)[0]; P = places(R, hips, g); M = np.zeros((*R.shape[:2], 4, 4)); M[..., :3, :3] = R; M[..., :3, 3] = P - np.einsum("fnij,nj->fni", R, rest); M[..., 3, 3] = 1; return M
+
+# ---------- the game's motions ----------
+I = sk.INDEX
+FINGERS = [I[n + s] for s in "LR" for n in ("Thumb", "Fingers", "Tips")]
+SPEEDS = {"m": ["m_walk_slow_02", "m_walk_neutral", "m_walk_fast_02", "m_run_slow_01", "m_run_neutral", "m_run_fast_02"],
+          "f": ["f_walk_slow_02", "f_walk_neutral", "f_walk_fast_02", "f_run_slow_01", "f_run_neutral", "f_run_fast_01"]}
+NAMES = ["walk_slow", "walk", "walk_fast", "jog", "run", "sprint"]
+STEPS = 48                      # samples in one stride
+def yaw_of(R):                  # which way the hips face
+    f = R[:, 0] @ np.array([0, 0, 1.]); return np.unwrap(np.arctan2(f[:, 0], f[:, 2]))
+def turn_y(a): c, s = np.cos(a), np.sin(a); z, o = np.zeros_like(c), np.ones_like(c); return np.stack([np.stack([c, z, s], -1), np.stack([z, o, z], -1), np.stack([-s, z, c], -1)], -2)
+def to_quat(R):
+    m = R; t = np.einsum("...ii", m); q = np.stack([m[..., 2, 1] - m[..., 1, 2], m[..., 0, 2] - m[..., 2, 0], m[..., 1, 0] - m[..., 0, 1], 1 + t], -1)
+    for k, (a, b, c) in enumerate(((0, 1, 2), (1, 2, 0), (2, 0, 1))):
+        big = 1 + m[..., a, a] - m[..., b, b] - m[..., c, c]; alt = np.zeros_like(q); alt[..., a] = big; alt[..., b] = m[..., b, a] + m[..., a, b]; alt[..., c] = m[..., a, c] + m[..., c, a]; alt[..., 3] = m[..., c, b] - m[..., b, c]
+        use = (t < 0) & (m[..., a, a] >= m[..., b, b]) & (m[..., a, a] >= m[..., c, c]); q = np.where(use[..., None], alt, q)
+    return q / np.linalg.norm(q, axis=-1, keepdims=True)
+def from_quat(q):
+    x, y, z, w = np.moveaxis(q, -1, 0); return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], -1), np.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], -1), np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], -2)
+def sample(A, t, wrap=False):
+    n = len(A); t = np.asarray(t, float); i = np.floor(t).astype(int); f = t - i; j = i + 1
+    if wrap: i, j = i % (n - 1), j % (n - 1)                       # first and last frame are the same
+    else: i, j = np.clip(i, 0, n - 1), np.clip(j, 0, n - 1)
+    f = f.reshape(-1, *[1] * (A.ndim - 1)); return A[i] * (1 - f) + A[j] * f
+def sample_turns(R, t, wrap=False): return closest_turn(sample(R, t, wrap))
+def feet_down(R, hips, g, wrap, fps):
+    """Which foot stands still on the ground at each frame."""
+    P = places(R, hips, g); out = []
+    for s in "LR":
+        toe, heel = P[:, I["Toe" + s]], P[:, I["Foot" + s]]; step = (hips[-1] - hips[0]) * [1, 0, 1]
+        def speed(p):
+            q = np.concatenate([p[-2:-1] - step, p, p[1:2] + step]) if wrap else np.concatenate([p[:1], p, p[-1:]]); return np.linalg.norm(q[2:] - q[:-2], axis=1) * fps / 2
+        v = np.minimum(speed(toe), speed(heel)); travel = np.linalg.norm(step) / max(1, len(R) - 1) * fps; d = (v < .30 + .18 * travel) & (toe[:, 1] < np.percentile(toe[:, 1], 5) + .045)
+        for _ in range(1): d = (np.roll(d, 1) & np.roll(d, -1)) | d if wrap else d
+        out.append(d)
+    return np.stack(out, 1)
+class Motion: pass
+def finish(name, R, hips, root, yaw, fps, down, loop, travel=0., marks=None):
+    """R in the world; root (x, z) and yaw per frame are what carries the person along. The rest is the pose on the spot."""
+    n = len(R); m = Motion(); Y = turn_y(-np.asarray(yaw, float)); L = np.zeros_like(R)
+    for i in range(len(sk.BONES)): p = sk.PARENT[i]; L[:, i] = Y @ R[:, i] if p < 0 else np.swapaxes(R[:, p], 1, 2) @ R[:, i]
+    h = hips - np.stack([root[:, 0], np.zeros(n), root[:, 1]], 1); m.hips = np.einsum("nij,nj->ni", Y, h); m.q = to_quat(L)
+    for i in range(1, n): f = (m.q[i] * m.q[i - 1]).sum(-1) < 0; m.q[i][f] *= -1
+    m.name, m.fps, m.down, m.loop, m.travel = name, fps, down, loop, travel; m.root = np.c_[root, yaw]; m.marks = marks or {}; return m
+def relaxed(g):
+    R, _ = captured(f"{g}_walk_neutral", g); q = np.stack([closest_turn((np.swapaxes(R[:, sk.PARENT[i]], 1, 2) @ R[:, i]).mean(0)) for i in FINGERS]); return q
+def loose_fist(g, open_hand):
+    """Runners' hands: half closed, and the same through the whole run, so fingers never twitch."""
+    R, _ = captured(SPEEDS[g][4], g); f = np.stack([closest_turn((np.swapaxes(R[:, sk.PARENT[i]], 1, 2) @ R[:, i]).mean(0)) for i in FINGERS]); a, b = to_quat(open_hand), to_quat(f); b *= np.sign((a * b).sum(1, keepdims=True)); q = a * .4 + b * .6; return from_quat(q / np.linalg.norm(q, axis=1, keepdims=True))
+def set_fingers(R, q):
+    for i, r in zip(FINGERS, q): R[:, i] = R[:, sk.PARENT[i]] @ r
+def stride(src, name, g, hands):
+    """A loop of two steps, laid out so that the left foot reaches furthest forward at 0 and the right at the half."""
+    R, h = captured(src, g); n = len(R) - 1; P = places(R, h, g); step = h[-1] - h[0]; T = n / 30
+    if hands is not None: set_fingers(R, hands)
+    fw = [P[:-1, I["Foot" + s], 2] - h[:-1, 2] for s in "LR"]; fine = np.linspace(0, n, n * 20, endpoint=False)
+    def top(a): v = np.interp(fine, np.arange(n + 1), np.r_[a, a[:1]]); v = np.convolve(np.r_[v[-20:], v, v[:20]], np.ones(41) / 41, "valid"); return fine[np.argmax(v)]
+    l, r = top(fw[0]), top(fw[1]); r = r if r > l else r + n; ph = np.arange(STEPS) / STEPS
+    t = np.where(ph < .5, l + (r - l) * ph * 2, r + (l + n - r) * (ph - .5) * 2); t = np.r_[t, t[0] + n]; k = np.floor(t / n); tt = t - k * n
+    Rn = sample_turns(R, tt, True); hh = sample(np.concatenate([h[:-1], h[-1:]]) - np.outer(np.arange(n + 1) / n, step), np.minimum(tt, n)); d = np.linalg.norm(step); world_h = hh + np.outer(t / n, step)
+    world_h[-1] = world_h[0] + step; down = feet_down(Rn, world_h, g, True, STEPS / T); x0 = hh[:, 0].mean(); z = np.linspace(world_h[0, 2], world_h[0, 2] + d, STEPS + 1); z += (world_h[:, 2] - z).mean()
+    return finish(name, Rn, world_h, np.c_[np.full(STEPS + 1, x0), z], np.zeros(STEPS + 1), STEPS / T, down, True, d / T)
+def still(src, name, g, hands, fps=15):
+    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); m = h.mean(0); return finish(name, R, h, np.tile([m[0], m[2]] if False else [0., 0.], (len(R), 1)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
+def smooth(a, n):
+    if n < 2: return a
+    k = np.hanning(n + 2)[1:-1]; k /= k.sum(); p = n // 2; b = np.concatenate([np.repeat(a[:1], p, 0), a, np.repeat(a[-1:], n - 1 - p, 0)]); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(a.shape[1])], 1)
+def turning(src, name, g, hands):
+    R, h = captured(src, g); set_fingers(R, hands); y = yaw_of(R); y = y - y[0]; n = len(R); want = np.radians({"60": 60, "90": 90, "120": 120, "180": 180}[src.split("_")[-1]]) * (-1 if "left" in src else 1)
+    y = smooth(y[:, None], 9)[:, 0]; y = y * (want / y[-1]) if abs(y[-1]) > .1 else y; act = np.where(np.abs(np.gradient(y)) > .004)[0]; a, b = max(0, act[0] - 4), min(n - 1, act[-1] + 8)
+    return finish(name, R[a:b + 1], h[a:b + 1], np.zeros((b - a + 1, 2)), y[a:b + 1] - y[a], 30, feet_down(R, h, g, False, 30)[a:b + 1], False)
+def sitting(src, name, g, hands, end):
+    """The root stays where the person stands (end = False) or stood up from (end = True)."""
+    R, h = captured(src, g); set_fingers(R, hands); d = feet_down(R, h, g, False, 30); v = np.linalg.norm(np.gradient(h, axis=0), axis=1) * 30; act = np.where(v > .03)[0]; a, b = max(0, act[0] - 3), min(len(R) - 1, act[-1] + 6)
+    base = h[-1] if end else h[0]; return finish(name, R[a:b + 1], h[a:b + 1], np.tile([base[0], base[2]], (b - a + 1, 1)), np.zeros(b - a + 1), 30, d[a:b + 1], False)
+def seated(src, name, g, hands, stand):
+    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 2)) + 1); R, h = sample_turns(R, t), sample(h, t); h = h - h[0] + stand; return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), 15, np.ones((len(R), 2), bool), True)
+def jump(path, name, g, a, off, land, b, hands, facing=0.):
+    """a: start of the crouch, off: toes leave, land: toes touch, b: standing again."""
+    R, h = bvh.carry(f"{MOCAP}/{path}.bvh", bones(g)[0]); set_fingers(R, hands); y0 = np.median(yaw_of(R)[off - 2:land]); T = turn_y(np.array([-y0]))[0]; R = T @ R; h = h @ T.T
+    P = places(R, h, g); toe = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); h = h - [0, np.percentile(toe[a:b], 8) - .012, 0]
+    root = h[:, [0, 2]].copy(); up = np.zeros(len(R)); k = np.arange(len(R)); air = (k >= off) & (k <= land); x = (k - off) / (land - off); peak = max(.12, (P[off:land + 1, I["Hips"], 1]).max() - max(P[off, 0, 1], P[land, 0, 1])); up[air] = 4 * peak * (x * (1 - x))[air]
+    root = smooth(root, 5); h = h - np.c_[np.zeros(len(R)), up, np.zeros(len(R))]; d = np.repeat(~air[:, None], 2, 1); s = slice(a, b + 1)
+    return finish(name, R[s], h[s], root[s], np.zeros(b - a + 1), 30, d[s], False, marks=dict(off=off - a, land=land - a, apex=a * 0 + int(off + np.argmax(up[off:land + 1])) - a))
+def everything(g):
+    hands = relaxed(g); fists = loose_fist(g, hands); out = [stride(s, n, g, hands if "walk" in s else fists) for s, n in zip(SPEEDS[g], NAMES)]
+    out += [still(f"{g}_idle_neutral_01", "idle", g, hands), still(f"{g}_idle_look_around_01", "idle_look", g, hands), still(f"{g}_idle_breathe_01", "idle_breathe", g, hands), still(f"{g}_idle_neutral_03", "idle_shift", g, hands)]
+    for side in ("left", "right"): out += [turning(f"{g}_turn_{side}_{d}", f"turn_{side}_{d}", g, hands) for d in ("90", "180")]
+    down = sitting(f"{g}_sit_down_chair_01", "sit_down", g, hands, False); out += [down, seated(f"{g}_sit_chair_idle_neutral_01", "sit", g, hands, down.hips[-1]), sitting(f"{g}_sit_stand_up_chair_01", "stand_up", g, hands, True)]
+    out += [jump("013/13_39", "jump", g, 30, 41, 56, 76, hands), jump("075/75_03", "leap", g, 14, 23, 30, 40, hands)]
+    return out
+def write(path, ms):
+    head = []; blob = []; at = 0
+    for m in ms:
+        n = len(m.q); d = np.round(m.q * 32767).astype("<i2").tobytes() + np.round(np.c_[m.hips, m.root] * 4000).clip(-32767, 32767).astype("<i2").tobytes() + (m.down[:, 0] + 2 * m.down[:, 1]).astype("u1").tobytes(); d += b"\0" * (-len(d) % 2)
+        head.append(dict(name=m.name, frames=n, fps=round(float(m.fps), 4), loop=bool(m.loop), travel=round(float(m.travel), 4), at=at, off=int(m.marks.get("off", 0)), land=int(m.marks.get("land", 0)), apex=int(m.marks.get("apex", 0)))); blob.append(d); at += len(d)
+    j = json.dumps(dict(motions=head)).encode(); j += b" " * (-len(j) % 4); open(path, "wb").write(struct.pack("<4sI", b"FVM1", len(j)) + j + b"".join(blob)); return at
+if __name__ == "__main__":
+    import sys
+    out = sys.argv[1] + "/Assets/_Friendvale/Art/People/Resources/People/Motions"; os.makedirs(out, exist_ok=True)
+    for g in "mf":
+        ms = everything(g); print(g, write(f"{out}/{g}.bytes", ms), "bytes"); 
+        for m in ms: print("  ", m.name, len(m.q), "frames", round((len(m.q) - 1) / m.fps, 2), "s", "travel", round(m.travel, 2), "down L/R", m.down.mean(0).round(2), "hips", m.hips[:, 1].min().round(2), m.hips[:, 1].max().round(2), m.marks)

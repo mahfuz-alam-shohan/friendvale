@@ -1,0 +1,647 @@
+using System;
+
+namespace Friendvale.People
+{
+    /// <summary>What the body is doing in the game this frame. The movement is drawn from this alone, so the player, friends and townspeople all move the same way.</summary>
+    public struct MoveInput
+    {
+        /// <summary>The spot on the ground the body stands on (the bottom of its capsule).</summary>
+        public Vec Place;
+        /// <summary>Which way it faces, in radians: 0 along z, growing towards x.</summary>
+        public float Turn;
+        public bool OnGround;
+        /// <summary>Metres a second upwards.</summary>
+        public float Rise;
+        /// <summary>True from the moment it should sit down. The seat is behind it (Mover.SeatBehind) and about 0.45 m high.</summary>
+        public bool Sitting;
+        /// <summary>Something to look at, or null to look where it goes.</summary>
+        public Vec? LookAt;
+    }
+
+    /// <summary>Tells how high the ground is under a foot.</summary>
+    public interface IGround
+    {
+        bool Under(float x, float y, float z, out float height, out Vec up);
+    }
+
+    /// <summary>A one-off move for a story scene: who plays what, where, and from when.</summary>
+    public sealed class StoryMove
+    {
+        public Motion Motion;
+        /// <summary>Where the move starts and which way it faces. Two people who share a move get the same place and time.</summary>
+        public Vec Place;
+        public float Turn;
+        /// <summary>Seconds into the move. The scene sets it, so everything in a scene runs on one clock.</summary>
+        public float Time;
+        public float Speed = 1f;
+        /// <summary>True: Step moves Time on by itself. False: the scene sets Time.</summary>
+        public bool RunsByItself = true;
+        /// <summary>Stay in the last pose until stopped.</summary>
+        public bool Hold;
+        public float FadeIn = 0.3f, FadeOut = 0.35f;
+    }
+
+    /// <summary>
+    /// Makes a body walk, run, turn, jump, sit and stand. It picks and mixes recorded movements from how the body really moves,
+    /// keeps a foot still from the moment it touches the ground until it lifts, fits the feet to slopes and steps, and leans into turns.
+    /// Plain C#: tested and filmed without Unity (tools/people/film).
+    /// </summary>
+    public sealed class Mover
+    {
+        /// <summary>How far behind the standing spot the hips end up on a seat.</summary>
+        public const float SeatBehind = 0.46f;
+
+        enum Mode { Ground, Turning, Ready, Air, SitDown, Sit, StandUp, Story }
+
+        struct Foot
+        {
+            public bool Down, Stepping;
+            public float X, Z, Yaw;        // how far the shown foot is from where the recording has it
+            public Vec LastToe, LastAnkle; // where the recording had it last frame, in the world
+            public float LastYaw, StepTime, Lift, Fit;
+            public Vec Up;
+            public Vec Target;
+            public Turn Spin;
+        }
+
+        public readonly Skeleton Skeleton;
+        public readonly MotionSet Motions;
+        public IGround Ground;
+
+        /// <summary>World turn of every bone. With At, this is all a renderer needs.</summary>
+        public readonly Turn[] World = new Turn[Bone.Count];
+        /// <summary>Joint of every bone, measured from ShownPlace, not turned.</summary>
+        public readonly Vec[] At = new Vec[Bone.Count];
+        public Vec ShownPlace;
+        public float ShownTurn;
+
+        /// <summary>0 = open hand, 1 = closed round something.</summary>
+        public float GripLeft, GripRight;
+        /// <summary>Extra turns on top of the movement, for story faces: jaw down 0..1, eyes closed 0..1.</summary>
+        public float JawOpen, EyesClosed;
+        /// <summary>False for people far away: no feet fitting, no blinking.</summary>
+        public bool Fine = true;
+
+        public bool Seated => mode == Mode.Sit;
+        public bool Busy => mode == Mode.Story || mode == Mode.SitDown || mode == Mode.StandUp;
+        public StoryMove Story { get; private set; }
+        /// <summary>Where the stride is, 0..1: the left foot lands just after 0, the right just after a half. For footstep sounds.</summary>
+        public float Phase => phase;
+        public float Speed => gait;
+
+        readonly Pose pose = new Pose(), other = new Pose(), shown = new Pose();
+        readonly Turn[] offTurns = new Turn[Bone.Count];
+        Vec offHips;
+        float offTime, offLength;
+        bool startFade, begun;
+
+        Mode mode = Mode.Ground;
+        MoveInput last;
+        Vec velocity;
+        float gait, walking, phase, turnRate, leanSide, leanFront, lookYaw, lookPitch;
+        float idleTime, stillTime, fidgetIn = 7f, fidgetTime, fidgetMix;
+        int fidget = -1;
+        float modeTime, riseStart = 4f, impact, landTime = 9f, landShare, dip, hipDrop;
+        bool leaping, footTurn;
+        Motion turning, landing;
+        float turnFrom, turnScale;
+        float blinkIn = 2f, blink;
+        uint dice;
+        readonly Foot[] feet = new Foot[2];
+
+        public Mover(Skeleton skeleton, MotionSet motions, uint seed = 1)
+        {
+            Skeleton = skeleton;
+            Motions = motions;
+            dice = seed * 2654435761u + 1u;
+            idleTime = Chance() * motions.Idle.Seconds;
+            fidgetIn = 4f + Chance() * 10f;
+            blinkIn = Chance() * 4f;
+            for (int i = 0; i < 2; i++) { feet[i].Up = new Vec(0, 1, 0); feet[i].Spin = Friendvale.People.Turn.None; }
+        }
+
+        float Chance()
+        {
+            dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5;
+            return (dice & 0xFFFFFF) / 16777216f;
+        }
+
+        /// <summary>Puts the body somewhere at once, standing still.</summary>
+        public void Reset(in MoveInput now)
+        {
+            last = now;
+            ShownPlace = now.Place;
+            ShownTurn = now.Turn;
+            velocity = default;
+            gait = walking = turnRate = leanSide = leanFront = dip = hipDrop = 0f;
+            landTime = 9f;
+            mode = now.Sitting ? Mode.Sit : Mode.Ground;
+            begun = false;
+            offLength = 0f;
+            for (int i = 0; i < 2; i++) { feet[i].X = feet[i].Z = feet[i].Yaw = feet[i].Fit = 0f; feet[i].Stepping = false; }
+        }
+
+        /// <summary>The small crouch before a standing jump. Call it when the button is pressed; leave the ground when it is over.</summary>
+        public void GetReady(float seconds)
+        {
+            if (mode != Mode.Ground && mode != Mode.Turning) return;
+            mode = Mode.Ready;
+            modeTime = 0f;
+            readyLength = Math.Max(0.03f, seconds);
+            Fade(0.08f);
+        }
+        float readyLength = 0.1f;
+
+        public void Play(StoryMove move)
+        {
+            Story = move;
+            mode = Mode.Story;
+            Fade(move.FadeIn);
+        }
+
+        /// <summary>Ends a story move and goes back to normal play from wherever it brought the body (ShownPlace, ShownTurn).</summary>
+        public void StopStory()
+        {
+            if (mode != Mode.Story) return;
+            Fade(Story.FadeOut);
+            Story = null;
+            mode = Mode.Ground;
+            last.Place = ShownPlace;
+            last.Turn = ShownTurn;
+            velocity = default;
+        }
+
+        void Fade(float seconds)
+        {
+            startFade = true;
+            offLength = seconds;
+        }
+
+        public void Step(float dt, in MoveInput now)
+        {
+            if (dt <= 0f) return;
+            if (!begun) { last = now; ShownPlace = now.Place; ShownTurn = now.Turn; }
+            var gone = now.Place - last.Place;
+            if (mode != Mode.Story && gone.Flat > 3f + 40f * dt) { Reset(now); gone = default; }
+
+            // How it really moves.
+            var v = new Vec(gone.X / dt, 0f, gone.Z / dt);
+            float before = velocity.Flat;
+            velocity = Vec.Lerp(velocity, v, Bend.Ease(dt, 0.035f));
+            float speed = velocity.Flat;
+            float pull = (speed - before) / dt;
+
+            if (mode == Mode.Story) StepStory(dt);
+            else
+            {
+                ShownPlace = now.Place;
+                ChooseMode(dt, now, speed);
+                FaceTowards(dt, now, speed);
+            }
+
+            StepGait(dt, speed, (float)Math.Sqrt(gone.X * gone.X + gone.Z * gone.Z));
+            MakePose(dt, now);
+            Lean(dt, speed, pull, now.OnGround);
+            Build(dt, now);
+            last = now;
+            begun = true;
+        }
+
+        // ---------------------------------------------------------------- what to do
+
+        void ChooseMode(float dt, in MoveInput now, float speed)
+        {
+            modeTime += dt;
+            landTime += dt;
+            switch (mode)
+            {
+                case Mode.Ground:
+                case Mode.Turning:
+                case Mode.Ready:
+                    if (now.Sitting) { Go(Mode.SitDown, 0.25f); return; }
+                    if (!now.OnGround && (now.Rise > 1f || airTime > 0.14f))
+                    {
+                        riseStart = Math.Max(2.5f, now.Rise > 1f ? now.Rise : 4f);
+                        leaping = speed > 2.2f;
+                        Go(Mode.Air, mode == Mode.Ready ? 0.06f : 0.12f);
+                        return;
+                    }
+                    airTime = now.OnGround ? 0f : airTime + dt;
+                    if (mode == Mode.Ready && modeTime > readyLength + 0.12f) Go(Mode.Ground, 0.2f);
+                    if (mode == Mode.Ground && speed < 0.1f && now.OnGround && stillTime > 0.12f)
+                    {
+                        float d = Bend.Wrap(now.Turn - ShownTurn);
+                        if (Math.Abs(d) > 0.95f)
+                        {
+                            turning = Motions[(d < 0f ? "turn_left_" : "turn_right_") + (Math.Abs(d) > 2.2f ? "180" : "90")];
+                            turning.Root(turning.Seconds, out _, out _, out float whole);
+                            turnScale = d / whole;
+                            turnFrom = ShownTurn;
+                            Go(Mode.Turning, 0.18f);
+                        }
+                    }
+                    else if (mode == Mode.Turning && (speed > 0.25f || modeTime * TurnSpeed >= turning.Seconds)) Go(Mode.Ground, 0.25f);
+                    break;
+                case Mode.Air:
+                    if (now.OnGround)
+                    {
+                        impact = Bend.Clamp01(-Math.Min(last.Rise, 0f) / 6f);
+                        landing = leaping ? Motions.Leap : Motions.Jump;
+                        landTime = 0f;
+                        landShare = speed > 1f ? 0.25f + 0.3f * impact : 0.45f + 0.5f * impact;
+                        if (speed > 1f) phase = 0.02f + (Forward(landing) == 0 ? 0f : 0.5f);
+                        Go(Mode.Ground, 0.07f);
+                        airTime = 0f;
+                    }
+                    break;
+                case Mode.SitDown:
+                    if (!now.Sitting) Go(Mode.StandUp, 0.3f);
+                    else if (modeTime >= Motions.SitDown.Seconds) Go(Mode.Sit, 0.3f);
+                    break;
+                case Mode.Sit:
+                    if (!now.Sitting) Go(Mode.StandUp, 0.25f);
+                    break;
+                case Mode.StandUp:
+                    if (now.Sitting) Go(Mode.SitDown, 0.3f);
+                    else if (modeTime >= Motions.StandUp.Seconds || speed > 0.6f) Go(Mode.Ground, 0.25f);
+                    break;
+            }
+        }
+        float airTime;
+        const float TurnSpeed = 1.45f;
+
+        void Go(Mode next, float fade)
+        {
+            mode = next;
+            modeTime = 0f;
+            Fade(fade);
+        }
+
+        /// <summary>Which foot is in front when a jump touches down.</summary>
+        int Forward(Motion m)
+        {
+            m.Sample(m.Land / m.Fps, other);
+            float l = (other.Local[Bone.Hips] * other.Local[Bone.ThighL] * new Vec(0, -1, 0)).Z, r = (other.Local[Bone.Hips] * other.Local[Bone.ThighR] * new Vec(0, -1, 0)).Z;
+            return l > r ? 0 : 1;
+        }
+
+        void FaceTowards(float dt, in MoveInput now, float speed)
+        {
+            float before = ShownTurn;
+            if (mode == Mode.Turning)
+            {
+                turning.Root(modeTime * TurnSpeed, out _, out _, out float t);
+                ShownTurn = turnFrom + t * turnScale;
+            }
+            else
+            {
+                float d = Bend.Wrap(now.Turn - ShownTurn), step = d * Bend.Ease(dt, speed > 0.3f ? 0.03f : 0.09f);
+                float most = 14f * dt;
+                ShownTurn += Bend.Clamp(step, -most, most);
+            }
+            ShownTurn = Bend.Wrap(ShownTurn);
+            turnRate = Bend.Lerp(turnRate, Bend.Wrap(ShownTurn - before) / dt, Bend.Ease(dt, 0.05f));
+        }
+
+        void StepStory(float dt)
+        {
+            var s = Story;
+            if (s.RunsByItself) s.Time += dt * s.Speed;
+            s.Motion.Root(s.Time, out float x, out float z, out float t);
+            var carried = Turn.AboutUp(s.Turn) * new Vec(x, 0f, z);
+            ShownPlace = s.Place + carried;
+            ShownTurn = Bend.Wrap(s.Turn + t);
+            if (!s.Hold && !s.Motion.Loop && s.Time >= s.Motion.Seconds) StopStory();
+        }
+
+        // ---------------------------------------------------------------- the stride
+
+        void StepGait(float dt, float speed, float gone)
+        {
+            var g = Motions.Gaits;
+            bool moves = mode == Mode.Ground && speed > 0.09f;
+            if (moves && walking < 0.02f && stillTime > 0.2f)
+            {
+                // From standing: start with one foot already passing the other, and take turns which one.
+                phase = footTurn ? 0.16f : 0.66f;
+                footTurn = !footTurn;
+                gait = speed;
+            }
+            stillTime = speed < 0.09f ? stillTime + dt : 0f;
+            gait = Bend.Lerp(gait, speed, Bend.Ease(dt, 0.06f));
+            float want = !moves ? 0f : Bend.Clamp(speed / g[0].Travel * 1.15f, 0.4f, 1f);
+            walking = Bend.Lerp(walking, want, Bend.Ease(dt, want > walking ? 0.05f : 0.075f));
+            if (walking < 0.003f) walking = 0f;
+
+            PickGait(out int i, out float w);
+            float stride = Bend.Lerp(g[i].Stride, g[i + 1].Stride, w) * Bend.Lerp(0.5f, 1f, walking);
+            if (gait > g[g.Length - 1].Travel) stride *= Math.Min(1.25f, gait / g[g.Length - 1].Travel);
+            if (mode == Mode.Ground || mode == Mode.Air) phase += gone / Math.Max(0.3f, stride) * (mode == Mode.Air ? 0f : 1f);
+            phase -= (float)Math.Floor(phase);
+
+            idleTime += dt;
+            if (mode == Mode.Ground && walking < 0.05f)
+            {
+                fidgetIn -= dt;
+                if (fidget < 0 && fidgetIn <= 0f) { fidget = Math.Min(Motions.Fidgets.Length - 1, (int)(Chance() * Motions.Fidgets.Length)); fidgetTime = 0f; }
+            }
+            else if (fidget >= 0) fidgetTime = Math.Max(fidgetTime, Motions.Fidgets[fidget].Seconds - 0.4f);
+            if (fidget >= 0)
+            {
+                fidgetTime += dt;
+                float left = Motions.Fidgets[fidget].Seconds - fidgetTime;
+                fidgetMix = Bend.Smooth(Math.Min(fidgetTime / 0.8f, left / 0.8f));
+                if (left <= 0f) { fidget = -1; fidgetMix = 0f; fidgetIn = 6f + Chance() * 12f; }
+            }
+        }
+
+        void PickGait(out int i, out float w)
+        {
+            var g = Motions.Gaits;
+            i = 0;
+            while (i < g.Length - 2 && gait > g[i + 1].Travel) i++;
+            w = Bend.Clamp01((gait - g[i].Travel) / (g[i + 1].Travel - g[i].Travel));
+            // Walking and running look wrong half mixed: change over quickly between them.
+            if (i == 2) w = Bend.Smooth((w - 0.2f) / 0.6f);
+        }
+
+        // ---------------------------------------------------------------- the pose
+
+        void MakePose(float dt, in MoveInput now)
+        {
+            switch (mode)
+            {
+                case Mode.Story: Story.Motion.Sample(Story.Time, pose); break;
+                case Mode.Turning: turning.Sample(modeTime * TurnSpeed, pose); break;
+                case Mode.SitDown: Motions.SitDown.Sample(modeTime, pose); break;
+                case Mode.Sit: Motions.Sit.Sample(idleTime, pose); break;
+                case Mode.StandUp: Motions.StandUp.Sample(modeTime, pose); break;
+                case Mode.Air:
+                {
+                    var m = leaping ? Motions.Leap : Motions.Jump;
+                    float u = now.Rise > 0f ? Bend.Clamp01(1f - now.Rise / riseStart) : Bend.Clamp01(-now.Rise / riseStart);
+                    float frame = now.Rise > 0f ? Bend.Lerp(m.Off + 0.5f, m.Apex, u) : Bend.Lerp(m.Apex, m.Land - 0.5f, u);
+                    m.Sample(frame / m.Fps, pose);
+                    break;
+                }
+                default:
+                {
+                    Motions.Idle.Sample(idleTime, pose);
+                    if (fidget >= 0) { Motions.Fidgets[fidget].Sample(fidgetTime, other); pose.MixIn(other, fidgetMix); }
+                    if (walking > 0f)
+                    {
+                        PickGait(out int i, out float w);
+                        var g = Motions.Gaits;
+                        g[i].Sample(phase * g[i].Seconds, walk);
+                        if (w > 0f) { g[i + 1].Sample(phase * g[i + 1].Seconds, other); walk.MixIn(other, w); }
+                        pose.MixIn(walk, walking);
+                    }
+                    if (mode == Mode.Ready)
+                    {
+                        Motions.Jump.Sample(Bend.Clamp01(modeTime / readyLength) * Motions.Jump.Off / Motions.Jump.Fps, other);
+                        pose.MixIn(other, 0.6f);
+                    }
+                    if (landTime < 1f && landing != null)
+                    {
+                        float at = landing.Land / landing.Fps + landTime, end = landing.Seconds;
+                        float share = landShare * (1f - Bend.Smooth((landTime - 0.08f) / (landShare > 0.44f ? 0.55f : 0.22f)));
+                        if (share > 0f) { landing.Sample(Math.Min(at, end), other); pose.MixIn(other, share); }
+                    }
+                    break;
+                }
+            }
+
+            // Between two different moves: start from the pose that was showing and let the difference melt away.
+            if (startFade && begun)
+            {
+                startFade = false;
+                offTime = 0f;
+                for (int i = 0; i < Bone.Count; i++) offTurns[i] = (shown.Local[i] * pose.Local[i].Back).Unit;
+                offHips = shown.Hips - pose.Hips;
+            }
+            startFade = false;
+            if (offLength > 0f)
+            {
+                offTime += dt;
+                float k = 1f - Bend.Smooth(offTime / offLength);
+                if (k <= 0f) offLength = 0f;
+                else
+                {
+                    for (int i = 0; i < Bone.Count; i++) pose.Local[i] = Turn.Mix(Friendvale.People.Turn.None, offTurns[i], k) * pose.Local[i];
+                    pose.Hips = pose.Hips + offHips * k;
+                }
+            }
+            shown.CopyFrom(pose);
+        }
+        readonly Pose walk = new Pose();
+
+        void Lean(float dt, float speed, float pull, bool onGround)
+        {
+            float side = 0f, front = 0f;
+            if (mode == Mode.Ground && onGround)
+            {
+                side = Bend.Clamp(-turnRate * speed / 9.8f * 0.55f, -0.22f, 0.22f) * Bend.Clamp01((speed - 0.8f) / 1.5f);
+                front = Bend.Clamp(pull * 0.012f, -0.10f, 0.10f);
+            }
+            leanSide = Bend.Lerp(leanSide, side, Bend.Ease(dt, 0.08f));
+            leanFront = Bend.Lerp(leanFront, front, Bend.Ease(dt, 0.09f));
+        }
+
+        // ---------------------------------------------------------------- bones in the world
+
+        void Build(float dt, in MoveInput now)
+        {
+            var face = Turn.AboutUp(ShownTurn);
+            var lean = face * (Turn.About(new Vec(0, 0, 1), leanSide) * Turn.About(new Vec(1, 0, 0), leanFront));
+
+            Look(dt, now, face);
+            if (GripLeft > 0f) Grip(Bone.ThumbL, GripLeft, 1f);
+            if (GripRight > 0f) Grip(Bone.ThumbR, GripRight, -1f);
+            if (JawOpen > 0f) pose.Local[Bone.Jaw] = pose.Local[Bone.Jaw] * Turn.About(new Vec(1, 0, 0), JawOpen * 0.35f);
+
+            var parent = Skeleton.Parent;
+            var offset = Skeleton.Offset;
+            World[0] = lean * pose.Local[0];
+            At[0] = lean * pose.Hips;
+            for (int i = 1; i < Bone.Count; i++)
+            {
+                int p = parent[i];
+                World[i] = World[p] * pose.Local[i];
+                At[i] = At[p] + World[p] * offset[i];
+            }
+            if (Fine) FitFeet(dt, now);
+            Blink(dt);
+        }
+
+        void Grip(int thumb, float k, float side)
+        {
+            // Fingers curl towards the palm, which faces the body.
+            var curl = Turn.About(new Vec(0, 0, 1), side * k * 1.15f);
+            pose.Local[thumb + 1] = Turn.Mix(pose.Local[thumb + 1], curl, k);
+            pose.Local[thumb + 2] = Turn.Mix(pose.Local[thumb + 2], Turn.About(new Vec(0, 0, 1), side * k * 1.5f), k);
+        }
+
+        void Look(float dt, in MoveInput now, in Turn face)
+        {
+            float yaw = Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), pitch = 0f;
+            if (now.LookAt is Vec target && mode != Mode.Air)
+            {
+                var d = face.Back * (target - ShownPlace - new Vec(0f, Skeleton.Rest[Bone.Head].Y + 0.08f, 0f));
+                yaw = Bend.Clamp((float)Math.Atan2(d.X, d.Z), -1.15f, 1.15f);
+                pitch = Bend.Clamp(-(float)Math.Atan2(d.Y, d.Flat), -0.5f, 0.5f);
+            }
+            float e = Bend.Ease(dt, 0.12f);
+            lookYaw = Bend.Lerp(lookYaw, yaw, e);
+            lookPitch = Bend.Lerp(lookPitch, pitch, e);
+            if (Math.Abs(lookYaw) + Math.Abs(lookPitch) < 1e-3f) return;
+            var part = Turn.AboutUp(lookYaw * 0.4f) * Turn.About(new Vec(1, 0, 0), lookPitch * 0.4f);
+            pose.Local[Bone.Neck] = part * pose.Local[Bone.Neck];
+            pose.Local[Bone.Head] = part * pose.Local[Bone.Head];
+            var eyes = Turn.AboutUp(lookYaw * 0.2f) * Turn.About(new Vec(1, 0, 0), lookPitch * 0.2f);
+            pose.Local[Bone.EyeL] = pose.Local[Bone.EyeR] = eyes;
+        }
+
+        void Blink(float dt)
+        {
+            blinkIn -= dt;
+            if (blinkIn <= 0f) { blink = 1f; blinkIn = 1.8f + Chance() * 4.5f; }
+            blink = Math.Max(0f, blink - dt / 0.17f);
+            float shut = Math.Max(EyesClosed, blink > 0f ? 1f - Math.Abs(blink * 2f - 1f) : 0f);
+            if (shut <= 0f) return;
+            var down = World[Bone.Head] * new Vec(0f, -0.0105f * shut, 0.0015f * shut);
+            At[Bone.LidL] += down;
+            At[Bone.LidR] += down;
+        }
+
+        // ---------------------------------------------------------------- feet
+
+        bool FootDown(int f)
+        {
+            switch (mode)
+            {
+                case Mode.Air: return false;
+                case Mode.Story: return Story.Motion.FootDown(Story.Time, f);
+                case Mode.Turning: return turning.FootDown(modeTime * TurnSpeed, f);
+                case Mode.SitDown: return Motions.SitDown.FootDown(modeTime, f);
+                case Mode.StandUp: return Motions.StandUp.FootDown(modeTime, f);
+                case Mode.Sit: return true;
+            }
+            if (walking < 0.3f) return true;
+            PickGait(out int i, out float w);
+            var g = Motions.Gaits[w < 0.5f ? i : i + 1];
+            return g.FootDown(phase * g.Seconds, f);
+        }
+
+        void FitFeet(float dt, in MoveInput now)
+        {
+            bool still = (mode == Mode.Ground && walking < 0.06f && stillTime > 0.22f) || mode == Mode.Sit;
+            float lowest = 0f;
+            bool onGround = mode != Mode.Air && (now.OnGround || mode == Mode.Story);
+            for (int f = 0; f < 2; f++)
+            {
+                ref var foot = ref feet[f];
+                int ankle = f == 0 ? Bone.FootL : Bone.FootR, toe = ankle + 1;
+                var a = ShownPlace + At[ankle];
+                var t = ShownPlace + At[toe];
+                var ahead = World[ankle] * new Vec(0, 0, 1);
+                float yaw = (float)Math.Atan2(ahead.X, ahead.Z);
+                bool down = FootDown(f);
+                if (!begun) { foot.LastAnkle = a; foot.LastToe = t; foot.LastYaw = yaw; }
+
+                if (foot.Stepping)
+                {
+                    // A small step to bring a foot back under the body after stopping or turning.
+                    float share = dt / (still ? 0.30f : 0.20f);
+                    foot.StepTime += share;
+                    float k = 1f - Bend.Smooth(foot.StepTime), was = 1f - Bend.Smooth(foot.StepTime - share), r = was > 1e-3f ? k / was : 0f;
+                    foot.X *= r; foot.Z *= r; foot.Yaw *= r;
+                    foot.Lift = (float)Math.Sin(Math.PI * Bend.Clamp01(foot.StepTime)) * 0.045f;
+                    if (foot.StepTime >= 1f || (!still && !down)) foot.Stepping = false;
+                }
+                else if (down && onGround)
+                {
+                    // Whatever the recording does with the part that carries the weight is taken back, so it stays where it stands.
+                    bool onToe = At[toe].Y - Skeleton.Rest[toe].Y <= At[ankle].Y - Skeleton.Rest[ankle].Y + 0.004f;
+                    var moved = onToe ? t - foot.LastToe : a - foot.LastAnkle;
+                    foot.X -= moved.X; foot.Z -= moved.Z;
+                    foot.Yaw -= Bend.Wrap(yaw - foot.LastYaw);
+                    float far = (float)Math.Sqrt(foot.X * foot.X + foot.Z * foot.Z), most = still ? 0.45f : 0.30f;
+                    // Too far to reach (a hard stop, a sharp turn): lift it and set it down again, never drag it.
+                    bool must = far > most || Math.Abs(foot.Yaw) > 0.85f;
+                    if (must || (still && !feet[1 - f].Stepping && (far > 0.035f || Math.Abs(foot.Yaw) > 0.16f))) { foot.Stepping = true; foot.StepTime = 0f; }
+                }
+                else
+                {
+                    float keep = 1f - Bend.Ease(dt, 0.045f);
+                    foot.X *= keep; foot.Z *= keep; foot.Yaw *= keep;
+                }
+                if (!foot.Stepping) foot.Lift = Bend.Lerp(foot.Lift, 0f, Bend.Ease(dt, 0.03f));
+                foot.Down = down;
+                foot.LastAnkle = a; foot.LastToe = t; foot.LastYaw = yaw;
+
+                // The ground under it.
+                float fit = 0f;
+                var up = new Vec(0, 1, 0);
+                // A foot in the air already looks at where it is going, so it clears a step.
+                float reach = down ? 0f : 0.09f;
+                if (onGround && Ground != null && Ground.Under(t.X + foot.X + velocity.X * reach, ShownPlace.Y, t.Z + foot.Z + velocity.Z * reach, out float h, out var n))
+                {
+                    fit = Bend.Clamp(h - ShownPlace.Y, -0.42f, 0.42f);
+                    if (n.Y > 0.6f) up = n;
+                }
+                float quick = Bend.Ease(dt, down ? 0.03f : 0.06f);
+                foot.Fit = Bend.Lerp(foot.Fit, fit, fit > foot.Fit ? Bend.Ease(dt, 0.022f) : quick);
+                foot.Up = Vec.Lerp(foot.Up, up, quick).Unit;
+                foot.Spin = Turn.Between(new Vec(0, 1, 0), foot.Up) * Turn.AboutUp(foot.Yaw);
+                foot.Target = At[ankle] + new Vec(foot.X, foot.Fit + foot.Lift, foot.Z);
+                if (f == 0 || foot.Fit < lowest) lowest = foot.Fit;
+            }
+
+            // The hips follow the lower foot, then come down as far as the legs need to reach.
+            hipDrop = Bend.Lerp(hipDrop, mode == Mode.Air ? 0f : Math.Min(0.05f, lowest), Bend.Ease(dt, 0.05f));
+            float leg = Skeleton.Thigh + Skeleton.Calf - 0.004f, need = 0f;
+            for (int f = 0; f < 2; f++)
+            {
+                if (!feet[f].Down && mode != Mode.Turning) continue;
+                var hip = At[f == 0 ? Bone.ThighL : Bone.ThighR] + new Vec(0, hipDrop, 0);
+                var d = feet[f].Target - hip;
+                float flat = d.X * d.X + d.Z * d.Z;
+                if (flat >= leg * leg) continue;
+                need = Math.Max(need, -d.Y - (float)Math.Sqrt(leg * leg - flat));
+            }
+            dip = need > dip ? Bend.Lerp(dip, need, Bend.Ease(dt, 0.012f)) : Bend.Lerp(dip, need, Bend.Ease(dt, 0.07f));
+            var shift = new Vec(0f, hipDrop - Math.Min(0.16f, dip), 0f);
+            if (Math.Abs(shift.Y) > 1e-5f)
+                for (int i = 0; i < Bone.Count; i++) At[i] += shift;
+            for (int f = 0; f < 2; f++) Leg(f == 0 ? Bone.ThighL : Bone.ThighR, feet[f]);
+        }
+
+        /// <summary>Bends hip and knee so that the ankle lands on its target.</summary>
+        void Leg(int thigh, in Foot foot)
+        {
+            int calf = thigh + 1, ankle = thigh + 2, toe = thigh + 3;
+            Vec hip = At[thigh], knee = At[calf], end = At[ankle], to = foot.Target;
+            float a = Skeleton.Thigh, b = Skeleton.Calf;
+            var way = to - hip;
+            float d = Bend.Clamp(way.Length, 0.2f, a + b - 0.002f);
+            var dir = way.Unit;
+            // The knee keeps pointing where the recording had it; a little of the thigh's own front keeps it steady when the leg is straight.
+            var side = (knee - hip) + World[thigh] * new Vec(0, 0, 0.03f);
+            side = side - dir * Vec.Dot(side, dir);
+            side = side.Unit;
+            float x = (a * a + d * d - b * b) / (2f * d), y = (float)Math.Sqrt(Math.Max(0f, a * a - x * x));
+            var newKnee = hip + dir * x + side * y;
+            var newEnd = hip + dir * d;
+            World[thigh] = Turn.Between((knee - hip).Unit, (newKnee - hip).Unit) * World[thigh];
+            World[calf] = Turn.Between((end - knee).Unit, (newEnd - newKnee).Unit) * World[calf];
+            World[ankle] = foot.Spin * World[ankle];
+            World[toe] = foot.Spin * World[toe];
+            At[calf] = newKnee;
+            At[ankle] = newEnd;
+            At[toe] = newEnd + World[ankle] * Skeleton.Offset[toe];
+        }
+
+        /// <summary>For tests: how far a foot that carries weight has slid since the last frame is judged from outside; this says which feet carry.</summary>
+        public bool IsDown(int foot) => feet[foot].Down && !feet[foot].Stepping && mode != Mode.Air;
+    }
+}

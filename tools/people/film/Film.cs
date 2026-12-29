@@ -1,0 +1,142 @@
+// Runs the game's own movement code through little scripts, measures it, and writes every frame for tools/people/film.py to draw.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Friendvale.People;
+
+static class Film
+{
+    sealed class Hills : IGround
+    {
+        public string Kind = "flat";
+        public float At(float x, float z) => Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
+        public bool Under(float x, float y, float z, out float h, out Vec up)
+        {
+            h = At(x, z); up = new Vec(0, 1, 0);
+            if (Kind == "slope" && z > 2f) up = new Vec(0f, 1f, -0.25f).Unit;
+            return true;
+        }
+    }
+
+    static Skeleton Load(string repo, string sex)
+    {
+        using var j = JsonDocument.Parse(File.ReadAllText(repo + "/Assets/_Friendvale/Art/People/Resources/People/people.json"));
+        var parents = j.RootElement.GetProperty("bones").EnumerateArray().Select(b => b.GetProperty("parent").GetInt32()).ToArray();
+        foreach (var r in j.RootElement.GetProperty("rest").EnumerateArray())
+            if (r.GetProperty("sex").GetString() == sex)
+            {
+                var p = r.GetProperty("places").EnumerateArray().Select(v => v.GetSingle()).ToArray();
+                return new Skeleton(parents, Enumerable.Range(0, parents.Length).Select(i => new Vec(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])).ToArray());
+            }
+        throw new Exception("no body " + sex);
+    }
+
+    // time -> speed wanted, way wanted (degrees), and marks: J jump, S sit, U stand up
+    sealed record Beat(float At, float Speed, float Way, string Mark = "");
+
+    static readonly Dictionary<string, (string ground, float seconds, Beat[] beats)> Scripts = new()
+    {
+        ["idle"] = ("flat", 12f, new[] { new Beat(0, 0, 0) }),
+        ["walk"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(4.6f, 0, 0) }),
+        ["run"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.6f, 4.6f, 0), new Beat(4.2f, 0, 0) }),
+        ["speeds"] = ("flat", 12f, new[] { new Beat(0, 0.6f, 0), new Beat(2, 1.2f, 0), new Beat(4, 2f, 0), new Beat(6, 3f, 0), new Beat(8, 4.6f, 0), new Beat(10, 1.4f, 0) }),
+        ["turns"] = ("flat", 9f, new[] { new Beat(0, 0, 0), new Beat(0.6f, 1.6f, 0), new Beat(2f, 1.6f, 90), new Beat(3.4f, 1.6f, -90), new Beat(5f, 4.2f, 0), new Beat(6.2f, 4.2f, 120), new Beat(7.6f, 0, 120) }),
+        ["spot"] = ("flat", 12f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 90), new Beat(3.4f, 0, -90), new Beat(6.6f, 0, -60), new Beat(8f, 0, 60) }),
+        ["jump"] = ("flat", 8f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 0, "J"), new Beat(3f, 4.4f, 0), new Beat(4.2f, 4.4f, 0, "J"), new Beat(6.2f, 0, 0) }),
+        ["sit"] = ("flat", 11f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 0, "S"), new Beat(6.5f, 0, 0, "U"), new Beat(10f, 1.3f, 0) }),
+        ["slope"] = ("slope", 6f, new[] { new Beat(0, 1.5f, 0), new Beat(3.6f, 0, 0), new Beat(4.4f, 3f, 0) }),
+        ["steps"] = ("steps", 6f, new[] { new Beat(0, 1.4f, 0), new Beat(5f, 0, 0) }),
+        ["story"] = ("flat", 8f, new[] { new Beat(0, 1.5f, 0), new Beat(1.6f, 0, 0), new Beat(2.2f, 0, 0, "P"), new Beat(6.4f, 1.5f, 0) }),
+    };
+
+    static void Main(string[] a)
+    {
+        string repo = a[0], outDir = a[1];
+        float fps = a.Length > 2 ? float.Parse(a[2]) : 60f;
+        Directory.CreateDirectory(outDir);
+        bool bad = false;
+        foreach (string sex in new[] { "m", "f" })
+        {
+            var skeleton = Load(repo, sex);
+            var motions = new MotionSet(File.ReadAllBytes(repo + $"/Assets/_Friendvale/Art/People/Resources/People/Motions/{sex}.bytes"));
+            foreach (var (name, (ground, seconds, beats)) in Scripts) bad |= Run(skeleton, motions, sex, name, ground, seconds, beats, fps, outDir);
+        }
+        Speed(Load(repo, "m"), new MotionSet(File.ReadAllBytes(repo + "/Assets/_Friendvale/Art/People/Resources/People/Motions/m.bytes")));
+        Environment.Exit(bad ? 1 : 0);
+    }
+
+    static bool Run(Skeleton s, MotionSet set, string sex, string name, string kind, float seconds, Beat[] beats, float fps, string outDir)
+    {
+        var hills = new Hills { Kind = kind };
+        var m = new Mover(s, set, 7) { Ground = hills };
+        float dt = 1f / fps, x = 0, z = 0, y = 0, rise = 0, speed = 0, facing = 0, ready = -1f;
+        bool sit = false, onGround = true;
+        int beat = -1;
+        using var w = new BinaryWriter(File.Create($"{outDir}/{sex}_{name}.film"));
+        int frames = (int)(seconds * fps);
+        w.Write(frames); w.Write(fps);
+        var toes = new Vec[2]; var ankles = new Vec[2]; var wasDown = new bool[2];
+        var lastAt = new Vec[Bone.Count]; var lastV = new Vec[Bone.Count];
+        double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f;
+        for (int f = 0; f < frames; f++)
+        {
+            float t = f * dt;
+            while (beat + 1 < beats.Length && beats[beat + 1].At <= t)
+            {
+                beat++;
+                if (beats[beat].Mark == "J") { ready = speed > 2f ? 0.03f : 0.09f; m.GetReady(ready); }
+                if (beats[beat].Mark == "S") sit = true;
+                if (beats[beat].Mark == "U") sit = false;
+                if (beats[beat].Mark == "P") m.Play(new StoryMove { Motion = set["turn_left_180"], Place = new Vec(x, y, z), Turn = facing });
+            }
+            // A plain copy of what the player's controller does.
+            var b = beats[beat];
+            float wish = b.Way * MathF.PI / 180f;
+            if (b.Speed > 0f || kind == "flat" && b.Speed == 0f && name == "spot") { float d = Bend.Wrap(wish - facing), most = (name == "spot" ? 99f : 9f) * dt; facing = Bend.Wrap(facing + Math.Clamp(d, -most, most)); }
+            speed += Math.Clamp(b.Speed - speed, -16f * dt, 11f * dt);
+            if (ready >= 0f) { ready -= dt; if (ready < 0f) { rise = 5.2f; onGround = false; } }
+            x += MathF.Sin(facing) * speed * dt; z += MathF.Cos(facing) * speed * dt;
+            float g = hills.At(x, z);
+            if (!onGround) { rise -= 14f * dt; y += rise * dt; if (y <= g) { y = g; onGround = true; } }
+            else { rise = 0f; y = kind == "steps" ? Bend.Lerp(y, g, 1f - MathF.Exp(-dt * 14f)) : g; }
+            bool story = m.Story != null;
+            if (story) { x = m.ShownPlace.X; z = m.ShownPlace.Z; facing = m.ShownTurn; speed = 0f; }
+            m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit });
+
+            w.Write(m.ShownPlace.X); w.Write(m.ShownPlace.Y); w.Write(m.ShownPlace.Z);
+            for (int i = 0; i < Bone.Count; i++) { var q = m.World[i]; var p = m.At[i]; w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }
+
+            for (int k = 0; k < 2; k++)
+            {
+                var toe = m.ShownPlace + m.At[k == 0 ? Bone.ToeL : Bone.ToeR]; var ankle = m.ShownPlace + m.At[k == 0 ? Bone.FootL : Bone.FootR];
+                bool down = m.IsDown(k);
+                if (f > 2 && down && wasDown[k])
+                {
+                    double v = Math.Min((toe - toes[k]).Flat, (ankle - ankles[k]).Flat) / dt; slide += v; count++;
+                    if (v > worst) { worst = v; worstAt = $"{t:0.00}s {(k == 0 ? "left" : "right")}"; }
+                }
+                sink = Math.Max(sink, hills.At(toe.X, toe.Z) - toe.Y);
+                toes[k] = toe; ankles[k] = ankle; wasDown[k] = down;
+            }
+            for (int i = 0; i < Bone.Count; i++)
+            {
+                if (i == Bone.LidL || i == Bone.LidR) continue;
+                var p = m.ShownPlace + m.At[i]; var v = (p - lastAt[i]) * (1f / dt);
+                if (f > 3) { double acc = (v - lastV[i]).Length / dt; if (acc > shake) { shake = acc; shakeAt = $"{t:0.00}s bone {i}"; } }
+                lastAt[i] = p; lastV[i] = v;
+            }
+        }
+        Console.WriteLine($"{sex} {name,-8} foot slide: mean {slide / Math.Max(1, count) * 100:0.0} cm/s, worst {worst * 100:0} cm/s at {worstAt,-12} | hardest jolt {shake:0} m/s2 at {shakeAt,-14} | toe under ground {sink * 100:0.0} cm");
+        return false;
+    }
+
+    static void Speed(Skeleton s, MotionSet set)
+    {
+        var m = new Mover(s, set, 3) { Ground = new Hills() };
+        var clock = System.Diagnostics.Stopwatch.StartNew(); float z = 0;
+        for (int i = 0; i < 40000; i++) { z += 1.7f / 30f; m.Step(1f / 30f, new MoveInput { Place = new Vec(0, 0, z), OnGround = true }); }
+        Console.WriteLine($"one person, one frame: {clock.Elapsed.TotalMilliseconds / 40000 * 1000:0.0} microseconds on this computer");
+    }
+}
