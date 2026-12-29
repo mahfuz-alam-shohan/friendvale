@@ -28,7 +28,7 @@ Shader "Friendvale/Land"
                 float4 _Map_TexelSize;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 worldFog : TEXCOORD1; half3 normal : TEXCOORD2; float4 shadow : TEXCOORD3; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 worldFog : TEXCOORD1; half4 normalWide : TEXCOORD2; float4 shadow : TEXCOORD3; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -36,7 +36,9 @@ Shader "Friendvale/Land"
                 o.positionCS = TransformWorldToHClip(w);
                 o.uv = v.uv;
                 o.worldFog = float4(w, FvFogAmount(w));
-                o.normal = TransformObjectToWorldNormal(v.normalOS);
+                // The widest pattern, seventy metres and more, changes so slowly that the corners of the mesh are enough.
+                half wider = SAMPLE_TEXTURE2D_ARRAY_LOD(_Grounds, sampler_fv_linear_repeat, w.xz * 0.003425, 1, 4).g;
+                o.normalWide = half4(TransformObjectToWorldNormal(v.normalOS), wider);
                 o.shadow = FvShadowCoord(w);
                 return o;
             }
@@ -61,14 +63,16 @@ Shader "Friendvale/Land"
                     c = lerp(cb, c, saturate(lead + (c.g - cb.g) * 0.8h));
                 }
                 half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_fv_linear_repeat, p * 0.071 + 0.37, 1).g;
-                half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_fv_linear_repeat, p * 0.0137, 1).g;
-                half vary = (wide + wider) * 3.3h;      // about 1 on average
+                half vary = (wide + i.normalWide.w) * 3.3h;      // about 1 on average
                 half wild = 1.0h - m.r * 0.75h;
                 c *= lerp(1.0h, 0.45h + 0.55h * vary, wild);
-                c *= lerp(half3(1, 1, 1), half3(1.32h, 1.12h, 0.80h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
+                // Past the grass the ground itself keeps the light and dark of tufts, or it would lie there like a carpet.
+                half far = saturate(distance(i.worldFog.xyz, _WorldSpaceCameraPos) * 0.04 - 0.3);
+                c *= lerp(1.0h, 0.40h + 4.0h * wide, wild * far * 0.8h);
+                c *= lerp(half3(1, 1, 1), half3(1.34h, 1.13h, 0.92h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
                 // Yellower and browner here, deeper green there, in patches of ten to seventy metres.
-                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.22h, 1.02h, 0.84h), half3(0.86h, 0.98h, 0.98h), saturate(vary * 1.6h - 1.1h)), wild);
-                half3 n = normalize(i.normal);
+                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.12h, 1.0h, 0.90h), half3(0.90h, 0.99h, 0.94h), saturate(vary * 1.6h - 1.1h)), wild);
+                half3 n = normalize(i.normalWide.xyz);
                 Light sun = GetMainLight();
                 half shadow = FvShadow(i.shadow, i.worldFog.xyz);
                 half dim = saturate(1.0h - m.a * 2.0h);         // crowns above take sky and sun away, also past the real shadows

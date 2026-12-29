@@ -55,7 +55,7 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
 - `ArtImport.cs` makes every texture phone-ready (ASTC, at most 1024 px, mipmaps; skies HDR ASTC 2048, no mipmaps).
 - `SkyBuilder.cs` grades each sky photo (shader `Friendvale/Sky`) and reads where its sun is; light and haze colours are set in `SkyMood`.
 - `tools/art/` makes the models and their sheets with Blender as a Python module (`pip install bpy`), from CC0 photos fetched on the branch
-  `art-lab`: `houses.py`, `civic.py` (shops, street pieces), `leaves.py` and `nature.py` (trees, plants, rocks, flat trees), `pack_layers.py`,
+  `art-lab`: `houses.py`, `civic.py` (shops, street pieces), `leaves.py` and `nature.py` (trees, plants, rocks, flat trees), `grass.py` (grass and flowers), `pack_layers.py`,
   `pack_land.py`, `make_library.py`. `tools/plan_town.py` and `plan_land.py` write the town and the woods into the map data.
 - `tools/preview` + `tools/art/town_preview.py` show the town without Unity.
 - Own shaders in `Art/Shaders`. Light, haze and colour grading happen in the shader, so there is no full-screen effect on the phone.
@@ -66,9 +66,43 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
   model keeps its leaves in four orders, front ones first for each side one can look from, so hidden leaves are never worked out. The light
   model throws the shadow for both. Shadows are picked by where they fall, so they stay when the tree itself has left the picture. Full, light
   and flat trees hand over softly. `tools/art/overdraw.py` stops a tree that costs too much hidden work.
+- Grass (`GrassField`, `Grass.shader`, sheet drawn blade by blade by `tools/art/grass.py`): every tuft is one card that the shader turns
+  to the viewer. Each has its own distance at which it sinks into the ground, so the grass thins out and never ends in a ring. The ground
+  under tall grass is painted dry (`LandBuilder.TallGrass`), so its patches show from afar too.
 - Ground and far land are drawn last, behind everything that stands on them.
 - The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village), and the speed test.
 - Land variety is data: `landKinds` and `lands` in `map.json` (see `docs/map/README.md`).
+
+## Land and grass: where it stands (Dec 29, 2026, 18:00 UTC)
+
+The owner filmed app 0.1.56 on the NIC-LX2 in the open meadow (morning, High): 20 frames a second, GPU 43 to 49 ms. What the video
+showed, and what was done on branch `land` (joined into `all`):
+
+| Seen in the video | Cause | Fix |
+|---|---|---|
+| Grass and tall grass end in a hard ring and pop up while walking | every card sank at the same distance | each tuft has its own distance (`GrassField.Clump`, `Grass.shader`); dry ground under tall grass and a stronger ground pattern further out (`LandBuilder.TallGrass`, `Land.shader`) |
+| Grass looks like flat strips of paper | crossed cards with straight feet | one tuft per card, turned to the viewer, drawn blade by blade with a rounded foot (`tools/art/grass.py`) |
+| A tree's shadow vanishes in one step | the search for shadows in view ended where the middle of the crown lands, 20 m short at a low sun | `TreeField.ShadowSeen` goes on to the tip; `TreeShadowTests` now uses the low sun of the sky photos (14 degrees) |
+| The player's shadow starts a step beside the feet | the shadow caster was moved so near the ground that legs and feet were lost | it stops 30 cm short (`Person.shader`, shadow pass) |
+| Neon yellow greens | strong yellow shift on land and trees, high saturation, warm morning sun | calmer in `Land.shader`, `FvOwnGreen`, `SkyMood`, `pack_land.py`, `grass.py` |
+| Far trees float in the haze | the ground under them was gone, the trees were not | they fade before the haze takes the ground (`FarTrees.shader`) |
+| Meadow too slow | layers of empty cards, a shadow read at every pixel | fewer, tighter cards, shadow once a corner |
+
+Not tried on a phone yet, so not proven: the frame time of the meadow, the shadows (GitHub's computers can't draw sun shadows),
+`androidBlitType` on Auto (`ProjectSettings.asset`: the app copied every frame once more before) and the new speed test, which now has the
+meadow, nine parts and extra work that keeps the graphics chip at full speed.
+
+Next steps:
+1. The first joint build (run 52575438941, 17:59 UTC) drew the pictures: ring gone, grass, colours and far trees as wanted, no flicker (meadow
+   0.107%), 201 of 202 tests passed. The one that failed: `tree-birch` was one draw over the land's share. Commit bf6bee3 on `land` fixes it
+   (grass on Medium to 28 m again). Join `land` into `all` once more and build. Low grass could be a little taller or denser if the phone has room.
+2. Ask the owner for one photo of the speed test's last screen; put it into `docs/speed-budget.md` and go down its list "Savings that keep the look".
+3. Add the meadow to the test screen's Place button (`FrameTimer.cs`): the land of kind `drymeadow`, 1150, 735.
+4. Sun shadows on High are meant to be soft, but the shaders only know the plain `_SHADOWS_SOFT` keyword while the pipeline may set the ones with
+   a quality in the name. If shadow edges look hard on the phone, add `_SHADOWS_SOFT_LOW` and measure it.
+
+`python3 tools/art/grass.py <folder>` makes `Art/Nature/groundcover.png` and prints the table `Cut` for `GrassField.cs`; it needs nothing but Pillow, NumPy
+and SciPy. `leaves.py` and `pack_land.py` need the CC0 photos named in `docs/art-credits.md`.
 
 ## Asset Store
 

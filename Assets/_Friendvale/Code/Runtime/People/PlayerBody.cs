@@ -17,6 +17,8 @@ namespace Friendvale.People
         public Person Person { get; private set; }
         /// <summary>Set to sit down on something 0.45 m high right behind the player, clear to stand up.</summary>
         public bool Sitting;
+        /// <summary>Set while something else shows the body, such as the car it sits in.</summary>
+        public bool Away;
 
         public bool InTheAir => player != null && !player.OnGround;
         public bool Climbing => climbing;
@@ -60,6 +62,7 @@ namespace Friendvale.People
         void Update()
         {
             if (Person.Dressed) Plain(false);
+            if (Away) { Person.Hidden = false; return; }
             if (player.GettingReady && Person.Mover != null) Person.Mover.GetReady(player.ReadySeconds);
             var mover = Person.Mover;
             if (ladder != null)

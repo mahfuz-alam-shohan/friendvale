@@ -154,8 +154,9 @@ namespace Friendvale.EditorTools
                 var s = At(wx, wz, Mathf.Sqrt(gx * gx + gz * gz));
                 if (s.lawn < 0.99f && town.Lawn(wx, wz, 0.4f)) { s.lawn = 1f; s.forest = s.stone = s.dry = 0f; }
                 float dim = shade[z * N + x];
-                paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, 0.5f + 0.5f * s.dry * (1f - dim) - 0.5f * dim);
                 growth[z * N + x] = Growth(wx, wz, s);
+                s.dry = Mathf.Max(s.dry, TallGrass(wx, wz, s));
+                paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, 0.5f + 0.5f * s.dry * (1f - dim) - 0.5f * dim);
             }
             var map = new Texture2D(N, N, TextureFormat.RGBA32, false, true) { name = $"LandMap_{cx:00}_{cz:00}", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             map.SetPixels32(paint);
@@ -260,10 +261,14 @@ namespace Friendvale.EditorTools
             return (byte)(Noise(x / 13f, z / 13f, 84) + s.dry * 0.25f > 0.74f ? 2 : 1);
         }
 
+        /// <summary>Tall grass ripens, and so does the ground it stands on: its patches show from afar, where no grass is drawn.</summary>
+        static float TallGrass(float x, float z, Soil s) =>
+            0.55f * Mathf.Clamp01((Noise(x / 13f, z / 13f, 84) + s.dry * 0.25f - 0.68f) / 0.12f) * Mathf.Clamp01(1f - s.lawn * 2f) * (1f - s.forest) * (1f - s.stone);
+
         // ---------------------------------------------------------------- the distance
 
         const int Pixels = 1024;
-        static readonly Color32 Lawn = new Color32(80, 117, 46, 255), Meadow = new Color32(94, 124, 46, 255), Dry = new Color32(134, 134, 56, 255),
+        static readonly Color32 Lawn = new Color32(78, 108, 50, 255), Meadow = new Color32(86, 112, 52, 255), Dry = new Color32(122, 126, 66, 255),
             Forest = new Color32(74, 92, 42, 255), Stone = new Color32(127, 123, 102, 255), Road = new Color32(98, 97, 95, 255), Lane = new Color32(128, 108, 82, 255);
 
         /// <summary>One picture of the world from above: 2 m a pixel, roads included.</summary>
@@ -279,7 +284,7 @@ namespace Friendvale.EditorTools
             {
                 float wx = (x + 0.5f) * m, wz = (z + 0.5f) * m;
                 var s = At(wx, wz, 0f);
-                var c = Color.Lerp(Meadow, Dry, s.dry);
+                var c = Color.Lerp(Meadow, Dry, Mathf.Max(s.dry, TallGrass(wx, wz, s)));
                 c = Color.Lerp(c, Lawn, s.lawn); c = Color.Lerp(c, Forest, s.forest); c = Color.Lerp(c, Stone, s.stone);
                 c *= 0.88f + 0.24f * Noise(wx / 37f, wz / 37f, 33);
                 foreach (var r in MapLayout.Current.roads)

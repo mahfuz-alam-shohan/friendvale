@@ -8,7 +8,8 @@ namespace Friendvale
     /// <summary>
     /// Wild grass and flowers around the camera. The ground is cut into 16 m tiles; the tiles in range each
     /// get one small mesh, made when the player comes near and used again for another tile later. At most one
-    /// tile is made per frame, so walking never stutters. The shader sinks grass into the ground at the edge.
+    /// tile is made per frame, so walking never stutters. Every tuft has its own distance at which the shader lets it
+    /// sink into the ground, so the grass thins out and never ends in a ring.
     /// </summary>
     public sealed class GrassField : MonoBehaviour
     {
@@ -16,32 +17,41 @@ namespace Friendvale
 
         public const int Tile = 16;
         // Low, Medium, High: range in metres, share of the clumps kept.
-        static readonly float[] Range = { 16f, 28f, 40f };
-        static readonly float[] Share = { 0.55f, 0.9f, 1f };
+        static readonly float[] Range = { 20f, 28f, 38f };
+        static readonly float[] Share = { 0.8f, 0.92f, 1f };
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
         sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; }
 
-        struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv; }
+        struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv, corner; }
 
         static readonly VertexAttributeDescriptor[] Layout =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
             new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2),   // metres to the side, metres up
         };
 
         readonly Dictionary<long, Patch> live = new Dictionary<long, Patch>();
         readonly Stack<Patch> spare = new Stack<Patch>();
         readonly List<long> gone = new List<long>();
-        Vertex[] verts = new Vertex[Tile * Tile * 12];
-        ushort[] tris = new ushort[Tile * Tile * 18];
+        Vertex[] verts = new Vertex[Tile * Tile * 20];
+        ushort[] tris = new ushort[Tile * Tile * 30];
         Camera cam;
         int level = -1, landVersion = -1;
 
-        // Width and height in metres of each picture of the ground sheet: grass, tall grass, white, yellow, purple, red, blue, clover.
-        static readonly float[] Width = { 0.95f, 0.95f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.75f };
-        static readonly float[] Height = { 0.52f, 0.95f, 0.62f, 0.58f, 0.70f, 0.66f, 0.62f, 0.50f };
+        // Cut close to each picture, so little of a card is worked out for nothing: its width at the foot, its width at the
+        // top and its height, as parts of the picture. Printed by tools/art/grass.py.
+        static readonly float[] Cut =
+        {
+            0.98f, 0.78f, 0.87f, 0.90f, 0.89f, 0.95f, 0.98f, 0.81f, 0.86f, 0.94f, 0.83f, 0.93f,
+            0.64f, 0.94f, 0.94f, 0.60f, 0.72f, 0.91f, 0.70f, 0.69f, 0.88f, 0.78f, 0.69f, 0.88f,
+            0.72f, 0.94f, 0.84f, 0.52f, 0.95f, 0.78f, 0.74f, 0.94f, 0.85f, 0.80f, 0.98f, 0.76f,
+            0.74f, 0.98f, 0.83f, 0.66f, 0.98f, 0.89f, 0.72f, 0.98f, 0.86f, 0.50f, 0.96f, 0.81f,
+        };
+        // Pictures of the ground sheet (4 x 4, tools/art/grass.py) for each growth: grass, tall grass, white, yellow, purple, red, blue, clover.
+        static readonly int[] First = { 0, 4, 8, 9, 10, 11, 12, 13 };
 
         static long Key(int tx, int tz) => ((long)tx << 32) | (uint)tz;
 
@@ -165,45 +175,39 @@ namespace Friendvale
             return p;
         }
 
+        /// <summary>
+        /// What grows on one square metre: a few tufts, each one card that the shader turns to the viewer. The first ones
+        /// are seen from furthest away, the last only close by, so the grass thins out softly with distance.
+        /// </summary>
         void Clump(int kind, float x, float z, uint h, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
         {
-            float y = MapLayout.HeightAt(x, z) - 0.03f;
-            low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1f);
-            float size = 0.75f + ((h >> 5) & 127) / 127f * 0.55f;
-            float u0 = (kind % 4) / 4f + 0.004f, v0 = 1f - (kind / 4 + 1) / 2f + 0.004f, u1 = u0 + 0.242f, v1 = v0 + 0.488f;
-            // Fresh and deep greens that shift slowly over the land, plus a little of each clump's own.
-            float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f), own = ((h >> 19) & 63) / 63f;
-            byte r = (byte)(188f + 46f * drift + 14f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
-            // Plain grass: three small tufts of their own, each somewhere else, so no block of blades is seen.
-            // Flowers and tall grass: two crossing pictures round one root.
-            bool plain = kind == 0;
-            int cards = plain ? 3 : 2;
-            float turn = ((h >> 11) & 255) / 255f * Mathf.PI;
-            for (int q = 0; q < cards; q++)
+            float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f);
+            for (int q = 0; q < 4 + (h >> 7 & 1); q++)
             {
-                uint k2 = Hash((int)(h & 0xFFFFF) + q * 7919, q * 104729 + 13);
-                float a = plain ? (k2 & 255) / 255f * Mathf.PI : turn + q * Mathf.PI * 0.5f;
-                float mine = plain ? size * (0.42f + 0.38f * ((k2 >> 8) & 255) / 255f) : size * 0.86f;
-                float w = Width[kind] * mine * 0.5f * (plain ? 1.12f : 1f), tall = Height[kind] * mine * (plain ? 1.1f : 1.08f);
-                float rx = x, rz = z, ry = y;
-                if (plain)
-                {
-                    rx += (((k2 >> 16) & 127) / 127f - 0.5f) * 1.3f; rz += (((k2 >> 23) & 127) / 127f - 0.5f) * 1.3f;
-                    ry = MapLayout.HeightAt(rx, rz) - 0.03f;
-                }
-                float dx = Mathf.Cos(a) * w, dz = Mathf.Sin(a) * w;
-                float lean = (((h >> (3 + q * 7)) & 31) / 31f - 0.5f) * 0.5f * tall;
-                bool flip = ((k2 >> 30) & 1) == 1;
-                float ul = flip ? u1 : u0, ur = flip ? u0 : u1;
-                var root = new Vector3(rx - ox, ry, rz - oz);
-                int k = nv;
-                verts[nv++] = new Vertex { pos = root + new Vector3(-dx, 0f, -dz), col = new Color32(r, g, b, 0), uv = new Vector2(ul, v0) };
-                verts[nv++] = new Vertex { pos = root + new Vector3(dx, 0f, dz), col = new Color32(r, g, b, 0), uv = new Vector2(ur, v0) };
-                byte up = (byte)Mathf.Min(255f, tall * 255f);
-                verts[nv++] = new Vertex { pos = root + new Vector3(-dx - dz / w * lean, tall, -dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(ul, v1) };
-                verts[nv++] = new Vertex { pos = root + new Vector3(dx - dz / w * lean, tall, dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(ur, v1) };
-                tris[nt++] = (ushort)k; tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 1);
-                tris[nt++] = (ushort)(k + 1); tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 3);
+                uint k = Hash((int)(h & 0xFFFFF) + q * 7919, q * 104729 + 13);
+                float a = (k & 255) / 255f, b = ((k >> 8) & 255) / 255f, c = ((k >> 16) & 127) / 127f, d = ((k >> 23) & 127) / 127f;
+                float rx = q == 0 ? x : x + (c - 0.5f) * 1.5f, rz = q == 0 ? z : z + (d - 0.5f) * 1.5f, y = MapLayout.HeightAt(rx, rz) - 0.015f;
+                int cell; float size, wide = 1.2f;
+                if (q == 0 && kind > 1) { cell = kind == 2 && b > 0.5f ? 14 : kind == 3 && b > 0.5f ? 15 : First[kind]; size = 0.42f + 0.20f * a; wide = 1f; }
+                else if (kind == 1 && q < 2) { cell = q == 1 && b > 0.6f ? 7 : 4 + (int)(b * 2.99f); size = 0.62f + 0.42f * a; wide = 0.85f; }
+                else { cell = (int)(b * 3.99f); size = 0.20f + 0.24f * a * a + 0.08f * drift; wide = 2.3f; }
+                // How far away it still stands, as a part of the range.
+                float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.15f + 0.60f * c : q == 2 ? 0.44f * c : 0.28f * c;
+                low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1.1f);
+                float foot = Cut[cell * 3], head = Cut[cell * 3 + 1], tall = Cut[cell * 3 + 2];
+                float u = (cell % 4 + 0.5f) / 4f, v0 = 1f - (cell / 4 + 1) / 4f + 0.002f, v1 = v0 + 0.248f * tall, side = (k >> 30 & 1) == 1 ? -0.125f : 0.125f;
+                // Calm greens that shift slowly over the land, and a little of each tuft's own.
+                float own = 0.86f + 0.14f * ((k >> 4 & 63) / 63f);
+                var tint = new Color32((byte)(255f * own * (0.84f + 0.16f * drift)), (byte)(255f * own), (byte)(255f * own * (0.96f - 0.10f * drift)), (byte)(255f * far));
+                var root = new Vector3(rx - ox, y, rz - oz);
+                float half = size * wide * 0.5f;
+                int n = nv;
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u - side * foot, v0), corner = new Vector2(-half * foot, 0f) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u + side * foot, v0), corner = new Vector2(half * foot, 0f) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u - side * head, v1), corner = new Vector2(-half * head, size * tall) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u + side * head, v1), corner = new Vector2(half * head, size * tall) };
+                tris[nt++] = (ushort)n; tris[nt++] = (ushort)(n + 2); tris[nt++] = (ushort)(n + 1);
+                tris[nt++] = (ushort)(n + 1); tris[nt++] = (ushort)(n + 2); tris[nt++] = (ushort)(n + 3);
             }
         }
 

@@ -55,7 +55,7 @@ Shader "Friendvale/FarTrees"
             {
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
-                a *= i.sunlight.a;
+                a *= i.sunlight.a * saturate((0.62h - i.light.a) * 5.0h);   // gone before the haze has swallowed the ground under it
                 clip(a - 0.15h);
                 return half4(FvFinish(t.rgb * (i.light.rgb + i.sunlight.rgb), i.light.a), a);
             }

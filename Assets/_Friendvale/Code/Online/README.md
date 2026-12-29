@@ -2,7 +2,7 @@
 
 Online play: makes and joins worlds, comes back after a drop, keeps the shared clock right, sends this player's
 movement and shows friends. Nothing else references this module, and the game runs the same with it switched off.
-It is off until `OnlinePlay.TurnOn` is called, and there is no live server yet.
+It is off until `OnlinePlay.TurnOn` is called, which the Join and Friends screens do when the player uses them.
 
 ## How to use it
 
@@ -20,11 +20,18 @@ room.Leave();
   player's own shape.
 - The world's seed is put in `WorldTime.Seed`, and only this module calls `WorldTime.Clock.AddServerTime`.
 
-## Still to connect in the game
+## The server's address
 
-- Screens to make a world, show its code, join one, and see who is here.
-- Android's **Internet Access** set to **Require** in the player settings, before the first build that goes online.
-- The real server's address, once there is a live server. That needs Mahfuz's yes.
+It stands in **`ServerAddress.cs`**, in this folder, and nowhere else. Now it is the test server, live since Dec 29, 2026 from `server/` (commit
+eafad5d): `wss://friendvale-server.mahfuz-alam-shohan.workers.dev`. Only the start of the address: the game adds `/v1/new` and
+`/v1/world/CODE` itself. Phones need a secure address, so it starts with `wss://`. A change reaches players only with a new app. Emptied, the
+game sends nothing and the screens say that playing together isn't open yet.
+
+There are no accounts yet, so anyone with the address can make worlds. A change to the live server needs Mahfuz's yes.
+
+`ScreensLink.cs` connects the Join and Friends screens: making a town, its code, joining, who is here, and for the owner closing the
+town and removing a friend. When nothing answers within 12 seconds (no internet, or an error
+from the server) it stops, the screens say so and offer to try again, and the player goes on alone. Android's Internet Access is set to Require (`ProjectSetup`).
 
 ## What is where
 

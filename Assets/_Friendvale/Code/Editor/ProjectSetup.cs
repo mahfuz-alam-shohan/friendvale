@@ -77,6 +77,8 @@ namespace Friendvale.EditorTools
                 Debug.Log("[Friendvale] Keeping existing world cells.");
             }
             AssetDatabase.SaveAssets();
+            ScreensBuilder.PaintMap(always: buildWorld);
+            AppIcon.Use();
 
             if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_APK") == "1")
             {
@@ -105,6 +107,7 @@ namespace Friendvale.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
             PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.Android.forceInternetPermission = true;     // playing with friends
 
             // Vulkan first, OpenGL ES 3 as the fallback for phones with weak Vulkan drivers.
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
@@ -123,6 +126,9 @@ namespace Friendvale.EditorTools
                 var org = pso.FindProperty("organizationId");
                 if (org != null) org.stringValue = UnityOrganizationId;
                 else Debug.LogWarning("[Friendvale] Setting not found: organizationId");
+                // Draw straight to the screen where the phone allows it (2 = Auto). Unity's own choice (0 = Always) draws
+                // beside it and then copies every pixel over.
+                SetInt(pso, "androidBlitType", 2);
                 pso.ApplyModifiedPropertiesWithoutUndo();
             }
         }

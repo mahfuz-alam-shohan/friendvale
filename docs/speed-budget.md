@@ -32,14 +32,14 @@ so under the 30 frames cap the number reads higher than the real need; the test 
 
 ## Work per pixel
 
-The screen has 2.6 million pixels, so one texture read more on every pixel costs more than thousands of triangles.
+The test phone draws 1604 x 720, 1.15 million pixels, and works out most of them more than once, so one texture read more on every pixel costs more than thousands of triangles.
 
 | Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
 |---|---|---|---|
-| Ground | 4, or 5 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
+| Ground | 3, or 4 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
 | Houses and streets | 2 | 1 (High: 9, soft) | 1.3 |
 | Leaves and bark | 1 | 1 | 2.5 inside a crown (`tools/art/overdraw.py`; it was 2.9 to 3.7) |
-| Grass and flowers | 1 | 1 | 2 |
+| Grass and flowers | 1 | 0 (once a corner, not at every pixel) | 2 |
 | Far trees, far land, sky | 1 | 0 | 1.3 |
 | People | 3 | 1 | 1.2 |
 | Cars | 3 | 1 | 1.2 |
@@ -91,6 +91,9 @@ small shaders of our own (`Art/Shaders`), CC0 photo textures in a few shared she
 shade baked into houses, crowns and the ground under trees, and sky light set for each of the four times of day.
 Haze, filmic tone and colour grading are worked out in those shaders, so there is no full-screen pass at all.
 
+The menus and buttons (`docs/screens.md`): 1 or 2 draws and under 1,500 triangles on every screen, one texture read per pixel, drawn at
+the phone's own sharpness. While playing they cover about 15% of the screen. Counted by `ScreenTests`; time on the phone not measured yet.
+
 Players will only see a few settings, as in real games: Graphics quality (Auto, Low, Medium, High), Frame rate (30, 60), Shadows (Off, Low, High), Smooth edges (Off, Fast, Best). Everything else follows the quality level.
 
 ## How it is measured
@@ -98,9 +101,9 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 - Test builds (development builds) show a frame timer in the top-left corner: average ms, slow ms, frames a second,
   and on the second line the real CPU and GPU time per frame. Buttons step through the times of day, the quality levels
   and the places worth measuring.
-- **Speed test** (a button of test builds, `SpeedTest.cs`) walks through five places and all times of day on every quality
-  level by itself, with the frame cap off, and also leaves out shadows, grass, trees and town in turn to show what each
-  costs. It ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
+- **Speed test** (a button of test builds, `SpeedTest.cs`) walks through six places and all times of day on every quality
+  level by itself, with the frame cap off, and in three of them also leaves out shadows, grass, trees, town, ground, sky, people, smooth edges and half the
+  pixels in turn to show what each costs. Those runs carry extra work that shows nothing, so that the phone keeps its graphics chip at full speed. It ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
 - Players never see it.
 - Every world build writes what each of its pictures costs into `docs/pictures/costs.csv` (Medium, sun shadows not counted).
   `BudgetTests` fails the build when a view goes over the share of land or town.
@@ -114,3 +117,38 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 |---|---|---|---|---|
 | 0.1.34, Dec 29 | Oak wood, High, morning | 31.6 ms | 11.1 ms | 30 fps cap on, so the GPU ran slowed down; steady 30 fps |
 | 0.1.34, Dec 29 | Village, High, morning | 31.5 ms | 11.3 ms | the same |
+| 0.1.56, Dec 29 | Square, noon: High, Medium, Low | 26.6, 23.2, 22.5 ms | 13.3 ms | speed test, no cap; High parts: shadows 2.4, grass 0.2, trees 3.9, town 3.6 |
+| 0.1.56, Dec 29 | Main Street, night | 28.8, 23.3, 24.4 ms | 14.6 ms | |
+| 0.1.56, Dec 29 | Flyover, evening | 23.1, 22.6, 21.8 ms | | |
+| 0.1.56, Dec 29 | Oak wood, morning | 33.1, 25.9, 23.7 ms | 15.1 ms | High parts: shadows 0.1, grass 1.7, trees 7.4, town 1.1 |
+| 0.1.56, Dec 29 | Village, noon | 25.5, 22.5, 21.9 ms | | |
+| 0.1.56, Dec 29 | Open meadow, morning, High | 43 to 49 ms | 12 ms | from Mahfuz's video, not the speed test |
+
+### What the parts don't explain
+
+On High the Square needs 26.6 ms, but its four parts add up to 10.1. Three things can hide in the rest:
+
+1. **The chip slows itself down.** Low draws 56% of High's pixels and still reads 22 ms. Work that shrinks by a third without the
+   time shrinking means the phone lowers the chip's speed until the frame just fits. Every number under about 25 ms is therefore a
+   rest speed and not a need, and the parts measured there read wrong too. The speed test now keeps the chip busy while it measures parts.
+2. **A copy of the whole picture.** The project had `androidBlitType` on Always: every frame was drawn beside the screen and
+   then copied over, on every quality level. It now draws straight to the screen where the phone allows it. Low and Medium still copy
+   once, because their picture is smaller than the screen.
+3. **Ground, sky, people and smooth edges** were never measured. The speed test now leaves each out in turn.
+
+Which of the three weighs most is only known after the next phone run.
+
+### Savings that keep the look
+
+Gains are estimates from pixel counts until the phone has measured them.
+
+| Saving | Where | Expected | State |
+|---|---|---|---|
+| Grass as single tufts that turn to the viewer and thin out with distance, in place of crossed sheets to 40 m | meadows | 10 to 15 ms | done |
+| No extra copy of the whole picture | everywhere | 1 to 3 ms | done, seen only on the phone |
+| Let the app turn the picture to landscape itself, not Android (`vulkanEnablePreTransform`) | everywhere | 0 to 2 ms | try alone in its own phone build: if a phone gets it wrong, the picture lies on its side |
+| Low and Medium: enlarge the smaller picture in the screen hardware, without the last copy | Low, Medium | 1 to 2 ms | needs sharp menus first |
+| Ground: the widest pattern worked out at the mesh's corners, one texture read less per pixel | open land, streets | 0.3 ms | done |
+| Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
+| Smooth edges 2x instead of 4x | everywhere | 1 ms | would show, so only with before and after pictures |
+| Ground texture sharpness at flat angles 3 to 2 | open land | 0.5 ms | would show a little, so only with before and after pictures |

@@ -40,3 +40,7 @@ server/dist/
 /Assets/_Friendvale/Scenes/World.unity.meta
 /ProjectSettings/EditorBuildSettings.asset
 __pycache__/
+
+# The map's picture is painted from Data/World/map.json on every build (MapPainter).
+/Assets/_Friendvale/Art/Screens/Resources/Screens/map.png
+/Assets/_Friendvale/Art/Screens/Resources/Screens/map.png.meta

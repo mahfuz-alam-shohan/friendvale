@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using Friendvale.World.Map;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Friendvale
 {
@@ -9,7 +11,8 @@ namespace Friendvale
     /// The speed test of test builds. It takes the player to fixed places, walks a slow turn at each with every
     /// quality level, and ends on one screen of numbers to photograph. The 30 frames cap is off meanwhile: under
     /// it the phone slows its graphics chip down, and the times read higher than the real need.
-    /// At two places it also leaves out one part at a time, which shows what grass, trees, town and shadows cost.
+    /// At some places it also leaves out one part at a time, which shows what each part costs. A phone slows its graphics
+    /// chip down when a frame leaves it time to rest, so those runs carry extra work that keeps the chip at full speed.
     /// </summary>
     public sealed class SpeedTest : MonoBehaviour
     {
@@ -17,7 +20,7 @@ namespace Friendvale
         struct Result { public double cpu, gpu; public float slow, fps; }
 
         const float Settle = 1.2f, Measure = 3.5f;
-        static readonly string[] PartNames = { "shadows", "grass", "trees", "town" };
+        static readonly string[] PartNames = { "shadows", "grass", "trees", "town", "ground", "sky", "people", "smooth edges", "half size", "cars" };
 
         public bool Showing => running || table != null;
         bool running;
@@ -49,6 +52,8 @@ namespace Friendvale
                     break;
                 }
             foreach (var a in map.lands)
+                if (a.kind == "drymeadow") { list.Add(new Stop { name = "Meadow, morning", x = a.x, z = a.z, face = 40f, time = Friendvale.World.TimeOfDay.Morning, parts = true }); break; }
+            foreach (var a in map.lands)
                 if (a.kind == "oakwood") { list.Add(new Stop { name = "Oak wood, morning", x = a.x, z = a.z, face = 40f, time = Friendvale.World.TimeOfDay.Morning, parts = true }); break; }
             foreach (var v in map.villages)
                 if (v.built) { list.Add(new Stop { name = "Village, noon", x = v.x - 16f, z = v.z - 13f, face = 35f, time = Friendvale.World.TimeOfDay.Noon }); break; }
@@ -70,7 +75,7 @@ namespace Friendvale
             var results = new Result[stops.Count, 3];
             var parts = new List<string>();
             float all = 0f;
-            foreach (var s in stops) all += 3f + (s.parts ? PartNames.Length + 1 : 0f);
+            foreach (var s in stops) all += 3f + (s.parts ? PartNames.Length + 3 : 0f);
             float each = 1f / all;
 
             for (int i = 0; i < stops.Count; i++)
@@ -92,8 +97,14 @@ namespace Friendvale
                 if (!s.parts) continue;
                 QualitySettings.SetQualityLevel(2, true);
                 var whole = default(Result);
-                yield return One(player, s, r => whole = r);
-                done += each;
+                int loops = 0;
+                for (int t = 0; t < 3; t++)
+                {
+                    Ballast(loops += t == 0 ? 60 : Mathf.CeilToInt(60f * Mathf.Clamp(36f - (float)whole.gpu, 5f, 20f) / 5f));
+                    yield return One(player, s, r => whole = r);
+                    done += each;
+                    if (whole.gpu >= 34f) { done += each * (2 - t); break; }
+                }
                 string line = s.name.Split(',')[0] + ", High:";
                 for (int p = 0; p < PartNames.Length; p++)
                 {
@@ -104,7 +115,8 @@ namespace Friendvale
                     line += $"  {PartNames[p]} {Mathf.Max(0f, (float)(whole.gpu - without.gpu)):0.0}";
                     done += each;
                 }
-                parts.Add(line);
+                Ballast(0);
+                parts.Add(line + $"  (of {whole.gpu:0.0}, extra work {loops})");
             }
 
             var text = new System.Text.StringBuilder();
@@ -122,7 +134,7 @@ namespace Friendvale
                 }
                 text.Append('\n');
             }
-            text.Append("GPU milliseconds of each part\n");
+            text.Append("GPU milliseconds of each part, the chip kept at full speed\n");
             foreach (string p in parts) text.Append("     ").Append(p).Append('\n');
             table = text.ToString();
             Debug.Log("[Friendvale] Speed test\n" + table);
@@ -171,6 +183,25 @@ namespace Friendvale
             });
         }
 
+        GameObject ballast;
+
+        /// <summary>Extra work for the graphics chip over the whole picture, which changes nothing in it. 0 takes it away.</summary>
+        void Ballast(int loops)
+        {
+            if (ballast == null)
+            {
+                ballast = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                ballast.name = "Speed test ballast";
+                Destroy(ballast.GetComponent<Collider>());
+                ballast.GetComponent<MeshFilter>().mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);
+                var r = ballast.GetComponent<MeshRenderer>();
+                r.sharedMaterial = new Material(Resources.Load<Shader>("SpeedTest/Ballast"));
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            ballast.GetComponent<MeshRenderer>().sharedMaterial.SetInt("_BallastLoops", loops);
+            ballast.SetActive(loops > 0);
+        }
+
         /// <summary>Hides one part of the world; the answer brings it back.</summary>
         static System.Action LeaveOut(int part)
         {
@@ -192,10 +223,35 @@ namespace Friendvale
                 trees.enabled = false;
                 return () => trees.enabled = true;
             }
+            if (part == 5)
+            {
+                var cam = Camera.main; var keep = cam.clearFlags;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                return () => cam.clearFlags = keep;
+            }
+            if (part == 7 || part == 8)
+            {
+                var urp = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+                int edges = urp.msaaSampleCount; float size = urp.renderScale;
+                if (part == 7) urp.msaaSampleCount = 1; else urp.renderScale = size * 0.7071f;    // half as many pixels
+                return () => { urp.msaaSampleCount = edges; urp.renderScale = size; };
+            }
             var hidden = new List<Renderer>();
-            foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
+            void Away<T>() where T : Component
+            {
+                foreach (var c in FindObjectsByType<T>(FindObjectsSortMode.None))
+                    foreach (var r in c.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
+            }
+            if (part == 4)
+            {
+                foreach (var c in FindObjectsByType<LandCell>(FindObjectsSortMode.None)) if (c.TryGetComponent<Renderer>(out var r) && r.enabled) { r.enabled = false; hidden.Add(r); }
+                Away<FarWorld>();
+            }
+            else if (part == 6) Away<People.Person>();
+            else if (part == 9) Away<Cars.Car>();
+            else foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
                 foreach (var r in b.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
-            foreach (var r in FindFirstObjectByType<TownFar>().GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
+            if (part == 3) foreach (var r in FindFirstObjectByType<TownFar>().GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
             return () => { foreach (var r in hidden) if (r != null) r.enabled = true; };
         }
 
@@ -216,7 +272,7 @@ namespace Friendvale
             }
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), dark);
             int keep = style.fontSize;
-            style.fontSize = Mathf.Min(keep, Mathf.RoundToInt((Screen.height - top * 2f) / 21f));
+            style.fontSize = Mathf.Min(keep, Mathf.RoundToInt((Screen.height - top * 2f) / 27f));
             GUI.Label(new Rect(left, top, Screen.width - left * 2f, Screen.height - top * 2f), table, style);
             style.fontSize = keep;
             float h = button.fontSize * 2.2f;
