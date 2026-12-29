@@ -42,6 +42,9 @@ namespace Friendvale.EditorTools
         public readonly List<Plot> plots = new List<Plot>();
         public readonly List<Plant> plants = new List<Plant>();
         public readonly List<Zone> zones = new List<Zone>();
+        /// <summary>Where a street lamp lights the ground at night, and how far.</summary>
+        public struct Glow { public Vector3 at; public float radius; }
+        public readonly List<Glow> glows = new List<Glow>();
         public readonly RoadNet net;
 
         readonly MapData map;
@@ -107,6 +110,13 @@ namespace Friendvale.EditorTools
         void Piece(string model, Vector3 at, float yaw, Paints paints, bool farToo = true, float scale = 1f)
         {
             var b = BlockAt(at);
+            if (model == "lamp") glows.Add(new Glow { at = at, radius = 6.5f });
+            if (model == "tall_lamp")
+            {
+                // Its arm reaches 2 m over the road, the way the lamp faces (-z of the model).
+                float a = yaw * Mathf.PI / 180f;
+                glows.Add(new Glow { at = at + new Vector3(-Mathf.Sin(a), -0.95f / 2f, -Mathf.Cos(a)) * 2f, radius = 9f });
+            }
             lib.Append(b.near, model, at, yaw, paints, false, false, scale);
             if (farToo) lib.Append(b.far, model, at, yaw, paints, true, false, scale);
         }
@@ -432,6 +442,7 @@ namespace Friendvale.EditorTools
                 float x = Mathf.Sin(a) * 9.6f, z = Mathf.Cos(a) * 9.6f;
                 Put(p, "bench", x, mid + z, YawTo(new Vector3(-x, 0f, -z)), Street, true, false, h);
                 Put(p, "lamp", Mathf.Sign(x) * 10.2f, mid + Mathf.Sign(z) * 3.2f, 0f, Street, true, false, h);
+                glows.Add(new Glow { at = World(d, Mathf.Sign(x) * 10.2f, mid + Mathf.Sign(z) * 3.2f), radius = 6.5f });
                 Put(p, "planter", Mathf.Sign(x) * 4.6f, mid + Mathf.Sign(z) * 10.2f, 0f, Street, true, false, h);
             }
             Put(p, "bin", 9.4f, mid + 9.4f, 0f, Street, false, false, h);

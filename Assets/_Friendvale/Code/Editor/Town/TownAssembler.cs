@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Friendvale.World.Map;
 using UnityEditor;
 using UnityEngine;
@@ -35,11 +36,51 @@ namespace Friendvale.EditorTools
                 string name = $"Block_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
                 place(Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 75f, 340f));
             }
+            Glows(town, dir, place);
             foreach (var p in town.plots)
             {
                 if (p.near.pos.Count == 0) continue;
                 string name = $"Plot_{p.data.id:0000}";
                 place(Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 65f, 340f));
+            }
+        }
+
+        /// <summary>The pools of light under the lamps, one mesh per cell.</summary>
+        static void Glows(TownBuilder town, string dir, Action<GameObject> place)
+        {
+            var mat = new Material(LandBuilder.Find("Friendvale/LampLight")) { name = "LampLight" };
+            AssetDatabase.CreateAsset(mat, dir + "/LampLight.mat");
+            var byCell = new Dictionary<(int, int), List<TownBuilder.Glow>>();
+            foreach (var g in town.glows)
+            {
+                MapLayout.CellOf(g.at.x, g.at.z, out int cx, out int cz);
+                if (!byCell.TryGetValue((cx, cz), out var list)) byCell[(cx, cz)] = list = new List<TownBuilder.Glow>();
+                list.Add(g);
+            }
+            foreach (var pair in byCell)
+            {
+                var origin = new Vector3((pair.Key.Item1 + 0.5f) * MapLayout.CellSize, 0f, (pair.Key.Item2 + 0.5f) * MapLayout.CellSize);
+                var pos = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+                foreach (var g in pair.Value)
+                {
+                    int k = pos.Count;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float u = i % 3 == 0 ? -1f : 1f, v = i < 2 ? -1f : 1f;
+                        pos.Add(g.at - origin + new Vector3(u * g.radius, StreetMesher.WalkHeight + RoadNet.Lift + 0.03f, v * g.radius));
+                        uv.Add(new Vector2(u, v));
+                    }
+                    tris.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
+                }
+                var mesh = new Mesh { name = $"LampLight_{pair.Key.Item1:00}_{pair.Key.Item2:00}" };
+                mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0);
+                mesh.RecalculateBounds();
+                MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
+                var go = new GameObject(mesh.name);
+                go.transform.position = origin;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                LandBuilder.Quiet(go.AddComponent<MeshRenderer>(), mat);
+                place(go);
             }
         }
 
