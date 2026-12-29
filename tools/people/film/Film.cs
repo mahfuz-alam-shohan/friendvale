@@ -11,7 +11,8 @@ static class Film
     sealed class Hills : IGround
     {
         public string Kind = "flat";
-        public float At(float x, float z) => Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "hill" ? 2.4f * (1f - MathF.Cos(Math.Clamp(z - 2f, 0f, 24f) / 24f * MathF.PI * 2f)) * .5f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
+        public float High => Kind.StartsWith("ledge") || Kind.StartsWith("cliff") ? float.Parse(Kind.Substring(5)) : 0f;
+        public float At(float x, float z) => Kind.StartsWith("ledge") ? (z >= 2f ? High : 0f) : Kind.StartsWith("cliff") ? (z < 2f ? High : 0f) : Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "hill" ? 2.4f * (1f - MathF.Cos(Math.Clamp(z - 2f, 0f, 24f) / 24f * MathF.PI * 2f)) * .5f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
         public bool Under(float x, float y, float z, out float h, out Vec up)
         {
             h = At(x, z); up = new Vec(0, 1, 0);
@@ -55,6 +56,13 @@ static class Film
         ["dash"] = ("flat", 8f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(2f, 3f, 0), new Beat(3.5f, 4.6f, 0), new Beat(6.2f, 0, 0) }),
         ["hop"] = ("flat", 9f, new[] { new Beat(0, 0, 0), new Beat(1f, 0, 0, "J"), new Beat(3.2f, 4.4f, 0), new Beat(4.4f, 4.4f, 0, "J"), new Beat(5.8f, 4.4f, 0, "J"), new Beat(7.2f, 0, 0) }),
         ["round"] = ("flat", 16f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 90), new Beat(2.6f, 0, -90), new Beat(4.8f, 0, 0), new Beat(6f, 1.5f, 0), new Beat(7.4f, 1.5f, 90), new Beat(8.8f, 1.5f, 180), new Beat(10.2f, 4.2f, 180), new Beat(11.6f, 4.2f, 270), new Beat(12.8f, 4.2f, 0), new Beat(14.4f, 0, 0) }),
+        ["crouch"] = ("flat", 8f, new[] { new Beat(0, 1.4f, 0), new Beat(1.6f, 0.95f, 0, "C"), new Beat(4.4f, 0f, 0), new Beat(6f, 1.4f, 0, "c") }),
+        ["beam"] = ("flat", 7f, new[] { new Beat(0, 1.4f, 0), new Beat(1.4f, 0.8f, 0, "B"), new Beat(5f, 1.4f, 0, "b") }),
+        ["low"] = ("ledge0.5", 6f, new[] { new Beat(0, 1.5f, 0), new Beat(4.6f, 1.5f, 0) }),
+        ["middle"] = ("ledge1.0", 6f, new[] { new Beat(0, 1.5f, 0) }),
+        ["high"] = ("ledge1.8", 7f, new[] { new Beat(0, 1.5f, 0) }),
+        ["dropsoft"] = ("cliff2.2", 5f, new[] { new Beat(0, 1.2f, 0) , new Beat(1.75f, 0f, 0) }),
+        ["droproll"] = ("cliff2.6", 5f, new[] { new Beat(0, 4.2f, 0) }),
         ["story"] = ("flat", 8f, new[] { new Beat(0, 1.5f, 0), new Beat(1.6f, 0, 0), new Beat(2.2f, 0, 0, "P"), new Beat(6.4f, 1.5f, 0) }),
     };
 
@@ -80,7 +88,7 @@ static class Film
         var hills = new Hills { Kind = kind };
         var m = new Mover(s, set, sex == "m" ? 7u : 23u) { Ground = hills };
         float dt = 1f / fps, x = 0, z = 0, y = 0, rise = 0, speed = 0, facing = 0, ready = -1f;
-        bool sit = false, onGround = true;
+        bool sit = false, onGround = true, low = false, beam = false, climbs = kind.StartsWith("ledge");
         int beat = -1;
         using var w = new BinaryWriter(File.Create($"{outDir}/{sex}_{name}.film"));
         int frames = (int)(seconds * fps);
@@ -97,6 +105,10 @@ static class Film
                 if (beats[beat].Mark == "J") { ready = speed > 2f ? Mover.ReadyTimeRunning : Mover.ReadyTime; m.GetReady(ready); }
                 if (beats[beat].Mark == "S") sit = true;
                 if (beats[beat].Mark == "U") sit = false;
+                if (beats[beat].Mark == "C") low = true;
+                if (beats[beat].Mark == "c") low = false;
+                if (beats[beat].Mark == "B") beam = true;
+                if (beats[beat].Mark == "b") beam = false;
                 if (beats[beat].Mark == "P") m.Play(new StoryMove { Motion = set["turn_left_180"], Place = new Vec(x, y, z), Turn = facing });
             }
             // A plain copy of what the player's controller does.
@@ -105,13 +117,17 @@ static class Film
             if (b.Speed > 0f || kind == "flat" && b.Speed == 0f && (name == "spot" || name == "round")) { float d = Bend.Wrap(wish - facing), most = (name == "spot" || name == "round" && speed == 0f ? 99f : 9f) * dt; facing = Bend.Wrap(facing + Math.Clamp(d, -most, most)); }
             speed += Math.Clamp(b.Speed - speed, -16f * dt, 11f * dt);
             if (ready >= 0f) { ready -= dt; if (ready < 0f) { rise = 3.4f; onGround = false; } }
+            if (m.Carried(out float carried)) speed = carried;
+            if (climbs && z > 1.62f && m.Story == null) { climbs = false; m.ClimbOnto(new Vec(x, 0f, 2f), 0f, hills.High, 0f); }
+            if (climbs) { } 
             x += MathF.Sin(facing) * speed * dt; z += MathF.Cos(facing) * speed * dt;
             float g = hills.At(x, z);
+            if (onGround && kind.StartsWith("cliff") && y - g > .3f) { onGround = false; rise = 0f; }
             if (!onGround) { rise -= 12.5f * dt; y += rise * dt; if (y <= g) { y = g; onGround = true; } }
             else { rise = 0f; y = kind == "steps" ? Bend.Lerp(y, g, 1f - MathF.Exp(-dt * 14f)) : g; }
             bool story = m.Story != null;
-            if (story) { x = m.ShownPlace.X; z = m.ShownPlace.Z; facing = m.ShownTurn; speed = 0f; }
-            m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit });
+            if (story && !m.Story.OnTheBody) { x = m.ShownPlace.X; z = m.ShownPlace.Z; y = m.ShownPlace.Y; facing = m.ShownTurn; speed = 0f; }
+            m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit, Crouching = low, Balancing = beam });
 
             w.Write(m.ShownPlace.X); w.Write(m.ShownPlace.Y); w.Write(m.ShownPlace.Z);
             for (int i = 0; i < Bone.Count; i++) { var q = m.World[i]; var p = m.At[i]; w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }

@@ -16,6 +16,10 @@ namespace Friendvale.People
         /// <summary>For jumps: the frames where the feet leave, where the body is highest and where the feet touch down.</summary>
         public int Off, Apex, Land;
 
+        /// <summary>For climbs: how high the edge was in the recording, and how far in front of the start. 0 for everything else.</summary>
+        public float Top, Edge;
+
+        internal short[] Lift;    // how far the ground under the body has come up, 1/4000 m; null when it stays
         internal short[] Turns;   // frames x bones x 4
         internal short[] Places;  // frames x (hips x y z, root x z, root turn), 1/4000
         internal byte[] Down;     // bit 0: left foot on the ground, bit 1: right
@@ -51,6 +55,14 @@ namespace Friendvale.People
             turn = Mix(i * 6 + 5, j * 6 + 5, f) - Places[5] / 4000f;
         }
 
+        /// <summary>How far (m) this move has raised the body.</summary>
+        public float LiftAt(float seconds)
+        {
+            if (Lift == null) return 0f;
+            Find(seconds * Fps, out int i, out int j, out float f);
+            return (Lift[i] + (Lift[j] - Lift[i]) * f) / 4000f;
+        }
+
         public bool FootDown(float seconds, int foot)
         {
             Find(seconds * Fps, out int i, out int j, out float f);
@@ -80,7 +92,7 @@ namespace Friendvale.People
         readonly Dictionary<string, Motion> all = new Dictionary<string, Motion>();
         /// <summary>Walks and runs, slowest first.</summary>
         public readonly Motion[] Gaits;
-        public readonly Motion Idle, SitDown, Sit, StandUp, Jump, Leap;
+        public readonly Motion Idle, SitDown, Sit, StandUp, Jump, Leap, Crouch, CrouchWalk, Balance, Roll, LandHard, Climb;
         public readonly Motion[] Fidgets;
 
         public Motion this[string name] => all[name];
@@ -103,6 +115,12 @@ namespace Friendvale.People
             StandUp = all["stand_up"];
             Jump = all["jump"];
             Leap = all["leap"];
+            Crouch = all["crouch"];
+            CrouchWalk = all["crouch_walk"];
+            Balance = all["balance"];
+            Roll = all["roll"];
+            LandHard = all["land_hard"];
+            Climb = all["climb"];
         }
 
         static IEnumerable<Motion> Read(byte[] d)
@@ -125,6 +143,14 @@ namespace Friendvale.People
                 at += m.Places.Length * 2;
                 m.Down = new byte[m.Frames];
                 Buffer.BlockCopy(d, at, m.Down, 0, m.Frames);
+                m.Top = SmallJson.Number(o, "top");
+                m.Edge = SmallJson.Number(o, "edge");
+                if (o["lift"] == "true")
+                {
+                    at += m.Frames + (m.Frames & 1);
+                    m.Lift = new short[m.Frames];
+                    Buffer.BlockCopy(d, at, m.Lift, 0, m.Frames * 2);
+                }
                 yield return m;
             }
         }

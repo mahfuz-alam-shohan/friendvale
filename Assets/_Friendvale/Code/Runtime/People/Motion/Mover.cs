@@ -14,6 +14,10 @@ namespace Friendvale.People
         public float Rise;
         /// <summary>True from the moment it should sit down. The seat is behind it (Mover.SeatBehind) and about 0.45 m high.</summary>
         public bool Sitting;
+        /// <summary>Low, knees bent: under something, or quiet.</summary>
+        public bool Crouching;
+        /// <summary>On something narrow: arms out.</summary>
+        public bool Balancing;
         /// <summary>Something to look at, or null to look where it goes.</summary>
         public Vec? LookAt;
     }
@@ -39,6 +43,10 @@ namespace Friendvale.People
         /// <summary>Stay in the last pose until stopped.</summary>
         public bool Hold;
         public float FadeIn = 0.3f, FadeOut = 0.35f;
+        /// <summary>The body in the game moves by itself and the move only shows on it (a roll that a wall can stop).</summary>
+        public bool OnTheBody;
+        /// <summary>For climbs: how high this edge is. The recorded move is fitted to it.</summary>
+        public float Height;
     }
 
     /// <summary>
@@ -83,6 +91,26 @@ namespace Friendvale.People
         public bool Fine = true;
 
         public bool Seated => mode == Mode.Sit;
+        /// <summary>How fast (metres a second, straight ahead) a roll or landing carries the body now. For whoever moves the body.</summary>
+        public bool Carried(out float speed)
+        {
+            speed = 0f;
+            if (mode != Mode.Story || !Story.OnTheBody) return false;
+            var m = Story.Motion;
+            m.Root(Story.Time, out _, out float a, out _);
+            m.Root(Story.Time + 0.05f, out _, out float b, out _);
+            speed = Math.Max(0f, b - a) / 0.05f * Story.Speed;
+            return true;
+        }
+
+        /// <summary>Climbs onto an edge `height` above the ground. `edge` is the point on the edge (its height isn't used), `turn` faces it.</summary>
+        public void ClimbOnto(Vec edge, float turn, float height, float ground)
+        {
+            var m = Motions.Climb;
+            var ahead = Turn.AboutUp(turn) * new Vec(0f, 0f, m.Edge);
+            Play(new StoryMove { Motion = m, Place = new Vec(edge.X - ahead.X, ground, edge.Z - ahead.Z), Turn = turn, Height = height, Speed = Bend.Clamp(2.1f - 0.35f * height, 1.35f, 2f), FadeIn = 0.28f, FadeOut = 0.4f });
+        }
+
         public bool Busy => mode == Mode.Story || mode == Mode.SitDown || mode == Mode.StandUp;
         public StoryMove Story { get; private set; }
         /// <summary>Where the stride is, 0..1: the left foot lands just after 0, the right just after a half. For footstep sounds.</summary>
@@ -163,6 +191,11 @@ namespace Friendvale.People
             Story = move;
             mode = Mode.Story;
             Fade(move.FadeIn);
+            // From wherever the body stands to where the move begins: the gap melts away, nobody jumps there.
+            storyGap = ShownPlace - move.Place;
+            storyTurn = Bend.Wrap(ShownTurn - move.Turn);
+            if (storyGap.Length > 1.5f) { storyGap = default; storyTurn = 0f; }
+            storyFor = 0f;
         }
 
         /// <summary>Ends a story move and goes back to normal play from wherever it brought the body (ShownPlace, ShownTurn).</summary>
@@ -176,6 +209,9 @@ namespace Friendvale.People
             last.Turn = ShownTurn;
             velocity = default;
         }
+
+        Vec storyGap;
+        float storyTurn, storyFor;
 
         void Fade(float seconds)
         {
@@ -197,7 +233,14 @@ namespace Friendvale.People
             float speed = velocity.Flat;
             float pull = (speed - before) / dt;
 
-            if (mode == Mode.Story) StepStory(dt);
+            if (mode == Mode.Story && Story.OnTheBody)
+            {
+                ShownPlace = now.Place;
+                FaceTowards(dt, now, 0f);
+                Story.Time += dt * Story.Speed;
+                if (Story.Time >= Story.Motion.Seconds - Story.FadeOut * 0.5f * Story.Speed) StopStory();
+            }
+            else if (mode == Mode.Story) StepStory(dt);
             else
             {
                 ShownPlace = now.Place;
@@ -255,6 +298,15 @@ namespace Friendvale.People
                     if (now.OnGround)
                     {
                         impact = Bend.Clamp01(-Math.Min(last.Rise, 0f) / 6f);
+                        if (last.Rise < -6.6f)
+                        {
+                            // From high up: roll on when moving, else go deep into the knees.
+                            bool rolls = speed > 2f || last.Rise < -9f;
+                            var hard = rolls ? Motions.Roll : Motions.LandHard;
+                            airTime = 0f;
+                            Play(new StoryMove { Motion = hard, OnTheBody = true, Time = rolls ? 0f : hard.Land / hard.Fps, Speed = rolls ? 1.25f : 1.5f, FadeIn = 0.1f, FadeOut = 0.35f });
+                            return;
+                        }
                         landing = leaping ? Motions.Leap : Motions.Jump;
                         landTime = 0f;
                         landShare = speed > 1f ? 0.25f + 0.3f * impact : 0.45f + 0.5f * impact;
@@ -277,7 +329,7 @@ namespace Friendvale.People
                     break;
             }
         }
-        float airTime;
+        float airTime, crouch, balance;
         const float TurnSpeed = 1.45f;
 
         void Go(Mode next, float fade)
@@ -319,8 +371,11 @@ namespace Friendvale.People
             if (s.RunsByItself) s.Time += dt * s.Speed;
             s.Motion.Root(s.Time, out float x, out float z, out float t);
             var carried = Turn.AboutUp(s.Turn) * new Vec(x, 0f, z);
-            ShownPlace = s.Place + carried;
-            ShownTurn = Bend.Wrap(s.Turn + t);
+            if (s.Motion.Top > 0f) carried.Y = s.Motion.LiftAt(s.Time) * (s.Height > 0f ? s.Height / s.Motion.Top : 1f);
+            storyFor += dt;
+            float left = s.FadeIn > 0f ? 1f - Bend.Smooth(storyFor / Math.Max(s.FadeIn, 0.25f)) : 0f;
+            ShownPlace = s.Place + carried + storyGap * left;
+            ShownTurn = Bend.Wrap(s.Turn + t + storyTurn * left);
             if (!s.Hold && !s.Motion.Loop && s.Time >= s.Motion.Seconds) StopStory();
         }
 
@@ -337,6 +392,8 @@ namespace Friendvale.People
                 footTurn = !footTurn;
                 gait = speed;
             }
+            crouch = Bend.Clamp01(crouch + (last.Crouching ? dt : -dt) / 0.28f);
+            balance = Bend.Clamp01(balance + (last.Balancing ? dt : -dt) / 0.45f);
             stillTime = speed < 0.09f ? stillTime + dt : 0f;
             // The kind of stride follows the speed, but never so fast that arms jump from a walk to a run. The feet still keep up, only the rhythm changes for a moment.
             gait += Bend.Clamp((speed - gait) * Bend.Ease(dt, 0.05f), -7f * dt, 6f * dt);
@@ -348,6 +405,7 @@ namespace Friendvale.People
             PickGait(out int i, out float w, out int j, out float u, out float share);
             // Shorter steps on a slope, up and down.
             float stride = ownStride * (1f - 0.38f * Math.Min(0.7f, Math.Abs(Climb))) * Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
+            if (crouch > 0f) stride = Bend.Lerp(stride, Motions.CrouchWalk.Stride * Bend.Lerp(0.5f, 1f, walking), Bend.Smooth(crouch));
             if (gait > g[g.Length - 1].Travel) stride *= Math.Min(1.25f, gait / g[g.Length - 1].Travel);
             if (mode == Mode.Ground || mode == Mode.Ready) phase += gone / Math.Max(0.3f, stride);
             if (mode != Mode.Air) phase -= (float)Math.Floor(phase);
@@ -432,6 +490,17 @@ namespace Friendvale.People
                             if (share < 1f) walk.MixIn(run, share);
                         }
                         pose.MixIn(walk, walking);
+                    }
+                    if (crouch > 0f)
+                    {
+                        Motions.Crouch.Sample(idleTime, run);
+                        if (walking > 0f) { Motions.CrouchWalk.Sample(phase * Motions.CrouchWalk.Seconds, other); run.MixIn(other, walking); }
+                        pose.MixIn(run, Bend.Smooth(crouch));
+                    }
+                    if (balance > 0f)
+                    {
+                        Motions.Balance.Sample(idleTime, other);
+                        pose.MixIn(other, 0f, 0.85f * Bend.Smooth(balance));
                     }
                     if (mode == Mode.Ready)
                     {
@@ -540,7 +609,12 @@ namespace Friendvale.People
                 World[i] = World[p] * pose.Local[i];
                 At[i] = At[p] + World[p] * offset[i];
             }
-            if (Fine) FitFeet(dt, now);
+            if (mode == Mode.Story && Story.Motion.Top > 0f) { FitClimb(); climbed = true; }
+            else if (Fine)
+            {
+                if (climbed) { climbed = false; ForgetFeet(); }
+                FitFeet(dt, now);
+            }
             Blink(dt);
         }
 
@@ -598,6 +672,7 @@ namespace Friendvale.People
                 case Mode.Sit: return true;
             }
             if (walking < 0.3f) return true;
+            if (crouch > 0.5f) return Motions.CrouchWalk.FootDown(phase * Motions.CrouchWalk.Seconds, f);
             PickGait(out int i, out float w, out int j, out float u, out float share);
             var g = Motions.Gaits[share < 0.5f ? (w < 0.5f ? i : i + 1) : (u < 0.5f ? j : j + 1)];
             return g.FootDown(phase * g.Seconds, f);
@@ -712,6 +787,66 @@ namespace Friendvale.People
         }
 
         float lastY;
+        bool climbed;
+
+        void ForgetFeet()
+        {
+            lastY = ShownPlace.Y;
+            hipDrop = dip = 0f;
+            for (int f = 0; f < 2; f++)
+            {
+                ref var foot = ref feet[f];
+                int ankle = f == 0 ? Bone.FootL : Bone.FootR;
+                foot.X = foot.Z = foot.Yaw = foot.Fit = foot.Lift = 0f;
+                foot.Stepping = false;
+                foot.LastAnkle = ShownPlace + At[ankle];
+                foot.LastToe = ShownPlace + At[ankle + 1];
+                var ahead = World[ankle] * new Vec(0, 0, 1);
+                foot.LastYaw = (float)Math.Atan2(ahead.X, ahead.Z);
+            }
+        }
+
+        /// <summary>
+        /// Fits the recorded climb to an edge of another height: what touched the edge touches this one, what was above stays as
+        /// far above, and what was below spreads over the new height.
+        /// </summary>
+        void FitClimb()
+        {
+            float top = Story.Motion.Top, height = Story.Height > 0f ? Story.Height : top, lift = Story.Motion.LiftAt(Story.Time), shownLift = lift * height / top;
+            float Fitted(float y) { y += lift; return (y <= top ? y * height / top : y - top + height) - shownLift; }
+            for (int f = 0; f < 2; f++)
+            {
+                int ankle = f == 0 ? Bone.FootL : Bone.FootR;
+                float y = At[ankle + 1].Y;
+                var foot = new Foot { Target = At[ankle] + new Vec(0f, Fitted(y) - y, 0f), Spin = Turn.None };
+                Leg(ankle - 2, foot);
+                int hand = f == 0 ? Bone.HandL : Bone.HandR;
+                y = At[hand + 2].Y;
+                Arm(hand - 2, At[hand] + new Vec(0f, Fitted(y) - y, 0f));
+            }
+        }
+
+        /// <summary>Bends shoulder and elbow so that the hand lands on its target; the hand keeps its own turn.</summary>
+        void Arm(int arm, in Vec to)
+        {
+            int fore = arm + 1, hand = arm + 2;
+            Vec shoulder = At[arm], elbow = At[fore], end = At[hand];
+            float a = Skeleton.Offset[fore].Length, b = Skeleton.Offset[hand].Length;
+            var way = to - shoulder;
+            float d = Bend.Clamp(way.Length, 0.12f, a + b - 0.004f);
+            var dir = way.Unit;
+            var dir0 = (end - shoulder).Unit;
+            var side = (elbow - shoulder) + new Vec(0f, -0.02f, 0f);
+            side = Turn.Between(dir0, dir) * (side - dir0 * Vec.Dot(side, dir0)).Unit;
+            float x = (a * a + d * d - b * b) / (2f * d), y = (float)Math.Sqrt(Math.Max(0f, a * a - x * x));
+            var newElbow = shoulder + dir * x + side * y;
+            var newEnd = shoulder + dir * d;
+            World[arm] = Turn.Between((elbow - shoulder).Unit, (newElbow - shoulder).Unit) * World[arm];
+            World[fore] = Turn.Between((end - elbow).Unit, (newEnd - newElbow).Unit) * World[fore];
+            var moved = newEnd - end;
+            At[fore] = newElbow;
+            for (int i = hand; i <= hand + 3; i++) At[i] += moved;
+        }
 
         /// <summary>Bends hip and knee so that the ankle lands on its target.</summary>
         void Leg(int thigh, in Foot foot)
