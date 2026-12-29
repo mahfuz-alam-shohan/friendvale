@@ -11,8 +11,8 @@ reserve belongs to nobody: it is for hot phones and surprises, and only Mahfuz g
 
 | Part | GPU | CPU (main thread) | Draws | Triangles |
 |---|---|---|---|---|
-| Land, grass, trees | 8 ms | 2.5 ms | 60 | 85,000 |
-| Town: houses, streets, flyover | 4 ms | 1.5 ms | 60 | 60,000 |
+| Land, grass, trees | 8 ms | 2.5 ms | 95 | 60,000 |
+| Town: houses, streets, flyover | 4 ms | 1.5 ms | 40 | 80,000 |
 | Sky and haze | 1 ms | 0.2 ms | 2 | 1,000 |
 | Sun shadows (all parts together) | 2.5 ms | 1 ms | 40 | 60,000 |
 | **Player and people** | **3 ms** | **3 ms** | **25** | **40,000** |
@@ -21,7 +21,7 @@ reserve belongs to nobody: it is for hot phones and surprises, and only Mahfuz g
 | Effects (dust, water, lamp glow) | 1.5 ms | 0.3 ms | 8 | 2,000 |
 | Online play | 0 | 1 ms | 0 | 0 |
 | Reserve | 5 ms | 4 ms | 20 | 20,000 |
-| **All of it** | **28 ms** | **16 ms** | **240** | **290,000** |
+| **All of it** | **28 ms** | **16 ms** | **255** | **285,000** |
 
 People and cars also throw shadows: theirs count in the shadow row, 15 draws and 20,000 triangles for people, 8 draws
 and 10,000 triangles for cars, so shadow models must be simple. Real-time lights: one sun; extra lights only per
@@ -105,7 +105,8 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 - Every world build writes what each of its pictures costs into `docs/pictures/costs.csv` (Medium, sun shadows not counted).
   `BudgetTests` fails the build when a view goes over the share of land or town.
 - The same build walks slowly along six ways and compares neighbouring pictures: a spot that flashes fails the build. The
-  far models' hand-over is measured too. Sun shadows can't be drawn on GitHub's computers, so shadow edges are only proven on the phone.
+  far models' hand-over is measured too. Sun shadows can't be drawn on GitHub's computers, so shadow edges are only proven on the phone. The builder has every cell of the map open at once,
+  while the phone has at most 25, so the phone needs a little less than the file says.
 
 ## Numbers from the phone (NIC-LX2)
 

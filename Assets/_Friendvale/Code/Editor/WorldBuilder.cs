@@ -437,6 +437,10 @@ namespace Friendvale.EditorTools
             var ways = Views(map).Concat(TreeViews(trees.plants)).Where(v => v.name == "town-street" || v.name == "town-flyover" || v.name == "town-homes" ||
                 v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "tree-oak-far").ToList();
             float bias = QualitySettings.lodBias;
+            // No wind: moving leaves are no flicker.
+            var windy = new[] { trees.plants.leaves, grass.material };
+            var wind = windy.Select(m => m.GetFloat("_Wind")).ToArray();
+            foreach (var m in windy) m.SetFloat("_Wind", 0f);
             Color32[] Shot(Vector3 eye, Vector3 to, float other)
             {
                 cam.transform.position = eye;
@@ -467,6 +471,7 @@ namespace Friendvale.EditorTools
                 Debug.Log($"[Friendvale] Motion {v.name} {mood.time}: flicker {flash:0.000}% of the picture (worst spot {worst} of 64), hand-over {pop:0.000}% (worst spot {patch} of 64).");
                 costs.Add(FormattableString.Invariant($"motion,{v.name},{flash:0.000},{worst},{pop:0.000},{patch}"));
             }
+            for (int i = 0; i < windy.Length; i++) windy[i].SetFloat("_Wind", wind[i]);
         }
 
         /// <summary>Spots that differ in the middle picture but not between the outer two: percent of the picture, and the most in one 8 x 8 square.</summary>

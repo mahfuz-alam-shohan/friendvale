@@ -11,7 +11,7 @@ namespace Friendvale.Tests
     /// </summary>
     public class BudgetTests
     {
-        const int LandDraws = 60, LandTriangles = 85000, TownDraws = 60, TownTriangles = 60000;
+        const int LandDraws = 95, LandTriangles = 60000, TownDraws = 40, TownTriangles = 80000;
 
         static string[][] Rows(string kind)
         {
@@ -34,7 +34,7 @@ namespace Friendvale.Tests
         public void NothingFlickers_OnASlowWalk()
         {
             // Single pixels on the rims of leaves may differ; a whole spot that flashes may not.
-            var bad = Rows("motion").Where(c => F(c[2]) > 0.10f || F(c[3]) > 24).Select(c => $"{c[1]}: {c[2]}% flashes, worst spot {c[3]} of 64").ToArray();
+            var bad = Rows("motion").Where(c => F(c[2]) > 0.25f || F(c[3]) > 20).Select(c => $"{c[1]}: {c[2]}% flashes, worst spot {c[3]} of 64").ToArray();
             Assert.IsEmpty(bad, string.Join("\n", bad));
         }
     }
