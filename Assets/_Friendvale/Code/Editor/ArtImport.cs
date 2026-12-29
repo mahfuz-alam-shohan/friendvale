@@ -111,7 +111,7 @@ namespace Friendvale.EditorTools
             importer.mipMapsPreserveCoverage = true;
             importer.alphaTestReferenceValue = 0.4f;
             importer.wrapMode = TextureWrapMode.Clamp;
-            importer.anisoLevel = 1;
+            importer.anisoLevel = 2;
             importer.maxTextureSize = size;
             importer.textureCompression = TextureImporterCompression.Compressed;
             Android(importer, size, TextureImporterFormat.ASTC_6x6);

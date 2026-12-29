@@ -303,6 +303,7 @@ namespace Friendvale.EditorTools
                     t.LookAt(v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z));
                     var still = trees.Still(cam, level);
                     grass.Still(t.position, level);
+                    foreach (var block in Object.FindObjectsByType<Friendvale.TownBlock>(FindObjectsSortMode.None)) block.Look(t.position);
                     if (first)
                     {
                         // One throwaway frame, so lighting is fully set up before the first real picture.
@@ -351,7 +352,7 @@ namespace Friendvale.EditorTools
             var shapes = new HashSet<Mesh>();
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
-                if (!r.enabled || hidden.Contains(r) || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
+                if (!r.enabled || r.forceRenderingOff || hidden.Contains(r) || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 long n = 0;
                 for (int i = 0; i < mesh.subMeshCount; i++) n += mesh.GetIndexCount(i) / 3;

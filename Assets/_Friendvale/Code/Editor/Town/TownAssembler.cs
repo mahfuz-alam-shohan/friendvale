@@ -29,20 +29,58 @@ namespace Friendvale.EditorTools
             Material.SetTexture("_Surface", surface);
             AssetDatabase.CreateAsset(Material, dir + "/Building.mat");
 
+            // Everything goes by 64 m blocks: the block's street, the plots on it, and all of it once more in one
+            // light mesh for when the block is far away (Friendvale.TownBlock switches between them).
+            var roots = new Dictionary<(int, int), (GameObject go, MeshBatch far)>();
+            (GameObject go, MeshBatch far) Root((int, int) key)
+            {
+                if (roots.TryGetValue(key, out var r)) return r;
+                var go = new GameObject($"Block_{key.Item1:00}_{key.Item2:00}");
+                go.transform.position = new Vector3((key.Item1 + 0.5f) * TownBuilder.BlockSize, 0f, (key.Item2 + 0.5f) * TownBuilder.BlockSize);
+                return roots[key] = (go, new MeshBatch());
+            }
+            const float least = 1f;   // square metres: smaller loose parts can't be seen from there
             foreach (var pair in town.blocks)
             {
                 var b = pair.Value;
                 if (b.streets.pos.Count + b.near.pos.Count == 0) continue;
-                string name = $"Block_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
-                place(Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 75f, 340f));
+                var root = Root(pair.Key);
+                string name = $"Street_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
+                var go = Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 70f, 340f);
+                go.transform.SetParent(root.go.transform, true);
+                var move = b.origin - root.go.transform.position;
+                root.far.AddWithout(b.streets, move, 0f);
+                root.far.AddWithout(b.far, move, least);
             }
-            Glows(town, dir, place);
             foreach (var p in town.plots)
             {
                 if (p.near.pos.Count == 0) continue;
                 string name = $"Plot_{p.data.id:0000}";
-                place(Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 65f, 340f));
+                Vector3 lo = p.near.pos[0], hi = lo;
+                foreach (var v in p.near.pos) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
+                var middle = p.origin + (lo + hi) * 0.5f;
+                var root = Root((Mathf.FloorToInt(middle.x / TownBuilder.BlockSize), Mathf.FloorToInt(middle.z / TownBuilder.BlockSize)));
+                var go = Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 60f, 340f);
+                go.transform.SetParent(root.go.transform, true);
+                root.far.AddWithout(p.far, p.origin - root.go.transform.position, least);
             }
+            foreach (var pair in roots)
+            {
+                var (go, far) = pair.Value;
+                var parts = go.GetComponentsInChildren<MeshRenderer>();
+                var mesh = MeshPacker.Building(go.name + "_distant", far);
+                MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
+                var one = new GameObject("Distant");
+                one.transform.SetParent(go.transform, false);
+                one.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = one.AddComponent<MeshRenderer>();
+                LandBuilder.Quiet(r, Material);
+                r.forceRenderingOff = true;
+                var block = go.AddComponent<Friendvale.TownBlock>();
+                block.close = parts; block.distant = r; block.half = TownBuilder.BlockSize * 0.5f;
+                place(go);
+            }
+            Glows(town, dir, place);
         }
 
         /// <summary>The pools of light under the lamps, one mesh per cell.</summary>

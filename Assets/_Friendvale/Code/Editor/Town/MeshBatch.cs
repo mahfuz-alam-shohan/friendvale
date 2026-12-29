@@ -53,6 +53,52 @@ namespace Friendvale.EditorTools
             else { tri.Add(k); tri.Add(k + 2); tri.Add(k + 1); tri.Add(k); tri.Add(k + 3); tri.Add(k + 2); }
         }
 
+        /// <summary>
+        /// Adds another batch, moved, without its smallest loose parts: anything whose whole skin is under `least`
+        /// square metres (knobs, posts, trims). For things seen from far away.
+        /// </summary>
+        public void AddWithout(MeshBatch other, Vector3 move, float least)
+        {
+            // Parts are found by corners that lie in the same spot.
+            var spot = new Dictionary<(int, int, int), int>();
+            var root = new int[other.pos.Count];
+            for (int i = 0; i < root.Length; i++)
+            {
+                var p = other.pos[i];
+                var key = (Mathf.RoundToInt(p.x * 100f), Mathf.RoundToInt(p.y * 100f), Mathf.RoundToInt(p.z * 100f));
+                if (!spot.TryGetValue(key, out int first)) spot[key] = first = i;
+                root[i] = first;
+            }
+            int Find(int a) { while (root[a] != a) a = root[a] = root[root[a]]; return a; }
+            for (int i = 0; i < other.tri.Count; i += 3)
+            {
+                int a = Find(other.tri[i]);
+                root[Find(other.tri[i + 1])] = a;
+                root[Find(other.tri[i + 2])] = Find(a);
+            }
+            var skin = new Dictionary<int, float>();
+            for (int i = 0; i < other.tri.Count; i += 3)
+            {
+                Vector3 a = other.pos[other.tri[i]], b = other.pos[other.tri[i + 1]], c = other.pos[other.tri[i + 2]];
+                int r = Find(other.tri[i]);
+                skin.TryGetValue(r, out float have);
+                skin[r] = have + Vector3.Cross(b - a, c - a).magnitude * 0.5f;
+            }
+            var to = new int[other.pos.Count];
+            for (int i = 0; i < to.Length; i++) to[i] = -1;
+            for (int i = 0; i < other.tri.Count; i++)
+            {
+                int v = other.tri[i];
+                if (skin[Find(v)] < least) continue;
+                if (to[v] < 0)
+                {
+                    to[v] = pos.Count;
+                    pos.Add(other.pos[v] + move); nrm.Add(other.nrm[v]); uv.Add(other.uv[v]); col.Add(other.col[v]);
+                }
+                tri.Add(to[v]);
+            }
+        }
+
         void Add(Vector3 p, Vector3 n, Surface s, Color32 paint, float spare, float shade)
         {
             pos.Add(p);

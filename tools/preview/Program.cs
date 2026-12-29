@@ -29,8 +29,29 @@ static class Program
             foreach (var c in b.col) { w.Write(c.r); w.Write(c.g); w.Write(c.b); w.Write(c.a); }
             foreach (var t in b.tri) w.Write(t);
         }
-        foreach (var b in town.blocks.Values) { Put(b.streets, b.origin, "streets"); Put(b.near, b.origin, "near"); near += (b.streets.tri.Count + b.near.tri.Count) / 3; far += (b.streets.tri.Count + b.far.tri.Count) / 3; }
-        foreach (var p in town.plots) { Put(p.near, p.origin, "plot" + p.data.id); near += p.near.tri.Count / 3; far += p.far.tri.Count / 3; }
+        float thin = args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0f;   // draw the far versions without parts under this size
+        MeshBatch Far(MeshBatch far, MeshBatch usual) { if (thin <= 0f) return usual; var m = new MeshBatch(); m.AddWithout(far, default, thin); return m; }
+        foreach (var b in town.blocks.Values) { Put(b.streets, b.origin, "streets"); Put(Far(b.far, b.near), b.origin, "near"); near += (b.streets.tri.Count + b.near.tri.Count) / 3; far += (b.streets.tri.Count + b.far.tri.Count) / 3; }
+        foreach (var p in town.plots) { Put(Far(p.far, p.near), p.origin, "plot" + p.data.id); near += p.near.tri.Count / 3; far += p.far.tri.Count / 3; }
+        foreach (float least in new[] { 0f, 0.2f, 0.5f, 1f, 2f, 4f })
+        {
+            int left = 0; foreach (var p in town.plots) { var m = new MeshBatch(); m.AddWithout(p.far, default, least); left += m.tri.Count / 3; }
+            int st = 0; foreach (var b in town.blocks.Values) { var m = new MeshBatch(); m.AddWithout(b.far, default, least); st += m.tri.Count / 3; }
+            Console.WriteLine($"without parts under {least} m2: plots {left}, street pieces {st}");
+        }
+        if (args.Length > 2) // what each piece holds, to weigh views without Unity
+        {
+            using var csv = new StreamWriter(args[2]);
+            void Row(string name, UnityEngine.Vector3 o, params MeshBatch[] parts)
+            {
+                var all = parts.SelectMany(b => b.pos).ToArray();
+                if (all.Length == 0) return;
+                csv.WriteLine(string.Join(",", new object[] { name, all.Min(q => q.x) + o.x, all.Min(q => q.y) + o.y, all.Min(q => q.z) + o.z, all.Max(q => q.x) + o.x, all.Max(q => q.y) + o.y, all.Max(q => q.z) + o.z }
+                    .Concat(parts.Select(b => (object)(b.tri.Count / 3))).Select(v => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture))));
+            }
+            foreach (var b in town.blocks) Row($"block {b.Key.Item1} {b.Key.Item2}", b.Value.origin, b.Value.streets, b.Value.near, b.Value.far);
+            foreach (var p in town.plots) Row("plot " + p.data.id + " " + p.data.building, p.origin, p.near, p.far);
+        }
         w.Write(town.plants.Count);
         foreach (var p in town.plants) { w.Write(p.kind); w.Write(p.at.x); w.Write(p.at.y); w.Write(p.at.z); w.Write(p.yaw); w.Write(p.size); }
         Console.WriteLine($"{town.blocks.Count} blocks, {town.plots.Count} plots, {town.plants.Count} plants; triangles: all near {near}, all far {far}");

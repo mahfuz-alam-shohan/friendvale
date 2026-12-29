@@ -75,7 +75,7 @@ Shader "Friendvale/Foliage"
                 // Leaf cards seen from their edge look like paper, so they thin out and the others fill in.
                 half2 k = v.color.ba * 2.0h - 1.0h;
                 half3 card = normalize(TransformObjectToWorldDir(half3(k.x, 1.0h - abs(k.x) - abs(k.y), k.y), false));
-                half edge = lerp(1.0h, saturate((abs(dot(card, view)) - 0.10h) * 4.0h), leaf);
+                half edge = lerp(1.0h, saturate((abs(dot(card, view)) - 0.06h) * 6.0h), leaf);
                 o.sunlight = half4(sun.color * ((wrap + through) * saturate(shade * 1.25h)), edge);
                 o.light = half4(FvAmbient(n) * (0.25h + 0.75h * shade), FvFogAmount(w));
                 o.shadow = FvShadowCoord(w + sun.direction * 0.35h);
@@ -84,7 +84,7 @@ Shader "Friendvale/Foliage"
 
             half4 frag(Varyings i) : SV_Target
             {
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                half4 t = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, i.uv, -0.8);   // slanted cards would blur otherwise
                 t.a *= i.sunlight.a;
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
                 clip(a - 0.15h);

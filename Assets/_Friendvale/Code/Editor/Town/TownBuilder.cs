@@ -110,12 +110,12 @@ namespace Friendvale.EditorTools
         void Piece(string model, Vector3 at, float yaw, Paints paints, bool farToo = true, float scale = 1f)
         {
             var b = BlockAt(at);
-            if (model == "lamp") glows.Add(new Glow { at = at, radius = 6.5f });
+            if (model == "lamp") glows.Add(new Glow { at = at, radius = 9f });
             if (model == "tall_lamp")
             {
                 // Its arm reaches 2 m over the road, the way the lamp faces (-z of the model).
                 float a = yaw * Mathf.PI / 180f;
-                glows.Add(new Glow { at = at + new Vector3(-Mathf.Sin(a), -0.95f / 2f, -Mathf.Cos(a)) * 2f, radius = 9f });
+                glows.Add(new Glow { at = at + new Vector3(-Mathf.Sin(a), -0.95f / 2f, -Mathf.Cos(a)) * 2f, radius = 12f });
             }
             lib.Append(b.near, model, at, yaw, paints, false, false, scale);
             if (farToo) lib.Append(b.far, model, at, yaw, paints, true, false, scale);

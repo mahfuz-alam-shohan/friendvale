@@ -149,16 +149,21 @@ namespace Friendvale.EditorTools
                     if (w[k] <= 0f || kinds[k].trees == null) continue;
                     foreach (var t in kinds[k].trees) expected += w[k] * t.perHectare;
                 }
+                float all = expected;
+                // Open country gathers its trees into groves with clear land between; real woods stay as they are.
+                float grove = LandBuilder.Noise(x / 90f, z / 90f, 57) * 0.7f + LandBuilder.Noise(x / 31f, z / 31f, 58) * 0.3f;
+                grove = Mathf.Clamp01((grove - 0.60f) / 0.10f);
+                expected *= Mathf.Lerp(0.18f + 7f * grove * grove, 1f, Mathf.Clamp01((expected - 25f) / 60f));
                 float roll = hash / 9409 % 10007 / 10007f * 10000f / (step * step);   // trees a hectare this spot would need
                 if (roll >= expected) continue;
-                float run = 0f;
+                float run = 0f, share = expected / Mathf.Max(0.001f, all);
                 string species = null;
                 for (int k = 0; k < kinds.Length && species == null; k++)
                 {
                     if (w[k] <= 0f || kinds[k].trees == null) continue;
                     foreach (var t in kinds[k].trees)
                     {
-                        run += w[k] * t.perHectare;
+                        run += w[k] * t.perHectare * share;
                         if (roll < run) { species = t.species; break; }
                     }
                 }

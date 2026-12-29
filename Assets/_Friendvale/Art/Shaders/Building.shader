@@ -94,11 +94,11 @@ Shader "Friendvale/Building"
                 c = lerp(c, FvAmbient(normalize(r + half3(0, 0.25h, 0))) * (0.55h + 0.45h * shade), glass * fres);
 
                 // Evening: some windows and every lamp light up.
-                half on = step(0.42h, frac(i.uv.w * 7.31h)) * glass;
+                half on = step(0.26h, frac(i.uv.w * 7.31h)) * glass;
                 half lamp = step(1.5h, i.uv.w);
-                half3 warm = half3(1.0h, 0.66h, 0.32h);
-                c += warm * _FvNight.x * (on * (0.35h + albedo * 2.6h) + lamp * 3.0h);
-                return half4(FvFinish(c, i.worldFog.w), 1);
+                // Added after the grading, or the blue of the night would wash the warmth out.
+                half3 glow = _FvNight.x * (on * half3(1.0h, 0.56h, 0.20h) * (0.30h + albedo * 1.5h) + lamp * half3(1.0h, 0.80h, 0.50h));
+                return half4(lerp(FvTone(c) + glow, _FvFogColor.rgb, i.worldFog.w), 1);
             }
             ENDHLSL
         }

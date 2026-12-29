@@ -271,6 +271,9 @@ namespace Friendvale.EditorTools
         {
             float m = MapLayout.MapSize / Pixels;
             var px = new Color32[Pixels * Pixels];
+            int side = (int)MapLayout.CellSize, across = side / 2;
+            var shade = new float[MapLayout.CellsPerSide * MapLayout.CellsPerSide][];
+            for (int c = 0; c < shade.Length; c++) shade[c] = PlantBuilder.Shade(c % MapLayout.CellsPerSide, c / MapLayout.CellsPerSide, side);
             for (int z = 0; z < Pixels; z++)
             for (int x = 0; x < Pixels; x++)
             {
@@ -285,6 +288,7 @@ namespace Friendvale.EditorTools
                     float half = r.width * 0.5f, d = MapLayout.NearestOnRoad(r, wx, wz, half + 1f, out _, out _);
                     if (d <= half + 1f) c = Color.Lerp(r.kind == "lane" ? Lane : Road, c, Mathf.Clamp01(d - half));
                 }
+                c *= 1f - 0.55f * shade[z / across * MapLayout.CellsPerSide + x / across][z % across * 2 * side + x % across * 2];
                 c.a = 1f;
                 px[z * Pixels + x] = c;
             }

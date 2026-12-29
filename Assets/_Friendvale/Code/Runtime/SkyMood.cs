@@ -102,7 +102,7 @@ namespace Friendvale
                     {
                         sunColor = new Color(1.0f, 0.87f, 0.68f), sunIntensity = 2.9f, sunAngles = new Vector3(24f, -70f, 0f),
                         skyLight = new Color(0.76f, 0.79f, 0.86f), horizonLight = new Color(0.76f, 0.72f, 0.68f), groundLight = new Color(0.5f, 0.48f, 0.4f),
-                        ambientStrength = 1f, skyColor = new Color(0.8f, 0.85f, 0.97f), fogColor = new Color(0.92f, 0.87f, 0.78f), fogStart = 90f, fogEnd = 700f,
+                        ambientStrength = 1f, skyColor = new Color(0.8f, 0.85f, 0.97f), fogColor = new Color(0.92f, 0.87f, 0.78f), fogStart = 130f, fogEnd = 720f,
                         grade = new Color(1.03f, 1.0f, 0.94f, 0.8f), saturation = 0.8f, night = 0.0f,
                     };
                 case TimeOfDay.Evening: // orange sun, violet shade, first windows lit
@@ -110,7 +110,7 @@ namespace Friendvale
                     {
                         sunColor = new Color(1.0f, 0.77f, 0.57f), sunIntensity = 2.9f, sunAngles = new Vector3(21f, 115f, 0f),
                         skyLight = new Color(0.74f, 0.74f, 0.86f), horizonLight = new Color(0.82f, 0.71f, 0.68f), groundLight = new Color(0.54f, 0.47f, 0.42f),
-                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.7f, 0.56f), fogColor = new Color(0.95f, 0.76f, 0.62f), fogStart = 90f, fogEnd = 700f,
+                        ambientStrength = 1f, skyColor = new Color(0.98f, 0.7f, 0.56f), fogColor = new Color(0.95f, 0.76f, 0.62f), fogStart = 130f, fogEnd = 720f,
                         grade = new Color(1.05f, 0.985f, 0.95f, 0.82f), saturation = 0.8f, night = 0.35f,
                     };
                 case TimeOfDay.Night: // clear moonlight: blue, but every street and face can be read
@@ -118,7 +118,7 @@ namespace Friendvale
                     {
                         sunColor = new Color(0.62f, 0.76f, 1.0f), sunIntensity = 0.85f, sunAngles = new Vector3(42f, 150f, 0f),
                         skyLight = new Color(0.46f, 0.54f, 0.72f), horizonLight = new Color(0.42f, 0.49f, 0.66f), groundLight = new Color(0.28f, 0.32f, 0.4f),
-                        ambientStrength = 1f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.2f, 0.28f, 0.44f), fogStart = 80f, fogEnd = 640f,
+                        ambientStrength = 1f, skyColor = new Color(0.13f, 0.18f, 0.34f), fogColor = new Color(0.2f, 0.28f, 0.44f), fogStart = 110f, fogEnd = 700f,
                         grade = new Color(0.8f, 0.97f, 1.24f, 1.05f), saturation = 0.58f, night = 1.0f,
                     };
                 default: // Noon: clear and bright
@@ -126,7 +126,7 @@ namespace Friendvale
                     {
                         sunColor = new Color(1.0f, 0.955f, 0.87f), sunIntensity = 2.0f, sunAngles = new Vector3(52f, -35f, 0f),
                         skyLight = new Color(0.78f, 0.83f, 0.9f), horizonLight = new Color(0.74f, 0.76f, 0.76f), groundLight = new Color(0.52f, 0.53f, 0.45f),
-                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.8f, 1.0f), fogColor = new Color(0.76f, 0.87f, 0.95f), fogStart = 100f, fogEnd = 700f,
+                        ambientStrength = 1f, skyColor = new Color(0.62f, 0.8f, 1.0f), fogColor = new Color(0.76f, 0.87f, 0.95f), fogStart = 170f, fogEnd = 760f,
                         grade = new Color(1.01f, 1.0f, 0.97f, 0.6f), saturation = 0.8f, night = 0.0f,
                     };
             }
