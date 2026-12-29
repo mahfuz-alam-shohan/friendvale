@@ -113,6 +113,8 @@ namespace Friendvale.EditorTools
                     for (int i = 0; i < 30; i++) { pen.Begin(w, h); hand.Begin(0.033f); show.Draw(0.033f); }
                     easel.Show(pen);
                     Canvas.ForceUpdateCanvases();
+                    // The build server draws people with the wrong cloth the very first time (its own way of copying their sheets), so draw twice.
+                    cam.Render();
                     cam.Render();
                     RenderTexture.active = rt;
                     var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
@@ -123,6 +125,7 @@ namespace Friendvale.EditorTools
                     Debug.Log($"[Friendvale] Screen {name}: {pen.PartCount} draws, {pen.Indices / 3} triangles");
                 }
 
+                UnityEngine.Object.FindFirstObjectByType<SkyMood>()?.SetTime(Friendvale.World.TimeOfDay.Noon, true);
                 game.Loaded = 0.6f;
                 Shot("start", Show.Page.Start, Show.Paper.None);
                 game.Loaded = 1f;

@@ -29,6 +29,8 @@ namespace Friendvale
         int Frames { get; set; }
         /// <summary>0 slow, 0.5 usual, 1 quick.</summary>
         float LookSpeed { get; set; }
+        /// <summary>How loud the game is, 0 to 1.</summary>
+        float Loudness { get; set; }
 
         MapData Map { get; }
         /// <summary>The player on the map: x, z and the way they look in degrees (0 is north).</summary>

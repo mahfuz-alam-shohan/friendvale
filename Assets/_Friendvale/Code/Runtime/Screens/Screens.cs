@@ -301,6 +301,8 @@ namespace Friendvale
         public int Frames { get => Choices.Frames; set => Choices.Frames = value; }
         public float LookSpeed { get => Choices.Look; set => Choices.Look = value; }
 
+        public float Loudness { get => Choices.Sound; set => Choices.Sound = value; }
+
         public MapData Map => MapLayout.Current;
 
         public Vector3 Player

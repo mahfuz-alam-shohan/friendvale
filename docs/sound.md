@@ -41,7 +41,7 @@ The game code in `Code/Runtime/Sound` was compiled without errors outside Unity,
 ## Next
 
 1. Merge into `all`, build, listen on the phone, set the loudness (numbers at the calls of `To`, `Set` and `Play`).
-2. Settings has no sound slider yet. `Choices.Sound` is ready for one: a row like Look speed in `ShowPapers.DrawSettings`, through `IGame`.
+2. (Done: Settings has a Sound row.)
 3. Better real recordings where the owner finds a sound cheap: engine first, then steps. Sites like freesound.org couldn't be downloaded from
    on the machine this was made on; their pages could be read.
 4. Steps and cars of friends and townspeople (3D voices, the nearest three only). Climbing, ladder and rain have no sound.
