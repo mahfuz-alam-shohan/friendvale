@@ -22,7 +22,7 @@ Open **Friends** and tap **Leave this town**. Your name and place are deleted fr
 The record of a town stays on our server: its code, when it was made, and a scrambled key of the player who made it. It holds no name, email address or phone number. To have it deleted:
 
 1. Write to [FILL IN: contact email address] with the subject "Delete my Friendvale town".
-2. Give the town's 6-letter code. We need nothing else about you.
+2. Give the town's code (6 letters or numbers). We need nothing else about you.
 3. We delete the whole town with everything in it within [FILL IN: number of days you can keep to]. Nobody can join it with that code again.
 
 Do this before you clear the game's storage, so that you still have the code. We may ask you to do one small thing in the town first, like closing it to new friends, to be sure that it is yours.
