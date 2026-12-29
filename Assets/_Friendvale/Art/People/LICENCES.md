@@ -3,9 +3,9 @@
 | Used for | Source | Licence |
 |---|---|---|
 | Faces, hair, clothes, bodies, most movements | Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox | MIT (below): free for a game that is sold, as long as this notice stays with it |
-| The two jumps | Carnegie Mellon University Motion Capture Database, http://mocap.cs.cmu.edu (subject 13 trial 39, subject 75 trial 3), BVH conversion by Bruce Hahne | Free to copy, change and use in products that are sold; the recordings themselves may not be resold |
+| Jumps, climbing, ladder, roll, hard landing, crouching, balancing | Carnegie Mellon University Motion Capture Database, http://mocap.cs.cmu.edu (trials 13_39, 75_03, 81_14, 82_02, 89_06, 127_23, 136_09, 136_10, 143_37), BVH conversion by Bruce Hahne | Free to copy, change and use in products that are sold; the recordings themselves may not be resold |
 
-Credit for the jumps: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Credit for these: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 Changes made: cut into heads, tops and bottoms, made lighter, sheets shrunk, made-up brand marks painted out (`tools/people`).
 
