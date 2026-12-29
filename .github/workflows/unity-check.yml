@@ -157,6 +157,7 @@ jobs:
           fi
 
       - name: Set up project, scene and picture
+        id: world
         shell: bash
         env:
           FRIENDVALE_BUILD_APK: ${{ env.BUILD_APK }}
@@ -198,7 +199,8 @@ jobs:
 
       # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
       - name: Save generated project files and pictures
-        if: success() && github.ref_type == 'branch'
+        # On a work branch the pictures are saved even when a test fails; main only takes finished work.
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}

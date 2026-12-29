@@ -33,13 +33,13 @@ namespace Friendvale.EditorTools
                 var b = pair.Value;
                 if (b.streets.pos.Count + b.near.pos.Count == 0) continue;
                 string name = $"Block_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
-                place(Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 46f, 340f));
+                place(Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 75f, 340f));
             }
             foreach (var p in town.plots)
             {
                 if (p.near.pos.Count == 0) continue;
                 string name = $"Plot_{p.data.id:0000}";
-                place(Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 38f, 340f));
+                place(Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 65f, 340f));
             }
         }
 

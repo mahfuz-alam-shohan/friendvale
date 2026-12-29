@@ -15,8 +15,8 @@ namespace Friendvale
         public PlantSet plants;
 
         // Low, Medium, High: full model up to, light model up to (metres).
-        static readonly float[] NearTo = { 14f, 24f, 34f };
-        static readonly float[] FarTo = { 48f, 64f, 90f };
+        static readonly float[] NearTo = { 20f, 38f, 55f };
+        static readonly float[] FarTo = { 55f, 85f, 120f };
         static readonly int TreeNearId = Shader.PropertyToID("_FvTreeNear");
         const int Batch = 400;
 

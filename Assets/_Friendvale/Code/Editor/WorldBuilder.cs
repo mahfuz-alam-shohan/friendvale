@@ -289,6 +289,7 @@ namespace Friendvale.EditorTools
             var grass = Object.FindFirstObjectByType<Friendvale.GrassField>();
             Object.FindFirstObjectByType<Friendvale.FarWorld>().Refresh();
             const int level = 1; // as on a Medium phone
+            QualitySettings.SetQualityLevel(level, true);
             bool first = true;
             try
             {

@@ -101,18 +101,18 @@ namespace Friendvale
                 case TimeOfDay.Morning: // soft gold, long light
                     return new Mood
                     {
-                        sunColor = new Color(1.00f, 0.86f, 0.66f), sunIntensity = 1.75f, sunAngles = new Vector3(24f, -70f, 0f),
+                        sunColor = new Color(1.00f, 0.86f, 0.66f), sunIntensity = 2.3f, sunAngles = new Vector3(24f, -70f, 0f),
                         skyLight = new Color(0.70f, 0.76f, 0.88f), horizonLight = new Color(0.68f, 0.62f, 0.58f), groundLight = new Color(0.42f, 0.40f, 0.34f),
                         ambientStrength = 1f, skyColor = new Color(0.80f, 0.85f, 0.97f), fogColor = new Color(0.90f, 0.86f, 0.82f), fogStart = 70f, fogEnd = 620f,
-                        grade = new Color(1.02f, 1.00f, 0.95f, 0.64f), saturation = 1.0f, night = 0f,
+                        grade = new Color(1.02f, 1.00f, 0.95f, 0.86f), saturation = 1.0f, night = 0f,
                     };
                 case TimeOfDay.Evening: // orange sun, violet shade, first windows lit
                     return new Mood
                     {
-                        sunColor = new Color(1.00f, 0.66f, 0.38f), sunIntensity = 1.65f, sunAngles = new Vector3(15f, 115f, 0f),
-                        skyLight = new Color(0.60f, 0.58f, 0.76f), horizonLight = new Color(0.70f, 0.54f, 0.50f), groundLight = new Color(0.38f, 0.33f, 0.31f),
+                        sunColor = new Color(1.00f, 0.66f, 0.38f), sunIntensity = 2.3f, sunAngles = new Vector3(15f, 115f, 0f),
+                        skyLight = new Color(0.68f, 0.66f, 0.82f), horizonLight = new Color(0.76f, 0.62f, 0.58f), groundLight = new Color(0.46f, 0.40f, 0.37f),
                         ambientStrength = 1f, skyColor = new Color(0.98f, 0.70f, 0.56f), fogColor = new Color(0.94f, 0.74f, 0.62f), fogStart = 70f, fogEnd = 600f,
-                        grade = new Color(1.02f, 0.99f, 0.96f, 0.68f), saturation = 1.0f, night = 0.35f,
+                        grade = new Color(1.02f, 0.99f, 0.96f, 0.95f), saturation = 1.0f, night = 0.35f,
                     };
                 case TimeOfDay.Night: // clear moonlight: blue, but every street and face can be read
                     return new Mood

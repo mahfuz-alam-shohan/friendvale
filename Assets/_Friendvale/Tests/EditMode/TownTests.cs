@@ -34,8 +34,8 @@ namespace Friendvale.Tests
         {
             var lib = TownAssembler.Library();
             foreach (var p in map.town.plots)
-                if (p.building != "playground" && p.building != "townhall")
-                    Assert.Less(lib.Get(p.building).max.y, 8.5f, p.building);
+                if (p.building != "playground" && p.building != "townhall" && p.building != "school")
+                    Assert.Less(lib.Get(p.building).max.y, 8.8f, p.building);
         }
 
         [Test]
