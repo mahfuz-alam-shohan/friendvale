@@ -71,7 +71,28 @@ namespace Friendvale.People
             if (Person.Dressed) Plain(false);
             if (player.GettingReady && Person.Mover != null) Person.Mover.GetReady(player.ReadySeconds);
             var mover = Person.Mover;
-            if (climbing)
+            if (ladder != null)
+            {
+                // Pushing the stick away climbs, pulling it back goes down.
+                rung = Mathf.Clamp(rung + player.HeldMove.y * 0.75f * Time.deltaTime, 0f, ladder.height);
+                var foot = ladder.transform.position;
+                Person.OnLadder = rung;
+                Person.Move(foot, ladder.transform.eulerAngles.y, true, 0f, false);
+                transform.position = foot + Vector3.up * (rung + body.skinWidth) - ladder.transform.forward * Mover.LadderReach;
+                if (rung <= 0f && player.HeldMove.y < -0.1f) LeaveLadder();
+                else if (rung > ladder.height - 1.05f && player.HeldMove.y > 0f)
+                {
+                    // The last metre is a climb over the edge.
+                    var top = ladder;
+                    float from = foot.y + rung;
+                    ladder = null;
+                    Person.OnLadder = null;
+                    climbing = true;
+                    var edge = top.transform.position + top.transform.forward * 0.05f;
+                    mover.ClimbOnto(new Vec(edge.x, 0f, edge.z), top.transform.eulerAngles.y * Mathf.Deg2Rad, foot.y + top.height - from, from);
+                }
+            }
+            else if (climbing)
             {
                 // The climb moves the body; the player's own place follows it.
                 var on = mover.ShownPlace;
@@ -99,6 +120,8 @@ namespace Friendvale.People
 
         const float LowestClimb = 0.5f, HighestClimb = 2.15f, Near = 0.95f;
         bool climbing, narrow;
+        Ladder ladder;
+        float rung;
         int nextLook;
 
         /// <summary>
@@ -112,6 +135,17 @@ namespace Friendvale.People
             var ahead = transform.forward;
             ahead.y = 0f;
             ahead.Normalize();
+            var step = Ladder.Near(feet, ahead);
+            if (step != null)
+            {
+                ladder = step;
+                rung = 0f;
+                player.Held = true;
+                player.Crouching = false;
+                body.enabled = false;
+                transform.rotation = Quaternion.Euler(0f, step.transform.eulerAngles.y, 0f);
+                return true;
+            }
             const int all = ~0;
             // The front of it: something upright, faced more or less straight.
             if (!Physics.CapsuleCast(feet + Vector3.up * 0.55f, feet + Vector3.up * 1.7f, 0.12f, ahead, out var front, Near, all, QueryTriggerInteraction.Ignore)) return false;
@@ -141,6 +175,13 @@ namespace Friendvale.People
         }
 
         static bool MayClimb(Collider c) => !(c is CharacterController) && c.attachedRigidbody == null && !c.name.Contains("NoClimb");
+
+        void LeaveLadder()
+        {
+            ladder = null;
+            Person.OnLadder = null;
+            EndClimb();
+        }
 
         void EndClimb()
         {

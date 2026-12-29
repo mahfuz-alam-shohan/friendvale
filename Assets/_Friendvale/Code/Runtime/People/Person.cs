@@ -26,6 +26,8 @@ namespace Friendvale.People
 
         /// <summary>Set by whoever owns the person, before Move.</summary>
         public bool Crouching, Balancing;
+        /// <summary>How high the feet are on a ladder whose foot is `place`; null when not on one.</summary>
+        public float? OnLadder;
 
         public Look Look { get; private set; }
         public Mover Mover { get; private set; }
@@ -159,7 +161,7 @@ namespace Friendvale.People
             standing = onGround;
             now = new MoveInput
             {
-                Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting, Crouching = Crouching, Balancing = Balancing,
+                Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting, Crouching = Crouching, Balancing = Balancing, Ladder = OnLadder,
                 LookAt = lookAt is Vector3 l ? new Vec(l.x, l.y, l.z) : (Vec?)null
             };
             if (outfit == null) return;

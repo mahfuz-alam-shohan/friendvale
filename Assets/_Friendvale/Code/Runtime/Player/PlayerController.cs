@@ -41,6 +41,8 @@ namespace Friendvale
         public System.Func<bool> InsteadOfJump { get; set; }
         /// <summary>While the body climbs it moves the player itself; the stick waits.</summary>
         public bool Held { get; set; }
+        /// <summary>What the stick says while held: x to the right, y ahead, -1 to 1.</summary>
+        public Vector2 HeldMove { get; private set; }
         /// <summary>A roll or a hard landing carries the player on at this speed whatever the stick says; below 0: nothing does.</summary>
         public float CarriedSpeed { get; set; } = -1f;
         public bool Crouching { get; set; }
@@ -81,6 +83,7 @@ namespace Friendvale
             if (!HasCamera) { move = Vector2.zero; look = Vector2.zero; }
             if (Led) { move = LedMove; look = LedLook * (Time.deltaTime * Screen.height / 1080f); }
 
+            HeldMove = move;
             if (Held) move = Vector2.zero;
 
             // The same swipe turns the view the same way on every phone, sharp screen or not.
