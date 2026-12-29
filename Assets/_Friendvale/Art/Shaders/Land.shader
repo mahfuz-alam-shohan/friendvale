@@ -71,7 +71,7 @@ Shader "Friendvale/Land"
                 c *= lerp(1.0h, 0.40h + 4.0h * wide, wild * far * 0.8h);
                 c *= lerp(half3(1, 1, 1), half3(1.34h, 1.13h, 0.92h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
                 // Yellower and browner here, deeper green there, in patches of ten to seventy metres.
-                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.12h, 1.0h, 0.90h), half3(0.88h, 0.98h, 1.0h), saturate(vary * 1.6h - 1.1h)), wild);
+                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.12h, 1.0h, 0.90h), half3(0.90h, 0.99h, 0.94h), saturate(vary * 1.6h - 1.1h)), wild);
                 half3 n = normalize(i.normalWide.xyz);
                 Light sun = GetMainLight();
                 half shadow = FvShadow(i.shadow, i.worldFog.xyz);

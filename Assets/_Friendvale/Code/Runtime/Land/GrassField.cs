@@ -36,8 +36,8 @@ namespace Friendvale
         readonly Dictionary<long, Patch> live = new Dictionary<long, Patch>();
         readonly Stack<Patch> spare = new Stack<Patch>();
         readonly List<long> gone = new List<long>();
-        Vertex[] verts = new Vertex[Tile * Tile * 16];
-        ushort[] tris = new ushort[Tile * Tile * 24];
+        Vertex[] verts = new Vertex[Tile * Tile * 20];
+        ushort[] tris = new ushort[Tile * Tile * 30];
         Camera cam;
         int level = -1, landVersion = -1;
 
@@ -173,7 +173,7 @@ namespace Friendvale
         void Clump(int kind, float x, float z, uint h, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
         {
             float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f);
-            for (int q = 0; q < 4; q++)
+            for (int q = 0; q < 5; q++)
             {
                 uint k = Hash((int)(h & 0xFFFFF) + q * 7919, q * 104729 + 13);
                 float a = (k & 255) / 255f, b = ((k >> 8) & 255) / 255f, c = ((k >> 16) & 127) / 127f, d = ((k >> 23) & 127) / 127f;
@@ -181,9 +181,9 @@ namespace Friendvale
                 int cell; float size, wide = 1.2f;
                 if (q == 0 && kind > 1) { cell = kind == 2 && b > 0.5f ? 14 : kind == 3 && b > 0.5f ? 15 : First[kind]; size = 0.42f + 0.20f * a; wide = 1f; }
                 else if (kind == 1 && q < 2) { cell = q == 1 && b > 0.6f ? 7 : 4 + (int)(b * 2.99f); size = 0.62f + 0.42f * a; wide = 0.85f; }
-                else { cell = (int)(b * 3.99f); size = 0.26f + 0.26f * a * a + 0.05f * drift; }
+                else { cell = (int)(b * 3.99f); size = 0.20f + 0.24f * a * a + 0.08f * drift; wide = 2.3f; }
                 // How far away it still stands, as a part of the range.
-                float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.18f + 0.62f * c : 0.38f * c;
+                float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.18f + 0.62f * c : q == 2 ? 0.50f * c : 0.34f * c;
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1.1f);
                 float u0 = (cell % 4) / 4f + 0.003f, v0 = 1f - (cell / 4 + 1) / 4f + 0.002f, u1 = u0 + 0.244f, v1 = v0 + 0.246f;
                 if ((k >> 30 & 1) == 1) { float t = u0; u0 = u1; u1 = t; }

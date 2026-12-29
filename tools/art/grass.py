@@ -25,15 +25,15 @@ class Tuft:
 
     def at(self, x, y): return (.5 + x) * S * K, (1 - y) * S * K          # x -0.5..0.5, y 0..1 up
 
-    def line(self, x, lean, length, curl, n=12):
+    def line(self, x, lean, length, curl, n=12, foot=-.01):
         """A stem's middle line: sets off at `lean` from upright and bends over more and more."""
-        p = [(x, -.01)]; a = lean
+        p = [(x, foot)]; a = lean
         for i in range(n):
             a += curl / n * (.3 + 1.4 * i / n); p.append((p[-1][0] + math.sin(a) * length / n, p[-1][1] + math.cos(a) * length / n))
         return p
 
-    def blade(self, x, lean, length, curl, wide, root, mid, tip, back):
-        p = self.line(x, lean, length, curl); n = len(p) - 1; left, right = [], []
+    def blade(self, x, lean, length, curl, wide, root, mid, tip, back, foot=-.01):
+        p = self.line(x, lean, length, curl, foot=foot); n = len(p) - 1; left, right = [], []
         for i, (px, py) in enumerate(p):
             q = p[min(n, i + 1)]; o = p[max(0, i - 1)]; dx, dy = q[0] - o[0], q[1] - o[1]; L = math.hypot(dx, dy) or 1; t = i / n; w = wide * (.62 + .9 * t) * (1 - t ** 2.2) * .5
             left.append((px - dy / L * w, py + dx / L * w)); right.append((px + dy / L * w, py - dx / L * w))
@@ -57,6 +57,23 @@ class Tuft:
                 if max(abs(q[0]) for q in p) < .485 and max(q[1] for q in p) < .985: break
                 L *= .94; lean *= .94; curl *= .94
             self.blade(x, lean, L, curl, wide * (.7 + .6 * r.random()), mix(g, (34, 44, 22), .62), g, tip, back)
+
+    def turf(self, n, low, high, wide, green, across=.40, dry=.08):
+        """A wide, low piece of grown-over ground: blades side by side from edge to edge, shorter and thinner towards the
+        edges, so that neighbours run into one another. The card is twice as wide as high, so everything leans half as much here.
+        The feet stand on a rounded patch, the ones in front lowest: a straight foot would show as a cut-off strip."""
+        r = self.r
+        for i in range(n):
+            back = .70 + .32 * i / n; u = max(-1, min(1, r.gauss(0, .46))); edge = 1 - .62 * abs(u) ** 1.7; L = (low + (high - low) * r.random() ** 1.1) * edge
+            g = mix(green, (green[0] * 1.12, green[1] * 1.03, green[2] * .9), r.random()); g = mix(g, (green[0] * .84, green[1] * .93, green[2] * 1.08), r.random() * .7)
+            if r.random() < dry: g = mix(g, (158, 146, 92), .5)
+            x = u * across; lean = u * .20 + r.gauss(0, .13); curl = lean * 1.3 + r.gauss(0, .42)
+            foot = .17 * u * u + .13 * (1 - i / n) * (1 - u * u) + .03 * r.random() - .01
+            while True:
+                p = self.line(x, lean, L, curl, foot=foot)
+                if max(abs(q[0]) for q in p) < .49 and max(q[1] for q in p) < .985: break
+                L *= .92; lean *= .85; curl *= .85
+            self.blade(x, lean, L, curl, wide * (.65 + .7 * r.random()) * (.6 + .4 * edge), mix(g, (52, 66, 34), .5), g, mix(g, (g[0] * 1.2 + 8, g[1] * 1.12 + 6, g[2] * 1.04), .8), back, foot)
 
     def ears(self, n, stem, ear):
         """Thin stalks with loose heads of seed, no two at one height."""
@@ -96,14 +113,14 @@ class Tuft:
         return self.im.resize((S, S), Image.LANCZOS)
 
 
-GREEN = (84, 116, 56)
+GREEN = (90, 115, 54)
 
 
 def cell(name):
     kind, v = name[:-1], int(name[-1]); t = Tuft(name)
-    if kind == "grass": t.blades((74, 62, 84, 58)[v], (.34, .26, .40, .30)[v], (.86, .97, .80, .92)[v], (.026, .023, .024, .030)[v], GREEN, (.075, .06, .10, .07)[v], (.80, .62, .95, .74)[v])
+    if kind == "grass": t.turf((190, 160, 220, 150)[v], (.26, .16, .34, .20)[v], (.86, .97, .80, .90)[v], (.0135, .0125, .012, .015)[v], GREEN)
     elif kind == "tall":
-        t.blades(46, .22, .58, .020, (104, 116, 60), .06, .72, .22); t.ears((15, 11, 18)[v], (136, 134, 86), (172, 158, 114)); t.blades(18, .16, .40, .020, (106, 120, 60), .06, .85, .15)
+        t.blades(46, .22, .58, .020, (92, 112, 56), .09, .72, .12); t.ears((15, 11, 18)[v], (116, 122, 70), (150, 138, 92)); t.blades(18, .16, .40, .020, (94, 116, 56), .10, .9, .10)
     elif kind == "seed": t.blades(52, .30, .78, .022, (108, 120, 60), .08, .80, .3); t.ears(5, (134, 130, 78), (160, 146, 98))
     else:
         r = t.r; t.blades(40, .20, .50, .024, GREEN, .08, .85); n = {"white": 9, "yellow": 11, "purple": 9, "red": 6, "blue": 8, "clover": 10}[kind] - 2 * v

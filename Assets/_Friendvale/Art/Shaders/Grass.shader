@@ -54,8 +54,8 @@ Shader "Friendvale/Grass"
                 half through = pow(saturate(dot(-sun.direction, view)), 2.0h) * 0.35h * saturate(v.corner.y * 2.0h);   // sun shining through the blades
                 // The whole tuft is in the sun or in the shade, so the shadow is read once a corner and not at every pixel.
                 half shadow = FvShadow(FvShadowCoord(root + float3(0, 0.12, 0)), root);
-                half3 sunlight = sun.color * ((saturate(sun.direction.y * 0.75h + 0.25h) + through) * shadow);
-                o.light = half4((sunlight + FvAmbient(half3(0, 1, 0))) * v.color.rgb * (0.86h + 0.20h * saturate(up * 2.5h)), FvFogAmount(w));
+                half3 sunlight = sun.color * ((saturate(sun.direction.y * 0.9h + 0.1h) + through) * shadow);
+                o.light = half4((sunlight + FvAmbient(half3(0, 1, 0))) * v.color.rgb * (0.86h + 0.20h * saturate(up * 3.0h)), FvFogAmount(w));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
