@@ -175,6 +175,7 @@ namespace Friendvale.EditorTools
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
             var land = go.AddComponent<Friendvale.LandCell>();
             land.cx = cx; land.cz = cz; land.growth = growth;
+            land.tufts = town.TuftsIn(cx, cz).ConvertAll(t => Friendvale.LandCell.Tuft(t.x, t.z, t.y, (int)t.w)).ToArray();
             land.Register();
             return go;
         }
