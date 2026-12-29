@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-4682468420729259062
+--- !u!114 &-8745428794435214774
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -46,7 +46,7 @@ MonoBehaviour:
   maxNits:
     m_OverrideState: 1
     m_Value: 1000
---- !u!114 &-128925063994496007
+--- !u!114 &-5964098864502989091
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -87,5 +87,5 @@ MonoBehaviour:
   m_Name: ColorProfile
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -4682468420729259062}
-  - {fileID: -128925063994496007}
+  - {fileID: -8745428794435214774}
+  - {fileID: -5964098864502989091}
