@@ -33,3 +33,9 @@ PAINT_OUT = {
 }
 # Prints of one colour to take off: part of the sheet, then the range of hue (0..179).
 HUE_OUT = {"Female_Adult_12": [(.50, .52, .64, .68, 125, 165)]}
+# Linings that touch the cloth in front of them: moved inwards. A box on the sheet (left, bottom, right, top) and metres.
+LINING_IN = {"striped_polo": [(.33, .08, .68, .145, .005)]}
+# Shirts with a hole at the back where the source person's hair hung over it.
+FILL_BACK = ["grey_tee"]
+# Shadows of long hair painted into the cloth: part of the sheet.
+SHADE_OUT = {"Female_Adult_08": [(.415, .270, .590, .425)]}

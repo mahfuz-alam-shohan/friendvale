@@ -363,6 +363,40 @@ def body_tone(q, m, mats):
     tri = np.where(mats == "body")[0]; P = m.P[m.T[tri]].mean(1); h = tri[(np.abs(P[:, 0]) > .58) & (P[:, 1] < 1.0)]; return np.median(at(tex(q, "body", "color"), m.UV[m.T[h]].mean(1)), 0)
 
 TUCK_AROUND, TUCK_UP, TUCK_LOW, TUCK_STEP = 32, 10, .80, .03
+def fill_back(t, g, neck):
+    """Some shirts have no cloth where the source person's long hair hid it. Closes that hole at the back up to the neck."""
+    from scipy.spatial import Delaunay
+    from scipy.interpolate import RBFInterpolator
+    _, w = np.unique(np.round(t.P, 4), axis=0, return_inverse=True); w = w.reshape(-1); first = np.unique(w, return_index=True)[1]
+    e = np.sort(np.concatenate([w[t.T][:, [i, (i + 1) % 3]] for i in range(3)]), 1); u, n = np.unique(e, axis=0, return_counts=True); rim = np.unique(u[n == 1]); P = t.P[first]
+    rim = rim[(P[rim, 1] > 1.40) & (P[rim, 2] < -.112) & (np.abs(P[rim, 0]) < .09)]; B = P[rim]
+    # the neckline lies a little over and outside the skin of the neck
+    R = shared(g); an = np.linspace(np.pi - .95, np.pi + .95, 9); rr = np.interp((an + np.pi) % (2 * np.pi) - np.pi, R["an"], R["r"]) + .005; ring = np.c_[rr * np.sin(an), CENTRE[g] + rr * np.cos(an)]
+    wide = np.abs(B[B[:, 1] > 1.46][:, 0]).min(); ring = ring[np.abs(ring[:, 0]) < wide - .001]; x = ring[:, 0]
+    line = B[B[:, 1] > 1.46][:, 1].max(); top = np.c_[x, np.full(len(x), line)]; y0 = B[:, 1].min(); inside = []
+    for y in np.linspace(y0, 1.462, 5)[1:]:
+        r = np.interp(y, *(np.array(sorted((b[1], abs(b[0])) for b in B if abs(b[0]) > .02)).T)); inside += [(a, y) for a in np.linspace(-r, r, 7)[1:-1]]
+    Q = np.r_[B[:, :2], top, [i for i in inside if i[1] < 1.455]]; near = (t.P[:, 2] < -.105) & (t.P[:, 1] > 1.28) & (np.abs(t.P[:, 0]) < .16) & (t.N[:, 2] < -.3)
+    f = RBFInterpolator(t.P[near][:, :2] + np.random.default_rng(1).normal(0, 1e-5, (near.sum(), 2)), np.c_[t.P[near][:, 2], t.N[near], t.UV[near], t.W[near], t.x["ao"][near]], smoothing=1e-6, neighbors=60)
+    F = f(Q); nb = len(B); src = [int(np.where((w == r) & near)[0][0]) if ((w == r) & near).any() else int(first[r]) for r in rim]
+    Z = F[:, 0]; Z[nb:nb + len(top)] = np.interp(x, ring[:, 0][np.argsort(x)], ring[:, 1][np.argsort(x)]) - .001
+    D = Delaunay(Q).simplices; c = Q[D].mean(1); edge = np.interp(c[:, 1], *(np.array(sorted((b[1], abs(b[0])) for b in B if abs(b[0]) > .02)).T)); D = D[(np.abs(c[:, 0]) < edge + .001) | (c[:, 1] > 1.467)]
+    pos = np.c_[Q, Z]; pos[:nb] = B; N = F[:, 1:4]; N /= np.linalg.norm(N, axis=1, keepdims=True); UV = F[:, 4:6]; W = np.clip(F[:, 6:6 + t.W.shape[1]], 0, 1); W /= W.sum(1, keepdims=True)
+    N[nb:nb + len(top)] = np.c_[x * 7, np.full(len(x), .3), -np.ones(len(x))] / np.linalg.norm(np.c_[x * 7, np.full(len(x), .3), -np.ones(len(x))], axis=1, keepdims=True); N[:nb] = t.N[src]; UV[:nb] = t.UV[src]; W[:nb] = t.W[src]
+    want = np.cross(t.P[t.T[:, 1]] - t.P[t.T[:, 0]], t.P[t.T[:, 2]] - t.P[t.T[:, 0]]); side = np.sign((want * t.N[t.T].mean(1)).sum(1).sum())
+    face = np.cross(pos[D[:, 1]] - pos[D[:, 0]], pos[D[:, 2]] - pos[D[:, 0]]); bad = np.sign((face * N[D].mean(1)).sum(1)) != side; D[bad] = D[bad][:, ::-1]
+    x = {k: (np.full(len(pos), v.max() + 1) + np.arange(len(pos)) if k == "src" else np.full(len(pos), 0. if k == "skin" else 1.)).astype(v.dtype) for k, v in t.x.items()}
+    new = Mesh(pos, N, UV, W, D, **x); print("  back closed with", len(D), "triangles, sheet", UV.min(0).round(2), UV.max(0).round(2))
+    # and the bit of neck above it, which the hair hid too
+    an = np.linspace(np.pi - .62, np.pi + .62, 9); rr = np.interp((an + np.pi) % (2 * np.pi) - np.pi, R["an"], R["r"]); rows = []
+    for y, more in ((RING[g], 0.), (line - .012, .001)): rows.append(np.c_[rr * np.sin(an) + more * np.sin(an), np.full(9, y), CENTRE[g] + (rr + more) * np.cos(an)])
+    sp = np.concatenate(rows); sn = np.tile(np.c_[np.sin(an), np.full(9, .15), np.cos(an)], (2, 1)); sn /= np.linalg.norm(sn, axis=1, keepdims=True); i = np.argmin(np.linalg.norm(neck.P - [.053, 1.467, -.095], axis=1)); a = np.arange(8); sT = np.r_[np.c_[a, a + 1, a + 9], np.c_[a + 1, a + 10, a + 9]]
+    if np.sign((np.cross(sp[sT[:, 1]] - sp[sT[:, 0]], sp[sT[:, 2]] - sp[sT[:, 0]]) * sn[sT].mean(1)).sum()) != side: sT = sT[:, ::-1]
+    sx = {k: np.full(18, {"slice": 0., "skin": 1., "ao": .8}.get(k, 0)).astype(v.dtype) for k, v in t.x.items()}; sx["src"] = (t.x["src"].max() + 5000 + np.arange(18)).astype(t.x["src"].dtype)
+    j = np.linalg.norm(neck.P[None] - sp[:, None], axis=2).argmin(1); t = Mesh.join([t, new, Mesh(sp, sn, neck.UV[i] + np.c_[sp[:, 0], sp[:, 1] - line] * [-.4, .8], neck.W[j], sT, **sx)])
+    b = (t.P[:, 2] < -.04) & (t.P[:, 1] > 1.15); t.x["ao"][b] = np.maximum(t.x["ao"][b], .92 * ramp(t.P[b, 1], 1.15, 1.25))
+    return t   # and no shade from the hair that is gone
+
 def tuck(t):
     """How much room a top leaves for trousers: where its hem is, and how far out the cloth lies, all round and at ten heights."""
     from mathutils.bvhtree import BVHTree
@@ -398,6 +432,10 @@ def make_body(args):
     for x0, y0, x1, y1, dx, dy in cast.PAINT_OUT.get(name, []):
         S = col.shape[0]; a, b, c, d = int(x0 * S), int(y0 * S), int(x1 * S), int(y1 * S); src = col[b + int(dy * S):d + int(dy * S), a + int(dx * S):c + int(dx * S)].copy()
         mk = np.zeros((d - b, c - a), np.uint8); mk[4:-4, 4:-4] = 255; col = cv2.seamlessClone(src, col, mk, ((a + c) // 2, (b + d) // 2), cv2.NORMAL_CLONE)
+    for x0, y0, x1, y1 in cast.SHADE_OUT.get(name, []):       # a shadow that was painted into the cloth: its folds stay
+        S = col.shape[0]; a, b, c, d = int(x0 * S), int(y0 * S), int(x1 * S), int(y1 * S); r = lin(col[b:d, a:c]).astype(np.float32); y = r.mean(2); on = y > .002; want = np.median(np.r_[y[:4].ravel(), y[:d - b, :4].ravel(), y[:, -4:].ravel()])
+        soft = lambda v: cv2.GaussianBlur(v, (0, 0), S / 512); base = soft(np.where(on, y, 0).astype(np.float32)) / np.maximum(soft(on.astype(np.float32)), 1e-3); k = np.where(base < want, want / np.maximum(base, 1e-3), 1).clip(1, 12)
+        fade = cv2.GaussianBlur(np.pad(np.ones((d - b - 8, c - a - 8), np.float32), 4), (0, 0), 2); k = 1 + (k - 1) * fade * on; col[b:d, a:c] = (np.clip(r * k[..., None], 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
     for x0, y0, x1, y1, h0, h1 in cast.HUE_OUT.get(name, []):
         S = col.shape[0]; a, b, c, d = int(x0 * S), int(y0 * S), int(x1 * S), int(y1 * S); r = col[b:d, a:c].copy(); hs = cv2.cvtColor(r, cv2.COLOR_RGB2HSV); mk = ((hs[..., 0] >= h0) & (hs[..., 0] <= h1) & (hs[..., 1] > 50)).astype(np.uint8) * 255; col[b:d, a:c] = cv2.inpaint(r, cv2.dilate(mk, np.ones((5, 5), np.uint8), iterations=2), 7, cv2.INPAINT_TELEA)
     c1 = small(col); s1 = surface(q, "body"); neck = neck_tone(name)
@@ -411,13 +449,19 @@ def make_body(args):
     save(c1, f"{out}/Sheets/{sheet}_color.jpg"); save(s1, f"{out}/Sheets/{sheet}_surface.jpg")
     sm = skin_mask(small(col), tone); common = dict(sex=g, source=name, sheet=sheet, tone=neck.round(4).tolist())
     for tid in tops:
-        t = m.take(tt); y = t.P[:, 1]; torso = np.abs(t.P[:, 0]) < .30; long = name in ("Male_Adult_15", "Female_Adult_06")
+        t = m.take(tt)
+        for x0, y0, x1, y1, by in cast.LINING_IN.get(tid, []):
+            on = (t.UV[:, 0] > x0) & (t.UV[:, 0] < x1) & (t.UV[:, 1] > y0) & (t.UV[:, 1] < y1); t.P[on] += t.N[on] * by; print("  lining", tid, on.sum(), t.N[on].mean(0).round(2))
+        y = t.P[:, 1]; torso = np.abs(t.P[:, 0]) < .30; long = name in ("Male_Adult_15", "Female_Adult_06")
         t.x["slice"] = np.ones(len(t.P)); t.x["skin"] = at(sm, t.UV)
+        if tid in cast.FILL_BACK: t = fill_back(t, g, cut(m, main_skin(m, np.where(mats == "head")[0]), RING[g], False))
+        y = t.P[:, 1]; torso = np.abs(t.P[:, 0]) < .30
         if not long: same_weights(t, g, np.where(torso, 1 - ramp(y, .98, 1.08), 0))
         parts = [t]
         if name != "Female_Adult_06":
             n = cut(m, main_skin(m, np.where(mats == "head")[0]), RING[g], False); ring_fit(n, g, False); same_weights(n, g, 1 - ramp(np.abs(n.P[:, 1] - RING[g]), .01, .05)); n.x["slice"] = np.zeros(len(n.P)); n.x["skin"] = np.ones(len(n.P)); parts.append(n)
         top = Mesh.join(parts)
+        if tid in cast.FILL_BACK: b = (top.x["slice"] == 0) & (top.P[:, 2] < -.04); top.x["ao"][b] = np.maximum(top.x["ao"][b], .8)
         hem, room = tuck(t)
         lods = versions(top, None, RING[g]); write(f"{out}/Models/{tid}_{g}.bytes", lods)
         print(tid, name, [(len(l[0].T), round(l[1] * 1000, 1)) for l in lods], "hem", min(hem), max(hem))
