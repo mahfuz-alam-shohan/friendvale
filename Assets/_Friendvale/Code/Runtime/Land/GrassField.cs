@@ -41,6 +41,15 @@ namespace Friendvale
         Camera cam;
         int level = -1, landVersion = -1;
 
+        // Cut close to each picture, so little of a card is worked out for nothing: its width at the foot, its width at the
+        // top and its height, as parts of the picture. Printed by tools/art/grass.py.
+        static readonly float[] Cut =
+        {
+            0.98f, 0.78f, 0.87f, 0.90f, 0.89f, 0.95f, 0.98f, 0.81f, 0.86f, 0.94f, 0.83f, 0.93f,
+            0.64f, 0.94f, 0.94f, 0.60f, 0.72f, 0.91f, 0.70f, 0.69f, 0.88f, 0.78f, 0.69f, 0.88f,
+            0.72f, 0.94f, 0.84f, 0.52f, 0.95f, 0.78f, 0.74f, 0.94f, 0.85f, 0.80f, 0.98f, 0.76f,
+            0.74f, 0.98f, 0.83f, 0.66f, 0.98f, 0.89f, 0.72f, 0.98f, 0.86f, 0.50f, 0.96f, 0.81f,
+        };
         // Pictures of the ground sheet (4 x 4, tools/art/grass.py) for each growth: grass, tall grass, white, yellow, purple, red, blue, clover.
         static readonly int[] First = { 0, 4, 8, 9, 10, 11, 12, 13 };
 
@@ -183,20 +192,20 @@ namespace Friendvale
                 else if (kind == 1 && q < 2) { cell = q == 1 && b > 0.6f ? 7 : 4 + (int)(b * 2.99f); size = 0.62f + 0.42f * a; wide = 0.85f; }
                 else { cell = (int)(b * 3.99f); size = 0.20f + 0.24f * a * a + 0.08f * drift; wide = 2.3f; }
                 // How far away it still stands, as a part of the range.
-                float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.18f + 0.62f * c : q == 2 ? 0.50f * c : 0.34f * c;
+                float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.15f + 0.60f * c : q == 2 ? 0.44f * c : 0.28f * c;
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1.1f);
-                float u0 = (cell % 4) / 4f + 0.003f, v0 = 1f - (cell / 4 + 1) / 4f + 0.002f, u1 = u0 + 0.244f, v1 = v0 + 0.246f;
-                if ((k >> 30 & 1) == 1) { float t = u0; u0 = u1; u1 = t; }
+                float foot = Cut[cell * 3], head = Cut[cell * 3 + 1], tall = Cut[cell * 3 + 2];
+                float u = (cell % 4 + 0.5f) / 4f, v0 = 1f - (cell / 4 + 1) / 4f + 0.002f, v1 = v0 + 0.248f * tall, side = (k >> 30 & 1) == 1 ? -0.125f : 0.125f;
                 // Calm greens that shift slowly over the land, and a little of each tuft's own.
                 float own = 0.86f + 0.14f * ((k >> 4 & 63) / 63f);
                 var tint = new Color32((byte)(255f * own * (0.84f + 0.16f * drift)), (byte)(255f * own), (byte)(255f * own * (0.96f - 0.10f * drift)), (byte)(255f * far));
                 var root = new Vector3(rx - ox, y, rz - oz);
                 float half = size * wide * 0.5f;
                 int n = nv;
-                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u0, v0), corner = new Vector2(-half, 0f) };
-                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u1, v0), corner = new Vector2(half, 0f) };
-                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u0, v1), corner = new Vector2(-half, size) };
-                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u1, v1), corner = new Vector2(half, size) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u - side * foot, v0), corner = new Vector2(-half * foot, 0f) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u + side * foot, v0), corner = new Vector2(half * foot, 0f) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u - side * head, v1), corner = new Vector2(-half * head, size * tall) };
+                verts[nv++] = new Vertex { pos = root, col = tint, uv = new Vector2(u + side * head, v1), corner = new Vector2(half * head, size * tall) };
                 tris[nt++] = (ushort)n; tris[nt++] = (ushort)(n + 2); tris[nt++] = (ushort)(n + 1);
                 tris[nt++] = (ushort)(n + 1); tris[nt++] = (ushort)(n + 2); tris[nt++] = (ushort)(n + 3);
             }

@@ -138,9 +138,23 @@ def bleed(im):
     out = np.where(have < .5, rgb.sum((0, 1)) / max(1, w.sum()), out); return Image.fromarray(np.dstack([out, a[..., 3]]).clip(0, 255).astype("u1"), "RGBA")
 
 
+def cut(cells):
+    """The narrowest upright shape with straight sides around each picture, for the table Cut in GrassField.cs."""
+    out = []
+    for c in cells:
+        a = np.asarray(c)[::-1, :, 3] > 80; ys, xs = np.where(a); top = np.percentile(ys, 99.95) / S + .012; h = np.abs(xs - (S - 1) / 2) / (S / 2); y = ys / S / top; k = y <= 1; h, y = h[k], y[k]; best = None
+        for b in np.arange(.3, .99, .02):
+            t = max(.15, np.quantile(np.where(h <= b * (1 - y), 0, (h - b * (1 - y)) / np.maximum(y, 1e-3)), .996))
+            if t < .985 and (best is None or (b + t) * top < best[0]): best = ((b + t) * top, b, t, top)
+        out.append("%.2ff, %.2ff, %.2ff" % best[1:])
+    return ", ".join(out)
+
+
 if __name__ == "__main__":
+    done = []
     W = Image.new("RGBA", (S * 4, S * 4))
     for i, k in enumerate(CELLS):
-        c = bleed(cell(k)); W.paste(c, (i % 4 * S, i // 4 * S)); a = np.asarray(c)[..., 3] > 90; xs, ys = np.where(a.any(0))[0], np.where(a.any(1))[0]
+        c = bleed(cell(k)); done.append(c); W.paste(c, (i % 4 * S, i // 4 * S)); a = np.asarray(c)[..., 3] > 90; xs, ys = np.where(a.any(0))[0], np.where(a.any(1))[0]
         print(k, f"left {xs[0] / S:.2f} right {xs[-1] / S:.2f} top {1 - ys[0] / S:.2f} filled {a.mean():.2f}")
+    print("Cut:", cut(done))
     W.save(sys.argv[1] + "/groundcover.png", optimize=True)
