@@ -248,6 +248,8 @@ namespace Friendvale.EditorTools
         {
             View V(string name, float x, float y, float z, float tx, float ty, float tz, bool all = false) =>
                 new View { name = name, eye = new Vector3(x, y, z), target = new Vector3(tx, ty, tz), allTimes = all };
+            foreach (var a in map.lands)
+                if (a.kind == "drymeadow") { yield return V("meadow", a.x, 1.7f, a.z, a.x - 40f, 1.2f, a.z + 60f, true); break; }
             yield return V("town-street", 1000f, 1.7f, 1080f, 930f, 2.2f, 1092f, true);
             yield return V("town-homes", 890f, 1.7f, 1155f, 1000f, 2f, 1166f);
             yield return V("town-square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);
@@ -435,7 +437,7 @@ namespace Friendvale.EditorTools
         {
             var map = MapLayout.Current;
             var ways = Views(map).Concat(TreeViews(trees.plants)).Where(v => v.name == "town-street" || v.name == "town-flyover" || v.name == "town-homes" ||
-                v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "tree-oak-far").ToList();
+                v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "meadow" || v.name == "tree-oak-far").ToList();
             float bias = QualitySettings.lodBias;
             // No wind: moving leaves are no flicker.
             var windy = new[] { trees.plants.leaves, grass.material };

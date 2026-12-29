@@ -170,7 +170,9 @@ namespace Friendvale
         bool ShadowSeen(Vector3 centre, float radius, float height, Vector3 toSun, Vector3 eye, float range)
         {
             if (toSun.y < 0.05f) return false;
-            var end = centre - toSun * ((height * 0.5f + 2f) / toSun.y);   // 2 m more, for ground that falls away
+            // Until the top of the tree has reached the ground, not only its middle: with a low sun the tip of the shadow
+            // lies twenty metres beyond that of the middle. 3 m more, for ground that falls away.
+            var end = centre - toSun * ((height + 3f) / toSun.y);
             for (int i = 0; i < 4; i++)
                 if (planes[i].GetDistanceToPoint(centre) < -radius && planes[i].GetDistanceToPoint(end) < -radius) return false;
             var along = end - centre;
