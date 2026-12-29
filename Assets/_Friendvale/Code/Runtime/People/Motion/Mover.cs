@@ -213,7 +213,7 @@ namespace Friendvale.People
         }
 
         /// <summary>From the rungs to the middle of the body, and from rung to rung.</summary>
-        public const float LadderReach = 0.40f, Rung = 0.30f;
+        public const float LadderReach = 0.37f, Rung = 0.30f;
         float rungs;
 
         Vec storyGap;
@@ -512,6 +512,8 @@ namespace Friendvale.People
                     {
                         Motions.Crouch.Sample(idleTime, run);
                         if (walking > 0f) { Motions.CrouchWalk.Sample(phase * Motions.CrouchWalk.Seconds, other); run.MixIn(other, walking); }
+                        run.Local[Bone.Spine] = Turn.About(new Vec(1, 0, 0), -0.16f) * run.Local[Bone.Spine];
+                        run.Local[Bone.Chest] = Turn.About(new Vec(1, 0, 0), -0.10f) * run.Local[Bone.Chest];
                         pose.MixIn(run, Bend.Smooth(crouch));
                     }
                     if (balance > 0f)
@@ -801,7 +803,8 @@ namespace Friendvale.People
             }
             need = Math.Min(need, Bend.Lerp(0.16f, 0.11f, fast));
             dip = Bend.Lerp(dip, need, Bend.Ease(dt, need > dip ? 0.012f : Bend.Lerp(0.05f, 0.03f, fast)));
-            var shift = new Vec(0f, hipDrop - Math.Min(0.16f, dip), 0f);
+            // Crouching goes lower than it was recorded; the knees take it.
+            var shift = new Vec(0f, hipDrop - Math.Min(0.16f, dip) - 0.13f * Bend.Smooth(crouch), 0f);
             if (Math.Abs(shift.Y) > 1e-5f)
                 for (int i = 0; i < Bone.Count; i++) At[i] += shift;
             for (int f = 0; f < 2; f++) Leg(f == 0 ? Bone.ThighL : Bone.ThighR, feet[f]);
@@ -863,6 +866,17 @@ namespace Friendvale.People
             }
         }
 
+        /// <summary>How a hand is turned round a rung: fingers up and over it, palm away from the face, thumb inwards.</summary>
+        Turn HoldRung(int wrist)
+        {
+            var along = Skeleton.Offset[wrist + 2].Unit;                              // from the wrist to the knuckles in the rest pose
+            float side = along.X < 0f ? -1f : 1f;
+            var palm = new Vec(along.Y * side, -along.X * side, 0f).Unit;              // the palm looks down there
+            Vec over = new Vec(0f, 0.69f, 0.7238f), into = new Vec(0f, -0.7238f, 0.69f);
+            var first = Turn.Between(along, over);
+            return (Turn.Between(first * palm, into) * first).Unit;
+        }
+
         /// <summary>
         /// Hands and feet go from rung to rung, the left hand with the right foot. Each limb holds its rung while the body
         /// rises past it, then moves two rungs up. Works at any speed, upwards and downwards.
@@ -889,13 +903,23 @@ namespace Friendvale.People
                 World[ankle] = Turn.AboutUp(ShownTurn);
                 World[ankle + 1] = World[ankle];
                 Leg(ankle - 2, new Foot { Target = to, Spin = Turn.None }, ahead * 0.5f + right * (side * 0.55f) + new Vec(0f, 0.3f, 0f), 0.8f);
-                to = right * (side * 0.19f) + ahead * (LadderReach - 0.075f - away(hand)) + new Vec(0f, Hold(hand, 1.42f) - 0.03f, 0f);
-                Arm(wrist - 2, to);
+                // The rung lies across the palm: fingers go over it and close, thumbs point inwards.
+                World[wrist] = Turn.AboutUp(ShownTurn) * HoldRung(wrist);
+                var over = ahead * 0.72f + new Vec(0f, 0.69f, 0f);
+                var palm = ahead * 0.69f - new Vec(0f, 0.72f, 0f);
+                var rung = right * (side * 0.17f) + ahead * (LadderReach - away(hand)) + new Vec(0f, Hold(hand, 1.74f), 0f);
+                Arm(wrist - 2, rung - over * 0.085f - palm * 0.032f, new Vec(0f, -1f, 0f) + right * (side * 0.45f) - ahead * 0.15f, 1f);
+                for (int i = wrist + 1; i <= wrist + 3; i++)
+                {
+                    int p = Skeleton.Parent[i];
+                    World[i] = World[p] * pose.Local[i];
+                    At[i] = At[p] + World[p] * Skeleton.Offset[i];
+                }
             }
         }
 
         /// <summary>Bends shoulder and elbow so that the hand lands on its target; the hand keeps its own turn.</summary>
-        void Arm(int arm, in Vec to)
+        void Arm(int arm, in Vec to, Vec pole = default, float poled = 0f)
         {
             int fore = arm + 1, hand = arm + 2;
             Vec shoulder = At[arm], elbow = At[fore], end = At[hand];
@@ -906,6 +930,11 @@ namespace Friendvale.People
             var dir0 = (end - shoulder).Unit;
             var side = (elbow - shoulder) + new Vec(0f, -0.02f, 0f);
             side = Turn.Between(dir0, dir) * (side - dir0 * Vec.Dot(side, dir0)).Unit;
+            if (poled > 0f)
+            {
+                side = Vec.Lerp(side, pole, poled);
+                side = (side - dir * Vec.Dot(side, dir)).Unit;
+            }
             float x = (a * a + d * d - b * b) / (2f * d), y = (float)Math.Sqrt(Math.Max(0f, a * a - x * x));
             var newElbow = shoulder + dir * x + side * y;
             var newEnd = shoulder + dir * d;

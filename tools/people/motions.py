@@ -129,8 +129,14 @@ def roll(g, hands):
 def land_hard(g, hands):
     R, h = clip("082/82_02", g); a, b = 308, 372; R, h = R[a:b], h[a:b]; R, h = face(R, h, yaw_of(R)[:20].mean(), h[0]); P = places(R, h, g); toe = np.minimum(P[:, I["ToeL"], 1], P[:, I["ToeR"], 1]); k = int(np.argmax(toe < np.percentile(toe, 10) + .04)); h = settle(R, h, g); fall = np.zeros(len(R)); fall[:k] = (toe[:k] - np.percentile(toe, 10)); h[:, 1] -= fall; return carried("land_hard", R, h, g, hands, marks=dict(land=k), down=np.repeat((np.arange(len(R)) >= k)[:, None], 2, 1))
 def ladder(g, hands):
-    """How the back and hips are held on a ladder. Hands and feet are put on the rungs by the game."""
-    R, h = clip("143/143_37", g); R, h = R[34:49], h[34:49]; R, h = face(R, h, yaw_of(R).mean(), h.mean(0)); set_fingers(R, hands); L = locals_of(R); n = len(R); c, d = np.cos(np.radians(-16)), np.sin(np.radians(-16)); up = np.array([[1, 0, 0], [0, c, -d], [0, d, c]]); L[:, 0] = up @ L[:, 0]; L[:, I["Neck"]] = up.T @ L[:, I["Neck"]]; k = np.r_[np.arange(n), np.arange(n - 2, -1, -1)]; L = L[k]; hh = np.repeat([[0, .93 if g == "m" else .95, 0]], len(k), 0); return finish("ladder", compose(L), hh, np.zeros((len(k), 2)), np.zeros(len(k)), 30, np.zeros((len(k), 2), bool), True)
+    """How the back is held on a ladder: straight up and down, a little towards it, swaying gently from step to step. Hands and feet are put on the rungs by the game."""
+    n = 25; t = np.arange(n) / (n - 1) * 2 * np.pi; L = np.repeat(np.eye(3)[None, None], n, 0).repeat(len(sk.BONES), 1)
+    def turn(ax, deg): return bvh.rot(ax, np.broadcast_to(np.asarray(deg, float), (n,)))
+    L[:, I["Hips"]] = turn("Z", 2.5 * np.cos(t)) @ turn("X", 7); L[:, I["Spine"]] = turn("Z", -2 * np.cos(t)) @ turn("X", 3); L[:, I["Chest"]] = turn("Y", 5 * np.cos(t)) @ turn("X", 2); L[:, I["Neck"]] = turn("X", -9); L[:, I["Head"]] = turn("Y", -4 * np.cos(t)) @ turn("X", -8)
+    for k, q in zip(FINGERS, hands): L[:, k] = q
+    down = turn("Z", 70), turn("Z", -70)
+    for x, d in zip("LR", down): L[:, I["Arm" + x]] = d
+    hh = np.c_[.012 * np.cos(t), np.full(n, .90 if g == "m" else .92), np.zeros(n)]; return finish("ladder", compose(L), hh, np.zeros((n, 2)), np.zeros(n), 24, np.zeros((n, 2), bool), True)
 def climb(g, hands):
     """Climbing backwards off a ledge, played the other way round: hands on top, a foot up, and up."""
     R, h = clip("081/81_14", g); a, b = 402, 497; R, h = R[a:b][::-1].copy(), h[a:b][::-1].copy(); R, h = face(R, h, yaw_of(R)[:60].mean(), h[0]); P = places(R, h, g); t = np.minimum(P[:15, I["ToeL"], 1], P[:15, I["ToeR"], 1]); h = h - [0, np.median(t) - .012, 0]; P = places(R, h, g); n = len(R)
