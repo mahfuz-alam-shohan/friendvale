@@ -19,6 +19,10 @@ namespace Friendvale.People
         public bool Sitting;
 
         public bool InTheAir => player != null && !player.OnGround;
+        public bool Climbing => climbing;
+        public bool OnLadder => ladder != null;
+        public bool Crouching => player != null && player.Crouching;
+        public bool Balancing => narrow;
 
         PlayerController player;
         CharacterController body;
@@ -118,16 +122,12 @@ namespace Friendvale.People
 
         // ---------------------------------------------------------------- climbing and balancing
 
-        const float LowestClimb = 0.5f, HighestClimb = 2.15f, Near = 0.95f;
         bool climbing, narrow;
         Ladder ladder;
         float rung;
         int nextLook;
 
-        /// <summary>
-        /// Looks for an edge in front that a person can get onto. Nothing has to be marked in the map: walls, fences, benches
-        /// and steps are found by their shape. Things that are not to be climbed get NoClimb in their name.
-        /// </summary>
+        /// <summary>Asked when jump is pressed: a ladder or an edge in front comes first.</summary>
         bool ClimbWhatIsInFront()
         {
             if (climbing || Person.Mover == null || !Person.Dressed || Person.Mover.Busy) return false;
@@ -146,35 +146,15 @@ namespace Friendvale.People
                 transform.rotation = Quaternion.Euler(0f, step.transform.eulerAngles.y, 0f);
                 return true;
             }
-            const int all = ~0;
-            // The front of it: something upright, faced more or less straight.
-            if (!Physics.CapsuleCast(feet + Vector3.up * 0.55f, feet + Vector3.up * 1.7f, 0.12f, ahead, out var front, Near, all, QueryTriggerInteraction.Ignore)) return false;
-            var into = new Vector3(-front.normal.x, 0f, -front.normal.z);
-            if (Mathf.Abs(front.normal.y) > 0.5f || into.sqrMagnitude < 0.01f) return false;
-            into.Normalize();
-            if (Vector3.Dot(into, ahead) < 0.7f || !MayClimb(front.collider)) return false;
-            // Its top, a little behind the front.
-            var over = front.point + into * 0.12f;
-            over.y = feet.y + HighestClimb + 0.35f;
-            if (!Physics.Raycast(over, Vector3.down, out var top, HighestClimb + 0.35f - LowestClimb, all, QueryTriggerInteraction.Ignore)) return false;
-            float height = top.point.y - feet.y;
-            if (top.normal.y < 0.8f || height < LowestClimb || height > HighestClimb || !MayClimb(top.collider)) return false;
-            // Room to rise in front of it and to stand up on it.
-            var stand = new Vector3(front.point.x, top.point.y, front.point.z) + into * 0.3f;
-            if (Physics.CheckCapsule(stand + Vector3.up * 0.45f, stand + Vector3.up * 1.55f, 0.28f, all, QueryTriggerInteraction.Ignore)) return false;
-            if (Physics.Raycast(feet + Vector3.up * 1.7f, Vector3.up, height, all, QueryTriggerInteraction.Ignore)) return false;
-
+            if (!Edge.Find(feet, ahead, out var edge)) return false;
             climbing = true;
             player.Held = true;
             player.Crouching = false;
             body.enabled = false;
-            float turn = Mathf.Atan2(into.x, into.z);
-            Person.Mover.ClimbOnto(new Vec(front.point.x, 0f, front.point.z), turn, height, feet.y);
-            transform.rotation = Quaternion.Euler(0f, turn * Mathf.Rad2Deg, 0f);
+            Person.Mover.ClimbOnto(edge.Place, edge.Turn, edge.Height, feet.y);
+            transform.rotation = Quaternion.Euler(0f, edge.Turn * Mathf.Rad2Deg, 0f);
             return true;
         }
-
-        static bool MayClimb(Collider c) => !(c is CharacterController) && c.attachedRigidbody == null && !c.name.Contains("NoClimb");
 
         void LeaveLadder()
         {

@@ -30,5 +30,18 @@ namespace Friendvale.People
             }
             return null;
         }
+
+        /// <summary>The ladder somebody at this place is on, or null.</summary>
+        public static Ladder At(Vector3 feet)
+        {
+            foreach (var l in all)
+            {
+                var to = feet - l.transform.position;
+                if (to.y < -0.5f || to.y > l.height + 0.5f) continue;
+                to.y = 0f;
+                if (to.sqrMagnitude < 1f) return l;
+            }
+            return null;
+        }
     }
 }
