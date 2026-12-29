@@ -31,3 +31,5 @@ PAINT_OUT = {
     "Female_Adult_17": [(.525, .545, .575, .585, -.12, .0)],
     "Female_Adult_08": [(.40, .47, .62, .635, .0, -.36)],
 }
+# Prints of one colour to take off: part of the sheet, then the range of hue (0..179).
+HUE_OUT = {"Female_Adult_12": [(.50, .52, .64, .68, 125, 165)]}

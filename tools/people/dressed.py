@@ -36,11 +36,11 @@ class Wardrobe:
             tint = np.ones((len(p.P), 3))
             if e is not h: r = np.clip(np.array(h["tone"]) / np.maximum(e["tone"], 1e-3), .05, 2.5); tint = np.where((p.slice > 0)[:, None], 1 + (r - 1) * p.skin[:, None], 1)
             q.parts.append((p, T, tint, o, P)); o += len(p.P)
-        c = lambda f: np.concatenate([f(p) for p in q.parts]); q.P = c(lambda p: p[4]); q.N = c(lambda p: p[0].N); q.UV = c(lambda p: p[0].UV); q.B = c(lambda p: p[0].B); q.W = c(lambda p: p[0].W); q.slice = c(lambda p: p[0].slice); q.ao = c(lambda p: p[0].ao); q.skin = c(lambda p: p[0].skin); q.tint = c(lambda p: p[2]); q.T = c(lambda p: p[1] + p[3])
+        c = lambda f: np.concatenate([f(p) for p in q.parts]); q.P = c(lambda p: p[4]); q.N = c(lambda p: p[0].N); q.UV = c(lambda p: p[0].UV); q.B = c(lambda p: p[0].B); q.W = c(lambda p: p[0].W); q.slice = c(lambda p: p[0].slice); q.ao = c(lambda p: p[0].ao); q.skin = c(lambda p: p[0].skin); q.Tn = c(lambda p: p[0].Tn); q.tint = c(lambda p: p[2]); q.T = c(lambda p: p[1] + p[3])
         q.sheets = [head, t["sheet"], b["sheet"], head]; q.g = g; q.count = [len(p[1]) for p in q.parts]; return q
 def skin(q, M):
     """M: 33 world matrices (4x4) that carry the rest pose to the pose."""
-    A = (M[q.B] * q.W[..., None, None]).sum(1); P = np.einsum("vij,vj->vi", A[:, :3, :3], q.P) + A[:, :3, 3]; N = np.einsum("vij,vj->vi", A[:, :3, :3], q.N); return P, N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
+    A = (M[q.B] * q.W[..., None, None]).sum(1); P = np.einsum("vij,vj->vi", A[:, :3, :3], q.P) + A[:, :3, 3]; N = np.einsum("vij,vj->vi", A[:, :3, :3], q.N); q.Tskin = np.c_[np.einsum("vij,vj->vi", A[:, :3, :3], q.Tn[:, :3]), q.Tn[:, 3]]; return P, N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
 def pose_from_source(npz, frame, g, w):
     """Source motion frame -> the 33 matrices."""
     a = npz; nm = a["names"].tolist(); G = a["G"][frame % len(a["G"])]; R0 = w.restrot[g]; rest = w.rest(g); n = len(sk.BONES); D = np.zeros((n, 3, 3)); at = np.zeros((n, 3))
