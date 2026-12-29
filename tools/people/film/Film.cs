@@ -79,7 +79,7 @@ static class Film
         w.Write(frames); w.Write(fps);
         var toes = new Vec[2]; var ankles = new Vec[2]; var wasDown = new bool[2];
         var lastAt = new Vec[Bone.Count]; var lastV = new Vec[Bone.Count];
-        double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f;
+        double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f, sinkAt = 0f;
         for (int f = 0; f < frames; f++)
         {
             float t = f * dt;
@@ -117,7 +117,7 @@ static class Film
                     double v = Math.Min((toe - toes[k]).Flat, (ankle - ankles[k]).Flat) / dt; slide += v; count++;
                     if (v > worst) { worst = v; worstAt = $"{t:0.00}s {(k == 0 ? "left" : "right")}"; }
                 }
-                sink = Math.Max(sink, hills.At(toe.X, toe.Z) - toe.Y);
+                { float under = hills.At(toe.X, toe.Z) - toe.Y; if (under > sink) { sink = under; sinkAt = t; } }
                 toes[k] = toe; ankles[k] = ankle; wasDown[k] = down;
             }
             for (int i = 0; i < Bone.Count; i++)
@@ -128,7 +128,7 @@ static class Film
                 lastAt[i] = p; lastV[i] = v;
             }
         }
-        Console.WriteLine($"{sex} {name,-8} foot slide: mean {slide / Math.Max(1, count) * 100:0.0} cm/s, worst {worst * 100:0} cm/s at {worstAt,-12} | hardest jolt {shake:0} m/s2 at {shakeAt,-14} | toe under ground {sink * 100:0.0} cm");
+        Console.WriteLine($"{sex} {name,-8} foot slide: mean {slide / Math.Max(1, count) * 100:0.0} cm/s, worst {worst * 100:0} cm/s at {worstAt,-12} | hardest jolt {shake:0} m/s2 at {shakeAt,-14} | toe under ground {sink * 100:0.0} cm at {sinkAt:0.00}s");
         return false;
     }
 

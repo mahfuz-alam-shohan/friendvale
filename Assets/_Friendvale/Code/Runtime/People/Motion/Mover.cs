@@ -223,7 +223,7 @@ namespace Friendvale.People
                     {
                         riseStart = Math.Max(2.5f, now.Rise > 1f ? now.Rise : 4f);
                         leaping = speed > 2.2f;
-                        Go(Mode.Air, mode == Mode.Ready ? 0.06f : 0.12f);
+                        Go(Mode.Air, leaping ? 0.2f : mode == Mode.Ready ? 0.07f : 0.14f);
                         return;
                     }
                     airTime = now.OnGround ? 0f : airTime + dt;
@@ -328,13 +328,15 @@ namespace Friendvale.People
                 gait = speed;
             }
             stillTime = speed < 0.09f ? stillTime + dt : 0f;
-            gait = Bend.Lerp(gait, speed, Bend.Ease(dt, 0.06f));
+            // The kind of stride follows the speed, but never so fast that arms jump from a walk to a run. The feet still keep up, only the rhythm changes for a moment.
+            gait += Bend.Clamp((speed - gait) * Bend.Ease(dt, 0.05f), -7f * dt, 6f * dt);
             float want = !moves ? 0f : Bend.Clamp(speed / g[0].Travel * 1.15f, 0.4f, 1f);
-            walking = Bend.Lerp(walking, want, Bend.Ease(dt, want > walking ? 0.05f : 0.075f));
+            walking = Bend.Lerp(walking, want, Bend.Ease(dt, want > walking ? 0.05f : 0.09f));
             if (walking < 0.003f) walking = 0f;
 
-            PickGait(out int i, out float w);
-            float stride = Bend.Lerp(g[i].Stride, g[i + 1].Stride, w) * Bend.Lerp(0.5f, 1f, walking);
+            WalkOrRun(dt, speed);
+            PickGait(out int i, out float w, out int j, out float u, out float share);
+            float stride = Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
             if (gait > g[g.Length - 1].Travel) stride *= Math.Min(1.25f, gait / g[g.Length - 1].Travel);
             if (mode == Mode.Ground || mode == Mode.Air) phase += gone / Math.Max(0.3f, stride) * (mode == Mode.Air ? 0f : 1f);
             phase -= (float)Math.Floor(phase);
@@ -355,15 +357,28 @@ namespace Friendvale.People
             }
         }
 
-        void PickGait(out int i, out float w)
+        /// <summary>Which walk and which run fit the speed, and how much of it is running (0 or 1, except for the moment it changes over).</summary>
+        void PickGait(out int i, out float w, out int j, out float v, out float share)
         {
             var g = Motions.Gaits;
-            i = 0;
-            while (i < g.Length - 2 && gait > g[i + 1].Travel) i++;
+            i = gait > g[1].Travel ? 1 : 0;
             w = Bend.Clamp01((gait - g[i].Travel) / (g[i + 1].Travel - g[i].Travel));
-            // Walking and running look wrong half mixed: change over quickly between them.
-            if (i == 2) w = Bend.Smooth((w - 0.2f) / 0.6f);
+            j = gait > g[4].Travel ? 4 : 3;
+            v = Bend.Clamp01((gait - g[j].Travel) / (g[j + 1].Travel - g[j].Travel));
+            share = Bend.Smooth(running);
         }
+
+        /// <summary>A person breaks into a run at one speed and back into a walk at a slightly lower one; half walking and half running looks wrong, so it is always on its way to one of them.</summary>
+        void WalkOrRun(float dt, float speed)
+        {
+            var g = Motions.Gaits;
+            float middle = (g[2].Travel + g[3].Travel) * 0.5f;
+            if (runs ? speed < middle - 0.12f : speed > middle + 0.12f) runs = !runs;
+            float step = dt / 0.32f;
+            running = walking < 0.02f ? (runs ? 1f : 0f) : Bend.Clamp01(running + (runs ? step : -step));
+        }
+        bool runs;
+        float running;
 
         // ---------------------------------------------------------------- the pose
 
@@ -390,16 +405,26 @@ namespace Friendvale.People
                     if (fidget >= 0) { Motions.Fidgets[fidget].Sample(fidgetTime, other); pose.MixIn(other, fidgetMix); }
                     if (walking > 0f)
                     {
-                        PickGait(out int i, out float w);
+                        PickGait(out int i, out float w, out int j, out float u, out float share);
                         var g = Motions.Gaits;
-                        g[i].Sample(phase * g[i].Seconds, walk);
-                        if (w > 0f) { g[i + 1].Sample(phase * g[i + 1].Seconds, other); walk.MixIn(other, w); }
+                        if (share < 1f)
+                        {
+                            g[i].Sample(phase * g[i].Seconds, walk);
+                            if (w > 0f) { g[i + 1].Sample(phase * g[i + 1].Seconds, other); walk.MixIn(other, w); }
+                        }
+                        if (share > 0f)
+                        {
+                            var to = share < 1f ? run : walk;
+                            g[j].Sample(phase * g[j].Seconds, to);
+                            if (u > 0f) { g[j + 1].Sample(phase * g[j + 1].Seconds, other); to.MixIn(other, u); }
+                            if (share < 1f) walk.MixIn(run, share);
+                        }
                         pose.MixIn(walk, walking);
                     }
                     if (mode == Mode.Ready)
                     {
                         Motions.Jump.Sample(Bend.Clamp01(modeTime / readyLength) * Motions.Jump.Off / Motions.Jump.Fps, other);
-                        pose.MixIn(other, 0.6f);
+                        pose.MixIn(other, 0.6f * (1f - walking));
                     }
                     if (landTime < 1f && landing != null)
                     {
@@ -433,7 +458,7 @@ namespace Friendvale.People
             }
             shown.CopyFrom(pose);
         }
-        readonly Pose walk = new Pose();
+        readonly Pose walk = new Pose(), run = new Pose();
 
         void Lean(float dt, float speed, float pull, bool onGround)
         {
@@ -527,8 +552,8 @@ namespace Friendvale.People
                 case Mode.Sit: return true;
             }
             if (walking < 0.3f) return true;
-            PickGait(out int i, out float w);
-            var g = Motions.Gaits[w < 0.5f ? i : i + 1];
+            PickGait(out int i, out float w, out int j, out float u, out float share);
+            var g = Motions.Gaits[share < 0.5f ? (w < 0.5f ? i : i + 1) : (u < 0.5f ? j : j + 1)];
             return g.FootDown(phase * g.Seconds, f);
         }
 
@@ -553,7 +578,7 @@ namespace Friendvale.People
                     // A small step to bring a foot back under the body after stopping or turning.
                     float share = dt / (still ? 0.30f : 0.20f);
                     foot.StepTime += share;
-                    float k = 1f - Bend.Smooth(foot.StepTime), was = 1f - Bend.Smooth(foot.StepTime - share), r = was > 1e-3f ? k / was : 0f;
+                    float k = 1f - Bend.Smooth(foot.StepTime), old = 1f - Bend.Smooth(foot.StepTime - share), r = old > 1e-3f ? k / old : 0f;
                     foot.X *= r; foot.Z *= r; foot.Yaw *= r;
                     foot.Lift = (float)Math.Sin(Math.PI * Bend.Clamp01(foot.StepTime)) * 0.045f;
                     if (foot.StepTime >= 1f || (!still && !down)) foot.Stepping = false;
@@ -562,9 +587,14 @@ namespace Friendvale.People
                 {
                     // Whatever the recording does with the part that carries the weight is taken back, so it stays where it stands.
                     bool onToe = At[toe].Y - Skeleton.Rest[toe].Y <= At[ankle].Y - Skeleton.Rest[ankle].Y + 0.004f;
-                    var moved = onToe ? t - foot.LastToe : a - foot.LastAnkle;
-                    foot.X -= moved.X; foot.Z -= moved.Z;
+                    // The point is the shown one, with the foot's own extra turn in it.
+                    var was = foot.LastAnkle + new Vec(foot.X, 0f, foot.Z);
+                    var tilt = Turn.Between(new Vec(0, 1, 0), foot.Up);
+                    if (onToe) was += tilt * Turn.AboutUp(foot.Yaw) * (foot.LastToe - foot.LastAnkle);
                     foot.Yaw -= Bend.Wrap(yaw - foot.LastYaw);
+                    var here = a + new Vec(foot.X, 0f, foot.Z);
+                    if (onToe) here += tilt * Turn.AboutUp(foot.Yaw) * (t - a);
+                    foot.X += was.X - here.X; foot.Z += was.Z - here.Z;
                     float far = (float)Math.Sqrt(foot.X * foot.X + foot.Z * foot.Z), most = still ? 0.45f : 0.30f;
                     // Too far to reach (a hard stop, a sharp turn): lift it and set it down again, never drag it.
                     bool must = far > most || Math.Abs(foot.Yaw) > 0.85f;
@@ -594,6 +624,12 @@ namespace Friendvale.People
                 foot.Up = Vec.Lerp(foot.Up, up, quick).Unit;
                 foot.Spin = Turn.Between(new Vec(0, 1, 0), foot.Up) * Turn.AboutUp(foot.Yaw);
                 foot.Target = At[ankle] + new Vec(foot.X, foot.Fit + foot.Lift, foot.Z);
+                if (mode != Mode.Air)
+                {
+                    // Toes never dip into the ground.
+                    float toeAt = foot.Target.Y + (foot.Spin * (At[toe] - At[ankle])).Y - foot.Fit, low = Skeleton.Rest[toe].Y - 0.004f - toeAt;
+                    if (low > 0f) foot.Target.Y += low;
+                }
                 if (f == 0 || foot.Fit < lowest) lowest = foot.Fit;
             }
 
@@ -626,9 +662,10 @@ namespace Friendvale.People
             float d = Bend.Clamp(way.Length, 0.2f, a + b - 0.002f);
             var dir = way.Unit;
             // The knee keeps pointing where the recording had it; a little of the thigh's own front keeps it steady when the leg is straight.
+            // It is taken against the recorded leg and then carried over with it, so it can't flip when a foot is lifted high.
+            var dir0 = (end - hip).Unit;
             var side = (knee - hip) + World[thigh] * new Vec(0, 0, 0.03f);
-            side = side - dir * Vec.Dot(side, dir);
-            side = side.Unit;
+            side = Turn.Between(dir0, dir) * (side - dir0 * Vec.Dot(side, dir0)).Unit;
             float x = (a * a + d * d - b * b) / (2f * d), y = (float)Math.Sqrt(Math.Max(0f, a * a - x * x));
             var newKnee = hip + dir * x + side * y;
             var newEnd = hip + dir * d;
