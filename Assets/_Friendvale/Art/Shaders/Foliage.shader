@@ -110,7 +110,7 @@ Shader "Friendvale/Foliage"
                 half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
                 o.sunlight = sun.color * own * ((wrap + through) * saturate(shade * 1.25h));
-                o.light = half4(FvAmbient(n) * own * (0.25h + 0.75h * shade), FvFogAmount(w));
+                o.light = half4(FvAmbient(n) * own * (0.36h + 0.74h * shade), FvFogAmount(w));
                 o.shadow = FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf));
                 return o;
             }

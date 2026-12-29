@@ -69,6 +69,10 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
 - Grass (`GrassField`, `Grass.shader`, sheet drawn blade by blade by `tools/art/grass.py`): every tuft is one card that the shader turns
   to the viewer. Each has its own distance at which it sinks into the ground, so the grass thins out and never ends in a ring. The ground
   under tall grass is painted dry (`LandBuilder.TallGrass`), so its patches show from afar too.
+- Wear of the town (`Building.shader`, sheet `wear.png` from `tools/art/wear.py`): one more texture read lays rain marks, damp wall feet, moss,
+  cracks, worn road paint and fallen leaves over the world, so no two houses look alike. `MeshPacker.Building` stores each corner's height over
+  the ground for it, `TownBuilder.Faded` gives every house its own fading.
+- `SunPictures` works out sun shadows for some pictures (`docs/pictures/sun-*.png`), because GitHub's computers can't draw them. Judge colours on these.
 - Ground and far land are drawn last, behind everything that stands on them.
 - The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village), and the speed test.
 - Land variety is data: `landKinds` and `lands` in `map.json` (see `docs/map/README.md`).

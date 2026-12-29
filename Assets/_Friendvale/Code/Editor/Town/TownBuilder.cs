@@ -104,6 +104,14 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>The same paint after years of sun on this very house: a little lighter or darker, warmer or cooler than next door's.</summary>
+        static Color32 Faded(Color32 c, int id, int salt)
+        {
+            float light = 0.93f + 0.07f * Roll(id, salt), warm = 0.05f * (Roll(id, salt + 1) - 0.5f);
+            byte B(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v), 0, 255);
+            return new Color32(B(c.r * light * (1f + warm)), B(c.g * light), B(c.b * light * (1f - warm)), c.a);
+        }
+
         static float Roll(int a, int salt) => Hash(a, salt) % 10000 / 10000f;
 
         /// <summary>A street piece, near and far, in the block it stands in.</summary>
@@ -142,7 +150,7 @@ namespace Friendvale.EditorTools
             float hw = d.width * 0.5f;
             zones.Add(new Zone { centre = World(d, 0f, d.depth * 0.5f), half = new Vector2(hw, d.depth * 0.5f), yaw = d.yaw, lawn = true });
 
-            var paints = new Paints { wall = ModelLibrary.Hex(d.wall), roof = ModelLibrary.Hex(d.roof), accent = ModelLibrary.Hex(d.accent) };
+            var paints = new Paints { wall = Faded(ModelLibrary.Hex(d.wall), d.id, 31), roof = Faded(ModelLibrary.Hex(d.roof), d.id, 41), accent = Faded(ModelLibrary.Hex(d.accent), d.id, 51) };
             if (d.building == "green") { Green(d, plot); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);

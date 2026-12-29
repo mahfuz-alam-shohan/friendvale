@@ -208,7 +208,7 @@ jobs:
           set -euo pipefail
           mkdir -p docs/pictures
           # New pictures of the world replace the old set, so a view that no longer exists doesn't stay behind.
-          if ls Builds/town-*.png >/dev/null 2>&1; then git rm -q --ignore-unmatch 'docs/pictures/world-*.png' 'docs/pictures/town-*.png' 'docs/pictures/land-*.png' 'docs/pictures/village-*.png' 'docs/pictures/road-*.png' 'docs/pictures/tree-*.png' 'docs/pictures/quality-*.png'; fi
+          if ls Builds/town-*.png >/dev/null 2>&1; then git rm -q --ignore-unmatch 'docs/pictures/world-*.png' 'docs/pictures/town-*.png' 'docs/pictures/sun-*.png' 'docs/pictures/land-*.png' 'docs/pictures/village-*.png' 'docs/pictures/road-*.png' 'docs/pictures/tree-*.png' 'docs/pictures/quality-*.png'; fi
           mkdir -p docs/pictures
           cp Builds/*.png docs/pictures/ 2>/dev/null || true
           cp Builds/costs.csv docs/pictures/ 2>/dev/null || true   # what every view costs, and what flickers

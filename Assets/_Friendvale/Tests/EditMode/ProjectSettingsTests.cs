@@ -128,7 +128,7 @@ namespace Friendvale.Tests
         [Test]
         public void Sheets_ArePhoneReady()
         {
-            foreach (var name in new[] { "Building/buildings_albedo.jpg", "Building/buildings_surface.jpg", "Nature/land.jpg", "Nature/leaves.png", "Nature/groundcover.png", "Nature/fartrees.png" })
+            foreach (var name in new[] { "Building/buildings_albedo.jpg", "Building/buildings_surface.jpg", "Building/wear.png", "Nature/land.jpg", "Nature/leaves.png", "Nature/groundcover.png", "Nature/fartrees.png" })
             {
                 string path = "Assets/_Friendvale/Art/" + name;
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;

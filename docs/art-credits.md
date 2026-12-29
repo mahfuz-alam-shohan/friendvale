@@ -29,6 +29,7 @@ Models are our own (tools/art/*.py). Their surfaces come from these CC0 photos a
 |---|---|
 | Walls, roofs, streets, wood | Poly Haven: white_stucco, red_brick, grey_roof_tiles_02, roof_slates_02, plaster_stone_wall_02, hinoki_planks, asphalt_04, cobblestone_floor_08, box_profile_metal_sheet, brown_planks_03, winter_leaves; ambientCG: WoodSiding009, RoofingTiles014A, PavingStones126A, Grass005 |
 | Land | ambientCG: Grass004; Poly Haven: winter_leaves, forrest_ground_01, gravel_ground_01, rocky_terrain_02 |
+| Wear of the town (rain marks, cracks, leaves) | Drawn by our own program, `tools/art/wear.py` |
 | Grass and flowers around the player | Drawn by our own program, `tools/art/grass.py` |
 | Leaves, needles | ambientCG: LeafSet014, LeafSet016, LeafSet019, LeafSet022, LeafSet023, LeafSet024, LeafSet029, Foliage001, Foliage002, Foliage006 |
 | Tree bark | Poly Haven: pine_bark, tree_bark_03, japanese_sycamore |

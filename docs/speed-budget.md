@@ -37,7 +37,7 @@ The test phone draws 1604 x 720, 1.15 million pixels, and works out most of them
 | Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
 |---|---|---|---|
 | Ground | 3, or 4 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
-| Houses and streets | 2 | 1 (High: 9, soft) | 1.3 |
+| Houses and streets | 3 (colour, bump, wear) | 1 (High: 9, soft) | 1.3 |
 | Leaves and bark | 1 | 1 | 2.5 inside a crown (`tools/art/overdraw.py`; it was 2.9 to 3.7) |
 | Grass and flowers | 1 | 0 (once a corner, not at every pixel) | 2 |
 | Far trees, far land, sky | 1 | 0 | 1.3 |

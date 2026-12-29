@@ -31,8 +31,11 @@ namespace Friendvale.EditorTools
         static sbyte S(float v) => (sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f);
         static byte B(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255f);
 
-        /// <summary>Buildings and streets: surface number and spare number go into the last four bytes.</summary>
-        public static Mesh Building(string name, params MeshBatch[] parts)
+        /// <summary>
+        /// Buildings and streets: surface number, spare number and the height over the ground (for damp wall feet, up to 8 m)
+        /// go into the last four bytes. `at` is where the mesh will stand.
+        /// </summary>
+        public static Mesh Building(string name, Vector3 at, params MeshBatch[] parts)
         {
             var v = new List<Corner>(); var t = new List<int>();
             foreach (var b in parts)
@@ -42,7 +45,7 @@ namespace Friendvale.EditorTools
                     v.Add(new Corner
                     {
                         pos = b.pos[i], nx = S(b.nrm[i].x), ny = S(b.nrm[i].y), nz = S(b.nrm[i].z), col = b.col[i],
-                        uv = new Vector2(b.uv[i].x, b.uv[i].y), kind = new Color32((byte)Mathf.RoundToInt(b.uv[i].z), B(b.uv[i].w / 4f), 0, 0),
+                        uv = new Vector2(b.uv[i].x, b.uv[i].y), kind = new Color32((byte)Mathf.RoundToInt(b.uv[i].z), B(b.uv[i].w / 4f), B((at.y + b.pos[i].y - Friendvale.World.Map.MapLayout.HeightAt(at.x + b.pos[i].x, at.z + b.pos[i].z)) / 8f), 0),
                     });
                 foreach (int i in b.tri) t.Add(k + i);
             }

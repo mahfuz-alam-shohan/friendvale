@@ -27,6 +27,9 @@ namespace Friendvale.EditorTools
             Material = new Material(LandBuilder.Find("Friendvale/Building")) { name = "Building" };
             Material.SetTexture("_Albedo", albedo);
             Material.SetTexture("_Surface", surface);
+            var wear = AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/wear.png");
+            if (wear == null) throw new Exception("The town's wear is missing: " + Art + "/wear.png (tools/art/wear.py)");
+            Material.SetTexture("_Wear", wear);
             AssetDatabase.CreateAsset(Material, dir + "/Building.mat");
 
             // Everything goes by 64 m blocks: the block's street, the plots on it, and all of it once more in one
@@ -46,7 +49,7 @@ namespace Friendvale.EditorTools
                 if (b.streets.pos.Count + b.near.pos.Count == 0) continue;
                 var root = Root(pair.Key);
                 string name = $"Street_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
-                var go = Pair(name, b.origin, MeshPacker.Building(name, b.streets, b.near), MeshPacker.Building(name + "_far", b.streets, b.far), dir, 70f, 340f);
+                var go = Pair(name, b.origin, MeshPacker.Building(name, b.origin, b.streets, b.near), MeshPacker.Building(name + "_far", b.origin, b.streets, b.far), dir, 70f, 340f);
                 go.transform.SetParent(root.go.transform, true);
                 var move = b.origin - root.go.transform.position;
                 root.far.AddWithout(b.streets, move, 0f);
@@ -60,7 +63,7 @@ namespace Friendvale.EditorTools
                 foreach (var v in p.near.pos) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
                 var middle = p.origin + (lo + hi) * 0.5f;
                 var root = Root((Mathf.FloorToInt(middle.x / TownBuilder.BlockSize), Mathf.FloorToInt(middle.z / TownBuilder.BlockSize)));
-                var go = Pair(name, p.origin, MeshPacker.Building(name, p.near), MeshPacker.Building(name + "_far", p.far), dir, 60f, 340f);
+                var go = Pair(name, p.origin, MeshPacker.Building(name, p.origin, p.near), MeshPacker.Building(name + "_far", p.origin, p.far), dir, 60f, 340f);
                 go.transform.SetParent(root.go.transform, true);
                 root.far.AddWithout(p.far, p.origin - root.go.transform.position, least);
             }
@@ -69,7 +72,7 @@ namespace Friendvale.EditorTools
             var districtKeys = new Dictionary<(int, int), (int number, Vector3 at, MeshBatch all)>();
             MeshRenderer One(string name, Vector3 at, MeshBatch batch)
             {
-                var mesh = MeshPacker.Building(name, batch);
+                var mesh = MeshPacker.Building(name, at, batch);
                 MeshPacker.Save(mesh, $"{dir}/{name}.asset", false);
                 var one = new GameObject(name);
                 one.transform.position = at;
