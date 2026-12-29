@@ -3,7 +3,7 @@ import sys, os, numpy as np, film, stage
 CLIPS = {  # film, seconds, where the camera stands from the person, what it looks at, blocks
  "walk": ("stroll", 11, (3.3, 1.5, 3.6)), "run": ("dash", 8, (3.9, 1.4, 3.2)), "jump": ("hop", 8.6, (5.0, 1.5, 3.0)), "sit": ("sit", 11, (2.6, 1.5, 4.6)), "turn": ("round", 16, (1.0, 2.0, 6.4)), "hill": ("hill", 13.5, (4.6, 1.5, 2.6)), "stairs": ("steps", 5.5, (4.2, 1.6, .6)),
  "wall low": ("low", 4.6, (4.4, 1.7, -2.6)), "wall": ("middle", 4.8, (4.4, 1.9, -2.8)), "wall high": ("high", 5.4, (4.6, 2.2, -3.2)), "drop": ("dropsoft", 4.2, (5.2, 1.5, 3.)), "roll": ("droproll", 3.8, (5.4, 1.5, 2.6)),
- "crouch": ("crouch", 8, (3.8, 1.4, 3.4)), "balance": ("beam", 6.8, (3., 1.6, 4.2)), "ladder": ("ladder", 7.8, (2.8, 1.6, -3.))}
+ "crouch": ("crouch", 8, (3.8, 1.4, 3.4)), "balance": ("beam", 6.8, (3., 1.6, 4.2)), "ladder": ("ladder", 7.8, (1.5, 1.7, -3.8))}
 WALLS = {"wall low": .5, "wall": 1., "wall high": 1.8, "drop": -2.2, "roll": -2.6}
 rise = lambda z: 1.2 * (1 - np.cos(np.clip(z - 2, 0, 24) / 24 * np.pi * 2))
 def hill():
