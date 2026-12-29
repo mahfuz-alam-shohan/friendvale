@@ -53,7 +53,7 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
 - `ArtImport.cs` makes every texture phone-ready (ASTC, at most 1024 px, mipmaps; skies HDR ASTC 2048, no mipmaps).
 - `SkyBuilder.cs` grades each sky photo (shader `Friendvale/Sky`) and reads where its sun is; light and haze colours are set in `SkyMood`.
 - `tools/art/` makes the models and their sheets with Blender as a Python module (`pip install bpy`), from CC0 photos fetched on the branch
-  `art-lab`: `houses.py`, `civic.py` (shops, street pieces), `leaves.py` and `nature.py` (trees, plants, rocks, flat trees), `pack_layers.py`,
+  `art-lab`: `houses.py`, `civic.py` (shops, street pieces), `leaves.py` and `nature.py` (trees, plants, rocks, flat trees), `grass.py` (grass and flowers), `pack_layers.py`,
   `pack_land.py`, `make_library.py`. `tools/plan_town.py` and `plan_land.py` write the town and the woods into the map data.
 - `tools/preview` + `tools/art/town_preview.py` show the town without Unity.
 - Own shaders in `Art/Shaders`. Light, haze and colour grading happen in the shader, so there is no full-screen effect on the phone.
@@ -64,6 +64,9 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
   model keeps its leaves in four orders, front ones first for each side one can look from, so hidden leaves are never worked out. The light
   model throws the shadow for both. Shadows are picked by where they fall, so they stay when the tree itself has left the picture. Full, light
   and flat trees hand over softly. `tools/art/overdraw.py` stops a tree that costs too much hidden work.
+- Grass (`GrassField`, `Grass.shader`, sheet drawn blade by blade by `tools/art/grass.py`): every tuft is one card that the shader turns
+  to the viewer. Each has its own distance at which it sinks into the ground, so the grass thins out and never ends in a ring. The ground
+  under tall grass is painted dry (`LandBuilder.TallGrass`), so its patches show from afar too.
 - Ground and far land are drawn last, behind everything that stands on them.
 - The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village), and the speed test.
 - Land variety is data: `landKinds` and `lands` in `map.json` (see `docs/map/README.md`).
