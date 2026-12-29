@@ -346,7 +346,8 @@ namespace Friendvale.People
 
             WalkOrRun(dt, speed);
             PickGait(out int i, out float w, out int j, out float u, out float share);
-            float stride = ownStride * Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
+            // Shorter steps on a slope, up and down.
+            float stride = ownStride * (1f - 0.38f * Math.Min(0.7f, Math.Abs(Climb))) * Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
             if (gait > g[g.Length - 1].Travel) stride *= Math.Min(1.25f, gait / g[g.Length - 1].Travel);
             if (mode == Mode.Ground || mode == Mode.Ready) phase += gone / Math.Max(0.3f, stride);
             if (mode != Mode.Air) phase -= (float)Math.Floor(phase);
@@ -493,13 +494,25 @@ namespace Friendvale.People
         }
         float leapFrom, leapTo;
 
+        /// <summary>How steep the ground is in the way the body faces: 0.3 = 30 cm up for every metre.</summary>
+        public float Climb { get; private set; }
+
         void Lean(float dt, float speed, float pull, bool onGround)
         {
+            float steep = 0f;
+            if (Fine && onGround && mode != Mode.Air)
+            {
+                var n = feet[0].Up + feet[1].Up;
+                steep = Bend.Clamp(-(n.X * (float)Math.Sin(ShownTurn) + n.Z * (float)Math.Cos(ShownTurn)) / Math.Max(0.5f, n.Y), -0.8f, 0.8f);
+            }
+            Climb = Bend.Lerp(Climb, steep, Bend.Ease(dt, 0.12f));
             float side = 0f, front = 0f;
             if (mode == Mode.Ground && onGround)
             {
                 side = Bend.Clamp(-turnRate * speed / 9.8f * 0.55f, -0.22f, 0.22f) * Bend.Clamp01((speed - 0.8f) / 1.5f);
                 front = Bend.Clamp(pull * 0.012f, -0.10f, 0.10f);
+                // Uphill the chest goes forward, downhill the weight stays back; more so the faster one goes.
+                front += Climb * (Climb > 0f ? 0.42f : 0.22f) * Bend.Clamp01(0.35f + speed * 0.25f);
             }
             leanSide = Bend.Lerp(leanSide, side, Bend.Ease(dt, 0.08f));
             leanFront = Bend.Lerp(leanFront, front, Bend.Ease(dt, 0.09f));
@@ -649,11 +662,15 @@ namespace Friendvale.People
                 float reach = down ? 0f : 0.09f;
                 if (onGround && Ground != null && Ground.Under(t.X + foot.X + velocity.X * reach, ShownPlace.Y, t.Z + foot.Z + velocity.Z * reach, out float h, out var n))
                 {
+                    // Downhill the ground right under it is the higher one.
+                    if (!down && Climb < -0.02f && Ground.Under(t.X + foot.X, ShownPlace.Y, t.Z + foot.Z, out float below, out _)) h = Math.Max(h, below);
                     fit = Bend.Clamp(h - ShownPlace.Y, -0.42f, 0.42f);
                     if (n.Y > 0.6f) up = n;
                 }
                 float quick = Bend.Ease(dt, down ? 0.03f : 0.06f);
                 foot.Fit = Bend.Lerp(foot.Fit, fit, fit > foot.Fit ? Bend.Ease(dt, 0.022f) : quick);
+                // On a slope the ground comes up steadily: follow it closely. A kerb comes at once: give the foot its moment.
+                if (fit - foot.Fit < 0.07f) foot.Fit = Math.Max(foot.Fit, fit - 0.01f);
                 foot.Up = Vec.Lerp(foot.Up, up, quick).Unit;
                 foot.Spin = Turn.Between(new Vec(0, 1, 0), foot.Up) * Turn.AboutUp(foot.Yaw);
                 foot.Target = At[ankle] + new Vec(foot.X, foot.Fit + foot.Lift, foot.Z);
@@ -667,7 +684,7 @@ namespace Friendvale.People
             }
 
             // The hips follow the lower foot, then come down as far as the legs need to reach.
-            hipDrop = Bend.Lerp(hipDrop, mode == Mode.Air ? 0f : Math.Min(0.05f, lowest), Bend.Ease(dt, 0.05f));
+            hipDrop = Bend.Lerp(hipDrop, mode == Mode.Air ? 0f : Math.Min(0.05f, lowest) + Math.Min(0f, Climb) * 0.06f, Bend.Ease(dt, 0.05f));
             float leg = Skeleton.Thigh + Skeleton.Calf - 0.004f, need = 0f;
             for (int f = 0; f < 2; f++)
             {

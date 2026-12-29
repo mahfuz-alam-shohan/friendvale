@@ -11,11 +11,12 @@ static class Film
     sealed class Hills : IGround
     {
         public string Kind = "flat";
-        public float At(float x, float z) => Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
+        public float At(float x, float z) => Kind == "slope" ? Math.Max(0f, z - 2f) * 0.25f : Kind == "hill" ? 2.4f * (1f - MathF.Cos(Math.Clamp(z - 2f, 0f, 24f) / 24f * MathF.PI * 2f)) * .5f : Kind == "steps" ? (float)Math.Clamp(Math.Floor((z - 2f) / 0.42f) + 1, 0, 12) * 0.16f : 0f;
         public bool Under(float x, float y, float z, out float h, out Vec up)
         {
             h = At(x, z); up = new Vec(0, 1, 0);
             if (Kind == "slope" && z > 2f) up = new Vec(0f, 1f, -0.25f).Unit;
+            if (Kind == "hill") up = new Vec(0f, 1f, -(At(x, z + .05f) - At(x, z - .05f)) * 10f).Unit;
             return true;
         }
     }
@@ -47,6 +48,8 @@ static class Film
         ["jump"] = ("flat", 8f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 0, "J"), new Beat(3f, 4.4f, 0), new Beat(4.2f, 4.4f, 0, "J"), new Beat(6.2f, 0, 0) }),
         ["sit"] = ("flat", 11f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 0, "S"), new Beat(6.5f, 0, 0, "U"), new Beat(10f, 1.3f, 0) }),
         ["slope"] = ("slope", 6f, new[] { new Beat(0, 1.5f, 0), new Beat(3.6f, 0, 0), new Beat(4.4f, 3f, 0) }),
+        ["hill"] = ("hill", 14f, new[] { new Beat(0, 1.5f, 0), new Beat(6f, 0f, 0), new Beat(7f, 1.5f, 0) }),
+        ["hillrun"] = ("hill", 8f, new[] { new Beat(0, 3.6f, 0) }),
         ["steps"] = ("steps", 6f, new[] { new Beat(0, 1.4f, 0), new Beat(5f, 0, 0) }),
         ["stroll"] = ("flat", 11f, new[] { new Beat(0, 0, 0), new Beat(1f, 0.8f, 0), new Beat(3f, 1.4f, 0), new Beat(5.5f, 1.4f, 60), new Beat(7f, 1.9f, 0), new Beat(9.2f, 0, 0) }),
         ["dash"] = ("flat", 8f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(2f, 3f, 0), new Beat(3.5f, 4.6f, 0), new Beat(6.2f, 0, 0) }),
