@@ -74,6 +74,8 @@ namespace Friendvale.EditorTools
             if (town != null) town.LookAll(middle + new Vector3(0f, 1.6f, -6f));
             FindGround(middle, 9f);
             float floor = Ground(middle);
+            // Feet are fitted to the ground and get their soft shade only near the camera, so it has to be there already.
+            cam.transform.position = middle + new Vector3(0f, 1.6f + floor, -6f);
             try
             {
                 // Eight people on the square: some stand, some walk, one runs.
