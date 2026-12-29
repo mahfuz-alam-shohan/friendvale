@@ -1,27 +1,27 @@
 # Friendvale handover (Dec 29, 2026)
 
-Written for whoever picks up the game work next. The owner wants the next steps done without asking him
-before each GitHub run; ask him only for things only he can do (sign-ins, keys, terms, money, look choices).
+Written for whoever picks up the game work next. The owner wants the next steps done without being asked
+before each GitHub run; ask the owner only for things only they can do (sign-ins, keys, terms, money, look choices).
 
-## His rules
+## The owner's rules
 
 - **Realistic look, not toon.** "We have to make the game realistic this time as much as possible, graphics and performance both."
 - **Bright times of day:** four set times (Morning, Noon, Evening, Night). Day means day, night means night, never a dark, gloomy vibe.
-- **Smooth on his phone first:** NIC-LX2, Mali-G52 MC2, 2 GB. Steady 30 fps. "Highest graphics possible in lowest capable devices with extreme smoothness." Be very careful about smoothness.
+- **Smooth on their phone first:** NIC-LX2, Mali-G52 MC2, 2 GB. Steady 30 fps. "Highest graphics possible in lowest capable devices with extreme smoothness." Be very careful about smoothness.
 - **Everything new:** nothing from Banganime (the old Godot game): no map, designs or code copied.
 - **The map is editable data, well planned:** "Ensure that we can anyway customize our map overtime... dont do anything rubbish in any sector or section."
 - **APKs:** "you can build apk each time."
 - **Look:** natural, slightly warm colours, calm greens (not neon), bright sun, soft shadows, clear blue sky; soft gold morning,
-  clear noon, orange evening, a blue night one can still see in. He likes the houses, shops and street pieces: keep that style.
+  clear noon, orange evening, a blue night one can still see in. The owner likes the houses, shops and street pieces: keep that style.
 - **Roads:** proper roads and a flyover, "in lightest possible way so our devices run this game very smooth and then feel realistic."
 - **Variety and beauty:** many kinds of natural trees and land, never dull or the same everywhere.
 - **Town:** "single floor houses variants a lots of and well organized not dense but properly made city like real games."
-- **He works only on the web/phone**, never on a PC. All builds run on GitHub.
+- **They work only on the web/phone**, never on a PC. All builds run on GitHub.
 
 ## State of main
 
 - Unity 6.7 LTS (6000.7.1f1), URP 17.7, Input System, Test Framework. Package `cc.softora.friendvale`, Unity org `18968580629734`.
-- Repo is public (free CI minutes). Secrets set by him: `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_SERVICE_ACCOUNT_ID`, `UNITY_SERVICE_ACCOUNT_SECRET`.
+- Repo is public (free CI minutes). Secrets set by the owner: `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_SERVICE_ACCOUNT_ID`, `UNITY_SERVICE_ACCOUNT_SECRET`.
 - The world is built from `Data/World/map.json`: town plots, roads with a flyover, villages, land kinds, woods and hills. `dataVersion` and
   `WorldData.Version` are 3. What makes what is in `docs/map/README.md`.
 - The online play agent owns `Code/Online`, `server/` and the shared clock/seed in `Code/World` (see `Code/World/README.md`).
@@ -35,7 +35,7 @@ before each GitHub run; ask him only for things only he can do (sign-ins, keys, 
   - `[apk]`: build a development APK (Artifacts on the run page, and in parts on the branch `phone-build`, which always holds one commit).
 - By hand it runs on any branch: `gh api -X POST repos/<repo>/actions/workflows/unity-check.yml/dispatches -f ref=<branch> -F 'inputs[world]=true'`
   (also `build_apk`, `rebuild`). On a work branch the pictures are saved even when a test fails, so look first, then merge.
-- The run fetches art, installs Unity, activates his Personal license, builds the world from `Data/World/map.json`
+- The run fetches art, installs Unity, activates the owner's Personal license, builds the world from `Data/World/map.json`
   (the built world is not kept in the repo), runs EditMode and PlayMode tests, and saves pictures to main.
 - Pictures come from GitHub's software renderer with shadows off; the phone draws shadows correctly.
 - `server-check.yml` lints and tests `server/`. `asset-store-check.yml` is a sign-in check for the Asset Store tool.
@@ -48,27 +48,30 @@ before each GitHub run; ask him only for things only he can do (sign-ins, keys, 
   brick, road, stone, leaves, rock) and one sky photo (HDRI) per time of day, picked by name in `SKY_PICKS`.
   Credits in `docs/art-credits.md`. ambientCG is another free source not used yet.
 - `ArtImport.cs` makes every texture phone-ready (ASTC, at most 1024 px, mipmaps; skies HDR ASTC 2048, no mipmaps).
-- `SkyBuilder.cs` reads each sky photo: sun direction, horizon colour (fog) and sky colour, matched in `SkyMood`.
+- `SkyBuilder.cs` grades each sky photo (shader `Friendvale/Sky`) and reads where its sun is; light and haze colours are set in `SkyMood`.
 - `tools/art/` makes the models and their sheets with Blender as a Python module (`pip install bpy`), from CC0 photos fetched on the branch
   `art-lab`: `houses.py`, `civic.py` (shops, street pieces), `leaves.py` and `nature.py` (trees, plants, rocks, flat trees), `pack_layers.py`,
   `pack_land.py`, `make_library.py`. `tools/plan_town.py` and `plan_land.py` write the town and the woods into the map data.
 - `tools/preview` + `tools/art/town_preview.py` show the town without Unity.
 - Own shaders in `Art/Shaders`. Light, haze and colour grading happen in the shader, so there is no full-screen effect on the phone.
 - The log of each run lists what every picture's view costs in triangles and draws ("Cost ...").
+- The town is drawn in 64 m blocks: single plots and streets near the player, one light mesh per block from about 80 m, and one mesh per
+  256 m far out (`TownFar`). Those far meshes are always loaded, so the town never pops up out of nothing.
+- The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village).
 - Land variety is data: `landKinds` and `lands` in `map.json` (see `docs/map/README.md`).
 
 ## Asset Store
 
-He added several packs (mostly stylized or low-poly: Idyllic Fantasy Nature, Free Pack Rocks Stylized, Furniture
-Mega Pack, EasyRoads3D Free, Low Poly Environment Nature Free, a CTI conifer pack, a BenjaTheMaker pack). He agreed
+The owner added several packs (mostly stylized or low-poly: Idyllic Fantasy Nature, Free Pack Rocks Stylized, Furniture
+Mega Pack, EasyRoads3D Free, Low Poly Environment Nature Free, a CTI conifer pack, a BenjaTheMaker pack). They agreed
 to the Asset Store terms. Unity's Asset Store add-on (0.1.0-beta.1) installs on GitHub, but it ignores the service
 account ("not signed in") and needs a browser sign-in or a gateway token, so the packs can't be reached from GitHub
 yet. Asset Store files must never be committed (the repo is public); import them fresh in CI if this ever works.
 
 ## Next jobs
 
-1. **Speed on his phone (NIC-LX2):** read the CPU and GPU times of the test build at the square, on the flyover and in a wood, by day and at night.
-2. **Look:** go by his answers on the pictures.
+1. **Speed on the owner's phone (NIC-LX2):** read the CPU and GPU times of the test build at the square, on the flyover and in a wood, by day and at night.
+2. **Look:** go by the owner's answers on the pictures.
 3. **More map:** other village styles, the lake, river and sea, landmarks, the planned main roads.
 4. **People and cars** on the streets, and a real player figure instead of the capsule.
 5. **Online:** connect the join screens (see `Code/Online/README.md`).
