@@ -8,7 +8,9 @@ its big branches. Each has a near version, a light far version ("#far") and a fl
 
 Vertex data (same file format as the buildings, read by ModelLibrary.cs):
   uv = place in the sheet; layer = how much the wind moves it (0..1); spare = its own rhythm (0..1)
-  colour = shade, leaf (1) or wood (0), which way the leaf card faces (two numbers, so the shader can hide cards seen edge-on)
+  colour = shade, kind of surface (0 wood and stone, 1 leaves), and for leaves how far this corner lies from the
+  tuft's middle (two numbers, -1.6..1.6 m). The shader turns every tuft to the viewer, so none is ever seen from its
+  edge. 0.5 as the kind: the tuft's top points outward along the normal, as on a spruce's branch.
 """
 import math, os, random, struct, sys
 import numpy as np
@@ -17,6 +19,7 @@ CELLS = ["oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "shrub"
          "rose", "lavender", "fern", "rock", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
 V = lambda *a: np.array(a, float)
 UP = V(0, 1, 0)
+REACH = 1.6  # metres: the furthest a tuft's corner can lie from its middle, as in Foliage.shader
 
 
 def unit(a):
@@ -24,13 +27,23 @@ def unit(a):
     return a / n if n > 1e-9 else UP.copy()
 
 
-def facing(n):
-    """A card's flat direction in two numbers 0..1; front and back count as the same."""
-    n = n if n[1] >= 0 else -n; k = np.abs(n).sum(); return n[0] / k * .5 + .5, n[2] / k * .5 + .5
-
-
 def side_of(d):
     return unit(np.cross(d, UP if abs(d[1]) < .95 else V(1, 0, 0)))
+
+
+SHEET = None  # the leaf sheet, so that tufts are cut close to their leaves (empty corners cost the phone work)
+FITS = {}
+
+
+def fit(name):
+    """The part of a cell its leaves fill: left, right, bottom, top, each 0..1."""
+    if SHEET is None: return 0, 1, 0, 1
+    if name not in FITS:
+        from PIL import Image
+        a = np.asarray(Image.open(SHEET).convert("RGBA"))[..., 3]; h, w = a.shape; u0, v0, u1, v1 = cell(name); b = a[round((1 - v1) * h):round((1 - v0) * h), round(u0 * w):round(u1 * w)] > 60
+        xs, ys = np.where(b.sum(0) > 3)[0], np.where(b.sum(1) > 3)[0]; n, k = b.shape[1], b.shape[0]
+        FITS[name] = max(0, xs[0] / n - .01), min(1, (xs[-1] + 1) / n + .01), max(0, 1 - (ys[-1] + 1) / k - .01), min(1, 1 - ys[0] / k + .01)
+    return FITS[name]
 
 
 def cell(name, inset=.012):
@@ -41,7 +54,7 @@ def cell(name, inset=.012):
 class Plant:
     def __init__(self, name):
         self.name = name; self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
-        self.centers = []  # leaf cards, for shade
+        self.centers, self.sizes = [], []  # tufts, for shade
 
     def vert(self, p, n, uv, wind, phase, leaf):
         self.v.append(tuple(p)); self.n.append(tuple(unit(n))); self.uv.append(uv); self.la.append(wind); self.sp.append(phase); self.co.append([1.0, leaf, 0, 0])
@@ -53,8 +66,10 @@ class Plant:
             d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]); a = side_of(d); b = np.cross(d, a)
             vv = v0 if i % 2 == 0 else v1
             row = []
+            # A thin twig takes a narrow strip of the bark, so the bark keeps its shape instead of stretching into rings.
+            long_ = max(.3, np.linalg.norm(pts[-1] - pts[0]) / (len(pts) - 1)); wide = min(1, math.pi * radii[0] / long_); skip = (1 - wide) * ((len(self.v) * .37) % 1 if i == 0 else skip0); skip0 = skip / max(1e-6, 1 - wide) if i == 0 else skip0
             for q in range(sides + 1):
-                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = 1 - abs(2 * q / sides - 1)
+                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = skip + wide * (1 - abs(2 * q / sides - 1))
                 row.append(self.vert(p + o * radii[i], o, (u0 + (u1 - u0) * u, vv), min(1, max(0, p[1] / height)) ** 2 * .35, .5, 0))
             rows.append(row)
         for r0, r1 in zip(rows, rows[1:]):
@@ -73,21 +88,35 @@ class Plant:
             for x in xs:
                 p = base + d * l * t + across * (w * .5 * x) - nrm * fold * w * abs(x) * (1 if fold else 0)
                 n = unit(p - lobe[0]) * .55 + unit((p - crown[0]) / crown[1]) * .55 + UP * uplift + nrm * .12
-                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1)); self.co[-1][2:] = facing(nrm)
+                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1)); self.co[-1][2:] = (.502, .502)
             rows.append(row)
         for i in range(len(xs) - 1):
             self.t += [rows[0][i], rows[1][i], rows[0][i + 1], rows[0][i + 1], rows[1][i], rows[1][i + 1]]
-        self.centers.append(base + d * l * .55)
+        self.centers.append(base + d * l * .55); self.sizes.append(l * .7)
 
-    def shade(self, reach, k, low=.46):
+    def tuft(self, at, size, roll, name, n, height, phase, outward=False, flip=False, wide=1.0):
+        """A tuft of leaves that always faces the viewer: four corners in one place, told apart by their offsets."""
+        u0, v0, u1, v1 = cell(name); c, s = math.cos(roll), math.sin(roll); k = len(self.v)
+        l, r, b, t = fit(name)
+        for fx, fy in ((l, b), (r, b), (l, t), (r, t)):
+            ox, oy = (fx - .5) * size * wide * (-1 if flip else 1), (fy - .5) * size; ox, oy = ox * c - oy * s, ox * s + oy * c
+            i = self.vert(at, n, (u0 + (u1 - u0) * fx, v0 + (v1 - v0) * fy), min(1, .12 + .88 * (at[1] / height) ** 1.5), phase, .5 if outward else 1)
+            self.co[i][2:] = (ox / REACH / 2 + .5, oy / REACH / 2 + .5)
+        self.t += [k, k + 2, k + 1, k + 1, k + 2, k + 3]
+        self.centers.append(np.array(at, float)); self.sizes.append(size)
+
+    def shade(self, reach, k, low=.40):
         """Darker inside and under the crown, light on the outside and top: counts the leaves in the way of the sky."""
         c = np.array(self.centers); v = np.array(self.v)
         if not len(c): return
+        w0 = np.array(self.sizes) ** 2 if self.sizes else np.ones(len(c))
         for i in range(len(v)):
-            d = c - v[i] - np.array([0, .25 * reach, 0]); r = np.linalg.norm(d, axis=1) + 1e-6
-            w = np.exp(-(r / reach) ** 2) * np.clip(.35 + d[:, 1] / r, 0, 1.2)
+            q = v[i] + np.array([0, (self.co[i][3] - .5) * 2 * REACH * .5 if self.co[i][1] else 0, 0])
+            d = c - q - np.array([0, .25 * reach, 0]); r = np.linalg.norm(d, axis=1) + 1e-6
+            w = np.exp(-(r / reach) ** 2) * np.clip(.35 + d[:, 1] / r, 0, 1.2) * w0
             s = math.exp(-k * w.sum()); s = low + (1 - low) * s
             if not self.co[i][1]: s = max(.42, s) * (.80 if v[i][1] > 1 else .72 + .1 * v[i][1])
+            if self.co[i][1] and len(self.sizes): s *= .90 + .20 * self.sp[i]   # no two tufts quite alike
             self.co[i][0] = min(1, s)
 
 
@@ -99,106 +128,131 @@ def sphere_dirs(n, rnd, low=-.35):
     return out
 
 
-# height, crown radius, crown bottom, trunk radius, number of lobes, lobe size, leaf card size, cards per lobe, narrowness upward, leaf, bark
+# height, crown radius, crown bottom, trunk radius, lobes, tuft size, tufts, how upright limbs grow, tuft hang (roll), crown top shape, leaf, bark
 KINDS = {
-    "oak":    (10.5, 4.6, 2.6, .34, 9, .50, 2.05, 19, .55, "oak", "bark_oak"),
-    "maple":  (9.5, 3.6, 2.5, .25, 8, .52, 1.80, 18, .60, "maple", "bark_smooth"),
-    "linden": (11.0, 3.3, 2.4, .27, 9, .54, 1.75, 17, .80, "linden", "bark_pine"),
-    "birch":  (11.5, 2.6, 2.6, .16, 9, .50, 1.50, 14, .75, "birch", "bark_birch"),
-    "apple":  (4.6, 2.3, 1.3, .15, 6, .54, 1.20, 15, .5, "apple", "bark_smooth"),
-    "poplar": (14.5, 1.55, 1.6, .24, 11, .72, 1.45, 13, .9, "poplar", "bark_pine"),
+    "oak":    (10.5, 4.5, 2.7, .34, 11, 1.42, 250, .10, .5, 1.0, "oak", "bark_oak"),
+    "maple":  (9.8, 3.5, 2.5, .24, 9, 1.26, 215, .30, .4, 1.1, "maple", "bark_smooth"),
+    "linden": (11.2, 3.3, 2.3, .27, 10, 1.28, 225, .45, .4, 1.3, "linden", "bark_pine"),
+    "birch":  (11.8, 2.5, 2.8, .15, 9, 1.16, 180, .65, .2, 1.4, "birch", "bark_birch"),
+    "apple":  (4.7, 2.3, 1.3, .15, 7, .94, 130, .05, .5, .9, "apple", "bark_smooth"),
+    "poplar": (14.5, 1.6, 1.5, .24, 12, 1.08, 190, .90, .3, 2.0, "poplar", "bark_pine"),
 }
 SHAPES = {"oak": 3, "maple": 3, "linden": 3, "birch": 3, "apple": 2, "poplar": 2, "spruce": 3}
 
 
+def crown_shape(kind, shape, rnd):
+    """The crown as a cloud of points: rounded lobes over an egg shape, with hollows between them."""
+    H, R, bottom, tr, lobes, *_ , top, leaf, barkc = KINDS[kind]; r = rnd.random
+    H *= .93 + .08 * shape; R *= 1.05 - .05 * shape; tall = H - bottom; balls = []
+    for i in range(lobes):
+        f = (i + .5) / lobes; y = bottom + tall * (.16 + .68 * f); a = i * 2.39996 + 4 * shape + .6 * (r() - .5)
+        w = math.sin(math.pi * min(1, (.24 + .70 * f))) ** (1 / top) if f > .4 else math.sin(math.pi * (.24 + .70 * f)) ** .6
+        out = R * w * ((.60 + .14 * r()) if i < lobes - 1 else .05); rad = R * (.34 + .13 * r()) * (.72 + .35 * w)
+        rad = max(rad, tall * .11); balls.append((V(math.cos(a) * out, y, math.sin(a) * out), V(rad, rad * .82, rad)))
+    balls.append((V(0, bottom + tall * .52, 0), V(R * .42, tall * .32, R * .42)))
+    pts = []
+    while len(pts) < 1500:
+        c, q = balls[int(r() * len(balls))]; d = V(rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1)); d /= np.linalg.norm(d); p = c + d * q * r() ** .45
+        if p[1] > bottom * .9: pts.append(p)
+    return H, R, bottom, balls, np.array(pts)
+
+
+def bow(a, b, first, n, rise=0.0):
+    """A bent line from a to b that sets off in the direction `first`."""
+    L = np.linalg.norm(b - a); c = a + unit(first) * L * .55; out = []
+    for i in range(n + 1):
+        t = i / n; q = a * (1 - t) ** 2 + c * 2 * t * (1 - t) + b * t * t; out.append(q + UP * rise * L * math.sin(math.pi * t))
+    return out
+
+
 def broadleaf(kind, shape, far):
-    H, R, bottom, tr, nl, lobe, card, per, narrow, leaf, barkc = KINDS[kind]
-    rnd = random.Random(f"{kind}{shape}"); r = rnd.random
-    H *= .92 + .09 * shape; R *= 1.04 - .05 * shape
-    p = Plant(f"{kind}{shape}" + ("#far" if far else ""))
-    mid = (H + bottom) / 2; crown = (V(0, mid - .1 * H, 0), np.array([R, (H - bottom) / 2, R]))
-    # lobes: a ring or two of side lobes, and the top
-    lobes = []; turn = r() * 6
-    for i in range(nl):
-        f = i / (nl - 1); y = bottom + (H - bottom) * (.22 + .60 * f)
-        ring = math.sin(math.pi * (.30 + .62 * f)) ** narrow
-        a = turn + i * 2.4 + .5 * (r() - .5); out = R * ring * (.60 if i < nl - 1 else .08) * (.85 + .3 * r())
-        rad = R * lobe * (.85 + .3 * r()) * (.75 + .35 * ring)
-        lobes.append((V(math.cos(a) * out, y, math.sin(a) * out), rad))
-    bend = V((r() - .5) * .5, 0, (r() - .5) * .5)
-    top = V(bend[0], H * .74, bend[2])
-    trunk = [V(0, -.25, 0), V(0, .12, 0), V(*(bend * .12)) + UP * (H * .16), V(*(bend * .5)) + UP * (H * .36), V(*(bend * .8)) + UP * (H * .56), top]
-    rad = [tr * 1.55, tr * 1.22, tr * .95, tr * .78, tr * .48, tr * .16]
-    def on_trunk(y):
-        for a, b in zip(trunk[1:], trunk[2:]):
-            if a[1] <= y <= b[1]: return a + (b - a) * ((y - a[1]) / (b[1] - a[1]))
-        return trunk[-1]
-    if far:
-        p.limb([trunk[0], trunk[2], trunk[4]], [tr * 1.3, tr * .9, tr * .45], 5, barkc, H)
-    else:
-        p.limb(trunk, rad, 8, barkc, H)
-        for c, lr in lobes[:-1]:
-            y0 = max(bottom * .82, min(H * .66, c[1] - (.35 + .25 * r()) * np.hypot(c[0], c[2]) - .4)); s = on_trunk(y0)
-            m = s + (c - s) * .5 + V(0, -.12 * lr, 0)
-            br = tr * .36
-            p.limb([s, m, s + (c - s) * .85], [br, br * .65, br * .2], 5, barkc, H)
-            for _ in range(2):
-                e = c + unit(V(r() - .5, .2 + r() * .4, r() - .5) + (c - s) * .3) * lr * .45
-                p.limb([m, e], [br * .5, br * .16], 3, barkc, H)
-    cards = []
-    n = max(4, round(per * .42)) if far else round(per * 2.1); k = 1.5 if far else .68
-    for c, lr in lobes:
-        phase = r()
-        for d in sphere_dirs(n, rnd, -.55):
-            size = card * k * (.82 + .36 * r()); reach = lr + card * .15
-            tip = c + d * reach * ((.92 + .16 * r()) if far else (.70 + .24 * r())); dd = unit(d + V((r() - .5) * .7, .12 + (r() - .5) * .5, (r() - .5) * .7))
-            cards.append((tip - dd * size * .72, dd, size, size, r() * math.pi, leaf, (c, lr), crown, H, (phase + r() * .2) % 1, 0, .38, r() > .5))
-    # A few branches at the rim would hang in the air by themselves: keep those that touch the crown.
-    mid_ = np.array([b[0] + b[1] * b[3] * .5 for b in cards]); near = np.linalg.norm(mid_[:, None] - mid_[None], axis=2) < card * k * (1.1 if far else 1.0)
-    crown_ = near[near.sum(1).argmax()].copy()
-    while True:
-        grown = near[crown_].any(0) & ((near & crown_).sum(1) >= (1 if far else 3)) | crown_
-        if (grown == crown_).all(): break
-        crown_ = grown
-    for b, keep in zip(cards, crown_):
-        if keep: p.card(*b)
-    p.shade(R * .36, .19 * (2.0 if far else .476) * 2.2 * (17 / per) * (9 / nl), .40)
+    """Trunk, limbs to every lobe of the crown, branches from the limbs to groups of leaf tufts, and the tufts."""
+    H, R, bottom, tr, _, size, count, upright, hang, _, leaf, barkc = KINDS[kind]
+    rnd = random.Random(f"{kind}{shape}b"); r = rnd.random
+    H, R, bottom, balls, pts = crown_shape(kind, shape, rnd); tall = H - bottom
+    p = Plant(f"{kind}{shape}" + ("#far" if far else "")); mid = V(0, bottom + tall * .42, 0); round_ = V(R, tall * .62, R)
+    # Where the tufts sit: spread evenly, more of them on the outside.
+    rim = np.linalg.norm((pts - mid) / round_, axis=1); took = [int(rim.argmax())]; gap = np.linalg.norm(pts - pts[took[0]], axis=1)
+    while len(took) < count:
+        i = int((gap * (.30 + rim)).argmax()); took.append(i); gap = np.minimum(gap, np.linalg.norm(pts - pts[i], axis=1))
+    # The trunk leans and bends a little; on kinds with a leader it runs on into the crown.
+    lead = bottom + tall * min(.84, .30 + .62 * upright); turn = r() * 6; sway = (.10 + .10 * r()) * H / 10
+    def axis(y): k = y / H; return V((math.sin(turn + k * 4) - math.sin(turn)) * sway * 1.6, y, (math.cos(turn + k * 3.4) - math.cos(turn)) * sway * 1.6)
+    def girth(y): return tr * (1 - .30 * min(1, y / bottom)) * (1 if y < bottom else max(.10, 1 - .80 * (y - bottom) / (lead - bottom)))
+    ys = ([-.3, bottom * .5, lead] if far else [-.3, .03, .30, bottom * .5, bottom] + [bottom + (lead - bottom) * f for f in ((.5, 1) if upright < .2 else (.35, .7, 1))])
+    flare = {-.3: 1.55, .03: 1.38, .30: 1.10}
+    p.limb([axis(y) if y > .1 else V(0, y, 0) for y in ys], [girth(max(0, y)) * flare.get(y, 1) for y in ys], 5 if far else 8, barkc, H)
+    # A limb to every lobe.
+    spots = pts[took]; owner = np.array([min(range(len(balls)), key=lambda i: np.linalg.norm((q - balls[i][0]) / balls[i][1])) for q in spots]); limbs = []
+    for i, (c, q) in enumerate(balls):
+        out = V(c[0], 0, c[2]); far_out = np.linalg.norm(out - axis(c[1]) * V(1, 0, 1))
+        y0 = min(max(bottom * .84, c[1] - far_out * (.75 + .5 * upright) - .25), lead * .97); a = axis(y0); start = unit(out + V(.01, 0, 0)) + UP * (.55 + .9 * upright + .25 * r())
+        thick = min(girth(y0) * .72, tr * (.20 + .30 * far_out / R)); end = c + unit(c - a) * q[0] * .30
+        line = bow(a, end, start, 2 if far else 4); wob = V(r() - .5, (r() - .5) * .5, r() - .5) * .20 * np.linalg.norm(end - a)
+        for j in range(1, len(line) - 1): line[j] = line[j] + wob * math.sin(j / (len(line) - 1) * 4.4)   # one easy swing, no sharp corners
+        rad = [thick * x for x in np.linspace(1, .30, len(line))]; limbs.append((line, rad))
+        if far:
+            if i < 5 and i < len(balls) - 1: p.limb(line, rad, 3, barkc, H)
+            continue
+        joint = a + unit(line[1] - a) * girth(y0) * .55; line_ = [a - UP * girth(y0) * .5, joint + unit(line[1] - a) * girth(y0) * .9] + line[1:]   # grows out of the trunk's own wood
+        p.limb(line_, [girth(y0) * .5, min(thick * 1.3, girth(y0) * .9)] + rad[1:-1] + [.012], 6 if thick > .11 else 5 if thick > .06 else 4, barkc, H)
+    # Branches from each limb to its groups of tufts.
+    if not far:
+        for i, (line, rad) in enumerate(limbs):
+            mine = spots[owner == i]
+            if len(mine) < 4: continue
+            k = max(2, min(6, round(len(mine) / 5.5))); mids = mine[np.linspace(0, len(mine) - 1, k).astype(int)].copy()
+            for _ in range(8):
+                g = np.linalg.norm(mine[:, None] - mids[None], axis=2).argmin(1); mids = np.array([mine[g == j].mean(0) if (g == j).any() else mids[j] for j in range(k)])
+            path = np.array(bow(line[0], line[-1], line[1] - line[0], 12))
+            for m in mids:
+                cost = np.linalg.norm(path - m, axis=1) + 1.2 * np.maximum(0, path[:, 1] - m[1] + .1); cost[:4] = 99; j = int(cost.argmin()); t = j / 12
+                on = line[min(len(line) - 1, int(t * (len(line) - 1)))] * (1 - (t * (len(line) - 1)) % 1) + line[min(len(line) - 1, int(t * (len(line) - 1)) + 1)] * ((t * (len(line) - 1)) % 1)
+                L = np.linalg.norm(m - on)
+                if L < .25: continue
+                w = max(.014, min(.045, rad[min(len(rad) - 1, round(t * (len(rad) - 1)))] * .55)); go = unit(m - on) + unit(line[-1] - line[0]) * .7 + UP * .15
+                p.limb(bow(on, m + unit(m - on) * size * .22, go, 2 if L < 1.2 else 3), [w * 1.25, w * .85, w * .5, .004][:3 if L < 1.2 else 4][:-1] + [.004], 3, barkc, H)
+    # The tufts; from further away fewer and larger ones.
+    use = list(range(len(took))); sz = size
+    if far: use = use[:round(count * .26)]; sz = size * 1.66
+    alone = np.sort(np.linalg.norm(spots[:, None] - spots[None], axis=2), axis=1)[:, 3] > size * .72   # no clump hangs on its own beside the crown
+    for i in np.where(alone)[0]: spots[i] = spots[i] + (balls[owner[i]][0] - spots[i]) * .38
+    for i in use:
+        ball = balls[owner[i]]; stray = .02 + (.16 * r() if r() < .22 else 0); at = spots[i] + (spots[i] - ball[0]) * stray + V(r() - .5, r() - .5, r() - .5) * .25
+        nrm = unit(unit((at - ball[0]) / ball[1]) * .85 + unit((at - mid) / round_) * .60 + UP * .22)
+        p.tuft(at, sz * (.80 + .38 * r()), (r() - .5) * 2 * hang, leaf, nrm, H, r(), flip=r() > .5)
+    p.shade(R * .30, 15 / (len(use) * sz * sz) * (R / 3.5) ** 2, .20)
     return p
 
 
 def spruce(shape, far):
-    rnd = random.Random(f"spruce{shape}"); r = rnd.random; H = 11.5 + 1.8 * shape; R = 2.7 + .2 * shape
-    p = Plant(f"spruce{shape}" + ("#far" if far else "")); bottom = 1.1 + .3 * r(); crown = (V(0, H * .42, 0), np.array([R, H * .55, R]))
-    tr = .21
+    """Whorls of hanging branches round a straight trunk, long below and short on top."""
+    rnd = random.Random(f"spruce{shape}b"); r = rnd.random; H = 11.5 + 1.8 * shape; R = 2.55 + .2 * shape
+    p = Plant(f"spruce{shape}" + ("#far" if far else "")); bottom = 1.35 + .3 * r(); tr = .19
     if far: p.limb([V(0, -.2, 0), V(0, H * .5, 0)], [tr * 1.3, tr * .5], 4, "bark_oak", H)
-    else: p.limb([V(0, -.25, 0), V(0, .15, 0), V(0, H * .3, 0), V(0, H * .62, 0), V(0, H * .96, 0)], [tr * 1.5, tr * 1.15, tr * .8, tr * .45, .02], 7, "bark_oak", H)
-    tiers = 9 if far else 19
-    for i in range(tiers):
-        f = i / (tiers - 1); y = bottom + (H * .93 - bottom) * f ** .92; L = (R * (1 - f) ** .82 + .42) * (.9 + .2 * r())
-        n = (4 if far else 6) if f < .55 else (3 if far else 5); turn = r() * 6
+    else: p.limb([V(0, -.3, 0), V(0, .03, 0), V(0, .3, 0), V(0, H * .3, 0), V(0, H * .62, 0), V(0, H * .97, 0)], [tr * 1.6, tr * 1.4, tr * 1.1, tr * .8, tr * .45, .015], 7, "bark_oak", H)
+    y = bottom; turn = r() * 6
+    while y < H * .955:
+        f = (y - bottom) / (H - bottom); L = (R * (1 - f) ** .88 + .22) * (.90 + .2 * r()); n = max(3, round((3.2 if far else 6.4) * (1 - f) ** .35 + .6)); turn += 1.1 + r()
         for j in range(n):
-            a = turn + j / n * math.tau + (r() - .5) * .35; LL = L * (.85 + .3 * r())
-            d = V(math.cos(a), -.34 + .62 * f + .12 * (r() - .5), math.sin(a)); b = V(0, y + (r() - .5) * .8 * (1 - f), 0) + V(math.cos(a), 0, math.sin(a)) * .05
-            w = LL * (1.15 if far else .82) + .3
-            p.card(b, d, w, LL * 1.08, (r() - .5) * 1.5, "spruce", (V(0, y - .5, 0), R), crown, H, r(), 0 if far else -.13, .35, r() > .5)
-    # Sprays close round the trunk, so it is never bare from the side.
-    for i in range(3 if far else 12):
-        y = bottom + (H * .82 - bottom) * i / (3 if far else 12); a = i * 2.4; LL = R * (1 - y / H) * 1.1 + .7; b = V(math.cos(a), 0, math.sin(a)) * (.12 + LL * .16) + V(0, y, 0)
-        p.card(b, V(math.cos(a) * .32, 1, math.sin(a) * .32), LL, LL * 1.15, math.pi / 2 if abs(side_of(unit(V(math.cos(a) * .32, 1, math.sin(a) * .32))) @ V(math.cos(a), 0, math.sin(a))) > .7 else 0, "spruce", (V(0, y, 0), 1), crown, H, r(), 0)
-    for q in range(2):
-        p.card(V(0, H - 1.5, 0), UP, .95, 1.55, q * math.pi / 2 + .3, "spruce", (V(0, H - 2, 0), 1), crown, H, .3, 0)
-    p.shade(1.5, .16 * (1.9 if far else 1)); return p
+            a = turn + j / n * math.tau + (r() - .5) * .5; out = V(math.cos(a), 0, math.sin(a)); LL = L * (.80 + .34 * r()); drop = .34 - .75 * f
+            for t in ((.60,) if far or LL < .9 else (.70, .34)):
+                size = (LL * (1.25 if far else 1.02 if t > .5 else .95) + .22) * (1 if t > .5 else .86); at = V(0, y, 0) + out * LL * t - UP * LL * t * drop
+                p.tuft(at, size, (r() - .5) * .35, "spruce", unit(out + UP * (.35 + .5 * f)), H, r(), outward=True, flip=r() > .5, wide=.86)
+            if not far and L > 1.3 and j % 2: p.limb([V(0, y, 0), V(0, y, 0) + out * LL * .5 - UP * LL * .5 * drop], [.028, .010], 3, "bark_oak", H)
+        y += (.95 if far else .56) * (1 - .45 * f)
+    for q in range(2): p.tuft(V(0, H - .55 + .25 * q, 0), 1.25 - .4 * q, 0, "spruce", UP + V(.01, 0, 0), H, .3, wide=.6)
+    p.shade(1.1, .055 * (1.5 if far else 1), .30); return p
 
 
-def bush(name, leaf, w, h, n, card, far, seed, seeds=()):
+def bush(name, leaf, w, h, n, size, far, seed, seeds=()):
     """A round garden bush, w wide and h high, leaves to the ground."""
-    rnd = random.Random(seed); r = rnd.random; p = Plant(name + ("#far" if far else "")); c = V(0, h * .42, 0); crown = (V(0, h * .25, 0), np.array([w / 2, h * .7, w / 2]))
-    n = max(5, n // 3) if far else n; k = 1.5 if far else 1
-    for i, d in enumerate(sphere_dirs(n, rnd, -.25)):
-        size = card * k * (.85 + .3 * r()); tip = c + d * np.array([w / 2, h * .58, w / 2]); dd = unit(d + V((r() - .5) * .5, .55, (r() - .5) * .5)); b = tip - dd * size * .85
-        b[1] = max(b[1], -.05)
-        p.card(b, dd, size, size, r() * math.pi, leaf, (c, w / 2), crown, h * 1.4, r(), 0 if far else .14, .3, r() > .5)
-    p.shade(w * .32, .22 * (2 if far else 1) * 26 / max(n * k, 1), .40); return p
+    rnd = random.Random(seed); r = rnd.random; p = Plant(name + ("#far" if far else "")); c = V(0, h * .40, 0)
+    n = max(5, round(n * .30)) if far else n; k = 1.55 if far else 1
+    for i, d in enumerate(sphere_dirs(n, rnd, -.30)):
+        sz = size * k * (.82 + .36 * r()); at = c + d * np.array([w / 2 - sz * .30, h * .60 - sz * .22, w / 2 - sz * .30]) * (.82 + .25 * r()); at[1] = max(at[1], sz * .34)
+        p.tuft(at, sz, (r() - .5) * .8, leaf, unit(d + UP * .25), h * 1.4, r(), flip=r() > .5)
+    p.shade(w * .30, 2.6 / (n * size * size * k * k) * w * w, .30); return p
 
 
 def bed(name, leaf, w, h, n, far, seed, d=.5):
@@ -210,7 +264,7 @@ def bed(name, leaf, w, h, n, far, seed, d=.5):
         u0, v0, u1, v1 = cell(leaf); vs = []
         for t, vv in ((0, v0), (1, v1)):
             for x, u in ((-1, u0), (1, u1)):
-                q = b + s * x * w / 2 + lean * h * t; vs.append(p.vert(q, UP + np.array([q[0], 0, q[2]]) * .4, (u, vv), t * .5, r(), 1)); p.co[-1][0] = .62 + .38 * t; p.co[-1][2:] = facing(np.cross(s, lean / np.linalg.norm(lean)))
+                q = b + s * x * w / 2 + lean * h * t; vs.append(p.vert(q, UP + np.array([q[0], 0, q[2]]) * .4, (u, vv), t * .5, r(), 1)); p.co[-1][0] = .62 + .38 * t; p.co[-1][2:] = (.502, .502)
         p.t += [vs[0], vs[2], vs[1], vs[1], vs[2], vs[3]]
     return p
 
@@ -252,6 +306,15 @@ def save(path, models):
             f.write(np.array(list(zip(m.la, m.sp)), "<f4").tobytes() + (np.clip(np.array(m.co), 0, 1) * 255 + .5).astype("u1").tobytes() + np.array(m.t, "<u2").tobytes())
 
 
+def seen(p, eye=None, way=None):
+    """Corners and normals as the game's leaf shader places them for a viewer at `eye` (or far off towards `way`)."""
+    v, n, co = np.array(p.v), np.array(p.n), np.array(p.co); f = np.broadcast_to(np.array(way, float), v.shape) if eye is None else np.array(eye) - v
+    f = f / np.linalg.norm(f, axis=1, keepdims=True); up = np.where(co[:, 1:2] > .75, UP, n * V(1, .3, 1) - UP * .25)
+    right = np.cross(up, f); right /= np.linalg.norm(right, axis=1, keepdims=True) + 1e-9; top = np.cross(f, right)
+    o = np.where(co[:, 1:2] > 0, (co[:, 2:4] - .502) * 2 * REACH, 0); off = right * o[:, :1] + top * o[:, 1:2]; m = n + off * .75
+    return v + off, m / np.linalg.norm(m, axis=1, keepdims=True)
+
+
 # ------------------------------------------------------------------ Blender: pictures
 
 SUN_DIR = (-.37, -.52, .77)
@@ -290,10 +353,10 @@ def leaf_material(sheet, lit):
     return m
 
 
-def to_mesh(p, mat):
+def to_mesh(p, mat, corners=None):
     """Blender mesh of a plant with the game's own normals (z up)."""
     import bpy
-    v = np.array(p.v)[:, [0, 2, 1]]; t = np.array(p.t).reshape(-1, 3)[:, ::-1]; me = bpy.data.meshes.new(p.name); me.from_pydata(v.tolist(), [], t.tolist())
+    v = np.array(p.v if corners is None else corners)[:, [0, 2, 1]]; t = np.array(p.t).reshape(-1, 3)[:, ::-1]; me = bpy.data.meshes.new(p.name); me.from_pydata(v.tolist(), [], t.tolist())
     uv = me.uv_layers.new(name="uv"); idx = t.ravel(); uv.data.foreach_set("uv", np.array(p.uv, "f4")[idx].ravel())
     c = me.color_attributes.new("Shade", "FLOAT_COLOR", "CORNER"); s = np.array(p.co, "f4")[idx, 0]; c.data.foreach_set("color", np.stack([s, s, s, np.ones_like(s)], 1).ravel())
     me.polygons.foreach_set("use_smooth", np.ones(len(t), bool)); me.normals_split_custom_set_from_vertices(np.array(p.n)[:, [0, 2, 1]].tolist()); me.materials.append(mat)
@@ -308,8 +371,8 @@ def flat_pictures(models, sheet, out):
     cam.data.type = "ORTHO"; cam.rotation_euler = (math.pi / 2, 0, 0); W = Image.new("RGBA", (2048, 2048)); flats = []
     trees = [m for m in models if "#" not in m.name and m.name[:-1] in SHAPES]
     for i, m in enumerate(trees):
-        o = bpy.data.objects.new(m.name, to_mesh(m, mat)); s.collection.objects.link(o)
-        v = np.array(m.v); h = v[:, 1].max() * 1.01; w = max(h / 2, np.abs(v[:, 0]).max() * 2.02); hh = w * 2
+        o = bpy.data.objects.new(m.name, to_mesh(m, mat, seen(m, way=(0, 0, -1))[0])); s.collection.objects.link(o)
+        v = seen(m, way=(0, 0, -1))[0]; h = v[:, 1].max() * 1.01; w = max(h / 2, np.abs(v[:, 0]).max() * 2.02); hh = w * 2
         cam.location = (0, -40, hh / 2); cam.data.ortho_scale = hh; s.render.resolution_x, s.render.resolution_y = 256, 512
         s.render.filepath = "/tmp/nat/flat.png"; s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA"; bpy.ops.render.render(write_still=True)
         c, r = i % 8, i // 8; W.paste(Image.open("/tmp/nat/flat.png"), (c * 256, r * 512)); bpy.data.objects.remove(o)
@@ -335,13 +398,13 @@ def grow_all():
         for k in KINDS:
             for s in range(SHAPES[k]): out.append(broadleaf(k, s, far))
         for s in range(SHAPES["spruce"]): out.append(spruce(s, far))
-        out += [bush("shrub0", "shrub", 1.5, 1.2, 26, .85, far, 1), bush("shrub1", "shrub", 1.1, 1.0, 20, .75, far, 2), bush("rosebush", "rose", 1.3, 1.15, 24, .85, far, 3),
-                bush("wildbush", "linden", 2.4, 1.9, 32, 1.25, far, 4), bed("lavender", "lavender", .75, .70, 5, far, 5, .35), bed("fern", "fern", 1.0, .75, 5, far, 6, .4)]
+        out += [bush("shrub0", "shrub", 1.5, 1.2, 46, .72, far, 1), bush("shrub1", "shrub", 1.1, 1.0, 34, .62, far, 2), bush("rosebush", "rose", 1.3, 1.15, 42, .70, far, 3),
+                bush("wildbush", "linden", 2.4, 1.9, 60, 1.05, far, 4), bed("lavender", "lavender", .75, .70, 5, far, 5, .35), bed("fern", "fern", 1.0, .75, 5, far, 6, .4)]
     return out
 
 
 if __name__ == "__main__":
-    src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True); os.makedirs("/tmp/nat", exist_ok=True)
+    src, dst = sys.argv[1], sys.argv[2]; SHEET = src + "/leaves.png"; os.makedirs(dst, exist_ok=True); os.makedirs("/tmp/nat", exist_ok=True)
     models = grow_all() + rocks(os.path.dirname(os.path.abspath(sys.argv[3])) + "/models")
     for m in models: print(m.name, len(m.t) // 3, "triangles", end="; ")
     models += flat_pictures(models, src + "/leaves.png", dst + "/fartrees.png")

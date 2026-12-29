@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Friendvale.World.Map;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -275,6 +276,32 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>Every kind of tree from close by: the one that stands freest of its kind. The oak also from under it and from far.</summary>
+        static IEnumerable<View> TreeViews(Friendvale.PlantSet set)
+        {
+            foreach (string kind in new[] { "oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "wildbush" })
+            {
+                int best = -1; float free = 0f;
+                for (int c = 0; c + 1 < set.cellStart.Length; c++)
+                for (int i = set.cellStart[c]; i < set.cellStart[c + 1]; i++)
+                {
+                    if (!set.shapeNames[set.shape[i]].StartsWith(kind) || !cells.Contains(CellKey(set.at[i].x, set.at[i].z))) continue;
+                    float near = 400f;
+                    for (int j = set.cellStart[c]; j < set.cellStart[c + 1]; j++)
+                        if (j != i) near = Mathf.Min(near, (set.at[j] - set.at[i]).sqrMagnitude);
+                    if (near > free) { free = near; best = i; }
+                }
+                if (best < 0) continue;
+                var p = set.at[best];
+                float h = set.height[set.shape[best]] * set.size[best], back = kind == "wildbush" ? 4f : 10f;
+                View From(string name, float d, float look) => new View { name = name, eye = new Vector3(p.x + d * 0.6f, 1.7f, p.z - d * 0.8f), target = new Vector3(p.x, look, p.z) };
+                yield return From("tree-" + kind, back, h * 0.42f);
+                if (kind != "oak") continue;
+                yield return From("tree-oak-under", 3.2f, h * 0.55f);
+                yield return From("tree-oak-far", 40f, h * 0.4f);
+            }
+        }
+
         static long CellKey(float x, float z)
         {
             MapLayout.CellOf(x, z, out int cx, out int cz);
@@ -298,7 +325,7 @@ namespace Friendvale.EditorTools
             bool first = true;
             try
             {
-                foreach (var v in Views(map))
+                foreach (var v in Views(map).Concat(TreeViews(trees.plants)))
                 {
                     var t = cam.transform;
                     t.position = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
@@ -357,7 +384,7 @@ namespace Friendvale.EditorTools
                 if (!r.enabled || r.forceRenderingOff || hidden.Contains(r) || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 long n = 0;
-                for (int i = 0; i < mesh.subMeshCount; i++) n += mesh.GetIndexCount(i) / 3;
+                for (int i = 0; i < Mathf.Min(mesh.subMeshCount, r.sharedMaterials.Length); i++) n += mesh.GetIndexCount(i) / 3;
                 if (r.transform.IsChildOf(still.transform)) { trees += n; if (shapes.Add(mesh)) draws++; continue; }
                 draws++;
                 if (r.transform.IsChildOf(grass)) blades += n;

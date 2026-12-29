@@ -89,9 +89,12 @@ Shader "Friendvale/Building"
                 half power = exp2(3.0h + shine * 6.0h);
                 c += sun.color * (pow(saturate(dot(n, h)), power) * shine * 0.45h * direct);
                 half glass = layer == 9.0 ? 1.0h : 0.0h;
-                half fres = 0.06h + 0.60h * pow(1.0h - saturate(dot(g, v)), 4.0h);
-                half3 r = reflect(-v, g);
-                c = lerp(c, FvAmbient(normalize(r + half3(0, 0.25h, 0))) * (0.55h + 0.45h * shade), glass * fres);
+                UNITY_BRANCH if (glass > 0.5h)
+                {
+                    half fres = 0.06h + 0.60h * pow(1.0h - saturate(dot(g, v)), 4.0h);
+                    half3 r = reflect(-v, g);
+                    c = lerp(c, FvAmbient(normalize(r + half3(0, 0.25h, 0))) * (0.55h + 0.45h * shade), fres);
+                }
 
                 // Evening: some windows and every lamp light up.
                 half on = step(0.26h, frac(i.uv.w * 7.31h)) * glass;

@@ -3,17 +3,63 @@
 Target phone: the test phone NIC-LX2 (Mali-G52 MC2 GPU, 2 GB RAM).
 Every change is checked against these numbers. If a change breaks one, it is fixed or dropped before it goes in.
 
-## Frame time (Medium quality, NIC-LX2)
+## Every part has its share (Medium quality, NIC-LX2)
 
-| What | Limit |
-|---|---|
-| Whole frame | 33 ms (30 frames a second), slow frames (95th percentile) under 40 ms |
-| Main thread (game logic, scripts) | 12 ms |
-| GPU | 28 ms |
-| Draw calls on screen | 120 |
-| Triangles on screen | 150,000 |
-| Real-time lights | 1 sun; extra lights only per vertex, none on Low |
-| Shadows | one sun shadow map, 1 cascade, 1024 on Medium |
+The whole frame has 33 ms (30 frames a second); slow frames (95th percentile) stay under 40 ms. Each part of the
+game keeps inside its own share, so that what comes later never has to take from what is already there. The
+reserve belongs to nobody: it is for hot phones and surprises, and only Mahfuz gives any of it away.
+
+| Part | GPU | CPU (main thread) | Draws | Triangles |
+|---|---|---|---|---|
+| Land, grass, trees | 8 ms | 2.5 ms | 60 | 85,000 |
+| Town: houses, streets, flyover | 4 ms | 1.5 ms | 60 | 60,000 |
+| Sky and haze | 1 ms | 0.2 ms | 2 | 1,000 |
+| Sun shadows (all parts together) | 2.5 ms | 1 ms | 40 | 60,000 |
+| **Player and people** | **3 ms** | **3 ms** | **25** | **40,000** |
+| Cars | 2 ms | 1.5 ms | 15 | 20,000 |
+| Menus and buttons | 1 ms | 1 ms | 10 | 2,000 |
+| Effects (dust, water, lamp glow) | 1.5 ms | 0.3 ms | 8 | 2,000 |
+| Online play | 0 | 1 ms | 0 | 0 |
+| Reserve | 5 ms | 4 ms | 20 | 20,000 |
+| **All of it** | **28 ms** | **16 ms** | **240** | **290,000** |
+
+People and cars also throw shadows: theirs count in the shadow row, 15 draws and 20,000 triangles for people, 8 draws
+and 10,000 triangles for cars, so shadow models must be simple. Real-time lights: one sun; extra lights only per
+vertex, none on Low. One sun shadow map with one cascade.
+
+GPU milliseconds can only be measured on the phone. The phone also slows its GPU down when it has little to do,
+so under the 30 frames cap the number reads higher than the real need; the test build's speed test lifts the cap to find it.
+
+## Work per pixel
+
+The screen has 2.6 million pixels, so one texture read more on every pixel costs more than thousands of triangles.
+
+| Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
+|---|---|---|---|
+| Ground | 4, or 5 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
+| Houses and streets | 2 | 1 (High: 9, soft) | 1.3 |
+| Leaves and bark | 1 | 1 | 2.2 inside a crown |
+| Grass and flowers | 1 | 1 | 2 |
+| Far trees, far land, sky | 1 | 0 | 1.3 |
+| People | 3 | 1 | 1.2 |
+| Cars | 3 | 1 | 1.2 |
+| Menus | 1 | 0 | 1.5 |
+
+- No full-screen passes: no bloom, no depth texture, no copy of the screen. Colour and haze are worked out in `FriendvaleLook.hlsl`.
+- Past the shadows' reach the shadow map is not read at all.
+- Cut-out surfaces (leaves, grass) are cut close to their picture, and their front parts are drawn first.
+- See-through surfaces only where nothing else works, small, and never in layers.
+
+## Nothing flickers
+
+Mahfuz's rule: no flicker anywhere. For everything that is added:
+
+- Two surfaces never share a plane. Paint and decals sit at least 1.5 cm above what is under them up close, and the far model leaves small ones out.
+- Every texture has smaller versions for far away (mipmaps). Cut-out pictures keep their covered area in them.
+- Edges of cut-out surfaces go through MSAA (`AlphaToMask On`), never a hard cut.
+- Thin things (wires, railings, poles, hair, aerials) are at least 2 cm thick or become part of a picture further away.
+- A light model takes over only where the change is under 2 pixels, with the same colours and the same outline, or sinks or fades in.
+- A thing's shadow is chosen by where the shadow falls, not by whether the thing itself is in view (`TreeField.ShadowSeen`).
 
 High quality may target 60 frames a second on stronger phones. Low must still look good: same art, simpler light.
 

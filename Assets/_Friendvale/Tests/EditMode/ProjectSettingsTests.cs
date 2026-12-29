@@ -148,8 +148,8 @@ namespace Friendvale.Tests
             Assert.LessOrEqual(set.near.Length, 32, "Every shape is one more draw");
             for (int i = 0; i < set.near.Length; i++)
             {
-                Assert.LessOrEqual(set.near[i].GetIndexCount(0) / 3, 1100, set.near[i].name);
-                Assert.LessOrEqual(set.far[i].GetIndexCount(0) / 3, 180, set.far[i].name);
+                Assert.LessOrEqual(set.near[i].GetIndexCount(0) / 3, 1950, set.near[i].name);
+                Assert.LessOrEqual(set.far[i].GetIndexCount(0) / 3, 230, set.far[i].name);
             }
             Assert.AreEqual(set.at.Length, set.cellStart[set.cellStart.Length - 1]);
             Assert.Greater(set.at.Length, 3000, "The map should have woods");

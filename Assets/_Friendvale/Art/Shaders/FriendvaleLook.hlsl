@@ -35,7 +35,7 @@ half FvFogAmount(float3 positionWS)
 {
     float d = distance(positionWS, _WorldSpaceCameraPos);
     half f = saturate((d - _FvFog.x) * _FvFog.y);
-    return f * f * (3.0h - 2.0h * f) * _FvFog.z;
+    return f * f * _FvFog.z;   // clear air for a long way, then quickly thicker
 }
 
 half3 FvFinish(half3 lit, half fog)
@@ -55,8 +55,10 @@ float4 FvShadowCoord(float3 positionWS)
 half FvShadow(float4 coord, float3 positionWS)
 {
 #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
-    half s = MainLightRealtimeShadow(coord);
-    return lerp(s, 1.0h, GetMainLightShadowFade(positionWS));
+    // Past the shadows' reach nothing is read from the shadow map at all: most of a wide view.
+    half fade = GetMainLightShadowFade(positionWS);
+    UNITY_BRANCH if (fade > 0.996h) return 1.0h;
+    return lerp(MainLightRealtimeShadow(coord), 1.0h, fade);
 #else
     return 1.0h;
 #endif

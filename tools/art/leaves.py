@@ -137,56 +137,63 @@ def shoot(s, path, w=512, h=512):
 
 
 BROWN = (0.16, 0.11, 0.07)
-# leaf set, leaf length (of a 1-wide cell), side twigs, leaves per twig, tint, saturation, value, leaf lies along u in the photo
+# leaf set, leaf length (of a 1-wide cell), twigs, leaves per twig, how far twigs hang, tint, saturation, value, leaf lies along u in the photo
 SPRAYS = {
-    "oak":    ("LeafSet016", 0.108, 20, 13, (0.62, 0.78, 0.42), 0.95, 0.72, False, False),
-    "maple":  ("LeafSet029", 0.1, 20, 13, (0.95, 1.05, 0.75), 0.90, 0.95, True, False),
-    "linden": ("LeafSet023", 0.092, 20, 14, (0.72, 0.85, 0.55), 0.90, 0.78, True, False),
-    "birch":  ("LeafSet014", 0.074, 22, 18, (0.86, 0.95, 0.55), 1.05, 0.80, False, False),
-    "apple":  ("LeafSet024", 0.08, 20, 15, (1.0, 1.08, 0.85), 1.0, 1.05, False, False),
-    "poplar": ("LeafSet023", 0.07, 20, 17, (0.62, 0.80, 0.50), 0.9, 0.80, True, False),
-    "shrub":  ("LeafSet022", 0.07, 21, 17, (0.60, 0.78, 0.50), 0.95, 0.72, False, False),
-    "rose":   ("LeafSet014", 0.066, 20, 15, (0.55, 0.72, 0.42), 0.95, 0.68, False, False),
-    "ivy":    ("LeafSet029", 0.08, 20, 15, (0.72, 0.85, 0.62), 0.9, 0.8, True, False),
+    "oak":    ("LeafSet016", 0.108, 37, 13, 0.10, (0.62, 0.78, 0.42), 0.95, 0.72, False),
+    "maple":  ("LeafSet029", 0.120, 34, 12, 0.15, (0.95, 1.05, 0.75), 0.90, 0.95, True),
+    "linden": ("LeafSet023", 0.102, 36, 13, 0.20, (0.72, 0.85, 0.55), 0.90, 0.78, True),
+    "birch":  ("LeafSet014", 0.076, 38, 16, 0.75, (0.86, 0.95, 0.55), 1.05, 0.80, False),
+    "apple":  ("LeafSet024", 0.112, 31, 11, 0.10, (1.0, 1.08, 0.85), 1.0, 1.05, False),
+    "poplar": ("LeafSet023", 0.098, 34, 12, -0.25, (0.62, 0.80, 0.50), 0.9, 0.80, True),
+    "shrub":  ("LeafSet022", 0.100, 37, 12, -0.10, (0.60, 0.78, 0.50), 0.95, 0.72, False),
+    "rose":   ("LeafSet014", 0.092, 34, 12, 0.05, (0.55, 0.72, 0.42), 0.95, 0.68, False),
 }
-KEEP = {"LeafSet029": (0, 7), "LeafSet022": (1, 6)}
 
 
 def spray(kind):
-    """A leafy branch end: grows from the bottom middle of the cell and fills it like a fan."""
-    leafset, size, twigs, per, tint, sat, val, along_u, flip = SPRAYS[kind]
-    rnd = random.Random(kind); R = rnd.random
-    s, cam = reset(); cam.location = (0, 0.5, 5); cam.data.ortho_scale = 1.0
-    sun(s, (-0.35, -0.75, -1.0), 2.4)
+    """A tuft of leafy twigs as seen from outside the crown: twigs come out of the middle towards the viewer and
+    all sides, leaves sit on their outer part, the rim is loose and one can look between the leaves."""
+    leafset, size, twigs, per, droop, tint, sat, val, along_u = SPRAYS[kind]
+    rnd = random.Random(kind + "tuft"); R = rnd.random
+    s, cam = reset(); cam.location = (0, 0, 5); cam.data.ortho_scale = 1.0; s.cycles.samples = 48
+    s.world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
+    sun(s, (-0.10, -0.85, -0.75), 2.2)   # light comes from above, as the tuft always stands upright in the game
     boxes = pieces(leafset)
     if leafset == "LeafSet029": boxes = [b for b in boxes if b[1] > 0.33 or b[0] < 0.33]
     if leafset == "LeafSet022": boxes = [b for b in boxes if b[0] > 0.3]
     c, wood, extra = Cards(), Cards(), Cards()
-    stem = [Vector((0.02 * math.sin(i * 0.9), i / 8 * 0.86, -0.12 + 0.02 * math.cos(i))) for i in range(9)]
-    wood.tube(stem, 0.010, 0.003, BROWN)
     for i in range(twigs):
-        t = 0.06 + 0.92 * i / (twigs - 1)
-        p = stem[0].lerp(stem[-1], t); side = -1 if i % 2 else 1
-        spread = 0.44 * math.sin(math.pi * (0.20 + 0.72 * t)) ** 0.7
-        ang = math.radians(62 - 45 * t + 14 * (R() - .5)) * side
-        L = max(0.12, spread) * (0.85 + 0.3 * R())
-        tip = p + Vector((math.sin(ang), math.cos(ang) * 0.9, 0.25 * (R() - 0.35))) * L
-        tip.x = max(-0.45, min(0.45, tip.x)); tip.y = min(0.93, tip.y)
-        wood.tube([p, p.lerp(tip, .5) + Vector((0, 0.015, 0)), tip], 0.005, 0.0015, BROWN, 4)
+        # Directions spread evenly over the half ball towards the viewer.
+        z = 0.02 + 0.93 * ((i + 0.5) / twigs) ** 1.25; a = i * 2.39996 + 0.5 * R(); f = math.sqrt(max(0, 1 - z * z))
+        d = Vector((math.cos(a) * f, math.sin(a) * f, z)).normalized()
+        L = (0.36 + 0.10 * R()) * (1.0 if z < 0.5 else 0.8)
+        start = Vector((0, 0, -0.22)); pts = []
+        for j in range(6):
+            t = j / 5; p = start + d * L * t + Vector((0, -droop * 0.30 * t * t, 0)) + Vector((R() - .5, R() - .5, 0)) * 0.012
+            pts.append(p)
+        wood.tube(pts, 0.0065, 0.0018, BROWN, 5)
         for j in range(per):
-            q = (j + 0.8) / per; at = p.lerp(tip, q) + Vector((0, 0, 0.02 * R()))
-            d = (tip - p).normalized(); lr = -1 if j % 2 else 1
-            out = (d * (0.5 + 0.5 * q) + Vector((-d.y, d.x, 0)) * lr * (0.9 - 0.6 * q) + Vector((0, -0.25, 0.5 * (R() - 0.4)))).normalized()
-            k = size * (0.72 + 0.5 * R()); b = boxes[int(R() * len(boxes))]
+            q = 0.30 + 0.70 * (j + 0.6) / per; x = q * 5; k0 = min(4, int(x)); at = pts[k0].lerp(pts[k0 + 1], x - k0)
+            along = (pts[k0 + 1] - pts[k0]).normalized(); lr = -1 if j % 2 else 1
+            sidev = along.cross(Vector((0.2 * (R() - .5), 0.4, 1))).normalized() * lr
+            out = (along * (0.35 + 0.75 * q) + sidev * (1.05 - 0.75 * q) + Vector((0, -0.22 - 0.25 * max(0, droop), 0.35 * (R() - 0.3)))).normalized()
+            if j == per - 1: out = (along + Vector((0, -0.1, 0.1))).normalized()
+            k = size * (0.66 + 0.5 * R()); b = boxes[int(R() * len(boxes))]
             asp = (1 / b[4]) if along_u else b[4]
-            nrm = Vector((R() - .5, 0.5 + R() * .5, 1.3)).normalized()
+            nrm = Vector((0.9 * (R() - .5) + d.x * 0.5, 0.75 + 0.5 * R(), 0.75 + 0.4 * d.z)).normalized()
             across = out.cross(nrm).normalized() * k * asp
-            sh = 0.72 + 0.4 * R(); warm = 1 + 0.12 * (R() - .5)
+            sh = 0.74 + 0.40 * R() + 0.10 * q; warm = 1 + 0.16 * (R() - .5)
             tipv = at + out * k
-            if abs(tipv.x) > 0.49 or tipv.y > 0.985 or tipv.y < 0.01: continue
-            c.leaf(b, at, out * k, across, 0.25 * R(), (sh * warm, sh, sh * (2 - warm)), along_u, flip)
-            if kind == "apple" and R() < 0.10 and abs(at.x) < 0.43 and 0.06 < at.y < 0.92: blossom(extra, at + Vector((0, 0, 0.09)), 0.022, rnd, (0.95, 0.80, 0.82), 5)
-            if kind == "rose" and R() < 0.13 and abs(at.x) < 0.42 and 0.08 < at.y < 0.91: rose(extra, at + Vector((0, 0, 0.09)), 0.034, rnd)
+            if max(abs(tipv.x), abs(tipv.y)) > 0.485 or max(abs(at.x), abs(at.y)) > 0.47: continue
+            c.leaf(b, at, out * k, across, 0.35 * R(), (sh * warm, sh, sh * (2 - warm)), along_u, False)
+            if kind == "apple" and R() < 0.13 and max(abs(at.x), abs(at.y)) < 0.42: blossom(extra, at + Vector((0, 0, 0.05)), 0.030, rnd, (0.95, 0.80, 0.82), 5)
+            if kind == "rose" and R() < 0.10 and max(abs(at.x), abs(at.y)) < 0.40: rose(extra, at + Vector((0, 0, 0.10)), 0.042, rnd)
+    # Leaves at the heart, facing the viewer, so no bare fork shows.
+    for i in range(round(38 * (0.13 / size) ** 1.2)):
+        a = i * 2.4; r = 0.22 * math.sqrt(i / 38 / (0.13 / size) ** 1.2); at = Vector((math.cos(a) * r, math.sin(a) * r, 0.10 + 0.12 * R()))
+        out = (Vector((math.cos(a + .6), math.sin(a + .6) - 0.35, 0.25 * (R() - .3)))).normalized(); k = size * (0.70 + 0.45 * R()); at = at - out * k * 0.5; b = boxes[int(R() * len(boxes))]
+        asp = (1 / b[4]) if along_u else b[4]; nrm = Vector((0.8 * (R() - .5), 0.5 + 0.5 * R(), 1.0)).normalized(); sh = 0.80 + 0.40 * R(); warm = 1 + 0.16 * (R() - .5)
+        c.leaf(b, at, out * k, out.cross(nrm).normalized() * k * asp, 0.3 * R(), (sh * warm, sh, sh * (2 - warm)), along_u, False)
     c.add(s, leaf_mat(leafset, tint, sat, val)); wood.add(s, flat_mat("wood")); extra.add(s, flat_mat("flowers"))
     shoot(s, f"{WORK}/{kind}.png")
 
@@ -333,8 +340,8 @@ def bark(kind):
 
 
 # The average colour of each leafy cell as seen in daylight: natural, varied greens rather than the scans' neon.
-MEAN = {"oak": (80, 96, 46), "maple": (90, 112, 52), "linden": (86, 106, 50), "birch": (110, 122, 60), "apple": (92, 108, 62), "poplar": (82, 102, 50),
-        "spruce": (66, 86, 48), "shrub": (76, 97, 46), "fern": (92, 116, 54), "ivy": (66, 84, 42), "grass": (102, 120, 60), "tallgrass": (124, 124, 72)}
+MEAN = {"oak": (62, 102, 38), "maple": (80, 128, 44), "linden": (68, 118, 44), "birch": (106, 142, 54), "apple": (76, 120, 58), "poplar": (60, 110, 46),
+        "spruce": (44, 82, 46), "shrub": (52, 102, 40), "fern": (74, 130, 46), "rose": (50, 96, 44), "grass": (74, 128, 46), "tallgrass": (132, 138, 66)}
 
 
 def grade(im, kind):
@@ -343,7 +350,7 @@ def grade(im, kind):
     green = w & (rgb[..., 1] >= rgb[..., 2] * 1.05) & (rgb[..., 1] > rgb[..., 0] * .8)   # not blossoms or twigs
     m = rgb[green].mean(0); t = np.array(MEAN[kind], float)
     g = rgb[..., 1:2]; soft = t * (g / m[1]); own = rgb * (t / m)
-    out = np.where(green[..., None], (soft * .45 + own * .55) * np.clip((rgb.mean(-1, keepdims=True) / rgb[green].mean()), .3, 2.2) ** .45, rgb); return Image.fromarray(np.dstack([out, a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
+    out = np.where(green[..., None], (soft * .45 + own * .55), rgb); return Image.fromarray(np.dstack([out, a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def bleed(im):

@@ -10,7 +10,7 @@ Shader "Friendvale/Land"
     }
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+5" }
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest+20" }
         Pass
         {
             Name "ForwardLit"
@@ -51,11 +51,15 @@ Shader "Friendvale/Land"
                 if (w.z > a) { second = first; b = a; first = 2; a = w.z; } else if (w.z > b) { second = 2; b = w.z; }
                 if (w.w > a) { second = first; b = a; first = 3; a = w.w; } else if (w.w > b) { second = 3; b = w.w; }
                 float2 dx = ddx(p), dy = ddy(p);
-                half3 ca = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, first, dx, dy).rgb;
-                half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
-                // Blend by brightness too, so blades and leaves poke through instead of melting together.
-                half edge = saturate((a - b) * 1.4h + 0.5h + (ca.g - cb.g) * 0.8h);
-                half3 c = lerp(cb, ca, edge);
+                half3 c = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p, first).rgb;
+                // The second ground is read only where two really meet. Blend by brightness too, so blades and
+                // leaves poke through instead of melting together.
+                half lead = (a - b) * 1.4h + 0.5h;
+                UNITY_BRANCH if (lead < 1.35h)
+                {
+                    half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
+                    c = lerp(cb, c, saturate(lead + (c.g - cb.g) * 0.8h));
+                }
                 half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.071 + 0.37, 1).g;
                 half wider = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p * 0.0137, 1).g;
                 half vary = (wide + wider) * 3.3h;      // about 1 on average

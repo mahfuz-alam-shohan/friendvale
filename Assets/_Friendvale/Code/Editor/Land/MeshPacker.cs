@@ -50,7 +50,7 @@ namespace Friendvale.EditorTools
         }
 
         /// <summary>Trees and bushes: how much the wind moves a corner, and its rhythm.</summary>
-        public static Mesh Plant(ModelLibrary.Model m, string name)
+        public static Mesh Plant(ModelLibrary.Model m, string name, int sides = 1)
         {
             var v = new List<Corner>(m.pos.Length);
             for (int i = 0; i < m.pos.Length; i++)
@@ -59,17 +59,52 @@ namespace Friendvale.EditorTools
                     pos = m.pos[i], nx = S(m.nrm[i].x), ny = S(m.nrm[i].y), nz = S(m.nrm[i].z), col = m.mask[i],
                     uv = new Vector2(m.uv[i].x, m.uv[i].y), kind = new Color32(B(m.uv[i].z), B(m.uv[i].w), 0, 0),
                 });
-            return Make(name, v, new List<int>(m.tri));
+            var mesh = Make(name, v, new List<int>(m.tri), false);
+            // A tuft's corners share one spot in the model and are spread by the shader, so leave room for them.
+            var size = mesh.bounds;
+            size.Expand(new Vector3(1.6f, 1.2f, 1.6f));
+            // The same triangles once for each side one can look from, front leaves first and wood last: leaves
+            // behind others are then never worked out (about a third less work per tree, same picture).
+            if (sides > 1)
+            {
+                mesh.subMeshCount = sides;
+                int n = m.tri.Length / 3;
+                for (int s = 0; s < sides; s++)
+                {
+                    float a = s * Mathf.PI * 2f / sides;
+                    var to = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    var key = new float[n]; var order = new int[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        int k = m.tri[i * 3];
+                        bool leaf = m.mask[k].g > 63;
+                        // Two triangles make a tuft; the small number keeps them together and in order.
+                        key[i] = (leaf ? -Vector3.Dot(m.pos[k], to) : 1000f - Vector3.Dot(m.pos[k], to)) + i * 1e-6f; order[i] = i;
+                    }
+                    System.Array.Sort(key, order);
+                    var t = new int[n * 3];
+                    for (int i = 0; i < n; i++) for (int j = 0; j < 3; j++) t[i * 3 + j] = m.tri[order[i] * 3 + j];
+                    mesh.SetTriangles(t, s, false);
+                }
+            }
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                var part = mesh.GetSubMesh(s);
+                part.bounds = size;
+                mesh.SetSubMesh(s, part, MeshUpdateFlags.DontRecalculateBounds);
+            }
+            mesh.bounds = size;
+            return mesh;
         }
 
-        static Mesh Make(string name, List<Corner> v, List<int> t)
+        static Mesh Make(string name, List<Corner> v, List<int> t, bool reorder = true)
         {
             var mesh = new Mesh { name = name };
             mesh.SetVertexBufferParams(v.Count, Layout);
             mesh.SetVertexBufferData(v, 0, 0, v.Count);
             mesh.indexFormat = v.Count < 65536 ? IndexFormat.UInt16 : IndexFormat.UInt32;
             mesh.SetTriangles(t, 0, false);
-            MeshUtility.Optimize(mesh);
+            if (reorder) MeshUtility.Optimize(mesh);
             // Unity works out no size for meshes in this packed form, so it is set here; without it a street
             // disappears as soon as its middle leaves the screen.
             if (v.Count > 0)

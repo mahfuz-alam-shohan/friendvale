@@ -46,7 +46,7 @@ Shader "Friendvale/Grass"
                 o.positionWS = w;
                 Light sun = GetMainLight();
                 half3 n = half3(0, 1, 0);
-                half shade = 0.52h + 0.62h * saturate(up * 2.2h);
+                half shade = 0.66h + 0.48h * saturate(up * 2.6h);   // roots as light as the ground they stand in, tips lighter
                 half3 view = normalize(_WorldSpaceCameraPos - w);
                 half through = pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.5h * up;
                 o.sunlight = sun.color * v.color.rgb * ((saturate(sun.direction.y * 0.8h + 0.2h) + through) * shade);

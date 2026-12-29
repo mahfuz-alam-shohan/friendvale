@@ -65,11 +65,11 @@ namespace Friendvale.EditorTools
             set.height = new float[Shapes.Length]; set.small = new bool[Shapes.Length];
             for (int i = 0; i < Shapes.Length; i++)
             {
-                set.near[i] = MeshPacker.Plant(lib.Get(Shapes[i]), "Tree " + Shapes[i]);
+                set.near[i] = MeshPacker.Plant(lib.Get(Shapes[i]), "Tree " + Shapes[i], TreeField.Sides);
                 set.far[i] = MeshPacker.Plant(lib.Get(Shapes[i], true), "Tree " + Shapes[i] + " far");
                 MeshPacker.Save(set.near[i], $"{dir}/{set.near[i].name}.asset", false);
                 MeshPacker.Save(set.far[i], $"{dir}/{set.far[i].name}.asset", false);
-                set.height[i] = lib.Get(Shapes[i]).max.y;
+                set.height[i] = lib.Get(Shapes[i]).max.y + (i < FirstRock ? 0.3f : 0f);
                 set.small[i] = i >= FirstSmall;
             }
             var at = new List<Vector3>(); var shape = new List<byte>(); var yaw = new List<byte>(); var size = new List<float>();
@@ -116,7 +116,7 @@ namespace Friendvale.EditorTools
                 {
                     if (e.shape >= FirstRock) continue;
                     var m = lib.Get(Shapes[e.shape]);
-                    float r = Mathf.Max(0.8f, (m.max.x + m.max.z) * 0.5f * e.size * 0.85f), k = e.shape >= FirstSmall ? 0.35f : 0.62f;
+                    float r = Mathf.Max(0.8f, ((m.max.x + m.max.z) * 0.5f + 0.5f) * e.size * 0.85f), k = e.shape >= FirstSmall ? 0.35f : 0.62f;
                     float x = e.at.x - cx * MapLayout.CellSize, z = e.at.z - cz * MapLayout.CellSize, reach = r * 1.8f;
                     for (int iz = Mathf.Max(0, (int)(z - reach)); iz <= Mathf.Min(side - 1, (int)(z + reach)); iz++)
                     for (int ix = Mathf.Max(0, (int)(x - reach)); ix <= Mathf.Min(side - 1, (int)(x + reach)); ix++)
