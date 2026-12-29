@@ -3,7 +3,10 @@ import sys, os, numpy as np, film, stage
 CLIPS = {  # film, seconds, where the camera stands from the person, what it looks at, blocks
  "walk": ("stroll", 11, (3.3, 1.5, 3.6)), "run": ("dash", 8, (3.9, 1.4, 3.2)), "jump": ("hop", 8.6, (5.0, 1.5, 3.0)), "sit": ("sit", 11, (2.6, 1.5, 4.6)), "turn": ("round", 16, (1.0, 2.0, 6.4)), "hill": ("hill", 13.5, (4.6, 1.5, 2.6)), "stairs": ("steps", 5.5, (4.2, 1.6, .6))}
 rise = lambda z: 1.2 * (1 - np.cos(np.clip(z - 2, 0, 24) / 24 * np.pi * 2))
-HILL = [((-2.5, -1, 2 + i * .03), (2.5, float(rise(2.015 + i * .03)), 2.03 + i * .03), (.36, .42, .25)) for i in range(800)]
+def hill():
+    z = np.linspace(2, 26, 241); y = rise(z); l, r = np.c_[z * 0 - 2.5, y, z], np.c_[z * 0 + 2.5, y, z]; top = np.concatenate([l[:-1], r[:-1], r[1:], l[:-1], r[1:], l[1:]], 1)
+    side = [np.concatenate([e[:-1], e[1:], e[1:] * [1, 0, 1], e[:-1], e[1:] * [1, 0, 1], e[:-1] * [1, 0, 1]], 1) for e in (l, r)]; return np.concatenate([top, *side]).reshape(-1, 3)
+HILL = [(None, hill(), (.33, .40, .22))]
 def smooth(a, n):
     k = np.hanning(n + 2)[1:-1]; k /= k.sum(); b = np.pad(a, ((n // 2, n // 2), (0, 0)), "edge"); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(3)], 1)
 def clip(F, d, name, out, fps=30, stills=0):

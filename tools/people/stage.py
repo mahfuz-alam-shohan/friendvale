@@ -48,6 +48,7 @@ def persp(fov, asp, n=.05, f=200):
     t = 1 / math.tan(math.radians(fov) / 2); return np.array([[t / asp, 0, 0, 0], [0, t, 0, 0], [0, 0, (f + n) / (f - n), -2 * f * n / (f - n)], [0, 0, 1, 0]])
 def ortho(w, n, f): return np.array([[1 / w, 0, 0, 0], [0, 1 / w, 0, 0], [0, 0, 2 / (f - n), -(f + n) / (f - n)], [0, 0, 0, 1.]])
 def box(lo, hi):
+    if lo is None: return np.asarray(hi, "f4").tobytes()          # corners of ready triangles
     x, y, z = np.array([lo, hi], float).T; c = np.array([[x[i & 1], y[i >> 1 & 1], z[i >> 2]] for i in range(8)]); return c[[0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5]].astype("f4").tobytes()
 class Stage:
     def __init__(s, ward, size=(960, 540), ss=1):
