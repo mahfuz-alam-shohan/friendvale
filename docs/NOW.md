@@ -37,6 +37,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 All five have fixes in `land` and `all`. None is confirmed on the phone.
 
+## Order of joining (17:55 UTC)
+
+The owner heard the sound sample and approved it ("they are good"). First `all` passes, goes into `main` and its APK is handed over. Then join
+`sound` (f25e579, `docs/sound.md`), the newest `land` (1281097) and `store-texts` into `all`, set `Wheel.HasHorn` so the horn button shows, and build the next APK.
+
 ## Next, in this order
 
 1. Get the `all` run to pass, look at its pictures (letters readable? a person in the street?), then merge into main.
