@@ -109,7 +109,7 @@ namespace Friendvale.People
         IEnumerator Change(Look look, int change, bool other)
         {
             Outfit got = null;
-            yield return Wardrobe.Get(look, !Main, o => got = o);
+            yield return Wardrobe.Get(look, !Main, this, o => got = o);
             if (got == null) yield break;
             if (change != changes) { Wardrobe.Release(got); yield break; }   // changed their mind meanwhile
             PutOn(got, other || Mover == null || Mover.Skeleton != Wardrobe.Skeleton(look.Sex));

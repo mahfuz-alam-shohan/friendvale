@@ -70,6 +70,11 @@ namespace Friendvale
             return Wheel.CanGetIn && Mathf.Abs(x - (Right - 74f)) < 90f && Mathf.Abs(y - (pen.Tall - 512f)) < 90f;
         }
 
+        /// <summary>Where the main buttons of the open page are, in design units from the upper left, for tests.</summary>
+        public (string name, float x, float y)[] Places => On == Page.Menu
+            ? new[] { ("play", Left + 150f, Lower + 430f), ("join", Left + 150f, Lower + 608f), ("clothes", Left + 150f, Lower + 732f), ("settings", Left + 150f, Lower + 856f) }
+            : new[] { ("map", Left + Little, 52f + Little), ("menu", Right - 54f, 116f), ("friends", Right - 194f, 115f) };
+
         public float TestLeft => Left + 2f * Little + 30f;
         public float TestRight => pen.Wide - Right + 280f;
 

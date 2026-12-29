@@ -649,6 +649,11 @@ namespace Friendvale.EditorTools
             PlayerSettings.Android.bundleVersionCode = code;
             PlayerSettings.bundleVersion = $"0.1.{code}";
 
+            // Phones use the ARM code. The x86 code lets the check start this very app on a pretend phone; it is taken out before
+            // the app is handed to anybody.
+            var keepKinds = PlayerSettings.Android.targetArchitectures;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
+
             try
             {
                 var options = new BuildPlayerOptions
@@ -672,6 +677,7 @@ namespace Friendvale.EditorTools
                 // Keep the saved project settings unchanged.
                 PlayerSettings.bundleVersion = keepVersion;
                 PlayerSettings.Android.bundleVersionCode = keepCode;
+                PlayerSettings.Android.targetArchitectures = keepKinds;
                 AssetDatabase.SaveAssets();
             }
         }

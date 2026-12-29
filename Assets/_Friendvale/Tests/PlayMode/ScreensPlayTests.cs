@@ -42,22 +42,23 @@ namespace Friendvale.Tests
             foreach (var p in Object.FindObjectsByType<Person>(FindObjectsSortMode.None)) if (p.name == "Somebody in the menu") { walk++; Assert.IsTrue(p.Dressed); }
             Assert.AreEqual(4, walk);
 
-            float low = (Screens.Current.Pen.Tall - 1080f) * 0.5f;
-            Screens.Current.Press(320f, low + 740f);
+            void Press(string name) { foreach (var p in show.Places) if (p.name == name) { Screens.Current.Press(p.x, p.y); return; } Assert.Fail("no button " + name); }
+            Press("clothes");
             yield return Until(() => show.Open == Show.Paper.Clothes && !show.Busy, 40f, "the clothes never came");
             Screens.Current.Choose(1, 0);
             yield return null;
             show.Back();
             yield return Until(() => show.Open == Show.Paper.None && show.On == Show.Page.Menu && !show.Busy, 40f, "no way back from the clothes");
 
-            Screens.Current.Press(320f, low + 430f);
+            Press("play");
             yield return Until(() => show.Free, 40f, "playing never started");
             yield return null;
             Assert.IsFalse(SceneStage.Active);
             Assert.IsTrue(player.enabled && player.HasCamera, "the player can't move");
             foreach (var p in Object.FindObjectsByType<Person>(FindObjectsSortMode.None)) Assert.AreNotEqual("Somebody in the menu", p.name);
 
-            show.Jump(Show.Page.Map);
+            Press("map");
+            yield return Until(() => show.On == Show.Page.Map, 10f, "the map never opened");
             for (int i = 0; i < 5; i++) yield return null;
             show.Back();
             Assert.IsTrue(show.Free);

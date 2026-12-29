@@ -63,7 +63,15 @@ namespace Friendvale
             if (world == null) return;
             var o = new GameObject("Screens");
             SceneManager.MoveGameObjectToScene(o, world.gameObject.scene);
-            o.AddComponent<Screens>().Open(world);
+            var screens = o.AddComponent<Screens>();
+            try { screens.Open(world); }
+            catch (Exception e)
+            {
+                // Better a game without its menu than no game: the player starts on the square, as before there were screens.
+                Current = null;
+                Destroy(o);
+                Debug.LogException(e);
+            }
         }
 
         void Open(WorldStart world)
@@ -87,10 +95,10 @@ namespace Friendvale
 
         void OnDestroy()
         {
+            easel?.Close();
             if (Current != this) return;
             Current = null;
             Wheel.Shown = false;
-            easel?.Close();
         }
 
         // ---------------------------------------------------------------- every frame
@@ -117,9 +125,28 @@ namespace Friendvale
             var paper = show.Open;
             show.Draw(Time.unscaledDeltaTime);
             easel.Show(pen);
+            if (Debug.isDebugBuild) Tell();
             if (before == Show.Page.Start && show.On != before) easel.Forget(Ink.Start);
             if (paper == Show.Paper.Clothes && show.Open != paper) easel.Forget(Ink.Clothes);
         }
+
+        string told = "";
+
+        /// <summary>One line whenever a screen is there to be used, for the check that starts the finished app on a pretend phone (tools/phone_check.py).</summary>
+        void Tell()
+        {
+            if (show.Busy) return;
+            if (show.On == told_on && show.Open == told_paper && told.Length > 0) return;
+            told_on = show.On;
+            told_paper = show.Open;
+            told = show.Open == Show.Paper.None ? show.On.ToString() : show.Open.ToString();
+            string places = "";
+            foreach (var p in show.Places) places += $" {p.name} {p.x * pen.Scale:0} {p.y * pen.Scale:0}";
+            Debug.Log($"[Friendvale] Screen {told} is there after {Time.unscaledTime - began:0.0} s, {pen.PartCount} draws. Press{places}");
+        }
+
+        Show.Page told_on;
+        Show.Paper told_paper;
 
         /// <summary>For tests: a thumb that taps a place, in design units from the upper left.</summary>
         public void Press(float x, float y)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Friendvale.People
 {
@@ -22,9 +23,38 @@ namespace Friendvale.People
         readonly List<Walker> walkers = new List<Walker>();
         PlayerController player;
         SpeedTest test;
-        GUIStyle button;
+        GUIStyle button, note;
         int step, clothes;
         Vector3 middle;
+
+        // What went wrong first, for the screen: a photo of the phone then says why something is missing.
+        static string problem;
+        float awake;
+        bool told;
+        string places = "";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Listen()
+        {
+            if (!Debug.isDebugBuild) return;
+            problem = null;
+            Application.logMessageReceived -= Hear;
+            Application.logMessageReceived += Hear;
+            SceneManager.sceneLoaded -= Tell;
+            SceneManager.sceneLoaded += Tell;
+        }
+
+        static void Hear(string text, string where, LogType kind)
+        {
+            if (problem != null || kind == LogType.Log || kind == LogType.Warning) return;
+            int line = where != null ? where.IndexOf('\n') : -1;
+            problem = text + (line > 0 ? "   " + where.Substring(0, line) : "");
+        }
+
+        static void Tell(Scene scene, LoadSceneMode mode)
+        {
+            if (!scene.name.StartsWith("Cell_")) Debug.Log($"[Friendvale] Scene {scene.name} announced itself with mode {(int)mode} ({mode}).");
+        }
 
         void Awake()
         {
@@ -33,6 +63,19 @@ namespace Friendvale.People
         }
 
         void OnDestroy() => Bring(0);
+
+        /// <summary>One line for the check that starts the finished app on a pretend phone (tools/phone_check.py).</summary>
+        void Report()
+        {
+            awake += Time.unscaledDeltaTime;
+            var me = PlayerBody.Current;
+            bool dressed = me != null && me.Person != null && me.Person.Dressed;
+            if (told || !dressed && awake < 60f || dressed && places == "") return;
+            told = true;
+            bool shape = false;
+            foreach (var r in GetComponentsInChildren<MeshRenderer>()) shape |= r.enabled;
+            Debug.Log($"[Friendvale] App {Application.version} on {SystemInfo.graphicsDeviceType}: body {me != null}, dressed {dressed}, test buttons True, jump button {GetComponent<JumpButton>() != null}, test shape {shape}, after {awake:0.0} s, problem {problem ?? "none"}. Buttons {places}");
+        }
 
         /// <summary>That many people near the player, each in clothes of their own.</summary>
         public void Bring(int count)
@@ -66,6 +109,7 @@ namespace Friendvale.People
 
         void Update()
         {
+            Report();
             float dt = Time.deltaTime;
             foreach (var w in walkers)
             {
@@ -114,12 +158,28 @@ namespace Friendvale.People
             var safe = Screen.safeArea;
             float left = Mathf.Max(safe.xMin + 8f, Screen.height * 0.05f, Screens.TestLeft), top = Mathf.Max(Screen.height - safe.yMax + 8f, Screen.height * 0.035f);
             float h = Mathf.Min(font * 2.2f, (Screen.width - left - Screens.TestRight) / 16.9f), y = top + 8f + font * 3f + h * 1.2f;
-            if (GUI.Button(new Rect(left, y, h * 4f, h), "Clothes", button) && PlayerBody.Current != null)
-                PlayerBody.Current.Choose(Wardrobe.Catalog.FromNumber(++clothes));
+            if (places == "")
+            {
+                Vector3 jump = PlayerController.JumpCircle, low = PlayerController.CrouchCircle;
+                places = $"clothes {left + h * 2f:0} {y + h * 0.5f:0} people {left + h * 6.3f:0} {y + h * 0.5f:0} jump {jump.x:0} {Screen.height - jump.y:0} crouch {low.x:0} {Screen.height - low.y:0} screen {Screen.width} {Screen.height}";
+            }
+            var here = PlayerBody.Current;
+            string wrong = problem ?? (here == null ? "no body" : here.Person.Dressed ? null : awake > 8f ? "still getting dressed" : null);
+            if (wrong != null)
+            {
+                note ??= new GUIStyle(GUI.skin.label) { fontSize = font, wordWrap = true };
+                GUI.Label(new Rect(left, y + h * 1.2f, Screen.width - left - Screens.TestRight, h * 3f), "Problem: " + wrong, note);
+            }
+            if (GUI.Button(new Rect(left, y, h * 4f, h), "Clothes", button) && here != null)
+            {
+                here.Choose(Wardrobe.Catalog.FromNumber(++clothes));
+                Debug.Log($"[Friendvale] Clothes: {here.Person.Look}");
+            }
             if (GUI.Button(new Rect(left + h * 4.3f, y, h * 4f, h), "People: " + walkers.Count, button))
             {
                 step = (step + 1) % Counts.Length;
                 Bring(Counts[step]);
+                Debug.Log($"[Friendvale] People: {walkers.Count}");
             }
         }
     }

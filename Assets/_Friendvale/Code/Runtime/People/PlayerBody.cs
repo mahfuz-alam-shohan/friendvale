@@ -1,10 +1,10 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace Friendvale.People
 {
     /// <summary>
-    /// Gives the player a real body in place of the plain test shape. Added by itself when a scene with a player starts.
+    /// Gives the player a real body in place of the plain test shape. PlayerController adds it when it wakes up, so it can't be
+    /// missed however the scene was started.
     /// The chosen look is kept on the phone.
     /// </summary>
     [DefaultExecutionOrder(50)]     // after the player has moved
@@ -26,20 +26,6 @@ namespace Friendvale.People
 
         PlayerController player;
         CharacterController body;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Begin()
-        {
-            SceneManager.sceneLoaded -= Loaded;
-            SceneManager.sceneLoaded += Loaded;
-        }
-
-        static void Loaded(Scene scene, LoadSceneMode mode)
-        {
-            if (Current != null || mode != LoadSceneMode.Single) return;   // map cells come and go beside the world
-            var player = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
-            if (player != null) player.gameObject.AddComponent<PlayerBody>();
-        }
 
         void Awake()
         {
