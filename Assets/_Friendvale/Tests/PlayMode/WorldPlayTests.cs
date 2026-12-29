@@ -36,5 +36,36 @@ namespace Friendvale.Tests
             Assert.AreEqual(Friendvale.World.DayCycle.At(WorldTime.Now).Time, sky.time, "Sky should follow the shared clock");
             LogAssert.NoUnexpectedReceived();
         }
+
+        [UnityTest]
+        public IEnumerator Flyover_CanBeWalkedOver_AndUnder()
+        {
+            yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
+            var start = Object.FindFirstObjectByType<WorldStart>();
+            float waited = 0f;
+            while (!start.Ready && waited < 30f) { waited += Time.unscaledDeltaTime; yield return null; }
+            Assert.IsTrue(start.Ready, "World didn't finish loading in 30 s");
+
+            RoadData bridge = null;
+            foreach (var r in MapLayout.Current.roads) if (r.built && r.kind == "flyover") bridge = r;
+            Assert.IsNotNull(bridge, "No flyover built");
+            var top = bridge.points[bridge.points.Length / 2];
+            float ground = MapLayout.HeightAt(top.x, top.z);
+
+            yield return Drop(start.player, new Vector3(top.x, ground + top.h + 1f, top.z));
+            Assert.AreEqual(ground + top.h, start.player.transform.position.y, 0.5f, "Should stand on the flyover");
+            yield return Drop(start.player, new Vector3(top.x, ground + 1f, top.z));
+            Assert.AreEqual(ground, start.player.transform.position.y, 0.5f, "Should stand on the street under the flyover");
+        }
+
+        static IEnumerator Drop(PlayerController player, Vector3 at)
+        {
+            var body = player.GetComponent<CharacterController>();
+            body.enabled = false;
+            player.transform.position = at;
+            body.enabled = true;
+            float t = 0f;
+            while (t < 1.5f) { t += Time.deltaTime; yield return null; }
+        }
     }
 }

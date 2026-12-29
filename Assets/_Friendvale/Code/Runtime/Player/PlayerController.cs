@@ -12,7 +12,7 @@ namespace Friendvale
     public sealed class PlayerController : MonoBehaviour
     {
         public Transform cameraTransform;
-        public float walkSpeed = 6f;
+        public float walkSpeed = 4.6f;
         public float lookSpeed = 0.15f;
         public float cameraDistance = 6.5f;
         public float cameraHeight = 2.2f;
@@ -23,6 +23,11 @@ namespace Friendvale
         float fallSpeed;
         float reach = 6.5f;   // how far behind the player the camera is now
         int moveTouchId = -1;
+
+        /// <summary>For the stick on the screen: whether a thumb is walking, where it went down, how far it pushes (-1 to 1).</summary>
+        public bool Walking => moveTouchId >= 0;
+        public Vector2 StickCentre => moveTouchStart;
+        public Vector2 StickMove { get; private set; }
         Vector2 moveTouchStart;
 
         void Awake()
@@ -36,22 +41,25 @@ namespace Friendvale
             Vector2 move = Vector2.zero;
             Vector2 look = Vector2.zero;
             ReadTouch(ref move, ref look);
+            StickMove = move;
             ReadKeyboardMouse(ref move, ref look);
 
-            yaw += look.x * lookSpeed;
-            pitch = Mathf.Clamp(pitch - look.y * lookSpeed, -10f, 60f);
+            // The same swipe turns the view the same way on every phone, sharp screen or not.
+            float perPixel = lookSpeed * 1080f / Mathf.Max(1, Screen.height);
+            yaw += look.x * perPixel;
+            pitch = Mathf.Clamp(pitch - look.y * perPixel, -10f, 60f);
 
             var forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             var right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
             var velocity = (forward * move.y + right * move.x) * walkSpeed;
 
-            fallSpeed = body.isGrounded ? -1f : fallSpeed - 20f * Time.deltaTime;
+            fallSpeed = body.isGrounded ? -3f : fallSpeed - 20f * Time.deltaTime;
             velocity.y = fallSpeed;
             body.Move(velocity * Time.deltaTime);
 
             if (move.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(forward), 10f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(forward * move.y + right * move.x), 10f * Time.deltaTime);
             }
         }
 

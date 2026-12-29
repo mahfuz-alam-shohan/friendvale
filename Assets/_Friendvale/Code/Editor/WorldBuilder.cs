@@ -167,6 +167,7 @@ namespace Friendvale.EditorTools
             look.GetComponent<Renderer>().sharedMaterial = ProjectSetup.MakeLitMaterial(MaterialDir + "/Coat.mat", "Coat", new Color(0.24f, 0.36f, 0.52f), null, Vector2.one, 0.2f);
             var controller = player.AddComponent<Friendvale.PlayerController>();
             controller.cameraTransform = camGo.transform;
+            player.AddComponent<Friendvale.TouchStick>().player = controller;
 
             var systems = new GameObject("World");
             var streamer = systems.AddComponent<Friendvale.CellStreamer>();
