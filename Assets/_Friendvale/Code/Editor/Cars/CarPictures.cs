@@ -134,7 +134,7 @@ namespace Friendvale.EditorTools
                 for (int i = 0; i < 6; i++)
                 {
                     // Less than a pixel a step, like the world's own walk: a thin line that slides a whole pixel is movement, not flicker.
-                    var eye = middle + new Vector3(0.6f + i * far * 0.0012f, 0f, -far + i * far * 0.003f);
+                    var eye = middle + new Vector3(0.6f + i * Mathf.Min(0.02f, far * 0.0012f), 0f, -far + i * Mathf.Min(0.05f, far * 0.003f));
                     eye.y = middle.y + 1.7f;
                     cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(5f, 0f, 0f));
                     if (town != null) town.LookAll(eye);
