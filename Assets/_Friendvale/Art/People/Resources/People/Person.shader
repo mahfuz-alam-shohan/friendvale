@@ -18,8 +18,9 @@ Shader "Friendvale/Person"
         #include "Assets/_Friendvale/Art/Shaders/FriendvaleLook.hlsl"
         TEXTURE2D_ARRAY(_Sheets); SAMPLER(sampler_Sheets);
         TEXTURE2D_ARRAY(_Surfaces); SAMPLER(sampler_Surfaces);
+        // Outside the material block on purpose: set anew every frame, and lists in that block are not safe on every phone.
+        float4 _Bones[99];
         CBUFFER_START(UnityPerMaterial)
-            float4 _Bones[99];
             half _Detail;
         CBUFFER_END
 
