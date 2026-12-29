@@ -80,6 +80,7 @@ namespace Friendvale.World.Map
     {
         public float x;
         public float z;
+        public float h;              // height of the road above the ground here (flyovers); 0 on the ground
     }
 
     [Serializable]
@@ -102,6 +103,41 @@ namespace Friendvale.World.Map
         public float radius;         // ground is flat inside this radius
         public float plazaSize;
         public bool built;           // the world builder makes only what is marked built
+        public SquareData square;    // the park in the middle, between its four streets
+        public PlotData[] plots;     // every house, shop and garden, one entry each
+    }
+
+    /// <summary>The town square: a lawn with paths, a fountain, trees and the town hall.</summary>
+    [Serializable]
+    public sealed class SquareData
+    {
+        public float x;
+        public float z;
+        public float width;          // along x
+        public float depth;          // along z
+    }
+
+    /// <summary>
+    /// One plot of land on a street: a house (or shop, or park piece) with its garden. The plot's front
+    /// edge is its street side; yaw turns the plot so that its front faces the street.
+    /// </summary>
+    [Serializable]
+    public sealed class PlotData
+    {
+        public int id;               // fixed for good, never reused
+        public string building;      // a model name ("cottage", "shop_cafe"...) or "park", "playground", "pond"
+        public float x;              // middle of the front edge
+        public float z;
+        public float yaw;            // 0: front faces -z; 90: faces -x; 180: +z; 270: +x
+        public float width;
+        public float depth;
+        public float setback;        // from the front edge to the front of the building
+        public bool mirror;          // the building flipped left to right
+        public string wall;          // paints, as #RRGGBB
+        public string roof;
+        public string accent;
+        public string fence;         // "picket", "hedge", "iron", "wall", "board" or "none"
+        public string drive;         // driveway side: "left", "right" or "none"
     }
 
     [Serializable]
@@ -122,7 +158,8 @@ namespace Friendvale.World.Map
     public sealed class RoadData
     {
         public int id;
-        public string kind;          // "main" (asphalt), "lane" (dirt), "street" (cobbles)
+        public string name;          // on the street signs; may be empty
+        public string kind;          // "main" (country road), "street" (town: kerbs, verges, pavements), "lane" (dirt), "flyover"
         public float width;
         public Point[] points;
         public bool built;

@@ -1,0 +1,594 @@
+using System;
+using System.Collections.Generic;
+using Friendvale.World.Map;
+using UnityEngine;
+using Paints = Friendvale.EditorTools.ModelLibrary.Paints;
+
+namespace Friendvale.EditorTools
+{
+    /// <summary>
+    /// Builds the town from the map data: streets (StreetMesher), then every plot with its building, fence,
+    /// path, driveway and garden pieces, then lamps, signs and benches along the streets, and the square.
+    /// Small choices (which tree, where the bench) come from a hash of the plot's id, so a rebuild gives the
+    /// same town. This class only makes faces and lists; TownAssembler puts them into the scenes.
+    /// </summary>
+    public sealed class TownBuilder
+    {
+        public const float BlockSize = 64f;
+
+        /// <summary>A 64 m square of streets and street pieces: near and far version, and what one can stand on.</summary>
+        public sealed class Block
+        {
+            public Vector3 origin;
+            public readonly MeshBatch streets = new MeshBatch();
+            public readonly MeshBatch near = new MeshBatch();
+            public readonly MeshBatch far = new MeshBatch();
+        }
+
+        /// <summary>One plot: everything on it in one near mesh and one far mesh.</summary>
+        public sealed class Plot
+        {
+            public PlotData data;
+            public Vector3 origin;
+            public readonly MeshBatch near = new MeshBatch();
+            public readonly MeshBatch far = new MeshBatch();
+        }
+
+        public struct Plant { public string kind; public Vector3 at; public float yaw, size; public int seed; }
+        /// <summary>Places where wild grass and trees stay away. lawn: mown grass; otherwise bare.</summary>
+        public struct Zone { public Vector3 centre; public Vector2 half; public float yaw; public bool lawn; }
+
+        public readonly Dictionary<(int, int), Block> blocks = new Dictionary<(int, int), Block>();
+        public readonly List<Plot> plots = new List<Plot>();
+        public readonly List<Plant> plants = new List<Plant>();
+        public readonly List<Zone> zones = new List<Zone>();
+        public readonly RoadNet net;
+
+        readonly MapData map;
+        readonly ModelLibrary lib;
+        readonly List<Vector3> gates = new List<Vector3>();   // where drives and paths meet the street
+
+        static readonly Color32 Iron = new Color32(46, 52, 54, 255);
+        static readonly Paints Street = new Paints { wall = new Color32(214, 178, 140, 255), roof = new Color32(176, 60, 48, 255), accent = Iron };
+
+        public TownBuilder(MapData map, ModelLibrary lib)
+        {
+            this.map = map;
+            this.lib = lib;
+            net = RoadNet.Build(map);
+        }
+
+        public void Build()
+        {
+            new StreetMesher(net, p => BlockAt(p).streets).Build();
+            foreach (var p in map.town.plots) BuildPlot(p);
+            if (map.town.square != null) Square(map.town.square);
+            foreach (var e in net.edges) AlongStreet(e);
+            foreach (var n in net.nodes) if (n.Junction) JunctionSigns(n);
+            foreach (var b in blocks.Values) Rebase(b);
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        public Block BlockAt(Vector3 p)
+        {
+            var key = (Mathf.FloorToInt(p.x / BlockSize), Mathf.FloorToInt(p.z / BlockSize));
+            if (!blocks.TryGetValue(key, out var b))
+                blocks[key] = b = new Block { origin = new Vector3((key.Item1 + 0.5f) * BlockSize, 0f, (key.Item2 + 0.5f) * BlockSize) };
+            return b;
+        }
+
+        static void Rebase(Block b)
+        {
+            foreach (var m in new[] { b.streets, b.near, b.far })
+                for (int i = 0; i < m.pos.Count; i++) m.pos[i] -= b.origin;
+        }
+
+        static float Ground(float x, float z) => MapLayout.HeightAt(x, z);
+
+        static int Hash(int a, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)(a * 374761393 + salt * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return (int)((h ^ (h >> 16)) & 0x7fffffff);
+            }
+        }
+
+        static float Roll(int a, int salt) => Hash(a, salt) % 10000 / 10000f;
+
+        /// <summary>A street piece, near and far, in the block it stands in.</summary>
+        void Piece(string model, Vector3 at, float yaw, Paints paints, bool farToo = true, float scale = 1f)
+        {
+            var b = BlockAt(at);
+            lib.Append(b.near, model, at, yaw, paints, false, false, scale);
+            if (farToo) lib.Append(b.far, model, at, yaw, paints, true, false, scale);
+        }
+
+        void Grow(string kind, Vector3 at, float size, int seed)
+        {
+            plants.Add(new Plant { kind = kind, at = new Vector3(at.x, Ground(at.x, at.z), at.z), yaw = Hash(seed, 91) % 360, size = size, seed = seed });
+        }
+
+        /// <summary>Yaw that turns a piece's front (-z) towards a direction.</summary>
+        static float YawTo(Vector3 front) => Mathf.Atan2(-front.x, -front.z) * 180f / Mathf.PI;
+
+        // ---------------------------------------------------------------- plots
+
+        static readonly string[] Street3 = { "maple", "linden", "oak" };
+        static readonly string[] GardenTrees = { "maple", "birch", "apple", "oak", "linden", "apple", "birch" };
+
+        void BuildPlot(PlotData d)
+        {
+            float gy = Ground(d.x, d.z);
+            var plot = new Plot { data = d, origin = new Vector3(d.x, gy, d.z) };
+            plots.Add(plot);
+            float hw = d.width * 0.5f;
+            zones.Add(new Zone { centre = World(d, 0f, d.depth * 0.5f), half = new Vector2(hw, d.depth * 0.5f), yaw = d.yaw, lawn = true });
+
+            var paints = new Paints { wall = ModelLibrary.Hex(d.wall), roof = ModelLibrary.Hex(d.roof), accent = ModelLibrary.Hex(d.accent) };
+            if (d.building == "playground") Playground(d, plot);
+            else Home(d, plot, paints);
+            FenceIn(d, plot, paints);
+        }
+
+        /// <summary>A point of a plot in the world: along its front edge, and back from it.</summary>
+        static Vector3 World(PlotData d, float along, float back, float up = 0f)
+        {
+            MapLayout.PlotPoint(d, along, back, out float x, out float z);
+            return new Vector3(x, Ground(x, z) + up, z);
+        }
+
+        // Pieces on a plot are placed in the plot's own space, turned with it.
+        static Vector3 Local(PlotData d, float along, float back, float up = 0f)
+        {
+            float a = d.yaw * Mathf.PI / 180f, s = Mathf.Sin(a), c = Mathf.Cos(a);
+            return new Vector3(along * c + back * s, up, -along * s + back * c);
+        }
+
+        void Put(Plot p, string model, float along, float back, float yaw, Paints paints, bool farToo = true, bool mirror = false, float up = 0f)
+        {
+            var at = Local(p.data, along, back, up);
+            lib.Append(p.near, model, at, p.data.yaw + yaw, paints, false, mirror);
+            if (farToo) lib.Append(p.far, model, at, p.data.yaw + yaw, paints, true, mirror);
+        }
+
+        void Flat(Plot p, float x0, float x1, float z0, float z1, float up, Surface s, Color32 paint, float shade = 1f)
+        {
+            Vector3 a = Local(p.data, x0, z0, up), b = Local(p.data, x1, z0, up), c = Local(p.data, x1, z1, up), e = Local(p.data, x0, z1, up);
+            foreach (var m in new[] { p.near, p.far }) m.Face(a, b, c, e, Vector3.up, s, paint, 0f, shade, shade, shade, shade);
+        }
+
+        void Home(PlotData d, Plot p, Paints paints)
+        {
+            var model = lib.Get(d.building);
+            float front = -model.min.z;                    // from the model's middle to its front
+            float back = d.setback + front;                // where the model's middle goes
+            float hw = d.width * 0.5f;
+            bool shop = d.building.StartsWith("shop_") || d.building == "townhall" || d.building == "school";
+            int id = d.id * 131;
+
+            // Leave room for a driveway: shift the house a little to the other side.
+            float driveSide = d.drive == "left" ? -1f : d.drive == "right" ? 1f : 0f;
+            bool garage = d.building == "ranch";
+            if (garage) driveSide = d.mirror ? -1f : 1f;
+            float hx = garage ? 0f : -driveSide * Mathf.Clamp(hw - (model.max.x - model.min.x) * 0.5f - 4.2f, 0f, 2.2f);
+            Put(p, d.building, hx, back, 0f, paints, true, d.mirror);
+            float mx = d.mirror ? -1f : 1f;
+            Solid(d, hx + (model.min.x + model.max.x) * 0.5f * mx, back + (model.min.z + model.max.z) * 0.5f,
+                (model.max.x - model.min.x) * 0.5f + 0.3f, (model.max.z - model.min.z) * 0.5f + 0.3f);
+
+            // The path from the pavement to the front steps.
+            float door = hx + DoorAt(d.building) * mx;
+            float pathW = shop ? 3.2f : 1.5f;
+            if (shop)
+            {
+                // Shops stand on a paved forecourt.
+                Flat(p, -hw, hw, -0.02f, d.setback + 0.6f, StreetMesher.WalkHeight + 0.03f, Surface.Paving, MeshBatch.White);
+                Solid(d, 0f, d.setback * 0.5f, hw, d.setback * 0.5f + 0.4f);
+                if (d.building != "school")
+                {
+                    Put(p, "planter", hx - 3.4f, 1.1f, 0f, Street, true, false, 0.17f);
+                    Put(p, "planter", hx + 3.4f, 1.1f, 0f, Street, true, false, 0.17f);
+                    Put(p, "bench", hx + (d.id % 2 == 0 ? -7.6f : 7.6f), 1.6f, 0f, Street, true, false, 0.17f);
+                    Put(p, "bin", hx + (d.id % 2 == 0 ? 6.6f : -6.6f), 1.2f, 0f, Street, false, false, 0.17f);
+                }
+                Grow("maple", World(d, hw - 2.6f, d.depth - 5f), 0.9f, id + 1);
+                Grow("birch", World(d, -hw + 3f, d.depth - 4f), 1f, id + 2);
+            }
+            else
+            {
+                Flat(p, door - pathW * 0.5f, door + pathW * 0.5f, -0.05f, d.setback + 0.3f, 0.07f, Surface.Paving, MeshBatch.White);
+                Solid(d, door, d.setback * 0.5f, pathW * 0.5f, d.setback * 0.5f);
+                gates.Add(World(d, door, 0f));
+            }
+
+            if (driveSide != 0f)
+            {
+                float dx = garage ? hx + 5.8f * driveSide : driveSide * (hw - 2.5f);
+                float end = garage ? d.setback + 1.4f : back + 1f;
+                float half = garage ? 1.9f : 1.6f;
+                Flat(p, dx - half, dx + half, -0.05f, end, 0.05f, Surface.Paving, new Color32(228, 222, 214, 255));
+                Solid(d, dx, end * 0.5f, half, end * 0.5f);
+                Drive(d, dx, half);
+                gates.Add(World(d, dx, 0f));
+                if (!garage && Roll(id, 3) < 0.6f) Put(p, "shed", dx - driveSide * 0.2f, end + 3.2f, 0f, new Paints { wall = new Color32(226, 206, 182, 255), roof = paints.roof, accent = paints.accent });
+            }
+            if (shop) return;
+
+            // Garden: shrubs along the front wall, a letterbox, trees, something to sit on behind.
+            Put(p, "mailbox", door + 1.25f, 0.45f, 0f, paints, false);
+            for (int i = 0; i < 6; i++)
+            {
+                float t = (i + 0.5f) / 6f * 2f - 1f;
+                float sx = hx + t * (model.max.x - model.min.x) * 0.46f;
+                if (Mathf.Abs(sx - door) < 1.6f) continue;
+                Grow(Hash(id, 20 + i) % 3 == 0 ? "flowers" : "shrub", World(d, sx, d.setback + (model.max.z - model.min.z < 9f ? 0.6f : 0.2f) - 0.7f), 0.75f + Roll(id, 30 + i) * 0.4f, id + 20 + i);
+            }
+            float treeSide = driveSide != 0f ? -driveSide : 1f;
+            Grow(GardenTrees[Hash(id, 5) % GardenTrees.Length], World(d, treeSide * (hw - 4.2f), 4.2f), 0.75f + Roll(id, 6) * 0.25f, id + 3);
+            Grow(GardenTrees[Hash(id, 7) % GardenTrees.Length], World(d, -treeSide * (hw - 5f), d.depth - 4.6f), 0.9f + Roll(id, 8) * 0.3f, id + 4);
+            if (d.depth - back > 12f) Grow(GardenTrees[Hash(id, 9) % GardenTrees.Length], World(d, treeSide * (hw - 5.5f), d.depth - 5f), 0.85f + Roll(id, 10) * 0.3f, id + 5);
+            if (Roll(id, 11) < 0.55f) Put(p, Roll(id, 12) < 0.65f ? "picnic" : "swings", treeSide * (hw * 0.35f), d.depth - 5.2f, Roll(id, 13) * 40f - 20f, paints);
+            // A vegetable bed or a flower bed on the lawn.
+            if (Roll(id, 14) < 0.5f)
+            {
+                float bx = -treeSide * hw * 0.3f, bz = d.depth - 4.4f;
+                Flat(p, bx - 2f, bx + 2f, bz - 1.2f, bz + 1.2f, 0.06f, Surface.Soil, MeshBatch.White, 0.9f);
+                Solid(d, bx, bz, 2f, 1.2f);
+                for (int i = 0; i < 6; i++) Grow("flowers", World(d, bx - 1.6f + i % 3 * 1.6f, bz - 0.6f + i / 3 * 1.2f), 0.8f, id + 60 + i);
+            }
+        }
+
+        void Solid(PlotData d, float along, float back, float halfAlong, float halfBack)
+        {
+            zones.Add(new Zone { centre = World(d, along, back), half = new Vector2(halfAlong, halfBack), yaw = d.yaw });
+        }
+
+        /// <summary>Where the front door is on each model, from its middle.</summary>
+        static float DoorAt(string model)
+        {
+            switch (model)
+            {
+                case "lhouse": return 0.9f;
+                case "crossgable": return 3.6f;
+                case "tcottage": return -2.3f;
+                case "ranch": return -0.6f;
+                case "monopitch": return 3.8f;
+                case "flatmodern": return -2.4f;
+                case "stonecottage": return -0.6f;
+                case "gablefront": return 1.0f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>A driveway crossing the verge and pavement down to the road.</summary>
+        void Drive(PlotData d, float along, float half)
+        {
+            var b = BlockAt(World(d, along, -2f)).streets;
+            var paint = new Color32(214, 210, 202, 255);
+            float w = StreetMesher.WalkHeight + RoadNet.Lift + 0.012f;
+            float road = -StreetMesher.WalkEnd - 0.1f;       // the kerb line, seen from the plot
+            void Q(float z0, float y0, float z1, float y1, float flare0, float flare1)
+            {
+                Vector3 P(float x, float z, float y) => World(d, along + x, z, y);
+                b.Quad(P(-half - flare0, z0, y0), P(half + flare0, z0, y0), P(half + flare1, z1, y1), P(-half - flare1, z1, y1), Vector3.up, Surface.Paving, paint);
+            }
+            Q(road - 0.25f, RoadNet.Lift + 0.01f, road + 0.45f, w, 0.9f, 0.5f);
+            Q(road + 0.45f, w, road + 1.8f, w, 0.5f, 0f);
+            Q(-0.1f, w, 0.5f, 0.05f, 0f, 0f);
+        }
+
+        void Playground(PlotData d, Plot p)
+        {
+            float mid = d.depth * 0.5f;
+            Flat(p, -8f, 8f, mid - 6f, mid + 7f, 0.05f, Surface.Soil, new Color32(246, 226, 190, 255));
+            Solid(d, 0f, mid + 0.5f, 8f, 6.5f);
+            var a = new Paints { wall = new Color32(236, 178, 62, 255), roof = new Color32(196, 58, 48, 255), accent = new Color32(42, 110, 160, 255) };
+            var b = new Paints { wall = new Color32(236, 178, 62, 255), roof = new Color32(58, 128, 74, 255), accent = new Color32(196, 70, 50, 255) };
+            Put(p, "swings", -4.4f, mid + 3f, 0f, a);
+            Put(p, "slide", 4f, mid + 0.4f, 20f, b);
+            Put(p, "bench", -6f, mid - 7.2f, 180f, Street);
+            Put(p, "bench", 6f, mid - 7.2f, 180f, Street);
+            Put(p, "picnic", -11.5f, mid - 2f, 12f, Street);
+            Put(p, "picnic", 12f, mid + 6f, -20f, Street);
+            Flat(p, -0.9f, 0.9f, -0.05f, mid - 6f, 0.07f, Surface.Paving, MeshBatch.White);
+            Solid(d, 0f, (mid - 6f) * 0.5f, 0.9f, (mid - 6f) * 0.5f);
+            gates.Add(World(d, 0f, 0f));
+            float hw = d.width * 0.5f;
+            for (int i = 0; i < 5; i++) Grow(GardenTrees[i], World(d, -hw + 3f + i * (d.width - 6f) / 4f, d.depth - 3f), 1f + Roll(i, 17) * 0.3f, 7100 + i);
+            Grow("maple", World(d, -hw + 3.5f, 5f), 1f, 7110);
+            Grow("linden", World(d, hw - 3.5f, 5f), 1f, 7111);
+        }
+
+        // ---------------------------------------------------------------- fences
+
+        void FenceIn(PlotData d, Plot p, Paints paints)
+        {
+            float hw = d.width * 0.5f - 0.25f;
+            var wood = new Paints { wall = new Color32(226, 206, 182, 255), roof = paints.roof, accent = Iron };
+            string front = FenceModel(d.fence);
+            bool shop = d.building.StartsWith("shop_");
+            // Back and sides: boards behind the house, the front fence's kind (or a hedge) beside the front garden.
+            string sides = front ?? "hedge_low";
+            float turn = Mathf.Min(d.setback + 4f, d.depth * 0.5f);
+            Run(p, "fence_board", new Vector2(-hw, turn), new Vector2(-hw, d.depth - 0.25f), wood);
+            Run(p, "fence_board", new Vector2(hw, turn), new Vector2(hw, d.depth - 0.25f), wood);
+            Run(p, "fence_board", new Vector2(-hw, d.depth - 0.25f), new Vector2(hw, d.depth - 0.25f), wood);
+            if (shop) return;
+            Run(p, sides, new Vector2(-hw, 0.3f), new Vector2(-hw, turn), wood);
+            Run(p, sides, new Vector2(hw, 0.3f), new Vector2(hw, turn), wood);
+            if (front != null) Run(p, front, new Vector2(-hw, 0.3f), new Vector2(hw, 0.3f), wood);
+        }
+
+        static string FenceModel(string fence)
+        {
+            switch (fence)
+            {
+                case "picket": return "fence_picket";
+                case "hedge": return "hedge_low";
+                case "iron": return "fence_iron";
+                case "wall": return "fence_wall";
+                case "board": return "fence_board";
+                default: return null;
+            }
+        }
+
+        /// <summary>A line of 2 m panels between two points of a plot, leaving gaps at paths and driveways.</summary>
+        void Run(Plot p, string model, Vector2 a, Vector2 b, Paints paints)
+        {
+            float len = (b - a).magnitude;
+            int n = Mathf.Max(1, Mathf.RoundToInt(len / 2f));
+            var dir = (b - a) / len;
+            float yaw = Mathf.Atan2(-dir.y, dir.x) * 180f / Mathf.PI;
+            for (int i = 0; i < n; i++)
+            {
+                var q = a + dir * (len * i / n);
+                var mid = a + dir * (len * (i + 0.5f) / n);
+                if (AtGate(World(p.data, mid.x, mid.y))) continue;
+                Put(p, model, q.x, q.y, yaw, paints);
+            }
+        }
+
+        bool AtGate(Vector3 w)
+        {
+            foreach (var g in gates)
+            {
+                float dx = g.x - w.x, dz = g.z - w.z;
+                if (dx * dx + dz * dz < 1.75f * 1.75f) return true;
+            }
+            return false;
+        }
+
+        // ---------------------------------------------------------------- the square
+
+        void Square(SquareData s)
+        {
+            float hw = s.width * 0.5f, hd = s.depth * 0.5f;
+            var c = new Vector3(s.x, Ground(s.x, s.z), s.z);
+            zones.Add(new Zone { centre = c, half = new Vector2(hw, hd), lawn = true });
+            var d = new PlotData { id = 0, x = s.x, z = s.z - hd, yaw = 0f, width = s.width, depth = s.depth, building = "townhall", fence = "none" };
+            var p = new Plot { data = d, origin = new Vector3(d.x, c.y, d.z) };
+            plots.Add(p);
+
+            // Town hall at the north side looking down Main Street over the fountain.
+            var hall = new Paints { wall = ModelLibrary.Hex("#EFE6D2"), roof = ModelLibrary.Hex("#AEB9C2"), accent = ModelLibrary.Hex("#2F5D50") };
+            float hallBack = s.depth - 9f;
+            Put(p, "townhall", 0f, hallBack, 0f, hall);
+            Solid(d, 0f, hallBack - 1f, 13f, 8f);
+
+            var stone = MeshBatch.White;
+            const float h = 0.07f;
+            float mid = s.depth * 0.42f;
+            // A round-cornered court about the fountain, and paths to all four sides.
+            Flat(p, -11f, 11f, mid - 8f, mid + 8f, h, Surface.Cobble, stone);
+            Flat(p, -8f, 8f, mid - 11f, mid - 8f, h, Surface.Cobble, stone);
+            Flat(p, -8f, 8f, mid + 8f, mid + 11f, h, Surface.Cobble, stone);
+            Flat(p, -2.6f, 2.6f, -0.05f, mid - 11f, h, Surface.Paving, stone);
+            Flat(p, -3.6f, 3.6f, mid + 11f, hallBack - 9f, h, Surface.Paving, stone);
+            Flat(p, -hw, -11f, mid - 1.6f, mid + 1.6f, h, Surface.Paving, stone);
+            Flat(p, 11f, hw, mid - 1.6f, mid + 1.6f, h, Surface.Paving, stone);
+            Solid(d, 0f, mid, 11f, 11f);
+            Solid(d, 0f, (mid - 11f) * 0.5f, 2.6f, (mid - 11f) * 0.5f);
+            Solid(d, 0f, (mid + hallBack) * 0.5f, 3.6f, (hallBack - mid) * 0.5f);
+            Solid(d, 0f, mid, hw, 1.6f);
+            Put(p, "fountain", 0f, mid, 0f, Street, true, false, h);
+
+            // Benches look at the fountain; lamps and planters between them.
+            for (int i = 0; i < 4; i++)
+            {
+                float a = (45f + i * 90f) * Mathf.PI / 180f;
+                float x = Mathf.Sin(a) * 9.6f, z = Mathf.Cos(a) * 9.6f;
+                Put(p, "bench", x, mid + z, YawTo(new Vector3(-x, 0f, -z)), Street, true, false, h);
+                Put(p, "lamp", Mathf.Sign(x) * 10.2f, mid + Mathf.Sign(z) * 3.2f, 0f, Street, true, false, h);
+                Put(p, "planter", Mathf.Sign(x) * 4.6f, mid + Mathf.Sign(z) * 10.2f, 0f, Street, true, false, h);
+            }
+            Put(p, "bin", 9.4f, mid + 9.4f, 0f, Street, false, false, h);
+            Put(p, "bin", -9.4f, mid - 9.4f, 0f, Street, false, false, h);
+            Put(p, "gazebo", -hw + 11f, mid + 17f, 0f, new Paints { wall = stone, roof = ModelLibrary.Hex("#C99B7E"), accent = Iron });
+            Solid(d, -hw + 11f, mid + 17f, 3.6f, 3.6f);
+            for (int i = 0; i < 3; i++) Put(p, "picnic", hw - 9f - i * 5f, mid + 14f + i % 2 * 6f, i * 35f, Street);
+            for (int i = -2; i <= 2; i++) if (i != 0) Put(p, "bollard", i * 1.1f, 0.7f, 0f, Street, false, false, h);
+
+            // Trees round the lawn, none in the view up Main Street.
+            string[] kinds = { "linden", "oak", "maple", "birch", "maple", "linden", "oak", "birch" };
+            int k = 0;
+            foreach (float x in new[] { -hw + 4.5f, -hw + 17f, -hw + 30f, hw - 30f, hw - 17f, hw - 4.5f })
+            {
+                Grow(kinds[k % kinds.Length], World(d, x, 5f), 1.05f + Roll(k, 41) * 0.35f, 8000 + k); k++;
+                if (Mathf.Abs(x) > hw - 20f) { Grow(kinds[k % kinds.Length], World(d, x, s.depth - 6f), 1.1f + Roll(k, 41) * 0.3f, 8000 + k); k++; }
+            }
+            foreach (float z in new[] { mid - 13f, mid + 13f, mid + 30f })
+            {
+                Grow(kinds[k % kinds.Length], World(d, -hw + 5f, z), 1.1f + Roll(k, 41) * 0.3f, 8000 + k); k++;
+                Grow(kinds[k % kinds.Length], World(d, hw - 5f, z), 1.1f + Roll(k, 41) * 0.3f, 8000 + k); k++;
+            }
+            // Flower beds along the main path and before the hall.
+            foreach (float x in new[] { -4.4f, 4.4f })
+            {
+                Flat(p, x - 0.9f, x + 0.9f, 3f, mid - 13f, 0.05f, Surface.Soil, stone, 0.9f);
+                Solid(d, x, (mid - 10f) * 0.5f, 0.9f, (mid - 16f) * 0.5f);
+                for (float z = 4f; z < mid - 13.5f; z += 1.5f) Grow("flowers", World(d, x, z), 0.95f, 8200 + (int)(z * 10f) + (x > 0f ? 1 : 0));
+                for (float z = -5f; z <= 5f; z += 1.6f) Grow("shrub", World(d, Mathf.Sign(x) * (8.2f + (z + 5f) * 0.4f), hallBack - 5.4f), 0.8f, 8300 + (int)(z * 10f) + (x > 0f ? 1 : 0));
+            }
+        }
+
+        // ---------------------------------------------------------------- along the streets
+
+        bool NearGate(Vector3 p, float r)
+        {
+            foreach (var g in gates)
+            {
+                float dx = g.x - p.x, dz = g.z - p.z;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            return false;
+        }
+
+        void AlongStreet(RoadNet.Edge e)
+        {
+            var road = e.road;
+            float a = e.trimFrom + 7f, b = e.Length - e.trimTo - 7f;
+            Vector3 Side(float s, float side, float d, float y)
+            {
+                var dir = e.Dir(s);
+                return e.At(s) + new Vector3(dir.z, 0f, -dir.x) * side * (e.Half + d) + Vector3.up * y;
+            }
+            float FaceRoad(float s, float side) { var dir = e.Dir(s); return YawTo(new Vector3(-dir.z, 0f, dir.x) * side); }
+
+            if (e.Flyover)
+            {
+                int k = 0;
+                for (float s = 10f; s < e.Length - 6f; s += 24f, k++)
+                {
+                    float side = k % 2 == 0 ? 1f : -1f;
+                    Piece("tall_lamp", Side(s, side, 1.87f, 0.95f), FaceRoad(s, side), Paints.None);
+                }
+                foreach (float s in StreetMesher.Piers(e)) zones.Add(new Zone { centre = e.At(s), half = new Vector2(1.5f, 6f), yaw = 0f });
+                return;
+            }
+            if (e.Street)
+            {
+                float mid = StreetMesher.KerbTop + 0.78f;
+                int k = 0;
+                for (float s = a; s < b; s += 11f, k++)
+                {
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float t = s + (side > 0f ? 0f : 5.5f);
+                        if (t > b) continue;
+                        var p = Side(t, side, mid, StreetMesher.WalkHeight);
+                        if (NearGate(p, 5.6f)) continue;
+                        if (UnderDeck(p)) continue;
+                        if ((k + (side > 0f ? 0 : 1)) % 3 == 0) Piece("lamp", p, 0f, Street);
+                        else Grow(Street3[Hash(road.id, 3) % Street3.Length], p, 0.82f + Roll((int)(p.x * 7f + p.z * 13f), 19) * 0.22f, (int)(p.x * 31f + p.z * 17f));
+                    }
+                }
+                // A speed sign and a bench now and then on the pavement.
+                if (b - a > 40f)
+                {
+                    float s = (a + b) * 0.5f + 3f;
+                    var p = Side(s, 1f, StreetMesher.VergeEnd + 1.6f, StreetMesher.WalkHeight);
+                    if (!NearGate(p, 5f) && !UnderDeck(p)) Piece("bench", p, FaceRoad(s, 1f), Street);
+                    p = Side(a - 2f, 1f, StreetMesher.KerbTop + 0.3f, StreetMesher.WalkHeight);
+                    var dir = e.Dir(a);
+                    Piece("sign_limit", p, YawTo(-dir), Paints.None);
+                }
+                return;
+            }
+            if (road.kind == "main")
+            {
+                // Country road: tall lights on one side near the town, trees now and then set back from it.
+                int k = 0;
+                for (float s = a + 6f; s < b; s += 13f, k++)
+                {
+                    float side = k % 2 == 0 ? 1f : -1f;
+                    var p = Side(s, side, 5.5f + Roll(k, road.id) * 3f, 0f);
+                    if (Taken(p.x, p.z, 2.5f)) continue;
+                    Grow(k % 3 == 0 ? "poplar" : k % 3 == 1 ? "oak" : "linden", p, 0.95f + Roll(k, road.id + 7) * 0.3f, road.id * 1000 + k);
+                }
+            }
+        }
+
+        bool UnderDeck(Vector3 p)
+        {
+            foreach (var e in net.edges)
+            {
+                if (!e.Flyover) continue;
+                float d = MapLayout.NearestOnRoad(e.road, p.x, p.z, 9f, out _, out _);
+                if (d < 8f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Is this spot on a plot, a road or anything built?</summary>
+        public bool Taken(float x, float z, float margin)
+        {
+            foreach (var r in map.roads)
+            {
+                if (!r.built) continue;
+                float w = r.width * 0.5f + margin + (r.kind == "street" ? StreetMesher.WalkEnd : r.kind == "flyover" ? 2.2f : 1.2f);
+                if (MapLayout.NearestOnRoad(r, x, z, w, out _, out _) < w) return true;
+            }
+            foreach (var zn in zones) if (In(zn, x, z, margin)) return true;
+            return false;
+        }
+
+        /// <summary>Bare ground only: roads, houses, paths and beds. Lawns are fine.</summary>
+        public bool Bare(float x, float z, float margin)
+        {
+            foreach (var r in map.roads)
+            {
+                if (!r.built) continue;
+                float w = r.width * 0.5f + margin + (r.kind == "street" ? StreetMesher.WalkEnd : r.kind == "flyover" ? 2.2f : 0.5f);
+                if (MapLayout.NearestOnRoad(r, x, z, w, out _, out _) < w) return true;
+            }
+            foreach (var zn in zones) if (!zn.lawn && In(zn, x, z, margin)) return true;
+            return false;
+        }
+
+        public bool Lawn(float x, float z, float margin)
+        {
+            foreach (var zn in zones) if (zn.lawn && In(zn, x, z, margin)) return true;
+            return false;
+        }
+
+        static bool In(Zone zn, float x, float z, float margin)
+        {
+            float a = zn.yaw * Mathf.PI / 180f, s = Mathf.Sin(a), c = Mathf.Cos(a), dx = x - zn.centre.x, dz = z - zn.centre.z;
+            return Mathf.Abs(dx * c - dz * s) < zn.half.x + margin && Mathf.Abs(dx * s + dz * c) < zn.half.y + margin;
+        }
+
+        static readonly Dictionary<string, string> NamePlates = new Dictionary<string, string>
+        {
+            { "Station Road", "street1" }, { "Main Street", "street2" }, { "Maple Street", "street3" }, { "Orchard Lane", "street4" },
+            { "Garden Street", "street5" }, { "Hillside Lane", "street6" }, { "Willow Lane", "street7" }, { "Mill Lane", "street8" },
+            { "Park Row", "street9" }, { "Bell Street", "street10" }, { "Meadow Lane", "street11" },
+        };
+
+        void JunctionSigns(RoadNet.Node n)
+        {
+            bool town = n.arms.Exists(a => a.edge.Street);
+            if (!town) return;
+            var done = new HashSet<string>();
+            for (int i = 0; i < n.arms.Count; i++)
+            {
+                var a = n.arms[i];
+                var d = new Vector3(a.dir.x, 0f, a.dir.y);
+                // Standing on the right of traffic coming towards the junction (that is the arm's left, looking out).
+                var side = new Vector3(-d.z, 0f, d.x);
+                float s = a.atStart ? a.trim + 5.2f : a.edge.Length - a.trim - 5.2f;
+                var at = a.edge.At(s) + side * (a.edge.Half + 0.5f) + Vector3.up * StreetMesher.WalkHeight;
+                bool through = n.arms.Exists(b => b != a && Vector2.Dot(b.dir, a.dir) < -0.95f && b.edge.road.id == a.edge.road.id);
+                if (a.edge.Street && !through) Piece("sign_stop", at, YawTo(d), Paints.None);
+                else if (a.edge.Street && a.edge.road.id == 5) Piece("sign_crossing", at, YawTo(d), Paints.None);
+                if (a.edge.road.name != null && done.Add(a.edge.road.name) && NamePlates.TryGetValue(a.edge.road.name, out var plate) && lib.Has(plate))
+                {
+                    var c = a.edge.At(a.atStart ? a.trim : a.edge.Length - a.trim) - side * (a.edge.Half + 1.2f) + Vector3.up * StreetMesher.WalkHeight;
+                    Piece(plate, c, YawTo(side), new Paints { wall = MeshBatch.White, roof = MeshBatch.White, accent = Iron });
+                }
+            }
+        }
+    }
+}

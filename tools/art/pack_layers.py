@@ -191,6 +191,8 @@ def signs():
     streets = ["Station Road", "Main Street", "Maple Street", "Orchard Lane", "Garden Street", "Hillside Lane", "Willow Lane", "Mill Lane"]
     for i, t in enumerate(streets):
         board("street%d" % (i + 1), t, i % 4 * 2, 8 + i // 4, 2, 1, (24, 74, 56), (255, 255, 255), serif=False, frame=False)
+    for i, t in enumerate(["Park Row", "Bell Street", "Meadow Lane"]):
+        board("street%d" % (i + 9), t, i * 2, 7, 2, 1, (24, 74, 56), (255, 255, 255), serif=False, frame=False)
     board("welcome", "Welcome to Friendvale", 0, 10, 8, 2, (38, 70, 52), cream)
 
     def cell(name, c):

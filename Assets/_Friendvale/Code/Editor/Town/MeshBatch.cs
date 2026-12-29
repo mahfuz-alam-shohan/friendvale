@@ -25,6 +25,17 @@ namespace Friendvale.EditorTools
             Face(a, b, c, d, facing, s, paint, spare, 1f, 1f, 1f, 1f);
         }
 
+        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Surface s, Color32 paint)
+        {
+            var n = Vector3.Cross(b - a, c - a).normalized;
+            if (n.sqrMagnitude < 0.5f) return;
+            bool flip = Vector3.Dot(n, facing) < 0f;
+            if (flip) n = -n;
+            int k = pos.Count;
+            Add(a, n, s, paint, 0f, 1f); Add(b, n, s, paint, 0f, 1f); Add(c, n, s, paint, 0f, 1f);
+            tri.Add(k); tri.Add(flip ? k + 2 : k + 1); tri.Add(flip ? k + 1 : k + 2);
+        }
+
         /// <summary>The same with a shade (0 dark to 1 open) at each corner.</summary>
         public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing, Surface s, Color32 paint, float spare,
             float sa, float sb, float sc, float sd)

@@ -435,4 +435,4 @@ def hedge_low():
 PROPS = [lamp, tall_lamp, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard,
          fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
          lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
-        [(lambda i: lambda: street_name(i))(i) for i in range(1, 9)]
+        [(lambda i: lambda: street_name(i))(i) for i in range(1, 12)]
