@@ -38,8 +38,8 @@ GVS = """#version 330
 in vec3 pos; uniform mat4 vp; out vec3 w; void main(){ w=pos; gl_Position=vp*vec4(pos,1.);}"""
 GFS = "#version 330\n" + COMMON + """
 in vec3 w; uniform vec3 ground; uniform vec3 fog; uniform float lines; out vec4 o;
-void main(){ vec2 q=fract(w.xz/ .5); vec2 e=fwidth(w.xz/.5); float l=lines*(1.-min(min(q.x,1.-q.x)/e.x,min(q.y,1.-q.y)/e.y)); vec3 al=ground*(1.-.18*clamp(l,0.,1.));
- vec3 c=al*(sunCol*sunDir.y*shadowAt(w)+ambient(vec3(0,1,0))); float f=smoothstep(12.,60.,distance(w,eye)); o=vec4(srgb(mix(tone(c),fog,f)),1.); }"""
+void main(){ vec2 q=fract(w.xz/ .5); vec2 e=fwidth(w.xz/.5); vec3 fn=normalize(cross(dFdx(w),dFdy(w))); if(dot(fn,eye-w)<0.)fn=-fn; float l=lines*(1.-min(min(q.x,1.-q.x)/e.x,min(q.y,1.-q.y)/e.y)); vec3 al=ground*(1.-.18*clamp(l,0.,1.));
+ vec3 c=al*(sunCol*max(0.,dot(fn,sunDir))*shadowAt(w+fn*.01)+ambient(fn)); float f=smoothstep(12.,60.,distance(w,eye)); o=vec4(srgb(mix(tone(c),fog,f)),1.); }"""
 SVS = """#version 330
 in vec3 pos; uniform mat4 vp; void main(){ gl_Position=vp*vec4(pos,1.);}"""
 def look(eye, to, up=(0, 1, 0)):
@@ -47,6 +47,8 @@ def look(eye, to, up=(0, 1, 0)):
 def persp(fov, asp, n=.05, f=200):
     t = 1 / math.tan(math.radians(fov) / 2); return np.array([[t / asp, 0, 0, 0], [0, t, 0, 0], [0, 0, (f + n) / (f - n), -2 * f * n / (f - n)], [0, 0, 1, 0]])
 def ortho(w, n, f): return np.array([[1 / w, 0, 0, 0], [0, 1 / w, 0, 0], [0, 0, 2 / (f - n), -(f + n) / (f - n)], [0, 0, 0, 1.]])
+def box(lo, hi):
+    x, y, z = np.array([lo, hi], float).T; c = np.array([[x[i & 1], y[i >> 1 & 1], z[i >> 2]] for i in range(8)]); return c[[0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5]].astype("f4").tobytes()
 class Stage:
     def __init__(s, ward, size=(960, 540), ss=1):
         s.w, s.size = ward, size; c = s.c = moderngl.create_standalone_context(backend="egl"); s.p = c.program(vertex_shader=VS, fragment_shader=FS); s.g = c.program(vertex_shader=GVS, fragment_shader=GFS); s.sp = c.program(vertex_shader=SVS, fragment_shader="#version 330\nvoid main(){}")
@@ -61,7 +63,7 @@ class Stage:
         c = lin(col[..., :3] / 255.); col = np.concatenate([c, col[..., 3:] / 255.], -1).astype("f2"); a = s.c.texture_array((1024, 1024, 4), 4, col.tobytes(), dtype="f2"); b = s.c.texture_array((1024, 1024, 3), 3, srf.tobytes())
         for t in (a, b): t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.anisotropy = 4
         s.tex[k] = (a, b); return a, b
-    def draw(s, people, eye, to, fov=35, mood="noon", ground=(.40, .39, .36), lines=1., sun=None):
+    def draw(s, people, eye, to, fov=35, mood="noon", ground=(.40, .39, .36), lines=1., sun=None, boxes=()):
         """people: list of (dressed, places, normals). Returns a picture."""
         c, m = s.c, MOODS[mood]; d = sun_dir(*(sun or m["ang"])); mid = np.mean([P.mean(0) for _, P, _ in people], 0); mid[1] = .9; R = max(3., max(np.abs(P - mid).max() for _, P, _ in people) + .6)
         SV = ortho(R, .1, 40) @ look(mid + d * 20, mid); VP = persp(fov, s.size[0] / s.size[1]) @ look(eye, to); arr = []
@@ -69,12 +71,15 @@ class Stage:
             Tn = getattr(q, "Tskin", None); Tn = q.Tn if Tn is None else Tn
             v = np.c_[P, N, Tn, q.UV, q.slice, q.skin, q.tint, q.ao].astype("f4"); vb = c.buffer(v.tobytes()); ib = c.buffer(q.T.astype("u4").tobytes()); arr.append((q, vb, ib))
         s.sf.use(); s.sf.clear(depth=1.); c.enable(moderngl.DEPTH_TEST); c.disable(moderngl.CULL_FACE); s.sp["vp"].write(SV.T.astype("f4").tobytes())
+        for lo, hi, _ in boxes: bb = c.buffer(box(lo, hi)); va = c.vertex_array(s.sp, [(bb, "3f", "pos")]); va.render(); va.release(); bb.release()
         for q, vb, ib in arr: va = c.vertex_array(s.sp, [(vb, "3f 13x4".replace("13x4", "15x4"), "pos")], ib); va.render(); va.release()
         s.ms.use(); f = np.array(m["fog"]); s.ms.clear(*f, 1., depth=1.)
         for p in (s.p, s.g):
             u = lambda n, v: p[n].write(np.asarray(v, "f4").tobytes()) if n in p else None
             u("vp", VP.T); u("shadowVP", SV.T); u("sunCol", lin(m["sun"]) * m["power"]); u("sunDir", d); u("sky", lin(m["sky"])); u("hor", lin(m["hor"])); u("gnd", lin(m["gnd"])); u("eye", eye); u("grade", m["grade"]); u("sat", m["sat"]); p["shadowMap"] = 2
         s.sd.use(2); s.g["ground"].write(np.asarray(ground, "f4").tobytes()); s.g["fog"].write(lin(f).astype("f4").tobytes()); s.g["lines"] = lines; s.gv.render(moderngl.TRIANGLE_STRIP)
+        for lo, hi, colour in boxes:   # simple blocks: benches, steps
+            s.g["ground"].write(np.asarray(colour, "f4").tobytes()); s.g["lines"] = 0.; bb = c.buffer(box(lo, hi)); va = c.vertex_array(s.g, [(bb, "3f", "pos")]); va.render(); va.release(); bb.release()
         s.p["color"] = 0; s.p["surface"] = 1; s.p["detail"] = s.detail; c.enable_direct(0x809E)   # soft hair edges through MSAA
         for q, vb, ib in arr:
             a, b = s.sheets(q); a.use(0); b.use(1); va = c.vertex_array(s.p, [(vb, "3f 3f 4f 4f 4f", "pos", "nrm", "tng", "uv", "tint")], ib); va.render(); va.release(); vb.release(); ib.release()

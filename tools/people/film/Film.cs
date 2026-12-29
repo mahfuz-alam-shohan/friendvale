@@ -48,6 +48,9 @@ static class Film
         ["sit"] = ("flat", 11f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 0, 0, "S"), new Beat(6.5f, 0, 0, "U"), new Beat(10f, 1.3f, 0) }),
         ["slope"] = ("slope", 6f, new[] { new Beat(0, 1.5f, 0), new Beat(3.6f, 0, 0), new Beat(4.4f, 3f, 0) }),
         ["steps"] = ("steps", 6f, new[] { new Beat(0, 1.4f, 0), new Beat(5f, 0, 0) }),
+        ["stroll"] = ("flat", 11f, new[] { new Beat(0, 0, 0), new Beat(1f, 0.8f, 0), new Beat(3f, 1.4f, 0), new Beat(5.5f, 1.4f, 60), new Beat(7f, 1.9f, 0), new Beat(9.2f, 0, 0) }),
+        ["dash"] = ("flat", 8f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(2f, 3f, 0), new Beat(3.5f, 4.6f, 0), new Beat(6.2f, 0, 0) }),
+        ["hop"] = ("flat", 9f, new[] { new Beat(0, 0, 0), new Beat(1f, 0, 0, "J"), new Beat(3.2f, 4.4f, 0), new Beat(4.4f, 4.4f, 0, "J"), new Beat(5.8f, 4.4f, 0, "J"), new Beat(7.2f, 0, 0) }),
         ["story"] = ("flat", 8f, new[] { new Beat(0, 1.5f, 0), new Beat(1.6f, 0, 0), new Beat(2.2f, 0, 0, "P"), new Beat(6.4f, 1.5f, 0) }),
     };
 
@@ -96,7 +99,7 @@ static class Film
             float wish = b.Way * MathF.PI / 180f;
             if (b.Speed > 0f || kind == "flat" && b.Speed == 0f && name == "spot") { float d = Bend.Wrap(wish - facing), most = (name == "spot" ? 99f : 9f) * dt; facing = Bend.Wrap(facing + Math.Clamp(d, -most, most)); }
             speed += Math.Clamp(b.Speed - speed, -16f * dt, 11f * dt);
-            if (ready >= 0f) { ready -= dt; if (ready < 0f) { rise = 5.2f; onGround = false; } }
+            if (ready >= 0f) { ready -= dt; if (ready < 0f) { rise = 4.1f; onGround = false; } }
             x += MathF.Sin(facing) * speed * dt; z += MathF.Cos(facing) * speed * dt;
             float g = hills.At(x, z);
             if (!onGround) { rise -= 14f * dt; y += rise * dt; if (y <= g) { y = g; onGround = true; } }
