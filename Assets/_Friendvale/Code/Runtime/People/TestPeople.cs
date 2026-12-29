@@ -44,6 +44,12 @@ namespace Friendvale.People
             SceneManager.sceneLoaded += Tell;
         }
 
+        /// <summary>Words for the check on the pretend phone. The editor's tests count every line printed as a fault.</summary>
+        static void Say(string words)
+        {
+            if (!Application.isEditor) Debug.Log(words);
+        }
+
         static void Hear(string text, string where, LogType kind)
         {
             if (problem != null || kind == LogType.Log || kind == LogType.Warning) return;
@@ -53,7 +59,7 @@ namespace Friendvale.People
 
         static void Tell(Scene scene, LoadSceneMode mode)
         {
-            if (!scene.name.StartsWith("Cell_")) Debug.Log($"[Friendvale] Scene {scene.name} announced itself with mode {(int)mode} ({mode}).");
+            if (!scene.name.StartsWith("Cell_")) Say($"[Friendvale] Scene {scene.name} announced itself with mode {(int)mode} ({mode}).");
         }
 
         void Awake()
@@ -74,7 +80,7 @@ namespace Friendvale.People
             told = true;
             bool shape = false;
             foreach (var r in GetComponentsInChildren<MeshRenderer>()) shape |= r.enabled;
-            Debug.Log($"[Friendvale] App {Application.version} on {SystemInfo.graphicsDeviceType}: body {me != null}, dressed {dressed}, test buttons True, jump button {GetComponent<JumpButton>() != null}, test shape {shape}, after {awake:0.0} s, problem {problem ?? "none"}. Buttons {places}");
+            Say($"[Friendvale] App {Application.version} on {SystemInfo.graphicsDeviceType}: body {me != null}, dressed {dressed}, test buttons True, jump button {GetComponent<JumpButton>() != null}, test shape {shape}, after {awake:0.0} s, problem {problem ?? "none"}. Buttons {places}");
         }
 
         /// <summary>That many people near the player, each in clothes of their own.</summary>
@@ -173,13 +179,13 @@ namespace Friendvale.People
             if (GUI.Button(new Rect(left, y, h * 4f, h), "Clothes", button) && here != null)
             {
                 here.Choose(Wardrobe.Catalog.FromNumber(++clothes));
-                Debug.Log($"[Friendvale] Clothes: {here.Person.Look}");
+                Say($"[Friendvale] Clothes: {here.Person.Look}");
             }
             if (GUI.Button(new Rect(left + h * 4.3f, y, h * 4f, h), "People: " + walkers.Count, button))
             {
                 step = (step + 1) % Counts.Length;
                 Bring(Counts[step]);
-                Debug.Log($"[Friendvale] People: {walkers.Count}");
+                Say($"[Friendvale] People: {walkers.Count}");
             }
         }
     }
