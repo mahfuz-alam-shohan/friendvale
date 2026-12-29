@@ -27,7 +27,7 @@ SOURCES = dict(
     soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
 
 # The average colour a photo is brought to, where the scan's own hue is off.
-TINT = {"Grass005": (82, 110, 50),
+TINT = {"Grass005": (74, 106, 33),
         # Pale things carry some warmth: in full sun a neutral light grey comes out as plain white.
         "white_stucco": (204, 199, 188), "WoodSiding009": (200, 195, 184), "PavingStones126A": (152, 142, 126), "asphalt_04": (94, 91, 87)}
 

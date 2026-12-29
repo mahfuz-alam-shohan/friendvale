@@ -288,11 +288,12 @@ namespace Friendvale.EditorTools
             yield return V("homes", 890f, 1.7f, 1155f, 1000f, 2f, 1166f, true);
             yield return V("shops", 965f, 1.8f, 975f, 948f, 2.5f, 1030f, true);
             yield return V("street", 1000f, 1.7f, 1080f, 930f, 2.2f, 1092f, true);
-            yield return V("house", 907f, 1.7f, 1163.5f, 915f, 2.2f, 1179f);
+            yield return V("house", 907f, 1.7f, 1163.5f, 915f, 2.2f, 1179f, true);
             yield return V("house-grey", 912f, 1.7f, 1151f, 903f, 2.2f, 1137f);
             yield return V("shop-wall", 951f, 1.7f, 997f, 941f, 2f, 1012f);
             yield return V("square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);
-            yield return V("junction", 1010f, 9f, 950f, 1040f, 0f, 985f);
+            yield return V("junction", 1010f, 9f, 950f, 1040f, 0f, 985f, true);
+            yield return V("grass-close", 893f, 0.75f, 1152.6f, 899.5f, 0.1f, 1157.5f, true);
             yield return V("flyover", 975f, 9.5f, 858f, 1034f, 3.2f, 893f);
             yield return V("under-the-flyover", 1027f, 1.7f, 846f, 1022f, 4f, 905f);
             yield return V("above", 1130f, 120f, 770f, 1010f, 0f, 1000f);
