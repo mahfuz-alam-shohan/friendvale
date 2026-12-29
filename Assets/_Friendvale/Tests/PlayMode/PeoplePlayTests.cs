@@ -30,14 +30,20 @@ namespace Friendvale.Tests
             var crowd = start.player.GetComponent<TestPeople>();
             Assert.IsNotNull(crowd);
             crowd.Bring(8);
-            for (int i = 0; i < 240; i++) yield return null;
             int dressed = 0;
-            foreach (var p in Object.FindObjectsByType<Person>(FindObjectsSortMode.None))
+            waited = 0f;
+            while (dressed < 9 && waited < 40f)
             {
-                if (p.Dressed) dressed++;
-                Assert.Less(Mathf.Abs(p.transform.position.y - feet.y), 4f, p.name + " fell or flew");
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+                dressed = 0;
+                foreach (var p in Object.FindObjectsByType<Person>(FindObjectsSortMode.None))
+                {
+                    if (p.Dressed) dressed++;
+                    Assert.Less(Mathf.Abs(p.transform.position.y - feet.y), 4f, p.name + " fell or flew");
+                }
             }
-            Assert.Greater(dressed, 2);
+            Assert.AreEqual(9, dressed, "not everybody got dressed");
             crowd.Bring(0);
 
             PlayerBody.Current.Choose(new Look("f", "f01", "green_tee", "sky_jeans"));
