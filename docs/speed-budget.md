@@ -91,6 +91,9 @@ small shaders of our own (`Art/Shaders`), CC0 photo textures in a few shared she
 shade baked into houses, crowns and the ground under trees, and sky light set for each of the four times of day.
 Haze, filmic tone and colour grading are worked out in those shaders, so there is no full-screen pass at all.
 
+The menus and buttons (`docs/screens.md`): 1 or 2 draws and under 1,500 triangles on every screen, one texture read per pixel, drawn at
+the phone's own sharpness. While playing they cover about 15% of the screen. Counted by `ScreenTests`; time on the phone not measured yet.
+
 Players will only see a few settings, as in real games: Graphics quality (Auto, Low, Medium, High), Frame rate (30, 60), Shadows (Off, Low, High), Smooth edges (Off, Fast, Best). Everything else follows the quality level.
 
 ## How it is measured

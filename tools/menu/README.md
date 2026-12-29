@@ -10,4 +10,6 @@ Draws the logo, icons and screens as pictures (`docs/menu`), before they are bui
   same camera and light (`mock.py`, `scenes.py`). Poses come from `tools/people/film`. The map is `Data/World/map.json`.
 - `phone.js` is the test phone: 2412 x 1080, round corners, camera hole 70 px from the left edge at half height. Nothing to press lies under it.
 - `check.js` measures how white text and icons stand out from the picture.
+- What the game itself uses is made here too: `sheet.js` (letters, icons and logo as distances to their edges) and `thumbs.py` (clothes),
+  packed by `pack.py` into `Art/Screens`; `icon.js` makes the app icon. `raws.py` prepares pictures for `tools/screens`.
 - The scripts work in `/home/user/w` (pictures, fonts and films lie there) and need `@napi-rs/canvas` and `moderngl`.

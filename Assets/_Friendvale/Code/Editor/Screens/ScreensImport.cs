@@ -8,8 +8,19 @@ namespace Friendvale.EditorTools
     {
         const string Folder = "Assets/_Friendvale/Art/Screens/Resources/Screens/";
 
+        const string IconFolder = "Assets/_Friendvale/Art/Screens/Icon/";
+
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith(IconFolder))
+            {
+                var icon = (TextureImporter)assetImporter;
+                icon.npotScale = TextureImporterNPOTScale.None;
+                icon.mipmapEnabled = false;
+                icon.alphaIsTransparency = true;
+                icon.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
             if (!assetPath.StartsWith(Folder)) return;
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             var importer = (TextureImporter)assetImporter;

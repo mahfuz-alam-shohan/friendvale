@@ -78,6 +78,7 @@ namespace Friendvale.EditorTools
             }
             AssetDatabase.SaveAssets();
             ScreensBuilder.PaintMap(always: buildWorld);
+            AppIcon.Use();
 
             if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_APK") == "1")
             {
