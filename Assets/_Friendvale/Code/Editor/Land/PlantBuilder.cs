@@ -19,9 +19,9 @@ namespace Friendvale.EditorTools
         {
             "oak0", "oak1", "oak2", "maple0", "maple1", "maple2", "linden0", "linden1", "linden2", "birch0", "birch1", "birch2",
             "apple0", "apple1", "poplar0", "poplar1", "spruce0", "spruce1", "spruce2",
-            "shrub0", "shrub1", "rosebush", "wildbush", "lavender", "fern",
+            "shrub0", "shrub1", "rosebush", "wildbush", "lavender", "fern", "rock0", "rock1", "rock2", "rock3",
         };
-        const int FirstSmall = 19;
+        const int FirstSmall = 19, FirstRock = 25;
 
         struct Entry { public Vector3 at; public int shape; public float yaw, size; }
         static readonly List<Entry>[] cells = new List<Entry>[MapLayout.CellsPerSide * MapLayout.CellsPerSide];
@@ -43,6 +43,7 @@ namespace Friendvale.EditorTools
                 case "flowers": return new[] { 23, 21, 23, 24 }[seed % 4];
                 case "bush": return seed % 5 == 0 ? 21 : 22;
                 case "fern": return 24;
+                case "rock": return FirstRock + seed % 4;
                 default: throw new Exception("Unknown plant: " + kind);
             }
         }
@@ -54,6 +55,7 @@ namespace Friendvale.EditorTools
             for (int i = 0; i < cells.Length; i++) cells[i] = new List<Entry>();
             foreach (var p in town.plants) Add(p.kind, p.at, p.yaw, p.size, p.seed);
             Wild(town);
+            Rocks(town);
 
             var set = ScriptableObject.CreateInstance<Friendvale.PlantSet>();
             set.name = "Plants";
@@ -140,6 +142,27 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>Rocks lie in groups, thickest where a land kind is stony.</summary>
+        static void Rocks(TownBuilder town)
+        {
+            var kinds = MapLayout.Current.landKinds;
+            var w = new float[kinds.Length];
+            const int step = 6;
+            for (int gz = 0; gz < MapLayout.MapSize / step - 1; gz++)
+            for (int gx = 0; gx < MapLayout.MapSize / step - 1; gx++)
+            {
+                int hash = LandBuilder.Hash(gx, gz, 19);
+                float x = (gx + hash % 101 / 101f) * step, z = (gz + hash / 101 % 101 / 101f) * step;
+                MapLayout.LandAt(x, z, w);
+                float n = 0f;
+                for (int k = 0; k < kinds.Length; k++) n += w[k] * kinds[k].rocksPerHectare;
+                n *= 3f * Mathf.Clamp01(LandBuilder.Noise(x / 17f, z / 17f, 44) * 2.6f - 1.2f);
+                if (hash / 10201 % 9973 / 9973f >= n * step * step / 10000f || town.Taken(x, z, 2.2f)) continue;
+                float size = 0.35f + 0.9f * Mathf.Pow(hash / 7 % 89 / 89f, 2f);
+                Add("rock", new Vector3(x, MapLayout.HeightAt(x, z), z), hash % 360, size, hash / 53);
+            }
+        }
+
         /// <summary>All trees of one cell as flat pictures in one mesh; null if it has none.</summary>
         public static GameObject Flat(int cx, int cz, string dir, Material mat)
         {
@@ -178,11 +201,19 @@ namespace Friendvale.EditorTools
             GameObject go = null;
             foreach (var e in cells[cz * MapLayout.CellsPerSide + cx])
             {
-                if (e.shape >= FirstSmall) continue;
+                bool rock = e.shape >= FirstRock;
+                if (e.shape >= FirstSmall && (!rock || e.size < 0.5f)) continue;
                 if (go == null)
                 {
                     go = new GameObject($"Trunks {cx},{cz}");
                     go.transform.position = new Vector3(cx * MapLayout.CellSize, 0f, cz * MapLayout.CellSize);
+                }
+                if (rock)
+                {
+                    var ball = go.AddComponent<SphereCollider>();
+                    ball.radius = 1f * e.size;
+                    ball.center = e.at - go.transform.position + Vector3.up * (0.15f * e.size);
+                    continue;
                 }
                 var c = go.AddComponent<CapsuleCollider>();
                 c.radius = 0.32f * e.size; c.height = 3f;

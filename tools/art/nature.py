@@ -4,7 +4,7 @@ A tree is a trunk, main limbs and rounded lobes of leaf cards, like a real crown
 its big branches. Each has a near version, a light far version ("#far") and a flat picture
 ("#flat") for the far distance. All share two sheets, so a whole wood is one material.
 
-    python3 tools/art/nature.py <folder with leaves.png> <out folder>
+    python3 tools/art/nature.py <folder with leaves.png> <out folder> <folder with the CC0 texture sets>
 
 Vertex data (same file format as the buildings, read by ModelLibrary.cs):
   uv = place in the sheet; layer = how much the wind moves it (0..1); spare = its own rhythm (0..1)
@@ -14,7 +14,7 @@ import math, os, random, struct, sys
 import numpy as np
 
 CELLS = ["oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "shrub",
-         "rose", "lavender", "fern", "ivy", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
+         "rose", "lavender", "fern", "rock", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
 V = lambda *a: np.array(a, float)
 UP = V(0, 1, 0)
 
@@ -196,6 +196,34 @@ def bed(name, leaf, w, h, n, far, seed, d=.5):
     return p
 
 
+def rocks(folder):
+    """Four mossy rocks from their scans, cut down to a few faces that keep the outline."""
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=folder + "/rock_moss_set_01/rock_moss_set_01.gltf")
+    u0, v0, u1, v1 = cell("rock", .004); out = []
+    for i, n in enumerate(("rock01", "rock03", "rock04", "rock06")):
+        o = bpy.data.objects["rock_moss_set_01_" + n]
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002); bm.to_mesh(o.data); bm.free()   # one closed skin, so no cracks open up
+        for far, want in ((False, 190), (True, 44)):
+            c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); m = c.modifiers.new("d", "DECIMATE"); m.ratio = want / len(o.data.polygons)
+            c.location = (0, 0, 0); bpy.context.view_layer.update(); me = c.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); me.calc_loop_triangles(); uv = me.uv_layers[0].data
+            co = np.array([v.co[:] for v in me.vertices]); nr = np.array([v.normal[:] for v in me.vertices]); mid = (co.max(0) + co.min(0)) / 2; low, high = co[:, 2].min(), co[:, 2].max()
+            p = Plant(f"rock{i}" + ("#far" if far else "")); seen = {}
+            for t in me.loop_triangles:
+                ids = []
+                for l, v in zip(t.loops, t.vertices):
+                    a = uv[l].uv; key = (v, round(a[0], 4), round(a[1], 4))
+                    if key not in seen:
+                        q = co[v] - mid; h = (co[v][2] - low) / (high - low); nn = nr[v]
+                        seen[key] = p.vert((q[0], co[v][2] - low - .22 * (high - low), q[1]), (nn[0], nn[2], nn[1]), (u0 + (u1 - u0) * min(1, max(0, a[0])), v0 + (v1 - v0) * min(1, max(0, (a[1] - 1 / 3) * 1.5))), 0, 0, 0)
+                        p.co[-1][0] = .5 + .5 * min(1, h * 1.6)
+                    ids.append(seen[key])
+                p.t += [ids[0], ids[2], ids[1]]
+            out.append(p)
+    return out
+
+
 def save(path, models):
     with open(path, "wb") as f:
         f.write(b"FVM1" + struct.pack("<i", len(models)))
@@ -295,7 +323,7 @@ def grow_all():
 
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True); os.makedirs("/tmp/nat", exist_ok=True)
-    models = grow_all()
+    models = grow_all() + rocks(os.path.dirname(os.path.abspath(sys.argv[3])) + "/models")
     for m in models: print(m.name, len(m.t) // 3, "triangles", end="; ")
-    if len(sys.argv) < 4: models += flat_pictures(models, src + "/leaves.png", dst + "/fartrees.png")
+    models += flat_pictures(models, src + "/leaves.png", dst + "/fartrees.png")
     save(dst + "/plants.bytes", models); print("\nsaved", len(models))

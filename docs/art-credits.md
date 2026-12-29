@@ -1,6 +1,6 @@
 # Art credits
 
-All textures are CC0 (public domain) from Poly Haven. Credit is not required, but given gladly.
+All photos and scans are CC0 (public domain): free for a game that is sold. Credit is not required, but given gladly.
 
 | Slot | Texture | Author | Source |
 |---|---|---|---|
@@ -20,3 +20,16 @@ All textures are CC0 (public domain) from Poly Haven. Credit is not required, bu
 | Sky Evening | Evening Road 01 (Pure Sky) | Jarod Guest, Sergej Majboroda | https://polyhaven.com/a/evening_road_01_puresky |
 | Sky Night | Qwantani Night (Pure Sky) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/qwantani_night_puresky |
 | Rock | Rock Face | Greg Zaal, Dario Barresi | https://polyhaven.com/a/rock_face |
+
+## Sheets made by tools/art (houses, streets, land, trees, grass)
+
+Models are our own (tools/art/*.py). Their surfaces come from these CC0 photos and scans.
+
+| Used for | Source |
+|---|---|
+| Walls, roofs, streets, wood | Poly Haven: white_stucco, red_brick, grey_roof_tiles_02, roof_slates_02, plaster_stone_wall_02, hinoki_planks, asphalt_04, cobblestone_floor_08, box_profile_metal_sheet, brown_planks_03, winter_leaves; ambientCG: WoodSiding009, RoofingTiles014A, PavingStones126A, Grass005 |
+| Land | ambientCG: Grass004; Poly Haven: winter_leaves, forrest_ground_01, gravel_ground_01, rocky_terrain_02 |
+| Leaves, needles, grass blades | ambientCG: LeafSet014, LeafSet016, LeafSet019, LeafSet022, LeafSet023, LeafSet024, LeafSet029, Foliage001, Foliage002, Foliage006 |
+| Tree bark | Poly Haven: pine_bark, tree_bark_03, japanese_sycamore |
+| Rocks | Poly Haven: rock_moss_set_01 |
+| Letters on signs | Crimson Pro and Inter (SIL Open Font License, in tools/art/fonts) |

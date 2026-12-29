@@ -17,7 +17,7 @@ ONLY = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
 
 # Tree sheet, 4 x 4 cells of 512 px. Rows count from the top. Must match nature.py.
 TREE_CELLS = ["oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "shrub",
-              "rose", "lavender", "fern", "ivy", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
+              "rose", "lavender", "fern", "rock", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
 # Ground sheet, 4 x 2 cells of 512 px.
 GROUND_CELLS = ["grass", "tallgrass", "white", "yellow", "purple", "red", "blue", "clover"]
 
@@ -301,6 +301,15 @@ def fern():
 BARKS = {"bark_oak": ("pine_bark", 1.05, .55, (1.02, 1, .95)), "bark_birch": (None, 1, 1, (1, 1, 1)), "bark_pine": ("tree_bark_03", 1.0, .8, (1.05, .98, .9)), "bark_smooth": ("japanese_sycamore", 1.1, .7, (1, 1, .96))}
 
 
+def rock():
+    """The picture of the mossy rocks' own shapes: the used top two thirds of their photo sheet."""
+    d = os.path.join(TEX, "../models/rock_moss_set_01/textures/rock_moss_set_01_diff_1k.jpg")
+    im = Image.open(d).convert("RGB"); im = im.crop((0, 0, im.width, im.height * 2 // 3)).resize((512, 512), Image.LANCZOS)
+    a = np.asarray(im).astype(float) / 255; g = a.mean(2, keepdims=True); a = g + (a - g) * .6
+    a = np.clip(a * np.array([118, 114, 98]) / 255 / a.mean((0, 1)), 0, 1)
+    Image.fromarray((np.dstack([a, np.ones((512, 512))]) * 255).astype(np.uint8), "RGBA").save(f"{WORK}/rock.png")
+
+
 def bark(kind):
     src, val, sat, tint = BARKS[kind]
     if src is None:  # white birch: a smooth photographed bark lifted to white, with the dark dashes birches have
@@ -358,6 +367,7 @@ def main():
         elif k == "spruce": spruce()
         elif k == "lavender": lavender()
         elif k == "fern": fern()
+        elif k == "rock": rock()
         elif k.startswith("bark"): bark(k)
         else: ground(k)
     if not all(os.path.exists(f"{WORK}/{k}.png") for k in TREE_CELLS + GROUND_CELLS): return
