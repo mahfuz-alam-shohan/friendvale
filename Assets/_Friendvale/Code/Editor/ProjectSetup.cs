@@ -582,7 +582,7 @@ namespace Friendvale.EditorTools
         internal static void Render(Camera cam, string fileName)
         {
             const int w = 1280, h = 720;
-            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             try
             {
                 cam.targetTexture = rt;

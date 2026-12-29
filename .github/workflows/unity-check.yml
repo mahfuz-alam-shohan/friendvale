@@ -9,6 +9,10 @@ on:
         description: "Also build a test APK (adds Android tools and time)"
         type: boolean
         default: false
+      world:
+        description: "Take new pictures of the world"
+        type: boolean
+        default: false
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -30,7 +34,7 @@ jobs:
     timeout-minutes: 45
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
-      REBUILD_WORLD: ${{ contains(github.event.head_commit.message, '[world]') && '1' || '0' }}
+      REBUILD_WORLD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.world) || contains(github.event.head_commit.message, '[world]')) && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -192,11 +196,17 @@ jobs:
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
           fi
 
-      - name: Save generated project files and picture to main
-        if: success() && github.ref == 'refs/heads/main'
+      # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
+      - name: Save generated project files and pictures
+        if: success() && github.ref_type == 'branch'
         shell: bash
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          mkdir -p docs/pictures
+          # New pictures of the world replace the old set, so a view that no longer exists doesn't stay behind.
+          if ls Builds/town-*.png >/dev/null 2>&1; then git rm -q --ignore-unmatch 'docs/pictures/world-*.png' 'docs/pictures/town-*.png' 'docs/pictures/land-*.png' 'docs/pictures/village-*.png' 'docs/pictures/road-*.png'; fi
           mkdir -p docs/pictures
           cp Builds/*.png docs/pictures/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
@@ -204,9 +214,9 @@ jobs:
           git add -A Assets Packages ProjectSettings docs/pictures docs/art-credits.md .gitattributes
           if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
           git commit -q -m "Save Unity-generated project files and test plot picture"
-          git pull --rebase -q origin main
-          git push -q origin HEAD:main
-          echo "Saved to main"
+          git pull --rebase -q origin "$BRANCH"
+          git push -q origin "HEAD:$BRANCH"
+          echo "Saved to $BRANCH"
 
       - name: Summary
         if: always()

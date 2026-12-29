@@ -1,0 +1,65 @@
+#ifndef FRIENDVALE_LOOK
+#define FRIENDVALE_LOOK
+
+// Light, fog and colour shared by every Friendvale shader. The numbers come from SkyMood (one set per
+// time of day). Colour grading happens here, on the drawn surface itself, so the phone never needs a
+// full-screen pass for it.
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+half4 _FvSky;        // light from above (linear)
+half4 _FvHorizon;    // light from the sides
+half4 _FvGround;     // light bounced from below
+half4 _FvFogColor;   // rgb: far haze (as shown, linear)
+float4 _FvFog;       // x: start, y: 1 / (end - start), z: most haze (0..1)
+half4 _FvGrade;      // rgb: warmth of the picture, a: exposure
+half4 _FvNight;      // x: 0 by day, 1 at night; y: saturation
+
+half3 FvAmbient(half3 n)
+{
+    half up = n.y;
+    return up >= 0 ? lerp(_FvHorizon.rgb, _FvSky.rgb, up) : lerp(_FvHorizon.rgb, _FvGround.rgb, -up);
+}
+
+// Filmic curve: deep but open shadows, bright parts roll off softly instead of burning out.
+half3 FvTone(half3 c)
+{
+    c *= _FvGrade.a;
+    c = saturate((c * (2.51h * c + 0.03h)) / (c * (2.43h * c + 0.59h) + 0.14h));
+    half l = dot(c, half3(0.2126h, 0.7152h, 0.0722h));
+    return lerp(l.xxx, c, _FvNight.y) * _FvGrade.rgb;
+}
+
+half FvFogAmount(float3 positionWS)
+{
+    float d = distance(positionWS, _WorldSpaceCameraPos);
+    half f = saturate((d - _FvFog.x) * _FvFog.y);
+    return f * f * (3.0h - 2.0h * f) * _FvFog.z;
+}
+
+half3 FvFinish(half3 lit, half fog)
+{
+    return lerp(FvTone(lit), _FvFogColor.rgb, fog);
+}
+
+float4 FvShadowCoord(float3 positionWS)
+{
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+    return TransformWorldToShadowCoord(positionWS);
+#else
+    return float4(0, 0, 0, 0);
+#endif
+}
+
+half FvShadow(float4 coord, float3 positionWS)
+{
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+    half s = MainLightRealtimeShadow(coord);
+    return lerp(s, 1.0h, GetMainLightShadowFade(positionWS));
+#else
+    return 1.0h;
+#endif
+}
+
+#endif

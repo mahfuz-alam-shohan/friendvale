@@ -21,6 +21,7 @@ namespace Friendvale
         float yaw;
         float pitch = 12f;
         float fallSpeed;
+        float reach = 6.5f;   // how far behind the player the camera is now
         int moveTouchId = -1;
         Vector2 moveTouchStart;
 
@@ -59,8 +60,15 @@ namespace Friendvale
             if (cameraTransform == null) return;
             var orbit = Quaternion.Euler(pitch, yaw, 0f);
             var focus = transform.position + Vector3.up * 1.6f;
-            cameraTransform.position = focus - orbit * Vector3.forward * cameraDistance + Vector3.up * (cameraHeight - 1.6f);
-            cameraTransform.rotation = Quaternion.LookRotation(focus - cameraTransform.position);
+            // Where the camera would like to be, brought in front of any wall, bridge or trunk on the way.
+            var arm = -(orbit * Vector3.forward) * cameraDistance + Vector3.up * (cameraHeight - 1.6f);
+            float want = arm.magnitude;
+            var way = arm / want;
+            float free = Physics.SphereCast(focus, 0.28f, way, out var hit, want, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0.6f, hit.distance) : want;
+            // In at once, so it never looks through a wall; back out gently.
+            reach = free < reach ? free : Mathf.MoveTowards(reach, free, 7f * Time.deltaTime);
+            cameraTransform.position = focus + way * reach;
+            cameraTransform.rotation = Quaternion.LookRotation(-way);
         }
 
         void ReadTouch(ref Vector2 move, ref Vector2 look)

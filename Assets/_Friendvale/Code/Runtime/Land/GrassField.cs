@@ -1,0 +1,213 @@
+using System.Collections.Generic;
+using Friendvale.World.Map;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Friendvale
+{
+    /// <summary>
+    /// Wild grass and flowers around the camera. The ground is cut into 16 m tiles; the tiles in range each
+    /// get one small mesh, made when the player comes near and used again for another tile later. At most one
+    /// tile is made per frame, so walking never stutters. The shader sinks grass into the ground at the edge.
+    /// </summary>
+    public sealed class GrassField : MonoBehaviour
+    {
+        public Material material;
+
+        public const int Tile = 16;
+        // Low, Medium, High: range in metres, share of the clumps kept.
+        static readonly float[] Range = { 16f, 28f, 40f };
+        static readonly float[] Share = { 0.55f, 0.9f, 1f };
+        static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
+
+        sealed class Patch { public int tx, tz; public Mesh mesh; public GameObject go; }
+
+        struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv; }
+
+        static readonly VertexAttributeDescriptor[] Layout =
+        {
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+        };
+
+        readonly Dictionary<long, Patch> live = new Dictionary<long, Patch>();
+        readonly Stack<Patch> spare = new Stack<Patch>();
+        readonly List<long> gone = new List<long>();
+        Vertex[] verts = new Vertex[Tile * Tile * 8];
+        ushort[] tris = new ushort[Tile * Tile * 12];
+        Camera cam;
+        int level = -1, landVersion = -1;
+
+        // Width and height in metres of each picture of the ground sheet: grass, tall grass, white, yellow, purple, red, blue, clover.
+        static readonly float[] Width = { 0.95f, 0.95f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.75f };
+        static readonly float[] Height = { 0.52f, 0.95f, 0.62f, 0.58f, 0.70f, 0.66f, 0.62f, 0.50f };
+
+        static long Key(int tx, int tz) => ((long)tx << 32) | (uint)tz;
+
+        void Update()
+        {
+            if (cam == null) cam = Camera.main;
+            if (cam == null || MapLayout.Current == null) return;
+            int now = Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, 2);
+            if (now != level || LandCell.Version != landVersion)
+            {
+                // Quality changed or a cell came or went: check every tile again, one per frame.
+                level = now; landVersion = LandCell.Version;
+                foreach (var p in live.Values) { p.go.SetActive(false); spare.Push(p); }
+                live.Clear();
+            }
+            Fill(cam.transform.position, 1);
+        }
+
+        void Fill(Vector3 eye, int most)
+        {
+            float range = Range[level];
+            Shader.SetGlobalFloat(RangeId, range);
+
+            gone.Clear();
+            foreach (var pair in live)
+                if (DistanceTo(pair.Value.tx, pair.Value.tz, eye) > range + 6f) gone.Add(pair.Key);
+            foreach (long k in gone) { var p = live[k]; live.Remove(k); p.go.SetActive(false); spare.Push(p); }
+
+            int tx0 = Mathf.FloorToInt((eye.x - range) / Tile), tx1 = Mathf.FloorToInt((eye.x + range) / Tile);
+            int tz0 = Mathf.FloorToInt((eye.z - range) / Tile), tz1 = Mathf.FloorToInt((eye.z + range) / Tile);
+            while (most-- > 0)
+            {
+                // The nearest missing tile.
+                float best = range; int bx = 0, bz = 0; bool found = false;
+                for (int tz = tz0; tz <= tz1; tz++)
+                for (int tx = tx0; tx <= tx1; tx++)
+                {
+                    if (live.ContainsKey(Key(tx, tz))) continue;
+                    float d = DistanceTo(tx, tz, eye);
+                    if (d < best || (!found && d <= best)) { best = d; bx = tx; bz = tz; found = true; }
+                }
+                if (!found) return;
+                live[Key(bx, bz)] = Make(bx, bz);
+            }
+        }
+
+        static float DistanceTo(int tx, int tz, Vector3 eye)
+        {
+            float dx = Mathf.Max(0f, Mathf.Max(tx * Tile - eye.x, eye.x - (tx + 1) * Tile));
+            float dz = Mathf.Max(0f, Mathf.Max(tz * Tile - eye.z, eye.z - (tz + 1) * Tile));
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        static uint Hash(int x, int z)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + z * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return h ^ (h >> 16);
+            }
+        }
+
+        Patch Make(int tx, int tz)
+        {
+            var p = spare.Count > 0 ? spare.Pop() : NewPatch();
+            p.tx = tx; p.tz = tz;
+            float ox = tx * Tile, oz = tz * Tile;
+            int cell = (int)MapLayout.CellSize;
+            int cx = Mathf.FloorToInt(ox / cell), cz = Mathf.FloorToInt(oz / cell);
+            var land = LandCell.At(cx, cz);
+            int nv = 0, nt = 0;
+            float low = float.MaxValue, high = float.MinValue;
+            if (land != null && land.growth != null && land.growth.Length == cell * cell)
+            {
+                float share = Share[level];
+                for (int z = 0; z < Tile; z++)
+                for (int x = 0; x < Tile; x++)
+                {
+                    int gx = tx * Tile + x, gz = tz * Tile + z;
+                    int kind = land.growth[(gz - cz * cell) * cell + (gx - cx * cell)];
+                    if (kind == 0) continue;
+                    uint h = Hash(gx, gz);
+                    if ((h & 255) / 255f > share) continue;
+                    Clump(kind - 1, gx + ((h >> 8) & 255) / 255f, gz + ((h >> 16) & 255) / 255f, h, ox, oz, ref nv, ref nt, ref low, ref high);
+                }
+            }
+            var m = p.mesh;
+            m.Clear();
+            p.go.SetActive(nt > 0);
+            if (nt == 0) return p;
+            m.SetVertexBufferParams(nv, Layout);
+            m.SetVertexBufferData(verts, 0, 0, nv);
+            m.SetIndexBufferParams(nt, IndexFormat.UInt16);
+            m.SetIndexBufferData(tris, 0, 0, nt);
+            m.subMeshCount = 1;
+            m.SetSubMesh(0, new SubMeshDescriptor(0, nt), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+            m.bounds = new Bounds(new Vector3(Tile * 0.5f, (low + high) * 0.5f, Tile * 0.5f), new Vector3(Tile + 2f, high - low + 3f, Tile + 2f));
+            p.go.transform.position = new Vector3(ox, 0f, oz);
+            return p;
+        }
+
+        void Clump(int kind, float x, float z, uint h, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
+        {
+            float y = MapLayout.HeightAt(x, z) - 0.03f;
+            low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1f);
+            float size = 0.75f + ((h >> 5) & 127) / 127f * 0.55f;
+            float w = Width[kind] * size * 0.5f, tall = Height[kind] * size;
+            float turn = ((h >> 11) & 255) / 255f * Mathf.PI;
+            float u0 = (kind % 4) / 4f + 0.004f, v0 = 1f - (kind / 4 + 1) / 2f + 0.004f, u1 = u0 + 0.242f, v1 = v0 + 0.488f;
+            // Greens and golds that shift slowly over the land, plus a little of each clump's own.
+            float drift = Mathf.PerlinNoise(x * 0.045f, z * 0.045f), own = ((h >> 19) & 63) / 63f;
+            byte r = (byte)(188f + 58f * drift + 9f * own), g = (byte)(205f + 34f * drift + 16f * own), b = (byte)(178f + 20f * own);
+            for (int q = 0; q < 2; q++)
+            {
+                float a = turn + q * Mathf.PI * 0.5f, dx = Mathf.Cos(a) * w, dz = Mathf.Sin(a) * w;
+                float lean = (((h >> (3 + q * 7)) & 31) / 31f - 0.5f) * 0.35f * tall;
+                var root = new Vector3(x - ox, y, z - oz);
+                int k = nv;
+                verts[nv++] = new Vertex { pos = root + new Vector3(-dx, 0f, -dz), col = new Color32(r, g, b, 0), uv = new Vector2(u0, v0) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(dx, 0f, dz), col = new Color32(r, g, b, 0), uv = new Vector2(u1, v0) };
+                byte up = (byte)Mathf.Min(255f, tall * 255f);
+                verts[nv++] = new Vertex { pos = root + new Vector3(-dx - dz / w * lean, tall, -dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(u0, v1) };
+                verts[nv++] = new Vertex { pos = root + new Vector3(dx - dz / w * lean, tall, dz + dx / w * lean), col = new Color32(r, g, b, up), uv = new Vector2(u1, v1) };
+                tris[nt++] = (ushort)k; tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 1);
+                tris[nt++] = (ushort)(k + 1); tris[nt++] = (ushort)(k + 2); tris[nt++] = (ushort)(k + 3);
+            }
+        }
+
+        Patch NewPatch()
+        {
+            var go = new GameObject("Grass");
+            go.transform.SetParent(transform, false);
+            var mesh = new Mesh { name = "Grass" };
+            mesh.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.lightProbeUsage = LightProbeUsage.Off;
+            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            return new Patch { go = go, mesh = mesh };
+        }
+
+        void OnDestroy() => ClearAll();
+
+        void ClearAll()
+        {
+            foreach (var p in live.Values) spare.Push(p);
+            live.Clear();
+            while (spare.Count > 0)
+            {
+                var p = spare.Pop();
+                if (Application.isPlaying) { Destroy(p.mesh); Destroy(p.go); }
+                else { DestroyImmediate(p.mesh); DestroyImmediate(p.go); }
+            }
+        }
+
+        /// <summary>For the builder's still pictures: all grass around a point at once. Call EndStill afterwards.</summary>
+        public void Still(Vector3 eye, int quality)
+        {
+            ClearAll();
+            level = quality;
+            Fill(eye, 1000);
+        }
+
+        public void EndStill() => ClearAll();
+    }
+}

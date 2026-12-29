@@ -65,6 +65,8 @@ namespace Friendvale.EditorTools
                 if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
             streets.Build();
             foreach (var p in map.town.plots) BuildPlot(p);
+            foreach (var v in map.villages)
+                if (v.built) foreach (var p in VillagePlanner.Plots(map, v)) BuildPlot(p);
             if (map.town.square != null) Square(map.town.square);
             foreach (var e in net.edges) AlongStreet(e);
             foreach (var n in net.nodes) if (n.Junction) JunctionSigns(n);
@@ -131,6 +133,7 @@ namespace Friendvale.EditorTools
             zones.Add(new Zone { centre = World(d, 0f, d.depth * 0.5f), half = new Vector2(hw, d.depth * 0.5f), yaw = d.yaw, lawn = true });
 
             var paints = new Paints { wall = ModelLibrary.Hex(d.wall), roof = ModelLibrary.Hex(d.roof), accent = ModelLibrary.Hex(d.accent) };
+            if (d.building == "green") { Green(d, plot); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);
             FenceIn(d, plot, paints);
@@ -288,6 +291,21 @@ namespace Friendvale.EditorTools
             }
             float w = StreetMesher.WalkHeight + RoadNet.Lift + 0.004f;
             b.Quad(P(-half, w), P(half, w), World(d, along + half, 0.6f, 0.05f), World(d, along - half, 0.6f, 0.05f), Vector3.up, Surface.Paving, StreetMesher.DrivePaint);
+        }
+
+        /// <summary>The middle of a village: an old tree, a shelter, benches and flower beds.</summary>
+        void Green(PlotData d, Plot p)
+        {
+            var paint = new Paints { wall = ModelLibrary.Hex("#F2EEE6"), roof = ModelLibrary.Hex("#A9A29A"), accent = ModelLibrary.Hex("#2F5D50") };
+            // The middle of the green is where the lanes may cross, so everything stands off to its corners.
+            Put(p, "gazebo", 9f, 9f, 0f, paint);
+            Solid(d, 9f, 9f, 2.6f, 2.6f);
+            Grow("oak", World(d, -9.5f, 9.5f), 1.25f, 9100 + d.id);
+            Grow("apple", World(d, 10f, -9f), 1.05f, 9200 + d.id);
+            Put(p, "picnic", -9.5f, -8f, 25f, Street);
+            Put(p, "bench", -5.2f, 9f, 90f, Street);
+            Put(p, "bench", 5f, -9f, -90f, Street);
+            for (int i = 0; i < 5; i++) Grow("flowers", World(d, 6.2f + i * 1.3f, 5.6f), 0.9f, 9300 + d.id + i);
         }
 
         void Playground(PlotData d, Plot p)

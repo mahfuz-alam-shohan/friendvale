@@ -32,7 +32,7 @@ namespace Friendvale.World.Map
         public static int HouseId(int villageId, int slot) => villageId * 1000 + slot;
 
         /// <summary>Tree kinds the world builder can grow. Add new ones at the end.</summary>
-        public static readonly string[] TreeSpecies = { "oak", "birch", "pine", "poplar" };
+        public static readonly string[] TreeSpecies = { "oak", "birch", "pine", "poplar", "maple", "linden", "apple", "bush", "fern" };
 
         /// <summary>Flower colours the world builder can grow. Add new ones at the end.</summary>
         public static readonly string[] FlowerColors = { "white", "yellow", "purple", "red", "blue" };

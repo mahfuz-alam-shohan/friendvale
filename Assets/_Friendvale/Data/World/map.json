@@ -2002,11 +2002,23 @@
    "trees": [
     {
      "species": "oak",
-     "perHectare": 1.5
+     "perHectare": 0.8
+    },
+    {
+     "species": "maple",
+     "perHectare": 0.6
+    },
+    {
+     "species": "linden",
+     "perHectare": 0.5
     },
     {
      "species": "birch",
-     "perHectare": 0.5
+     "perHectare": 0.8
+    },
+    {
+     "species": "bush",
+     "perHectare": 3
     }
    ],
    "grass": 0.75,
@@ -2033,7 +2045,15 @@
    "trees": [
     {
      "species": "oak",
-     "perHectare": 0.6
+     "perHectare": 0.4
+    },
+    {
+     "species": "linden",
+     "perHectare": 0.3
+    },
+    {
+     "species": "bush",
+     "perHectare": 1
     }
    ],
    "grass": 0.6,
@@ -2072,11 +2092,23 @@
    "trees": [
     {
      "species": "oak",
-     "perHectare": 75
+     "perHectare": 52
+    },
+    {
+     "species": "linden",
+     "perHectare": 16
     },
     {
      "species": "birch",
      "perHectare": 8
+    },
+    {
+     "species": "bush",
+     "perHectare": 30
+    },
+    {
+     "species": "fern",
+     "perHectare": 70
     }
    ],
    "grass": 0.3,
@@ -2099,11 +2131,19 @@
    "trees": [
     {
      "species": "birch",
-     "perHectare": 65
+     "perHectare": 62
     },
     {
      "species": "oak",
      "perHectare": 4
+    },
+    {
+     "species": "bush",
+     "perHectare": 16
+    },
+    {
+     "species": "fern",
+     "perHectare": 30
     }
    ],
    "grass": 0.55,
@@ -2130,11 +2170,19 @@
    "trees": [
     {
      "species": "pine",
-     "perHectare": 85
+     "perHectare": 84
     },
     {
      "species": "birch",
      "perHectare": 4
+    },
+    {
+     "species": "fern",
+     "perHectare": 36
+    },
+    {
+     "species": "bush",
+     "perHectare": 8
     }
    ],
    "grass": 0.2,
@@ -2161,6 +2209,14 @@
     {
      "species": "poplar",
      "perHectare": 3
+    },
+    {
+     "species": "bush",
+     "perHectare": 14
+    },
+    {
+     "species": "fern",
+     "perHectare": 30
     }
    ],
    "grass": 0.35,
@@ -2183,7 +2239,15 @@
    "trees": [
     {
      "species": "pine",
-     "perHectare": 6
+     "perHectare": 7
+    },
+    {
+     "species": "birch",
+     "perHectare": 2
+    },
+    {
+     "species": "bush",
+     "perHectare": 10
     }
    ],
    "grass": 0.25,
@@ -2211,6 +2275,10 @@
     {
      "species": "oak",
      "perHectare": 0.5
+    },
+    {
+     "species": "bush",
+     "perHectare": 2
     }
    ],
    "grass": 0.35,
@@ -2228,11 +2296,15 @@
    "trees": [
     {
      "species": "oak",
-     "perHectare": 2.5
+     "perHectare": 2
     },
     {
      "species": "poplar",
      "perHectare": 1
+    },
+    {
+     "species": "bush",
+     "perHectare": 5
     }
    ],
    "grass": 0.65,
@@ -2247,6 +2319,53 @@
     }
    ],
    "rocksPerHectare": 0.5
+  },
+  {
+   "id": "mixwood",
+   "ground": {
+    "grass": 0.4,
+    "dry": 0.05,
+    "forest": 1,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "maple",
+     "perHectare": 26
+    },
+    {
+     "species": "linden",
+     "perHectare": 22
+    },
+    {
+     "species": "oak",
+     "perHectare": 20
+    },
+    {
+     "species": "birch",
+     "perHectare": 10
+    },
+    {
+     "species": "bush",
+     "perHectare": 26
+    },
+    {
+     "species": "fern",
+     "perHectare": 50
+    }
+   ],
+   "grass": 0.3,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.1
+    },
+    {
+     "color": "purple",
+     "density": 0.06
+    }
+   ],
+   "rocksPerHectare": 1
   }
  ],
  "lands": [
@@ -2339,6 +2458,186 @@
    "radius": 70,
    "edge": 30,
    "lift": 0
+  },
+  {
+   "id": 10,
+   "name": "Beacon Hill",
+   "kind": "pinehills",
+   "x": 1330,
+   "z": 1190,
+   "radius": 110,
+   "edge": 50,
+   "lift": 22
+  },
+  {
+   "id": 11,
+   "name": "Long Wood",
+   "kind": "mixwood",
+   "x": 755,
+   "z": 1230,
+   "radius": 110,
+   "edge": 45,
+   "lift": 12
+  },
+  {
+   "id": 12,
+   "name": "Fir Slopes",
+   "kind": "pinehills",
+   "x": 1085,
+   "z": 1500,
+   "radius": 95,
+   "edge": 45,
+   "lift": 24
+  },
+  {
+   "id": 13,
+   "name": "South Wood",
+   "kind": "mixwood",
+   "x": 1080,
+   "z": 640,
+   "radius": 75,
+   "edge": 30,
+   "lift": 8
+  },
+  {
+   "id": 14,
+   "name": "Sunny Down",
+   "kind": "wildflowers",
+   "x": 1300,
+   "z": 750,
+   "radius": 85,
+   "edge": 45,
+   "lift": 11
+  },
+  {
+   "id": 15,
+   "name": "High Pines",
+   "kind": "pinehills",
+   "x": 750,
+   "z": 1470,
+   "radius": 125,
+   "edge": 60,
+   "lift": 30
+  },
+  {
+   "id": 16,
+   "name": "Eagle Hill",
+   "kind": "rockyhill",
+   "x": 1560,
+   "z": 1250,
+   "radius": 130,
+   "edge": 70,
+   "lift": 38
+  },
+  {
+   "id": 17,
+   "name": "West Ridge",
+   "kind": "pinehills",
+   "x": 330,
+   "z": 1010,
+   "radius": 120,
+   "edge": 60,
+   "lift": 30
+  },
+  {
+   "id": 18,
+   "name": "Deep Wood",
+   "kind": "mixwood",
+   "x": 760,
+   "z": 350,
+   "radius": 130,
+   "edge": 60,
+   "lift": 22
+  },
+  {
+   "id": 19,
+   "name": "Far Pines",
+   "kind": "pinehills",
+   "x": 1385,
+   "z": 560,
+   "radius": 125,
+   "edge": 60,
+   "lift": 28
+  },
+  {
+   "id": 20,
+   "name": "Lone Hill",
+   "kind": "rockyhill",
+   "x": 1190,
+   "z": 150,
+   "radius": 130,
+   "edge": 70,
+   "lift": 36
+  },
+  {
+   "id": 21,
+   "name": "Corner Ridge",
+   "kind": "pinehills",
+   "x": 200,
+   "z": 210,
+   "radius": 140,
+   "edge": 60,
+   "lift": 34
+  },
+  {
+   "id": 22,
+   "name": "Vale Wood",
+   "kind": "mixwood",
+   "x": 1850,
+   "z": 760,
+   "radius": 110,
+   "edge": 50,
+   "lift": 20
+  },
+  {
+   "id": 23,
+   "name": "East Ridge",
+   "kind": "pinehills",
+   "x": 1930,
+   "z": 1370,
+   "radius": 105,
+   "edge": 50,
+   "lift": 34
+  },
+  {
+   "id": 24,
+   "name": "Old Coppice",
+   "kind": "oakwood",
+   "x": 690,
+   "z": 1850,
+   "radius": 130,
+   "edge": 55,
+   "lift": 20
+  },
+  {
+   "id": 25,
+   "name": "North Ridge",
+   "kind": "pinehills",
+   "x": 1300,
+   "z": 1850,
+   "radius": 150,
+   "edge": 60,
+   "lift": 34
+  },
+  {
+   "id": 26,
+   "name": "Pinewood Edge",
+   "kind": "pinehills",
+   "x": 310,
+   "z": 1620,
+   "radius": 85,
+   "edge": 40,
+   "lift": 20
+  },
+  {
+   "id": 27,
+   "name": "Westing Wood",
+   "kind": "mixwood",
+   "x": 110,
+   "z": 1080,
+   "radius": 90,
+   "edge": 40,
+   "lift": 20
   }
  ]
 }

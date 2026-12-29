@@ -26,6 +26,9 @@ SOURCES = dict(
     lawn=("Grass005", 0.40, 0.62, 0.06, 0.7), planks=("brown_planks_03", 0.55, 0.5, 0.15, 1.0),
     soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
 
+# The average colour a photo is brought to, where the scan's own hue is off.
+TINT = {"Grass005": (97, 115, 59)}
+
 
 def lin(a):
     return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
@@ -48,6 +51,9 @@ def photo(src, d, mean, keep, shine, bump):
     a *= (0.35 + 0.65 * ao)[..., None]
     if mean:
         a *= lin(np.array(mean)) / (a @ np.array([0.2126, 0.7152, 0.0722])).mean()
+    if d in TINT:
+        t = lin(np.array(TINT[d]) / 255)
+        a = t * (a / a.mean((0, 1)))
     n = load(f"{src}/{d}/normal.jpg")
     n = 0.5 + (n - 0.5) * bump
     rough = load(f"{src}/{d}/rough.jpg", "L") if os.path.exists(f"{src}/{d}/rough.jpg") else np.full((S, S), 0.8)
