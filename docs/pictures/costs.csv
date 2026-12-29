@@ -34,6 +34,9 @@ view,tree-wildbush,53,20219,4,3937
 motion,town-street,0.041,5,0.305,45
 motion,town-homes,0.030,6,0.000,0
 motion,town-flyover,0.009,6,0.000,0
-motion,village-2,0.009,4,0.135,22
+motion,village-2,0.009,4,0.134,22
 motion,land-1,0.103,16,0.000,0
 motion,tree-oak-far,0.036,10,0.000,0
+motion,people-3,0.121,16,0,0
+motion,people-7,0.010,5,0,0
+motion,people-18,0.007,3,0,0
