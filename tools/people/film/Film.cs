@@ -42,6 +42,7 @@ static class Film
     {
         ["idle"] = ("flat", 12f, new[] { new Beat(0, 0, 0) }),
         ["walk"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.8f, 1.5f, 0), new Beat(4.6f, 0, 0) }),
+        ["far"] = ("flat", 7f, new[] { new Beat(0, 1.4f, 0), new Beat(5f, 0, 0) }),   // feet not fitted between 1.5 and 4 s, as for people far away
         ["run"] = ("flat", 6f, new[] { new Beat(0, 0, 0), new Beat(0.6f, 4.6f, 0), new Beat(4.2f, 0, 0) }),
         ["speeds"] = ("flat", 12f, new[] { new Beat(0, 0.6f, 0), new Beat(2, 1.2f, 0), new Beat(4, 2f, 0), new Beat(6, 3f, 0), new Beat(8, 4.6f, 0), new Beat(10, 1.4f, 0) }),
         ["turns"] = ("flat", 9f, new[] { new Beat(0, 0, 0), new Beat(0.6f, 1.6f, 0), new Beat(2f, 1.6f, 90), new Beat(3.4f, 1.6f, -90), new Beat(5f, 4.2f, 0), new Beat(6.2f, 4.2f, 120), new Beat(7.6f, 0, 120) }),
@@ -99,6 +100,7 @@ static class Film
         double slide = 0, worst = 0, shake = 0; int count = 0; string worstAt = "", shakeAt = ""; float sink = 0f, sinkAt = 0f, hover = 0f, hoverAt = 0f; double knees = 0; int legs = 0;
         for (int f = 0; f < frames; f++)
         {
+            if (name == "far") m.Fine = f * dt < 1.5f || f * dt > 4f;
             float t = f * dt;
             while (beat + 1 < beats.Length && beats[beat + 1].At <= t)
             {

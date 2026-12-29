@@ -77,6 +77,26 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void ComingNearerLegsStayWhereTheyBelong([Values(0f, 1.4f, 4.6f)] float speed)
+        {
+            // Far away nobody's feet are fitted to the ground. Once they are again, they begin where the feet are then.
+            var m = new Mover(Wardrobe.Skeleton("m"), Wardrobe.Motions("m"), 5) { Fine = false };
+            for (int i = 0; i < 180; i++)
+            {
+                if (i == 60) m.Fine = true;
+                if (i == 100) m.Fine = false;
+                if (i == 140) m.Fine = true;
+                m.Step(1f / 30f, new MoveInput { Place = new Vec(900f, 3f, 700f + speed * i / 30f), OnGround = true });
+                foreach (int foot in new[] { Bone.FootL, Bone.FootR })
+                {
+                    var side = m.At[foot] - m.At[Bone.Hips];
+                    Assert.Less(Mathf.Abs(side.X), 0.45f, "frame " + i);
+                    Assert.Less(side.Y, -0.2f, "frame " + i);
+                }
+            }
+        }
+
+        [Test]
         public void FeetStayWhereTheyLand([Values("m", "f")] string sex, [Values(0.8f, 1.4f, 2.2f, 4.6f)] float speed)
         {
             var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 5);

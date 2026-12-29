@@ -637,6 +637,7 @@ namespace Friendvale.People
                 if (climbed) { climbed = false; ForgetFeet(); }
                 FitFeet(dt, now);
             }
+            else climbed = true;    // far away feet aren't fitted; coming nearer they begin afresh
             Blink(dt);
         }
 
@@ -823,6 +824,7 @@ namespace Friendvale.People
                 int ankle = f == 0 ? Bone.FootL : Bone.FootR;
                 foot.X = foot.Z = foot.Yaw = foot.Fit = foot.Lift = 0f;
                 foot.Stepping = false;
+                if (foot.Up.Y < 0.5f) foot.Up = new Vec(0f, 1f, 0f);
                 foot.LastAnkle = ShownPlace + At[ankle];
                 foot.LastToe = ShownPlace + At[ankle + 1];
                 var ahead = World[ankle] * new Vec(0, 0, 1);
