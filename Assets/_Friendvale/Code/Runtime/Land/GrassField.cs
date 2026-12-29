@@ -17,7 +17,7 @@ namespace Friendvale
 
         public const int Tile = 16;
         // Low, Medium, High: range in metres, share of the clumps kept.
-        static readonly float[] Range = { 20f, 30f, 38f };
+        static readonly float[] Range = { 20f, 28f, 38f };
         static readonly float[] Share = { 0.8f, 0.92f, 1f };
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
