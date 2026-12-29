@@ -89,6 +89,7 @@ namespace Friendvale.EditorTools
                 }
                 Shot("car-kinds", new Vector3(1.5f, 2.6f, 14f), new Vector3(0f, 0.4f, 0f), 50f, TimeOfDay.Noon);
                 Shot("car-kinds-evening", new Vector3(-6f, 1.7f, 11f), new Vector3(0f, 0.6f, 0f), 50f, TimeOfDay.Evening);
+                Motion(cam, row, On(0f, 14f));
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
@@ -101,6 +102,49 @@ namespace Friendvale.EditorTools
                 if (sun != null) sun.shadows = keep;
             }
         }
+
+        /// <summary>
+        /// The world's own check for flicker, on cars: the camera creeps past them at three distances and a spot that flashes for
+        /// one picture counts. The rows go into costs.csv beside the world's, so the same test holds them.
+        /// </summary>
+        static void Motion(Camera cam, List<Car> cars, Vector3 middle)
+        {
+            var rows = new List<string>();
+            cam.fieldOfView = 58f;
+            foreach (float far in new[] { 5f, 14f, 34f })
+            {
+                var shots = new List<Color32[]>();
+                foreach (var c in cars) c.Main = false;
+                for (int i = 0; i < 6; i++)
+                {
+                    var eye = middle + new Vector3(0.6f + i * 0.02f, 0f, -far + i * 0.05f);
+                    eye.y = middle.y + 1.7f;
+                    cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(5f, 0f, 0f));
+                    foreach (var c in cars) c.Refresh();
+                    shots.Add(ProjectSetup.Look(cam, 640, 360));
+                }
+                float most = 0f;
+                int worst = 0;
+                for (int i = 1; i < shots.Count - 1; i++)
+                {
+                    var squares = new int[80 * 45];
+                    int n = 0;
+                    for (int k = 0; k < 640 * 360; k++)
+                    {
+                        if (Apart(shots[i - 1][k], shots[i][k]) < 40 || Apart(shots[i][k], shots[i + 1][k]) < 40 || Apart(shots[i - 1][k], shots[i + 1][k]) > 16) continue;
+                        n++;
+                        squares[k / 640 / 8 * 80 + k % 640 / 8]++;
+                    }
+                    most = Mathf.Max(most, n * 100f / (640 * 360));
+                    foreach (int q in squares) worst = Mathf.Max(worst, q);
+                }
+                Debug.Log($"[Friendvale] Motion cars {far} m: flicker {most:0.000}% of the picture (worst spot {worst} of 64).");
+                rows.Add(System.FormattableString.Invariant($"motion,cars-{far:0},{most:0.000},{worst},0,0"));
+            }
+            File.AppendAllLines(Path.Combine(ProjectSetup.OutputDir, "costs.csv"), rows);
+        }
+
+        static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
 
         /// <summary>A free piece of street beside the town's square: the middle of the lane, looking along it.</summary>
         static (Vector3, float) Place()

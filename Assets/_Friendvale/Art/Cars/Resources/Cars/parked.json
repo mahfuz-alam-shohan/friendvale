@@ -1,0 +1,179 @@
+{
+ "cars": [
+  {
+   "kind": "sedan",
+   "colour": 0,
+   "x": 1031,
+   "z": 968.45,
+   "turn": 270
+  },
+  {
+   "kind": "hatch",
+   "colour": 0,
+   "x": 1042.5,
+   "z": 968.45,
+   "turn": 270
+  },
+  {
+   "kind": "coupe",
+   "colour": 0,
+   "x": 1006,
+   "z": 963.55,
+   "turn": 90
+  },
+  {
+   "kind": "suv",
+   "colour": 0,
+   "x": 962.45,
+   "z": 1004,
+   "turn": 0
+  },
+  {
+   "kind": "electric",
+   "colour": 0,
+   "x": 957.55,
+   "z": 1040,
+   "turn": 180
+  },
+  {
+   "kind": "sport",
+   "colour": 0,
+   "x": 1085.55,
+   "z": 1022,
+   "turn": 180
+  },
+  {
+   "kind": "sedan",
+   "colour": 3,
+   "x": 1090.45,
+   "z": 1046,
+   "turn": 0
+  },
+  {
+   "kind": "hatch",
+   "colour": 1,
+   "x": 1012,
+   "z": 1079.55,
+   "turn": 90
+  },
+  {
+   "kind": "suv",
+   "colour": 1,
+   "x": 891.3,
+   "z": 1004.62,
+   "turn": 90
+  },
+  {
+   "kind": "hatch",
+   "colour": 2,
+   "x": 891.3,
+   "z": 1072.15,
+   "turn": 90
+  },
+  {
+   "kind": "sedan",
+   "colour": 1,
+   "x": 1156.7,
+   "z": 1009.62,
+   "turn": 270
+  },
+  {
+   "kind": "electric",
+   "colour": 1,
+   "x": 949.5,
+   "z": 1093.3,
+   "turn": 180
+  },
+  {
+   "kind": "sedan",
+   "colour": 4,
+   "x": 1093.5,
+   "z": 1093.3,
+   "turn": 0
+  },
+  {
+   "kind": "suv",
+   "colour": 3,
+   "x": 1158.15,
+   "z": 1093.3,
+   "turn": 0
+  },
+  {
+   "kind": "hatch",
+   "colour": 3,
+   "x": 981.82,
+   "z": 1146.7,
+   "turn": 180
+  },
+  {
+   "kind": "coupe",
+   "colour": 1,
+   "x": 1066.17,
+   "z": 1146.7,
+   "turn": 0
+  },
+  {
+   "kind": "sedan",
+   "colour": 2,
+   "x": 935.17,
+   "z": 1169.3,
+   "turn": 0
+  },
+  {
+   "kind": "sport",
+   "colour": 2,
+   "x": 1147.51,
+   "z": 1169.3,
+   "turn": 0
+  },
+  {
+   "kind": "electric",
+   "colour": 2,
+   "x": 868.7,
+   "z": 975.36,
+   "turn": 270
+  },
+  {
+   "kind": "suv",
+   "colour": 4,
+   "x": 868.7,
+   "z": 1104.07,
+   "turn": 90
+  },
+  {
+   "kind": "coupe",
+   "colour": 3,
+   "x": 1179.3,
+   "z": 999.5,
+   "turn": 90
+  },
+  {
+   "kind": "hatch",
+   "colour": 4,
+   "x": 1179.3,
+   "z": 1072.5,
+   "turn": 90
+  },
+  {
+   "kind": "sport",
+   "colour": 1,
+   "x": 952.95,
+   "z": 954.7,
+   "turn": 180
+  },
+  {
+   "kind": "sedan",
+   "colour": 5,
+   "x": 1095.05,
+   "z": 954.7,
+   "turn": 0
+  },
+  {
+   "kind": "electric",
+   "colour": 3,
+   "x": 1012.7,
+   "z": 855.5,
+   "turn": 270
+  }
+ ]
+}

@@ -17,7 +17,7 @@ namespace Friendvale
         struct Result { public double cpu, gpu; public float slow, fps; }
 
         const float Settle = 1.2f, Measure = 3.5f;
-        static readonly string[] PartNames = { "shadows", "grass", "trees", "town" };
+        static readonly string[] PartNames = { "shadows", "grass", "trees", "town", "cars" };
 
         public bool Showing => running || table != null;
         bool running;
@@ -193,6 +193,12 @@ namespace Friendvale
                 return () => trees.enabled = true;
             }
             var hidden = new List<Renderer>();
+            if (part == 4)
+            {
+                foreach (var c in FindObjectsByType<Cars.Car>(FindObjectsSortMode.None))
+                    foreach (var r in c.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
+                return () => { foreach (var r in hidden) if (r != null) r.enabled = true; };
+            }
             foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
                 foreach (var r in b.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
             foreach (var r in FindFirstObjectByType<TownFar>().GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
