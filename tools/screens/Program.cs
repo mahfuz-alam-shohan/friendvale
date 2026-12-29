@@ -45,7 +45,7 @@ static class Program
         public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
         public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why => "No town has this code"; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
         public (string, Vector3, Vector2)[] Friends = { ("Amina", new Vector3(1025.7f, 1.8f, 990.2f), new Vector2(1460, 1080 - 480)), ("Daniel", new Vector3(1022.4f, 1.9f, 991.5f), new Vector2(1000, 1080 - 468)), ("Lucy", new Vector3(1025.3f, 1.8f, 994.5f), new Vector2(1328, 1080 - 493)), ("Omar", new Vector3(612, 1.8f, 712), new Vector2(-9, -9)) };
-        public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { }
+        public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public void Again() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { }
         public bool OnScreen(Vector3 p, out Vector2 at) { at = Friends.First(f => f.Item2.x == p.x).Item3; return at.x > 0; } public void Send(string t) { }
     }
 

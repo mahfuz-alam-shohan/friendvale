@@ -117,6 +117,30 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void LettersAreLetters_NotSolidBoxes()
+        {
+            string file = System.IO.Path.Combine("Builds", ScreensBuilder.LettersFile);
+            if (!System.IO.File.Exists(file)) Assert.Ignore("No new pictures of the screens in this run.");
+            float ink = float.Parse(System.IO.File.ReadAllText(file), System.Globalization.CultureInfo.InvariantCulture);
+            Assert.IsTrue(ink > 0.2f && ink < 0.85f, "Ink in the word Play on the real menu: " + ink);
+        }
+
+        [Test]
+        public void WhenTheServerCantBeReached_TheScreensOfferToTryAgain()
+        {
+            game.Online = true;
+            game.With = Company.CantReach;
+            show.Jump(Show.Page.Play, Show.Paper.Friends);
+            Frame();
+            Tap(300f, 368f);
+            Assert.AreEqual(1, game.Tries);
+            Assert.IsFalse(show.Busy);
+            show.Back();
+            for (int i = 0; i < 40; i++) Frame();
+            Assert.IsTrue(show.Free, "the game goes on alone");
+        }
+
+        [Test]
         public void EverythingToWearHasAPicture()
         {
             string all = Resources.Load<TextAsset>("Screens/clothes").text;

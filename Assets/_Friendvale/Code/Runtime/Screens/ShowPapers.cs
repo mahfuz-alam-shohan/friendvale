@@ -57,10 +57,13 @@ namespace Friendvale
             var together = game.Together;
             string say = !together.Open ? words.NotOpen
                 : tried && together.State == Company.Joining ? words.Joining
+                : tried && together.State == Company.CantReach ? words.TapAgain
                 : tried && together.State == Company.Refused ? together.Why : words.TypeCode;
             bool news = say != words.TypeCode;
             if (news) pen.Slab(x, 192f, pen.Width(say, 42f, Weight.Strong) + 44f, 72f, Style.Sun);
             pen.Text(say, news ? x + 24f : x, 243f, 42f, news ? Weight.Strong : Weight.Plain, news ? Style.Ink : Style.Grey);
+
+            if (say == words.TapAgain && hand.Tap(KeySend, x, 170f, 1080f, 116f)) together.Again();
 
             for (int i = 0; i < 6; i++)
             {
@@ -117,6 +120,12 @@ namespace Friendvale
             {
                 pen.Text(t.State == Company.Refused ? t.Why : words.NobodyYet, x, 256f, 42f, Weight.Plain, Style.Grey);
                 if (Button(KeySend, x, 310f, words.MakeCode, null)) t.Make();
+                return;
+            }
+            if (t.State == Company.CantReach)
+            {
+                pen.Text(words.CantReach, x, 256f, 42f, Weight.Plain, Style.Grey);
+                if (Button(KeySend, x, 310f, words.TryAgain, null)) t.Again();
                 return;
             }
             pen.Text(t.State == Company.Joining ? words.Joining : t.State == Company.ComingBack ? words.ComingBack : words.YourCode, x, 246f, 42f, Weight.Plain, Style.Grey);

@@ -11,6 +11,7 @@ namespace Friendvale
                 YourCode = "Your code", MakeCode = "Get a code", Send = "Send", NobodyYet = "Send your code to a friend. They type it in and appear here.",
                 NewFriends = "New friends can join", Leave = "Leave this town", Face = "Face", Top = "Top", Trousers = "Trousers",
                 Picture = "Picture", Low = "Low", Medium = "Medium", High = "High", Smoothness = "Smoothness", LookSpeed = "Look speed", Kmh = "km/h",
+                CantReach = "The server can't be reached right now", TapAgain = "Can't reach the server. Tap to try again", TryAgain = "Try again",
                 Invite = "Join me in Friendvale! My code: ";
         }
 

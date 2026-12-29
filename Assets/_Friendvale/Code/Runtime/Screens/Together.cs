@@ -21,6 +21,7 @@ namespace Friendvale
             public void Make() { }
             public bool Join(string code) => false;
             public void Leave() { }
+            public void Again() { }
             public void Lock(bool on) { }
             public void Remove(int friend) { }
         }

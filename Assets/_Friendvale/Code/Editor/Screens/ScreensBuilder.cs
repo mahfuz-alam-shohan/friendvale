@@ -38,6 +38,20 @@ namespace Friendvale.EditorTools
             Debug.Log("[Friendvale] Map picture painted.");
         }
 
+        /// <summary>Beside the pictures: how much of the box round the word Play is ink. ScreenTests looks at it.</summary>
+        public const string LettersFile = "screen-letters.txt";
+
+        static void Letters(Texture2D tex, Pen pen)
+        {
+            float k = pen.Scale, wide = pen.Width("Play", 124f, Weight.Heavy);
+            int x0 = Mathf.RoundToInt(176f * k), x1 = Mathf.RoundToInt((168f + wide) * k), y0 = tex.height - Mathf.RoundToInt(464f * k), y1 = tex.height - Mathf.RoundToInt(385f * k), ink = 0, all = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++, all++) if (tex.GetPixel(x, y).grayscale < 0.4f) ink++;
+            float share = ink / (float)Mathf.Max(1, all);
+            Debug.Log($"[Friendvale] Ink in the word Play: {share:0.00}");
+            File.WriteAllText(Path.Combine(ProjectSetup.OutputDir, LettersFile), share.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         /// <summary>A new set of screens on a canvas of a camera, over whatever it sees.</summary>
         public static void TakePictures(Camera cam)
         {
@@ -104,6 +118,7 @@ namespace Friendvale.EditorTools
                     var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
                     tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                     File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, "screen-" + name + ".png"), tex.EncodeToPNG());
+                    if (name == "menu") Letters(tex, pen);
                     UnityEngine.Object.DestroyImmediate(tex);
                     Debug.Log($"[Friendvale] Screen {name}: {pen.PartCount} draws, {pen.Indices / 3} triangles");
                 }

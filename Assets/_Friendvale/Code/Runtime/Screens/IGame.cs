@@ -50,7 +50,7 @@ namespace Friendvale
 
     public enum View { Menu, Clothes, Play }
 
-    public enum Company { Alone, Joining, Here, ComingBack, Refused }
+    public enum Company { Alone, Joining, Here, ComingBack, Refused, CantReach }
 
     /// <summary>Playing with friends, as far as the screens care. Filled in by the online module.</summary>
     public interface ITogether
@@ -70,6 +70,8 @@ namespace Friendvale
         void Make();
         bool Join(string code);
         void Leave();
+        /// <summary>After CantReach: the same once more.</summary>
+        void Again();
         void Lock(bool on);
         void Remove(int friend);
     }

@@ -19,13 +19,29 @@ namespace Friendvale.Online
         static string Me => Choices.Name.Length > 0 ? Choices.Name : "Guest";
         static OnlineRoom On() => Room ?? OnlinePlay.TurnOn(new Uri(Server));
 
+        /// <summary>The room keeps trying by itself for ever; after this long the player hears that it doesn't work.</summary>
+        const float Patience = 12f;
+        float since;
+        bool lost;
+        string last = "";
+
+        void Start(string code) { lost = false; last = code; since = Time.realtimeSinceStartup; }
+
         public bool Open => Server.Length > 0;
 
         public Company State
         {
             get
             {
+                if (lost) return Company.CantReach;
                 if (Room == null) return Company.Alone;
+                if (Room.State == RoomState.Joining && Time.realtimeSinceStartup - since > Patience)
+                {
+                    // No internet, or the server answers with an error. The player goes on alone.
+                    lost = true;
+                    Room.Leave();
+                    return Company.CantReach;
+                }
                 switch (Room.State)
                 {
                     case RoomState.Joining: return Company.Joining;
@@ -68,9 +84,27 @@ namespace Friendvale.Online
             return new Vector3(at.X, at.Height + 1.85f, at.Z);
         }
 
-        public void Make() { if (Open) On().Make(Me); }
-        public bool Join(string code) => Open && On().Join(code, Me);
-        public void Leave() => Room?.Leave();
+        public void Make()
+        {
+            if (!Open) return;
+            Start("");
+            On().Make(Me);
+        }
+
+        public bool Join(string code)
+        {
+            if (!Open) return false;
+            Start(code);
+            return On().Join(code, Me);
+        }
+
+        public void Again() { if (last.Length == 0) Make(); else Join(last); }
+
+        public void Leave()
+        {
+            lost = false;
+            Room?.Leave();
+        }
         public void Lock(bool on) => Room?.SetLocked(on);
         public void Remove(int friend) => Room?.Remove(Room.Friends[friend]);
     }

@@ -55,6 +55,8 @@ namespace Friendvale.EditorTools
         void ITogether.Make() { }
         bool ITogether.Join(string code) { Joined = code; return true; }
         void ITogether.Leave() { }
+        public int Tries;
+        void ITogether.Again() => Tries++;
         void ITogether.Lock(bool on) { }
         void ITogether.Remove(int friend) { }
     }
