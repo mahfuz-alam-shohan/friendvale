@@ -170,7 +170,7 @@ namespace Friendvale
         public float Loaded => start.Ready ? 1f : Mathf.Min(0.92f, start.streamer.LoadedCount / 9f * 0.62f + (Time.unscaledTime - began) * 0.05f);
         public void Go(View view)
         {
-            if (view == View.Clothes) easel.Prepare(Ink.Clothes);
+            if (view == View.Clothes) { easel.Prepare(Ink.Clothes); worn = default; head = null; }     // starts from what they wear now
             stage.Go(view);
         }
 
