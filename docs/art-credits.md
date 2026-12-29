@@ -33,3 +33,7 @@ Models are our own (tools/art/*.py). Their surfaces come from these CC0 photos a
 | Tree bark | Poly Haven: pine_bark, tree_bark_03, japanese_sycamore |
 | Rocks | Poly Haven: rock_moss_set_01 |
 | Letters on signs | Crimson Pro and Inter (SIL Open Font License, in tools/art/fonts) |
+
+## Cars
+
+Ready-made cars, CC BY 4.0: credit is required. The lines to show are in Assets/_Friendvale/Art/Cars/LICENCES.md.
