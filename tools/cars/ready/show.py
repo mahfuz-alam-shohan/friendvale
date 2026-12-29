@@ -47,17 +47,17 @@ void main(){
   if(B<15.5) open_=0.;
   float shine=smoothstep(.75,.95,s.b), main_=smoothstep(.3,.45,s.b)*step(.01,F.x);
   float metal=s.b*(1.-clamp(F.x+F.y+F.z,0.,1.));
-  vec3 base=c.rgb+paint*pm;
+  vec3 base=c.rgb+paint*pm*.72;
   float dark=clamp(max(pm*1.3,step(c.a,.55)),0.,1.);
   float ns=dot(n,sun), sh=ns>0.?lit(P+g*.012):0.; float nl=max(ns,0.)*sh;
   vec3 am=amb(n);
   float nv=max(dot(n,v),0.), f5=pow(1.-nv,5.);
   vec3 h=normalize(v+sun); float nh=max(dot(n,h),0.);
   vec3 colr=base*(1.-metal)*(sunCol*nl+am);
-    float coat=mix(.04,.05,pm);
+    float coat=mix(.04,.07,pm);
   vec3 f0=mix(vec3(coat),c.rgb,metal); vec3 fr=f0+(vec3(s.a)-f0)*f5*step(.25,s.a); fr*=smoothstep(.1,.6,s.a+metal);
   vec3 r=reflect(-v,n);
-  colr+=pm*paint*(sunCol*nl*pow(nh,8.)*.8+amb(normalize(r+n*.5))*(.55*nv));     // flakes under the lacquer
+  colr+=pm*paint*(sunCol*nl*pow(nh,12.)*1.4+amb(normalize(r+n*.5))*(.62*nv));     // flakes under the lacquer
   float pw=exp2(1.+s.a*10.);
   vec3 sp=mirror(r,s.a)*fr*dark + sunCol*nl*pow(nh,pw)*fr*(pw*.04+.3);
   colr+=sp;

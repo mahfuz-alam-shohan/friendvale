@@ -133,7 +133,7 @@ Shader "Friendvale/Car"
                 half lamp = saturate(i.lamps.x + i.lamps.y + i.lamps.z);
                 half metal = s.b * (1.0h - lamp);
                 half3 paint = _Paint.rgb;
-                half3 base = c.rgb + paint * pm;
+                half3 base = c.rgb + paint * (pm * 0.72h);
                 half clean = c.a < 0.55h ? 1.0h : saturate(pm * 1.3h);
 
                 Light sun = GetMainLight();
@@ -145,8 +145,8 @@ Shader "Friendvale/Car"
                 half3 r = reflect(-v, n);
                 half nh = saturate(dot(n, normalize(v + sun.direction)));
                 // Metal flakes under the lacquer.
-                colour += pm * paint * (sun.color * (direct * pow(nh, 8.0h) * 0.8h) + FvAmbient(normalize(r + n * 0.5h)) * (0.55h * nv));
-                half3 f0 = lerp(half3(0.045h, 0.045h, 0.045h), c.rgb, metal);
+                colour += pm * paint * (sun.color * (direct * pow(nh, 12.0h) * 1.4h) + FvAmbient(normalize(r + n * 0.5h)) * (0.62h * nv));
+                half3 f0 = lerp((0.04h + 0.03h * pm).xxx, c.rgb, metal);
                 half f5 = pow(1.0h - nv, 5.0h);
                 half3 fres = (f0 + saturate(s.a - f0) * f5) * smoothstep(0.1h, 0.6h, s.a + metal);
                 half power = exp2(1.0h + s.a * 9.0h);
