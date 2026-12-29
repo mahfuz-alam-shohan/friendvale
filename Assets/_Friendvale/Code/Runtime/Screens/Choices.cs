@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What the player chose in the settings, kept on the phone.</summary>
     public static class Choices
     {
-        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look";
+        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound";
         public const int LongestName = 14;
 
         public static string Name
@@ -32,6 +32,14 @@ namespace Friendvale
             get => PlayerPrefs.GetFloat(LookKey, 0.5f);
             set => PlayerPrefs.SetFloat(LookKey, value);
         }
+
+        /// <summary>How loud the game is, 0 to 1.</summary>
+        public static float Sound
+        {
+            get => sound ??= PlayerPrefs.GetFloat(SoundKey, 1f);
+            set { sound = value; PlayerPrefs.SetFloat(SoundKey, value); }
+        }
+        static float? sound;
 
         /// <summary>How many times the usual speed a swipe turns the view.</summary>
         public static float LookTimes { get { float v = Look; return v < 0.5f ? Mathf.Lerp(0.4f, 1f, v * 2f) : Mathf.Lerp(1f, 2.2f, v * 2f - 1f); } }
