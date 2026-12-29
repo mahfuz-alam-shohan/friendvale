@@ -103,7 +103,7 @@ namespace Friendvale.Online
             }
             var me = Me;
             if (me == null) me = FindPlayer();
-            var movement = new Movement { Action = Action };
+            var movement = new Movement { Action = Action != 0 ? Action : PlayerDoing.Now() };
             if (me != null)
             {
                 var place = me.position;

@@ -38,6 +38,7 @@ namespace Friendvale.EditorTools
             var mood = Object.FindAnyObjectByType<SkyMood>();
             var trees = Object.FindAnyObjectByType<TreeField>();
             var grass = Object.FindAnyObjectByType<GrassField>();
+            var town = Object.FindAnyObjectByType<TownFar>();   // near blocks in full, the raised far ones away, as in the game
             var sun = RenderSettings.sun;
             var keep = sun != null ? sun.shadows : LightShadows.None;
             if (sun != null) sun.shadows = LightShadows.None;   // as in the town's pictures: the build server can't draw them
@@ -61,6 +62,7 @@ namespace Friendvale.EditorTools
                     cam.transform.position = car.transform.TransformPoint(eye);
                     cam.transform.LookAt(car.transform.TransformPoint(at));
                     mood.SetTime(time, instant: true);
+                    if (town != null) town.LookAll(cam.transform.position);
                     car.Refresh();
                     var still = trees.Still(cam, 1);
                     grass.Still(cam.transform.position, 1);
@@ -93,7 +95,7 @@ namespace Friendvale.EditorTools
                 }
                 Shot("car-kinds", new Vector3(1.5f, 2.6f, 14f), new Vector3(0f, 0.4f, 0f), 50f, TimeOfDay.Noon);
                 Shot("car-kinds-evening", new Vector3(-6f, 1.7f, 11f), new Vector3(0f, 0.6f, 0f), 50f, TimeOfDay.Evening);
-                Motion(cam, row, On(0f, 14f));
+                Motion(cam, town, row, On(0f, 14f));
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
@@ -111,7 +113,7 @@ namespace Friendvale.EditorTools
         /// The world's own check for flicker, on cars: the camera creeps past them at three distances and a spot that flashes for
         /// one picture counts. The rows go into costs.csv beside the world's, so the same test holds them.
         /// </summary>
-        static void Motion(Camera cam, List<Car> cars, Vector3 middle)
+        static void Motion(Camera cam, TownFar town, List<Car> cars, Vector3 middle)
         {
             var rows = new List<string>();
             cam.fieldOfView = 58f;
@@ -124,6 +126,7 @@ namespace Friendvale.EditorTools
                     var eye = middle + new Vector3(0.6f + i * 0.02f, 0f, -far + i * 0.05f);
                     eye.y = middle.y + 1.7f;
                     cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(5f, 0f, 0f));
+                    if (town != null) town.LookAll(eye);
                     foreach (var c in cars) c.Refresh();
                     shots.Add(ProjectSetup.Look(cam, 640, 360));
                 }

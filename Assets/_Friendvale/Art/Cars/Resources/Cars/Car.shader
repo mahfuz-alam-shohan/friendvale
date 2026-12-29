@@ -14,6 +14,7 @@ Shader "Friendvale/Car"
         _Drop ("How far each wheel hangs below its usual place", Vector) = (0, 0, 0, 0)
         _Column ("Steering wheel: middle, lean", Vector) = (-0.37, 0.8, 0.27, 0.38)
         _Doors ("Left and right door (radians), hinge x and z", Vector) = (0, 0, 0.87, 0.93)
+        _Under ("Strength of the soft shade on the ground", Float) = 0.8
         _Lamps ("Front, tail, indicators, main beam", Vector) = (0.4, 0.35, 0, 0)
         [HideInInspector] _Src ("", Float) = 1
         [HideInInspector] _Dst ("", Float) = 0
@@ -32,7 +33,7 @@ Shader "Friendvale/Car"
             half4 _Paint;
             float4 _Axles, _Turn, _Drop, _Column, _Doors;
             half4 _Lamps;
-            half _Src, _Dst;
+            half _Src, _Dst, _Under;
         CBUFFER_END
 
         struct Attributes
@@ -46,7 +47,8 @@ Shader "Friendvale/Car"
 
         float2 Spin(float2 p, float a) { float s, c; sincos(a, s, c); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
 
-        // Turns the wheels and the steering wheel. Parts: 0 body, 1 to 4 wheels (left before right, front before rear), 5 steering wheel, 6 and 7 the front doors.
+        // Turns the wheels and the steering wheel. Parts: 0 body, 1 to 4 wheels (left before right, front before rear), 5 steering wheel, 6 and 7 the front doors,
+        // 8 the soft shade on the ground (drawn with the windows).
         void Pose(half mark, inout float3 p, inout float3 n, inout float3 t)
         {
             float part = floor(mark * 255.0 + 0.5);
@@ -63,14 +65,14 @@ Shader "Friendvale/Car"
                 p += hub;
                 p.y -= part < 1.5 ? _Drop.x : part < 2.5 ? _Drop.y : part < 3.5 ? _Drop.z : _Drop.w;
             }
-            else if (part > 5.5)
+            else if (part > 5.5 && part < 7.5)
             {
                 bool left = part < 6.5;
                 float2 hinge = float2(left ? -_Doors.z : _Doors.z, _Doors.w);
                 float open = left ? -_Doors.x : _Doors.y;
                 p.xz = Spin(p.xz - hinge, open) + hinge; n.xz = Spin(n.xz, open); t.xz = Spin(t.xz, open);
             }
-            else if (part > 4.5)
+            else if (part > 4.5 && part < 5.5)
             {
                 // Lean the column flat, turn, lean back.
                 p -= _Column.xyz;
@@ -96,7 +98,7 @@ Shader "Friendvale/Car"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 uv : TEXCOORD0;         // u, v, window
+                float3 uv : TEXCOORD0;         // u, v, window (1) or shade (2)
                 float4 worldFog : TEXCOORD1;   // position, fog
                 half3 normal : TEXCOORD2;
                 half4 tangent : TEXCOORD3;
@@ -111,7 +113,9 @@ Shader "Friendvale/Car"
                 Pose(v.marks.x, p, n, t);
                 float3 w = TransformObjectToWorld(p);
                 o.positionCS = TransformWorldToHClip(w);
-                o.uv = float3(v.uv, v.marks.x * 255.0 > 15.5 ? 1.0 : 0.0);
+                // The shade is lifted a little towards the eye, so it never fights with the street.
+                if (v.marks.x * 255.0 > 23.5) o.positionCS = TransformWorldToHClip(w + normalize(_WorldSpaceCameraPos - w) * (0.02 + 0.004 * distance(w, _WorldSpaceCameraPos)));
+                o.uv = float3(v.uv, v.marks.x * 255.0 > 23.5 ? 2.0 : v.marks.x * 255.0 > 15.5 ? 1.0 : 0.0);
                 o.worldFog = float4(w, FvFogAmount(w));
                 o.normal = TransformObjectToWorldNormal(n);
                 o.tangent = half4(TransformObjectToWorldDir(t), v.tangentOS.w);
@@ -132,6 +136,7 @@ Shader "Friendvale/Car"
 
             half4 frag(Varyings i) : SV_Target
             {
+                if (i.uv.z > 1.5) return half4(0, 0, 0, i.lamps.x * i.lamps.x * (3.0h - 2.0h * i.lamps.x) * _Under * (1.0h - i.worldFog.w));
                 half4 c = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, i.uv.xy);
                 half4 s = SAMPLE_TEXTURE2D(_Surface, sampler_Surface, i.uv.xy);
                 half3 v = normalize(_WorldSpaceCameraPos - i.worldFog.xyz);

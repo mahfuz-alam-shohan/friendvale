@@ -60,7 +60,10 @@ def finish(path, name):
     levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
     os.makedirs(OUT, exist_ok=True)
-    pack.write(f"{OUT}/{name}.bytes", levels, pack.numbers(car, name, levels), [0, .008, .03, .08])
+    numbers = pack.numbers(car, name, levels)
+    lo, hi = levels[0]["V"].min(0), levels[0]["V"].max(0)
+    levels = [pack.under(m, lo, hi) if i < 2 else m for i, m in enumerate(levels)]
+    pack.write(f"{OUT}/{name}.bytes", levels, numbers, [0, .008, .03, .08])
     q = surface.copy()
     q[..., :2] = q[..., :2] * .5 + .5
     q[..., :2] = np.where(np.abs(q[..., :2] - .5) < .004, 128 / 255, q[..., :2])

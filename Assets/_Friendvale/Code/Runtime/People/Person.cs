@@ -1,0 +1,277 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Friendvale.People
+{
+    /// <summary>
+    /// A person in the world: what they wear, how they move and how they are drawn. The player, friends and townspeople all
+    /// are one of these; whoever owns it calls Move once a frame with where the body is, and the rest follows.
+    /// One draw per person (and one for the shadow), lighter meshes with distance, nothing at all while out of sight.
+    /// </summary>
+    public sealed class Person : MonoBehaviour
+    {
+        /// <summary>The space a body can fill round its spot, for deciding whether it is in sight.</summary>
+        public static readonly Bounds Reach = new Bounds(new Vector3(0f, 1.05f, 0f), new Vector3(2.4f, 2.7f, 2.4f));
+
+        static readonly int BonesId = Shader.PropertyToID("_Bones"), DetailId = Shader.PropertyToID("_Detail"),
+            SheetsId = Shader.PropertyToID("_Sheets"), SurfacesId = Shader.PropertyToID("_Surfaces");
+
+        /// <summary>Past this the pose is worked out every other frame (the body itself still moves every frame).</summary>
+        const float HalfRateFrom = 40f;
+        const float FeetUntil = 45f;
+
+        /// <summary>The one the camera follows: always the full mesh and full sheets.</summary>
+        public bool Main;
+
+        /// <summary>Set by whoever owns the person, before Move.</summary>
+        public bool Crouching, Balancing;
+        /// <summary>How high the feet are on a ladder whose foot is `place`; null when not on one.</summary>
+        public float? OnLadder;
+
+        public Look Look { get; private set; }
+        public Mover Mover { get; private set; }
+        public Renderer Body => drawn;
+        /// <summary>True once there is something to see.</summary>
+        public bool Dressed => outfit != null;
+
+        readonly Vector4[] rows = new Vector4[Bone.Count * 3];
+        Outfit outfit;
+        Material material;
+        MeshFilter filter;
+        MeshRenderer drawn, shadow;
+        MeshFilter shadowFilter;
+        GameObject shade;
+        int level = -1;
+        float waited, height;
+        bool standing;
+        int changes;
+        MoveInput now;
+        static int turnTaker;
+        int number;
+
+        bool hidden;
+        /// <summary>Not drawn, but still there. With KeepShadow the shadow stays.</summary>
+        public bool KeepShadow;
+        public bool Hidden
+        {
+            get => hidden;
+            set
+            {
+                if (hidden == value) return;
+                hidden = value;
+                drawn.enabled = Dressed && !hidden;
+                shadow.enabled = Dressed && (!hidden || KeepShadow);
+                if (shade != null && hidden) shade.SetActive(false);
+            }
+        }
+
+        void Awake() => Begin();
+
+        /// <summary>Awake doesn't run in the editor, where pictures are taken.</summary>
+        void Begin()
+        {
+            if (drawn != null) return;
+            number = turnTaker++;
+            filter = gameObject.AddComponent<MeshFilter>();
+            drawn = gameObject.AddComponent<MeshRenderer>();
+            drawn.enabled = false;
+            drawn.shadowCastingMode = ShadowCastingMode.Off;
+            drawn.lightProbeUsage = LightProbeUsage.Off;
+            drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            drawn.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+
+            // The shadow map can't show the folds of a sleeve, so the shadow is thrown by a lighter model.
+            var thrower = new GameObject("Shadow") { hideFlags = gameObject.hideFlags };
+            thrower.transform.SetParent(transform, false);
+            shadowFilter = thrower.AddComponent<MeshFilter>();
+            shadow = thrower.AddComponent<MeshRenderer>();
+            shadow.enabled = false;
+            shadow.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            shadow.receiveShadows = false;
+            shadow.lightProbeUsage = LightProbeUsage.Off;
+            shadow.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        }
+
+        /// <summary>Puts on a look; the old one stays until the new one is ready.</summary>
+        public void Wear(Look look)
+        {
+            Begin();
+            look = Wardrobe.Catalog.Fit(look);
+            if (look.Equals(Look)) return;
+            changes++;
+            bool other = look.Sex != Look.Sex;
+            Look = look;
+            if (!Application.isPlaying) { PutOn(Wardrobe.GetNow(look, !Main), other); return; }
+            StartCoroutine(Change(look, changes, other));
+        }
+
+        IEnumerator Change(Look look, int change, bool other)
+        {
+            Outfit got = null;
+            yield return Wardrobe.Get(look, !Main, o => got = o);
+            if (got == null) yield break;
+            if (change != changes) { Wardrobe.Release(got); yield break; }   // changed their mind meanwhile
+            PutOn(got, other || Mover == null || Mover.Skeleton != Wardrobe.Skeleton(look.Sex));
+        }
+
+        void PutOn(Outfit o, bool otherBody)
+        {
+            var old = outfit;
+            outfit = o;
+            if (Mover == null || otherBody)
+            {
+                Mover = new Mover(Wardrobe.Skeleton(o.Look.Sex), Wardrobe.Motions(o.Look.Sex), (uint)(number * 7919 + 17)) { Ground = Feet.Shared };
+                Mover.Reset(now);
+            }
+            if (material == null)
+            {
+                material = new Material(Wardrobe.Shader) { hideFlags = HideFlags.HideAndDontSave };
+                drawn.sharedMaterial = material;
+                shadow.sharedMaterial = material;
+            }
+            material.SetTexture(SheetsId, o.Sheets);
+            material.SetTexture(SurfacesId, o.Surfaces);
+            level = -1;
+            Wardrobe.Release(old);
+            Pose(1f / 30f);
+            PickLevel();
+            drawn.enabled = !hidden;
+            shadow.enabled = !hidden || KeepShadow;
+        }
+
+        void OnDestroy()
+        {
+            Wardrobe.Release(outfit);
+            outfit = null;
+            if (material != null) { if (Application.isPlaying) Destroy(material); else DestroyImmediate(material); }
+        }
+
+        /// <summary>
+        /// Where the body is this frame. `place` is the ground under it, `turn` in degrees. The height is smoothed over steps
+        /// and kerbs here, so a body that hops up a step in one frame still looks like it climbs it.
+        /// </summary>
+        public void Move(Vector3 place, float turn, bool onGround, float rise, bool sitting, Vector3? lookAt = null)
+        {
+            float dt = Application.isPlaying ? Time.deltaTime : 1f / 30f;
+            if (dt <= 0f) return;
+            float off = place.y - height;
+            if (!onGround || !standing || Mathf.Abs(off) > 1.2f) height = place.y;
+            else height += off * (1f - Mathf.Exp(-16f * dt));
+            standing = onGround;
+            now = new MoveInput
+            {
+                Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting, Crouching = Crouching, Balancing = Balancing, Ladder = OnLadder,
+                LookAt = lookAt is Vector3 l ? new Vec(l.x, l.y, l.z) : (Vec?)null
+            };
+            if (outfit == null) return;
+
+            waited += dt;
+            bool seen = !Application.isPlaying || drawn.isVisible || shadow.isVisible;
+            float away = Away();
+            Mover.Fine = away < FeetUntil;
+            if ((!seen && waited < 0.2f) || (away > HalfRateFrom && ((Time.frameCount + number) & 1) != 0 && waited < 0.1f))
+            {
+                // Between two poses the body still goes where it goes.
+                transform.position = new Vector3(place.x, height, place.z);
+                return;
+            }
+            Pose(waited);
+            PickLevel();
+            FootShade();
+        }
+
+        void Pose(float dt)
+        {
+            waited = 0f;
+            Mover.Step(Mathf.Min(dt, 0.25f), now);
+            var at = Mover.ShownPlace;
+            transform.SetPositionAndRotation(new Vector3(at.X, at.Y, at.Z), Quaternion.identity);
+            var rest = Mover.Skeleton.Rest;
+            for (int i = 0, k = 0; i < Bone.Count; i++, k += 3)
+            {
+                var q = Mover.World[i];
+                var p = Mover.At[i];
+                var r = rest[i];
+                float x2 = q.X + q.X, y2 = q.Y + q.Y, z2 = q.Z + q.Z;
+                float xx = q.X * x2, yy = q.Y * y2, zz = q.Z * z2, xy = q.X * y2, xz = q.X * z2, yz = q.Y * z2, wx = q.W * x2, wy = q.W * y2, wz = q.W * z2;
+                float a = 1f - yy - zz, b = xy - wz, c = xz + wy, d = xy + wz, e = 1f - xx - zz, f = yz - wx, g = xz - wy, h = yz + wx, j = 1f - xx - yy;
+                rows[k] = new Vector4(a, b, c, p.X - a * r.X - b * r.Y - c * r.Z);
+                rows[k + 1] = new Vector4(d, e, f, p.Y - d * r.X - e * r.Y - f * r.Z);
+                rows[k + 2] = new Vector4(g, h, j, p.Z - g * r.X - h * r.Y - j * r.Z);
+            }
+            material.SetVectorArray(BonesId, rows);
+        }
+
+        static Camera view;
+
+        float Away()
+        {
+            if (view == null) view = Camera.main;
+            return view == null ? 5f : Vector3.Distance(view.transform.position, transform.position);
+        }
+
+        /// <summary>
+        /// The lightest mesh whose difference stays under about half a pixel, so nobody sees it change. Going back to a finer one
+        /// happens a little nearer than leaving it, so a person at the edge doesn't switch to and fro.
+        /// </summary>
+        void PickLevel()
+        {
+            int want = 0;
+            if (!Main && view != null)
+            {
+                float pixel = 2f * Away() * Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, view.pixelHeight);
+                for (int i = 1; i < outfit.Errors.Length; i++)
+                    if (outfit.Errors[i] < pixel * (i <= level ? 0.62f : 0.5f)) want = i;
+            }
+            if (want == level) return;
+            level = want;
+            filter.sharedMesh = outfit.Meshes[want];
+            shadowFilter.sharedMesh = outfit.Meshes[Mathf.Clamp(want + 1, 2, outfit.Meshes.Count - 1)];
+            material.SetFloat(DetailId, want >= 2 ? 0f : want == 1 ? 0.7f : 1f);
+        }
+
+        /// <summary>A soft patch where somebody touches the ground: faint beside the sun's shadow, strong where that isn't drawn.</summary>
+        void FootShade()
+        {
+            float away = Away();
+            bool on = !hidden && away < 60f;
+            if (on && shade == null) shade = Feet.MakeShade(transform);
+            if (shade == null) return;
+            if (shade.activeSelf != on) shade.SetActive(on);
+            if (!on) return;
+            float reach = SunShadowReach(), strong = reach <= 0f ? 1f : Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(reach * 0.7f, reach * 0.95f, away));
+            strong *= Mathf.InverseLerp(60f, 50f, away);
+            var hips = Mover.At[Bone.Hips];
+            var spot = new Vector3(Mover.ShownPlace.X + hips.X, Mover.ShownPlace.Y, Mover.ShownPlace.Z + hips.Z);
+            if (!Feet.Shared.Under(spot.x, spot.y, spot.z, out float ground, out var up)) { ground = spot.y; up = new Vec(0f, 1f, 0f); }
+            // Higher up in a jump the patch grows and spreads thin; here it only shrinks, which looks the same and costs nothing.
+            float size = 1.15f * Mathf.Clamp01(1.15f - (spot.y - ground) * 0.7f);
+            shade.transform.SetPositionAndRotation(new Vector3(spot.x, ground + 0.015f, spot.z), Quaternion.FromToRotation(Vector3.up, new Vector3(up.X, up.Y, up.Z)));
+            shade.transform.localScale = new Vector3(size, Mathf.Max(0.001f, strong), size);
+        }
+
+        static int askedAt = -1;
+        static float sunReach;
+
+        /// <summary>How far from the camera the sun's shadows are drawn; 0 without any.</summary>
+        static float SunShadowReach()
+        {
+            if (askedAt == Time.frameCount && Application.isPlaying) return sunReach;
+            askedAt = Time.frameCount;
+            var sun = RenderSettings.sun;
+            var pipeline = GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            bool any = sun != null && sun.isActiveAndEnabled && sun.shadows != LightShadows.None && pipeline != null && pipeline.supportsMainLightShadows;
+            return sunReach = any ? pipeline.shadowDistance : 0f;
+        }
+
+        /// <summary>The place of a bone in the world, for things held in a hand or worn on the head.</summary>
+        public void BonePlace(int bone, out Vector3 place, out Quaternion turned)
+        {
+            var p = Mover.ShownPlace + Mover.At[bone];
+            var q = Mover.World[bone];
+            place = new Vector3(p.X, p.Y, p.Z);
+            turned = new Quaternion(q.X, q.Y, q.Z, q.W);
+        }
+    }
+}

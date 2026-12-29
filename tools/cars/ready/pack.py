@@ -109,6 +109,24 @@ def write(path, levels, numbers, errors):
             f.write(np.concatenate([m["solid"].ravel(), m["glass"].ravel()]).astype("<u2").tobytes())
 
 
+def under(m, lo, hi):
+    """The soft dark patch on the ground under a car, drawn with its windows (part 8): full in the middle, nothing outside."""
+    x, z = [lo[0] - .32, lo[0] + .30, hi[0] - .30, hi[0] + .32], [lo[2] - .32, lo[2] + .42, hi[2] - .42, hi[2] + .32]
+    n, first = 16, len(m["V"])
+    V = np.array([[a, .015, b] for b in z for a in x])
+    C = np.zeros((n, 4)); C[:, 0] = 8 + 16
+    C[[5, 6, 9, 10], 1] = 255
+    T = []
+    for j in range(3):
+        for i in range(3):
+            a, b, c, d = j * 4 + i, j * 4 + i + 1, j * 4 + i + 5, j * 4 + i + 4
+            T += [[a, d, c], [a, c, b]] if (i == j or (i, j) == (1, 1)) or {i, j} & {1} else [[a, d, b], [b, d, c]]
+    add = dict(V=V, N=np.tile([0, 1., 0], (n, 1)), X=np.tile([1., 0, 0, 1], (n, 1)), C=C, U=np.zeros((n, 2)))
+    m = dict(m, **{k: np.concatenate([m[k], v]) for k, v in add.items()})
+    m["glass"] = np.concatenate([np.array(T) + first, m["glass"].reshape(-1, 3)])
+    return m
+
+
 def numbers(car, name, levels):
     """What Car.cs needs to know: axles, wheel size, steering column, the box round the car."""
     import doors

@@ -5,7 +5,9 @@ namespace Friendvale
 {
     /// <summary>
     /// Walking for the first map test. Phone: drag on the left half of the screen to walk,
-    /// drag on the right half to look around. Editor: WASD to walk, right mouse to look.
+    /// drag on the right half to look around, tap the round button at the lower right to jump
+    /// or climb what stands in front, the small one beside it to crouch.
+    /// A short push walks, a full push runs. Editor: WASD to run, with Shift to walk, space to jump, C to crouch, right mouse to look.
     /// The camera follows from behind and above.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
@@ -22,7 +24,58 @@ namespace Friendvale
         float pitch = 12f;
         float fallSpeed;
         float reach = 6.5f;   // how far behind the player the camera is now
-        int moveTouchId = -1;
+        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1;
+
+        // A body has weight: it gets going and stops within a few steps, not at once.
+        const float SpeedUp = 13f, SlowDown = 18f, Gravity = 12.5f, JumpSpeed = 3.4f;
+        Vector2 going;          // metres a second over the ground
+        float readyLeft = -1f, offGround;
+        bool jumpAsked;
+
+        /// <summary>For the body: standing on something, metres a second upwards, and the short bend of the knees before a jump.</summary>
+        public bool OnGround { get; private set; } = true;
+        public float Rise { get; private set; }
+        public bool GettingReady { get; private set; }
+        public float ReadySeconds { get; private set; }
+        public bool JumpHeld => jumpTouchId >= 0;
+        /// <summary>Asked before a jump: true when the body does something better with it, such as climbing what stands in front.</summary>
+        public System.Func<bool> InsteadOfJump { get; set; }
+        /// <summary>While the body climbs it moves the player itself; the stick waits.</summary>
+        public bool Held { get; set; }
+        /// <summary>What the stick says while held: x to the right, y ahead, -1 to 1.</summary>
+        public Vector2 HeldMove { get; private set; }
+        /// <summary>A roll or a hard landing carries the player on at this speed whatever the stick says; below 0: nothing does.</summary>
+        public float CarriedSpeed { get; set; } = -1f;
+        /// <summary>Low and slow; fits under things. Standing up again waits until there is room.</summary>
+        public bool Crouching
+        {
+            get => crouching;
+            set
+            {
+                if (value == crouching || !value && !RoomToStand()) return;
+                crouching = value;
+                float bottom = tallCentre.y - tall * 0.5f, height = value ? Mathf.Min(LowHeight, tall) : tall;
+                body.height = height;
+                body.center = new Vector3(tallCentre.x, bottom + height * 0.5f, tallCentre.z);
+            }
+        }
+        const float LowHeight = 1.25f;
+        bool crouching;
+        float tall;
+        Vector3 tallCentre;
+
+        bool RoomToStand()
+        {
+            var foot = transform.position + tallCentre - Vector3.up * (tall * 0.5f);
+            float from = LowHeight - body.radius, to = tall - body.radius;
+            return to <= from || !Physics.SphereCast(foot + Vector3.up * from, body.radius * 0.9f, Vector3.up, out _, to - from, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        public float CameraReach => reach;
+        /// <summary>The jump button on the screen: middle (from the lower left) and radius in pixels.</summary>
+        public static Vector3 JumpCircle => new Vector3(Screen.safeArea.xMax - Screen.height * 0.18f, Screen.safeArea.yMin + Screen.height * 0.20f, Screen.height * 0.085f);
+        /// <summary>The smaller button beside it, for crouching.</summary>
+        public static Vector3 CrouchCircle => new Vector3(Screen.safeArea.xMax - Screen.height * 0.37f, Screen.safeArea.yMin + Screen.height * 0.13f, Screen.height * 0.06f);
 
         /// <summary>For the stick on the screen: whether a thumb is walking, where it went down, how far it pushes (-1 to 1).</summary>
         public bool Walking => moveTouchId >= 0;
@@ -41,8 +94,13 @@ namespace Friendvale
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            tall = body.height;
+            tallCentre = body.center;
             yaw = transform.eulerAngles.y;
         }
+
+        /// <summary>The same as pressing the jump button.</summary>
+        public void Jump() => jumpAsked = true;
 
         /// <summary>Turns the view to a direction in degrees.</summary>
         public void Face(float degrees) { yaw = degrees; pitch = 8f; }
@@ -57,22 +115,71 @@ namespace Friendvale
             if (!HasCamera) { move = Vector2.zero; look = Vector2.zero; }
             if (Led) { move = LedMove; look = LedLook * (Time.deltaTime * Screen.height / 1080f); }
 
+            HeldMove = move;
+            if (Held) move = Vector2.zero;
+
             // The same swipe turns the view the same way on every phone, sharp screen or not.
             float perPixel = lookSpeed * 1080f / Mathf.Max(1, Screen.height);
             yaw += look.x * perPixel;
             pitch = Mathf.Clamp(pitch - look.y * perPixel, -10f, 60f);
 
+            if (Held)
+            {
+                going = Vector2.zero;
+                fallSpeed = 0f;
+                OnGround = true;
+                Rise = 0f;
+                jumpAsked = false;
+                readyLeft = -1f;
+                return;
+            }
+
             var forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             var right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
-            var velocity = (forward * move.y + right * move.x) * walkSpeed;
+            float dt = Time.deltaTime;
+            var push = forward * move.y + right * move.x;
+            // Half a push is a walk, a full one a run, with every speed between.
+            float share = push.magnitude, speed = share < 0.01f ? 0f : Crouching ? Mathf.Lerp(0.5f, 1.3f, share) : Mathf.Lerp(0.7f, walkSpeed, share * share);
+            var want = share < 0.01f ? Vector2.zero : new Vector2(push.x, push.z) / share * speed;
+            float change = (speed < going.magnitude - 0.1f ? SlowDown : SpeedUp) * (OnGround ? 1f : 0.35f);
+            going = Vector2.MoveTowards(going, want, change * dt);
+            if (CarriedSpeed >= 0f)
+            {
+                var ahead = transform.forward;
+                going = new Vector2(ahead.x, ahead.z).normalized * CarriedSpeed;
+                move = Vector2.zero;
+                jumpAsked = false;
+            }
 
-            fallSpeed = body.isGrounded ? -3f : fallSpeed - 20f * Time.deltaTime;
-            velocity.y = fallSpeed;
-            body.Move(velocity * Time.deltaTime);
+            bool grounded = body.isGrounded;
+            offGround = grounded ? 0f : offGround + dt;
+            GettingReady = false;
+            // A tap just before landing or just after an edge still counts.
+            if (jumpAsked && readyLeft < 0f && offGround < 0.1f && fallSpeed <= 0f)
+            {
+                if (InsteadOfJump != null && InsteadOfJump()) { jumpAsked = false; return; }
+                Crouching = false;
+                if (Crouching) { jumpAsked = false; return; }   // no room above
+                ReadySeconds = readyLeft = going.magnitude > 2f ? People.Mover.ReadyTimeRunning : People.Mover.ReadyTime;
+                GettingReady = true;
+                jumpAsked = false;
+            }
+            if (grounded && fallSpeed <= 0f) fallSpeed = -3f;
+            else fallSpeed -= Gravity * dt;
+            if (readyLeft >= 0f)
+            {
+                readyLeft -= dt;
+                if (readyLeft < 0f) fallSpeed = JumpSpeed;
+            }
+            var hit = body.Move(new Vector3(going.x, fallSpeed, going.y) * dt);
+            if ((hit & CollisionFlags.Above) != 0 && fallSpeed > 0f) fallSpeed = 0f;
+            OnGround = body.isGrounded && fallSpeed <= 0f;
+            Rise = OnGround ? 0f : fallSpeed;
+            if (!OnGround && fallSpeed < -30f) fallSpeed = -30f;
 
             if (move.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(forward * move.y + right * move.x), 10f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(push), 1f - Mathf.Exp(-9f * dt));
             }
         }
 
@@ -96,7 +203,8 @@ namespace Friendvale
         {
             var screen = Touchscreen.current;
             if (screen == null) return;
-            bool moveFound = false;
+            bool moveFound = false, jumpFound = false, crouchFound = false;
+            Vector3 circle = JumpCircle, low = CrouchCircle;
             float half = Screen.width * 0.5f;
             foreach (var touch in screen.touches)
             {
@@ -108,6 +216,18 @@ namespace Friendvale
                     moveTouchId = id;
                     moveTouchStart = pos;
                 }
+                if (touch.press.wasPressedThisFrame && jumpTouchId < 0 && (pos - (Vector2)circle).magnitude < circle.z * 1.25f)
+                {
+                    jumpTouchId = id;
+                    jumpAsked = true;
+                }
+                else if (touch.press.wasPressedThisFrame && crouchTouchId < 0 && (pos - (Vector2)low).magnitude < low.z * 1.25f)
+                {
+                    crouchTouchId = id;
+                    if (OnGround && !Held) Crouching = !Crouching;
+                }
+                if (id == crouchTouchId) { crouchFound = true; continue; }
+                if (id == jumpTouchId) { jumpFound = true; continue; }
                 if (id == moveTouchId)
                 {
                     moveFound = true;
@@ -119,6 +239,9 @@ namespace Friendvale
                 }
             }
             if (!moveFound) moveTouchId = -1;
+            if (!jumpFound) jumpTouchId = -1;
+            if (!crouchFound) crouchTouchId = -1;
+            if (offGround > 0.35f && !jumpFound) jumpAsked = false;
         }
 
         void ReadKeyboardMouse(ref Vector2 move, ref Vector2 look)
@@ -130,7 +253,9 @@ namespace Friendvale
                 if (kb.sKey.isPressed) move.y -= 1f;
                 if (kb.dKey.isPressed) move.x += 1f;
                 if (kb.aKey.isPressed) move.x -= 1f;
-                move = Vector2.ClampMagnitude(move, 1f);
+                move = Vector2.ClampMagnitude(move, kb.shiftKey.isPressed ? 0.45f : 1f);
+                if (kb.spaceKey.wasPressedThisFrame) jumpAsked = true;
+                if (kb.cKey.wasPressedThisFrame && OnGround && !Held) Crouching = !Crouching;
             }
             var mouse = Mouse.current;
             if (mouse != null && mouse.rightButton.isPressed) look += mouse.delta.ReadValue();

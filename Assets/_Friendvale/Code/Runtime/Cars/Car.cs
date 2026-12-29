@@ -11,7 +11,7 @@ namespace Friendvale.Cars
     public sealed class Car : MonoBehaviour
     {
         static readonly int PaintId = Shader.PropertyToID("_Paint"), AxlesId = Shader.PropertyToID("_Axles"), TurnId = Shader.PropertyToID("_Turn"), DropId = Shader.PropertyToID("_Drop"),
-            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), DoorsId = Shader.PropertyToID("_Doors"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
+            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
             SrcId = Shader.PropertyToID("_Src"), DstId = Shader.PropertyToID("_Dst"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>The one the camera follows: always the finest version.</summary>
@@ -38,6 +38,7 @@ namespace Friendvale.Cars
         MeshRenderer drawn, shadow;
         int level = -1;
         bool opened;
+        float shade = 1f;               // of the soft patch on the ground; gone before the versions without one take over
         static Camera view;
 
         public void Show(CarKind kind, Color paint)
@@ -105,7 +106,10 @@ namespace Friendvale.Cars
             var lamps = new Vector4(on ? 1.3f : 0.55f, Braking ? 2.2f : on ? 0.8f : 0.12f, LeftIndicator || RightIndicator ? blink : 0f, on ? 1.6f : 0f);
             var turn = new Vector4(Steer * Mathf.Deg2Rad, Mathf.Repeat(FrontRoll, 2f * Mathf.PI), Mathf.Repeat(RearRoll, 2f * Mathf.PI), Steer * Mathf.Deg2Rad * 9f);
             Set(body, turn, lamps);
-            if (level < 2) Set(glass, turn, lamps);
+            if (level >= 2) return;
+            Set(glass, turn, lamps);
+            float air = Mathf.Min(Mathf.Min(Drop.x, Drop.y), Mathf.Min(Drop.z, Drop.w));   // off the ground it fades
+            glass.SetFloat(UnderId, 0.8f * shade * Mathf.Clamp01(1.4f - air * 8f));
         }
 
         void Set(Material m, Vector4 turn, Vector4 lamps)
@@ -127,10 +131,12 @@ namespace Friendvale.Cars
         {
             if (view == null) view = Camera.main;
             int want = 0;
+            shade = 1f;
             bool open = LeftDoor > 0f || RightDoor > 0f;   // only the finest version has doors
             if (!Main && !open && view != null)
             {
                 float pixel = 2f * Vector3.Distance(view.transform.position, transform.position) * Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, view.pixelHeight);
+                shade = Mathf.Clamp01((0.8f - 0.5f * pixel / Model.Errors[2]) * 3f);
                 for (int i = 1; i < Model.Errors.Length; i++)
                     if (Model.Errors[i] < pixel * (i <= level ? 0.62f : 0.5f)) want = i;
             }
