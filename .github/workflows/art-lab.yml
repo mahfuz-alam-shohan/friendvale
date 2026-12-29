@@ -3,6 +3,9 @@ name: Art lab
 on:
   push:
     branches: [art-lab]
+concurrency:
+  group: art-lab
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -13,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 lab.py
+      - run: timeout 420 python3 -u lab.py || true
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"

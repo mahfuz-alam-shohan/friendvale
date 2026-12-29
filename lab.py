@@ -1,22 +1,24 @@
 import json,urllib.request,io,os,concurrent.futures as cf
 from PIL import Image,ImageDraw
+import time
+T0=time.time()
 UA={"User-Agent":"friendvale-ci/1.0"}
-def get(u,t=90):
+def get(u,t=12):
     return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=t).read()
 os.makedirs('out',exist_ok=True)
 def sheet(items,name,cols=10,w=150):
     def th(i):
         try: return Image.open(io.BytesIO(get(i[1]))).convert('RGBA')
         except Exception as e: return Image.new('RGBA',(w,w),(255,0,0,255))
-    with cf.ThreadPoolExecutor(12) as ex: ims=list(ex.map(th,items))
+    with cf.ThreadPoolExecutor(32) as ex: ims=list(ex.map(th,items))
     n=(len(items)+cols-1)//cols
     s=Image.new('RGB',(cols*w,n*(w+14)),(60,60,60)); d=ImageDraw.Draw(s)
     for k,(im,it) in enumerate(zip(ims,items)):
         im.thumbnail((w,w)); x,y=k%cols*w,k//cols*(w+14)
         s.paste(im,(x,y),im); d.text((x+2,y+w),it[0][:26],fill=(255,255,255))
-    s.save('out/'+name+'.jpg',quality=80)
+    s.save('out/'+name+'.jpg',quality=80); print(name,len(items),time.time()-T0,flush=True)
 for t in ('textures','models'):
-    a=json.loads(get(f'https://api.polyhaven.com/assets?t={t}'))
+    a=json.loads(get(f'https://api.polyhaven.com/assets?t={t}',60))
     json.dump({k:{'c':v.get('categories'),'t':v.get('tags'),'p':v.get('polycount')} for k,v in a.items()},open(f'out/ph_{t}.json','w'))
     def url(k): return f'https://cdn.polyhaven.com/asset_img/thumbs/{k}.png?width=150&height=150'
     if t=='models':
@@ -29,7 +31,7 @@ for t in ('textures','models'):
             sheet([(k,url(k)) for k in ks],'ph_'+n)
 for q in ('grass','roofing tiles','paving stones','plaster','wood siding','facade','bark','leaf','ground','foliage','painted wood','concrete','decal'):
     try:
-        j=json.loads(get('https://ambientcg.com/api/v2/full_json?limit=60&sort=Popular&include=imageData&q='+q.replace(' ','+')))
+        j=json.loads(get('https://ambientcg.com/api/v2/full_json?limit=60&sort=Popular&include=imageData&q='+q.replace(' ','+'),40))
         it=[]
         for f in j['foundAssets']:
             p=f.get('previewImage') or {}
