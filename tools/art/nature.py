@@ -145,13 +145,23 @@ def broadleaf(kind, shape, far):
             for _ in range(2):
                 e = c + unit(V(r() - .5, .2 + r() * .4, r() - .5) + (c - s) * .3) * lr * .45
                 p.limb([m, e], [br * .5, br * .16], 3, barkc, H)
+    cards = []
     n = max(4, round(per * .42)) if far else round(per * 2.1); k = 1.5 if far else .68
     for c, lr in lobes:
         phase = r()
         for d in sphere_dirs(n, rnd, -.55):
             size = card * k * (.82 + .36 * r()); reach = lr + card * .15
-            tip = c + d * reach * ((.92 + .16 * r()) if far else (.80 + .20 * r())); dd = unit(d + V((r() - .5) * .7, .12 + (r() - .5) * .5, (r() - .5) * .7))
-            p.card(tip - dd * size * .72, dd, size, size, r() * math.pi, leaf, (c, lr), crown, H, (phase + r() * .2) % 1, 0, flip=r() > .5)
+            tip = c + d * reach * ((.92 + .16 * r()) if far else (.70 + .24 * r())); dd = unit(d + V((r() - .5) * .7, .12 + (r() - .5) * .5, (r() - .5) * .7))
+            cards.append((tip - dd * size * .72, dd, size, size, r() * math.pi, leaf, (c, lr), crown, H, (phase + r() * .2) % 1, 0, .38, r() > .5))
+    # A few branches at the rim would hang in the air by themselves: keep those that touch the crown.
+    mid_ = np.array([b[0] + b[1] * b[3] * .5 for b in cards]); near = np.linalg.norm(mid_[:, None] - mid_[None], axis=2) < card * k * (1.1 if far else 1.0)
+    crown_ = near[near.sum(1).argmax()].copy()
+    while True:
+        grown = near[crown_].any(0) & ((near & crown_).sum(1) >= (1 if far else 3)) | crown_
+        if (grown == crown_).all(): break
+        crown_ = grown
+    for b, keep in zip(cards, crown_):
+        if keep: p.card(*b)
     p.shade(R * .36, .19 * (2.0 if far else .476) * 2.2 * (17 / per) * (9 / nl), .40)
     return p
 
