@@ -437,7 +437,7 @@ namespace Friendvale.EditorTools
         {
             var map = MapLayout.Current;
             var ways = Views(map).Concat(TreeViews(trees.plants)).Where(v => v.name == "town-street" || v.name == "town-flyover" || v.name == "town-homes" ||
-                v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "tree-oak-far").ToList();
+                v.name.StartsWith("village-") && !v.name.EndsWith("above") || v.name == "land-1" || v.name == "meadow" || v.name == "tree-oak-far").ToList();
             float bias = QualitySettings.lodBias;
             // No wind: moving leaves are no flicker.
             var windy = new[] { trees.plants.leaves, grass.material };
