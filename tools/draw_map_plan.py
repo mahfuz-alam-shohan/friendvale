@@ -66,8 +66,8 @@ river = [(1150, 1830), (1150, 1700), (1090, 1500), (1060, 1300), (1110, 1120), (
 d.line([p(*q) for q in river], fill=(110, 170, 215), width=12, joint="curve")
 
 # roads from the map data (built ones darker)
-kind_col = {"main": (120, 105, 90), "lane": (150, 132, 110), "street": (170, 150, 120)}
-for r in MAP["roads"]:
+kind_col = {"main": (120, 105, 90), "lane": (150, 132, 110), "street": (120, 105, 90), "flyover": (190, 90, 50)}
+for r in sorted(MAP["roads"], key=lambda r: r["built"]):
     col = kind_col[r["kind"]] if r["built"] else tuple(min(255, c + 40) for c in kind_col[r["kind"]])
     d.line([p(q["x"], q["z"]) for q in r["points"]], fill=col, width=9 if r["kind"] == "main" else 5, joint="curve")
 
@@ -81,9 +81,18 @@ for n, name, x, y, open_ in villages:
     rx, ry = 1024 + ring_r * math.cos(a), 1024 + ring_r * 0.92 * math.sin(a)
     d.line([p(rx, ry), p(x, y)], fill=lane, width=4)
 
-# town
-d.rounded_rectangle([p(930, 1110), p(1118, 938)], radius=10, fill=(232, 214, 186), outline=(150, 120, 90), width=4)
-d.text(p(MAP["town"]["x"], MAP["town"]["z"]), "Friendvale\nTown", font=f_mid, fill=(80, 50, 30), anchor="mm", align="center")
+# town: every plot, so the plan shows how it is laid out
+t = MAP["town"]
+q = t["square"]
+d.rectangle([p(q["x"] - q["width"] / 2, q["z"] + q["depth"] / 2), p(q["x"] + q["width"] / 2, q["z"] - q["depth"] / 2)], fill=(140, 180, 100))
+for o in t["plots"]:
+    turned = round(o["yaw"] / 90) % 2 == 1
+    w, h = (o["depth"], o["width"]) if turned else (o["width"], o["depth"])
+    a = math.radians(o["yaw"])
+    cx, cz = o["x"] + math.sin(a) * o["depth"] / 2, o["z"] + math.cos(a) * o["depth"] / 2  # x, z is the middle of the street side
+    home = not o["building"].startswith(("shop", "town", "school"))
+    d.rectangle([p(cx - w / 2 + 1, cz + h / 2 - 1), p(cx + w / 2 - 1, cz - h / 2 + 1)], fill=(231, 214, 186) if home else (222, 160, 120))
+d.text(p(t["x"], t["z"] + t["radius"] + 25), "Friendvale Town", font=f_mid, fill=(80, 50, 30), anchor="mm", align="center")
 
 # villages
 for n, name, x, y, open_ in villages:
@@ -124,7 +133,7 @@ y += 48
 col1 = ["1 Lakeside: lake shore, jetty", "2 Meadowbrook: flower meadows", "3 Orchard Hill: fruit orchards", "4 Pinewood: forest edge cabins",
         "5 Millrace: riverside water mill", "6 Shell Cove: seaside, beach", "7 Vineyard: sunny slopes", "8 Highpasture: hill farms"]
 col2 = ["A Lighthouse   B Windmill Hill", "C Waterfall   D Old Stone Bridge", "E Lookout Tower   F Mirror Lake", "G Harbour",
-        "Grey 9-12: extra villages, open as more", "friends join; when all are taken,", "new friends join as guests", "Brown: ring road, spokes, village lanes"]
+        "Grey 9-12: extra villages, open as more", "friends join; when all are taken,", "new friends join as guests", "Orange-brown: flyover. Town: homes pale, shops darker"]
 for i, t in enumerate(col1):
     d.text((MARGIN, y + i * 40), t, font=f_mid, fill=(40, 40, 40))
 for i, t in enumerate(col2):

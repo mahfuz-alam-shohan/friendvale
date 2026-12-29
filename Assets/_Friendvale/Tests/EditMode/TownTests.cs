@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using Friendvale.EditorTools;
+using Friendvale.World.Map;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Friendvale.Tests
+{
+    /// <summary>The town as it is made from the map data: single-floor homes on their own plots, light enough for phones.</summary>
+    public class TownTests
+    {
+        MapData map;
+        TownBuilder town;
+
+        [OneTimeSetUp]
+        public void Build()
+        {
+            map = WorldBuilder.LoadMap();
+            MapLayout.Use(map);
+            town = new TownBuilder(map, TownAssembler.Library());
+            town.Build();
+        }
+
+        [Test]
+        public void Town_HasManyKindsOfHomes()
+        {
+            var kinds = new HashSet<string>();
+            foreach (var p in map.town.plots) if (!p.building.StartsWith("shop_")) kinds.Add(p.building);
+            Assert.GreaterOrEqual(kinds.Count, 12);
+        }
+
+        [Test]
+        public void Homes_HaveOneFloor()
+        {
+            var lib = TownAssembler.Library();
+            foreach (var p in map.town.plots)
+                if (p.building != "playground" && p.building != "townhall" && p.building != "school")
+                    Assert.Less(lib.Get(p.building).max.y, 8.8f, p.building);
+        }
+
+        [Test]
+        public void EveryPlot_IsLightEnough()
+        {
+            foreach (var p in town.plots)
+            {
+                Assert.Less(p.near.tri.Count / 3, 16000, $"plot {p.data.id} near");
+                Assert.Less(p.far.tri.Count / 3, 5000, $"plot {p.data.id} far");
+            }
+        }
+
+        [Test]
+        public void Villages_PlaceEveryHouse()
+        {
+            foreach (var v in map.villages)
+                if (v.built) Assert.AreEqual(v.houses + 1, VillagePlanner.Plots(map, v).Count, v.name + ": houses and the green");
+        }
+
+        [Test]
+        public void Flyover_LeavesRoomForTheStreetBelow()
+        {
+            foreach (var r in map.roads)
+            {
+                if (!r.built || r.kind != "flyover") continue;
+                float top = 0f;
+                foreach (var p in r.points) top = Mathf.Max(top, p.h);
+                Assert.Greater(top, 5.5f, "Cars and people pass under it");
+                for (int i = 0; i + 1 < r.points.Length; i++)
+                {
+                    float run = MapLayout.Distance(r.points[i].x, r.points[i].z, r.points[i + 1].x, r.points[i + 1].z);
+                    Assert.Less(Mathf.Abs(r.points[i + 1].h - r.points[i].h) / run, 0.12f, "Ramps must be easy to walk and drive");
+                }
+            }
+        }
+
+        [Test]
+        public void Ground_IsCutIntoFewTriangles_AndFollowsTheHills()
+        {
+            var flat = new LandMesher(128);
+            var h = new float[129 * 129]; var care = new float[129 * 129];
+            for (int i = 0; i < h.Length; i++) care[i] = 1f;
+            Assert.AreEqual(2, flat.Cut(h, care, 0.1f).tris.Count / 3, "Flat ground needs two triangles");
+            for (int z = 0; z < 129; z++) for (int x = 0; x < 129; x++) h[z * 129 + x] = MapLayout.HeightAt(1536f + x, 1152f + z);
+            var cut = flat.Cut(h, care, 0.14f);
+            Assert.Less(cut.tris.Count / 3, 9000);
+            for (int i = 0; i < cut.tris.Count; i += 3)
+            {
+                Vector3 P(int k) { int g = cut.points[cut.tris[k]]; return new Vector3(g % 129, 0f, g / 129); }
+                Assert.Greater(Vector3.Cross(P(i + 1) - P(i), P(i + 2) - P(i)).y, 0f, "Every piece of ground faces up");
+            }
+        }
+    }
+}

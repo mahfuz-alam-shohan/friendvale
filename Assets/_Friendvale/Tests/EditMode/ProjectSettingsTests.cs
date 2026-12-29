@@ -72,15 +72,19 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void Materials_UseUnitysRealisticLitShader_WithInstancing()
+        public void Materials_UseKnownShaders()
         {
             var guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Friendvale/Art" });
             Assert.IsNotEmpty(guids);
             foreach (var guid in guids)
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-                if (mat.shader.name == "Skybox/Panoramic") continue; // the sky photos
-                if (mat.shader.name.StartsWith("Universal Render Pipeline/Terrain")) continue; // the land
+                if (mat.shader.name.StartsWith("Friendvale/")) // our own light shaders, colours graded inside
+                {
+                    Assert.IsFalse(ShaderUtil.ShaderHasError(mat.shader), mat.shader.name + " has errors");
+                    if (mat.shader.name == "Friendvale/Foliage") Assert.IsTrue(mat.enableInstancing, "Trees are drawn many at a time");
+                    continue;
+                }
                 Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name, mat.name);
                 Assert.IsTrue(mat.enableInstancing, mat.name + " should allow GPU instancing");
             }
@@ -120,16 +124,35 @@ namespace Friendvale.Tests
         }
 
         [Test]
-        public void Trees_ShareAFewShapesPerKind_WithANearAndFarVersion()
+        public void Sheets_ArePhoneReady()
         {
-            var meshes = AssetDatabase.FindAssets("Tree t:Mesh", new[] { "Assets/_Friendvale/Art/World/Meshes" });
-            Assert.AreEqual(24, meshes.Length, "4 kinds x 3 shapes, near and far");
-            foreach (var guid in meshes)
+            foreach (var name in new[] { "Building/buildings_albedo.jpg", "Building/buildings_surface.jpg", "Nature/land.jpg", "Nature/leaves.png", "Nature/groundcover.png", "Nature/fartrees.png" })
             {
-                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(AssetDatabase.GUIDToAssetPath(guid));
-                Assert.AreEqual(2, mesh.subMeshCount, mesh.name + ": bark and leaves");
-                Assert.Less(mesh.vertexCount, 1200, mesh.name + " is too heavy for phones");
+                string path = "Assets/_Friendvale/Art/" + name;
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                Assert.IsNotNull(importer, path);
+                StringAssert.StartsWith("ASTC", importer.GetPlatformTextureSettings("Android").format.ToString(), path);
+                Assert.IsTrue(importer.mipmapEnabled, path);
             }
+            var surfaces = AssetDatabase.LoadAssetAtPath<Texture2DArray>("Assets/_Friendvale/Art/Building/buildings_albedo.jpg");
+            Assert.IsNotNull(surfaces, "The building sheet must be cut into layers");
+            Assert.AreEqual(20, surfaces.depth);
+            Assert.AreEqual(1024, surfaces.width);
+        }
+
+        [Test]
+        public void Trees_ShareAFewLightShapes()
+        {
+            var set = AssetDatabase.LoadAssetAtPath<PlantSet>("Assets/_Friendvale/Art/World/Plants/Plants.asset");
+            Assert.IsNotNull(set, "No plants made");
+            Assert.LessOrEqual(set.near.Length, 32, "Every shape is one more draw");
+            for (int i = 0; i < set.near.Length; i++)
+            {
+                Assert.LessOrEqual(set.near[i].GetIndexCount(0) / 3, 1100, set.near[i].name);
+                Assert.LessOrEqual(set.far[i].GetIndexCount(0) / 3, 180, set.far[i].name);
+            }
+            Assert.AreEqual(set.at.Length, set.cellStart[set.cellStart.Length - 1]);
+            Assert.Greater(set.at.Length, 3000, "The map should have woods");
         }
     }
 }

@@ -29,14 +29,27 @@ namespace Friendvale
 
         IEnumerator Start()
         {
+            yield return Stand(spawnX, spawnZ, 0f);
+        }
+
+        /// <summary>Takes the player somewhere else once the ground there is loaded. `up` is metres above the ground.</summary>
+        public void Go(float x, float z, float up)
+        {
+            if (Ready) StartCoroutine(Stand(x, z, up));
+        }
+
+        IEnumerator Stand(float x, float z, float up)
+        {
+            Ready = false;
+            streamer.target = null;
             player.enabled = false;
-            var spawn = new Vector3(spawnX, MapLayout.HeightAt(spawnX, spawnZ) + 0.1f, spawnZ);
+            var spot = new Vector3(x, MapLayout.HeightAt(x, z) + up + 0.1f, z);
             var body = player.GetComponent<CharacterController>();
             body.enabled = false;
-            player.transform.position = spawn;
-            body.enabled = true;
+            player.transform.position = spot;
 
-            yield return streamer.LoadAround(spawn);
+            yield return streamer.LoadAround(spot);
+            body.enabled = true;
             streamer.target = player.transform;
             player.enabled = true;
             Ready = true;

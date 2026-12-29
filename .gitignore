@@ -39,3 +39,4 @@ server/dist/
 /Assets/_Friendvale/Scenes/World.unity
 /Assets/_Friendvale/Scenes/World.unity.meta
 /ProjectSettings/EditorBuildSettings.asset
+__pycache__/

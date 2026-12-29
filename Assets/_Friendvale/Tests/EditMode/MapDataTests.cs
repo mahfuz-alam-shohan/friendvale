@@ -43,7 +43,7 @@ namespace Friendvale.Tests
         public void EveryBuiltVillage_HasAStyleThatCanBeBuilt()
         {
             foreach (var v in map.villages)
-                if (v.built) Assert.IsTrue(SettlementBuilder.CanBuild(v.style), $"{v.name}: style '{v.style}' isn't made yet");
+                if (v.built) Assert.IsTrue(VillagePlanner.CanBuild(v.style), $"{v.name}: style '{v.style}' isn't made yet");
         }
 
         [Test]

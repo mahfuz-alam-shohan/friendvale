@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using static Friendvale.EditorTools.BuildingKit;
 
 namespace Friendvale.EditorTools
 {
@@ -24,7 +23,8 @@ namespace Friendvale.EditorTools
         const string Root = ProjectSetup.Root;
         public const string MapDataPath = Root + "/Data/World/map.json";
         public const string WorldScenePath = Root + "/Scenes/World.unity";
-        const string LandDir = ProjectSetup.Root + "/Art/World/Land";
+        const string ArtDir = Root + "/Art/World";
+        const string MaterialDir = ArtDir + "/Materials", LandDir = ArtDir + "/Land", TownDir = ArtDir + "/Town", PlantDir = ArtDir + "/Plants";
         const string CellsDir = Root + "/Scenes/Cells";
 
         static readonly Dictionary<long, Scene> cellScenes = new Dictionary<long, Scene>();
@@ -50,29 +50,35 @@ namespace Friendvale.EditorTools
             cellScenes.Clear();
             cells.Clear();
 
-            BuildingKit.Prepare();
-            TerrainBuilder.Prepare(LandDir);
+            ProjectSetup.RemakeFolder(ArtDir);
+            ProjectSetup.RemakeFolder(MaterialDir);
             ProjectSetup.RemakeFolder(CellsDir);
+
+            // The town first, so the land knows where streets, houses and lawns are.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var town = new TownBuilder(map, TownAssembler.Library());
+            town.Build();
+            LandBuilder.Prepare(LandDir, town);
+            var plants = PlantBuilder.Make(PlantDir, town);
+            LandBuilder.FarPicture();
+            Debug.Log($"[Friendvale] Town, plants and far picture planned in {clock.Elapsed.TotalSeconds:0} s.");
 
             var world = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Unity won't open another new scene beside an unsaved one, so every scene gets its file at once.
             EditorSceneManager.SaveScene(world, WorldScenePath);
-            var cam = BuildWorldScene();
-
             ChooseCells(map);
-            foreach (var road in map.roads) if (road.built) BuildRoad(road);
+            var cam = BuildWorldScene(plants);
 
-            // Settlements first, so the land knows where houses and fields stand (nothing grows there).
-            SettlementBuilder.place = Place;
-            if (map.town.built) SettlementBuilder.BuildTown(map.town);
-            foreach (var v in map.villages) if (v.built) SettlementBuilder.BuildVillage(v);
+            TownAssembler.Assemble(town, TownDir, Place, new GameObject("Far town").AddComponent<Friendvale.TownFar>());
             foreach (var key in cells)
             {
                 int cx = (int)(key >> 32), cz = (int)(key & 0xffffffff);
-                var land = TerrainBuilder.Cell(cx, cz, LandDir);
-                PlaceAt(land, new Vector3((cx + 0.5f) * MapLayout.CellSize, 0f, (cz + 0.5f) * MapLayout.CellSize));
-                TerrainBuilder.Grow(cx, cz, Place);
+                var middle = new Vector3((cx + 0.5f) * MapLayout.CellSize, 0f, (cz + 0.5f) * MapLayout.CellSize);
+                PlaceAt(LandBuilder.Cell(cx, cz), middle);
+                var trunks = PlantBuilder.Trunks(cx, cz);
+                if (trunks != null) PlaceAt(trunks, middle);
             }
+            Debug.Log($"[Friendvale] {cells.Count} cells filled after {clock.Elapsed.TotalSeconds:0} s.");
 
             if (takePictures) TakePictures(cam);
 
@@ -124,7 +130,7 @@ namespace Friendvale.EditorTools
 
         // ---------------------------------------------------------------- world scene
 
-        static Camera BuildWorldScene()
+        static Camera BuildWorldScene(Friendvale.PlantSet plants)
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -135,16 +141,15 @@ namespace Friendvale.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.fieldOfView = 58f;
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 400f;
-            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            cam.farClipPlane = 720f; // past the haze
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false; // colours are graded in the shaders
             camGo.AddComponent<Friendvale.CameraQuality>();
             camGo.AddComponent<Friendvale.FrameTimer>();
 
             var mood = new GameObject("SkyMood").AddComponent<Friendvale.SkyMood>();
             mood.sun = sun;
-            mood.looks = SkyBuilder.MakeLooks(ProjectSetup.Root + "/Art/World/Materials");
+            mood.looks = SkyBuilder.MakeLooks(MaterialDir);
             mood.Apply();
-            ProjectSetup.CreateColorVolume();
 
             var player = new GameObject("Player");
             var body = player.AddComponent<CharacterController>();
@@ -159,9 +164,10 @@ namespace Friendvale.EditorTools
             look.transform.SetParent(player.transform, false);
             look.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             look.transform.localScale = new Vector3(0.7f, 0.9f, 0.7f);
-            look.GetComponent<Renderer>().sharedMaterial = Mat("Coat");
+            look.GetComponent<Renderer>().sharedMaterial = ProjectSetup.MakeLitMaterial(MaterialDir + "/Coat.mat", "Coat", new Color(0.24f, 0.36f, 0.52f), null, Vector2.one, 0.2f);
             var controller = player.AddComponent<Friendvale.PlayerController>();
             controller.cameraTransform = camGo.transform;
+            player.AddComponent<Friendvale.TouchStick>().player = controller;
 
             var systems = new GameObject("World");
             var streamer = systems.AddComponent<Friendvale.CellStreamer>();
@@ -169,9 +175,30 @@ namespace Friendvale.EditorTools
             start.mapFile = AssetDatabase.LoadAssetAtPath<TextAsset>(MapDataPath);
             start.streamer = streamer;
             start.player = controller;
-            var town = MapLayout.Current.town;
-            start.spawnX = town.x;
-            start.spawnZ = town.z - town.plazaSize * 0.4f;
+            var square = MapLayout.Current.town.square;
+            start.spawnX = square.x;
+            start.spawnZ = square.z - square.depth * 0.5f + 9f; // on the square's path, looking at the fountain and the town hall
+
+            systems.AddComponent<Friendvale.TreeField>().plants = plants;
+            var grass = new GameObject("Grass field").AddComponent<Friendvale.GrassField>();
+            grass.material = PlantBuilder.LeafMaterial(MaterialDir + "/Grass.mat", "Friendvale/Grass", Root + "/Art/Nature/groundcover.png", false);
+
+            // The distance: simple land everywhere, flat trees everywhere. Cells without a scene can still be walked on.
+            var far = new GameObject("Far world").AddComponent<Friendvale.FarWorld>();
+            var flatMat = PlantBuilder.LeafMaterial(MaterialDir + "/FarTrees.mat", "Friendvale/FarTrees", Root + "/Art/Nature/fartrees.png", false);
+            // Large pieces keep the number of draws low: 512 m of land, 256 m of trees.
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz += 4)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx += 4)
+                LandBuilder.FarPiece(cx, cz, 4).transform.SetParent(far.transform, true);
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz += 2)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx += 2)
+            {
+                var flat = PlantBuilder.Flat(cx, cz, 2, PlantDir, flatMat);
+                if (flat != null) flat.transform.SetParent(far.transform, true);
+            }
+            for (int cz = 0; cz < MapLayout.CellsPerSide; cz++)
+            for (int cx = 0; cx < MapLayout.CellsPerSide; cx++)
+                if (!cells.Contains(Key(cx, cz))) LandBuilder.FarFloor(cx, cz).transform.SetParent(far.transform, true);
             return cam;
         }
 
@@ -194,7 +221,6 @@ namespace Friendvale.EditorTools
 
         static void PlaceAt(GameObject go, Vector3 anchor)
         {
-            foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
             MapLayout.CellOf(anchor.x, anchor.z, out int cx, out int cz);
             if (!cells.Contains(Key(cx, cz)))
             {
@@ -205,79 +231,55 @@ namespace Friendvale.EditorTools
             SceneManager.MoveGameObjectToScene(go, CellScene(cx, cz));
         }
 
-        // ---------------------------------------------------------------- roads
+        // ---------------------------------------------------------------- pictures and what they cost
 
-        static void BuildRoad(RoadData road)
+        /// <summary>One still picture: from where (x, metres above the ground, z), to where, and which times of day.</summary>
+        struct View
         {
-            var mat = road.kind == "main" ? Mat("Asphalt") : road.kind == "lane" ? Mat("Dirt") : Mat("Cobble");
-            var pts = new List<Vector2>();
-            for (int i = 0; i + 1 < road.points.Length; i++)
-            {
-                var a = new Vector2(road.points[i].x, road.points[i].z);
-                var b = new Vector2(road.points[i + 1].x, road.points[i + 1].z);
-                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / 4f));
-                for (int s = 0; s < steps; s++) pts.Add(Vector2.Lerp(a, b, s / (float)steps));
-            }
-            var last = road.points[road.points.Length - 1];
-            pts.Add(new Vector2(last.x, last.z));
+            public string name;
+            public Vector3 eye, target;
+            public bool allTimes;
+        }
 
-            var alongAt = new float[pts.Count];
-            for (int i = 1; i < pts.Count; i++) alongAt[i] = alongAt[i - 1] + Vector2.Distance(pts[i - 1], pts[i]);
-
-            // One mesh per cell the road crosses, so each cell owns its own piece.
-            var byCell = new Dictionary<long, List<int>>();
-            for (int i = 0; i + 1 < pts.Count; i++)
-            {
-                var mid = (pts[i] + pts[i + 1]) * 0.5f;
-                MapLayout.CellOf(mid.x, mid.y, out int cx, out int cz);
-                long key = Key(cx, cz);
-                if (!byCell.TryGetValue(key, out var list)) byCell[key] = list = new List<int>();
-                list.Add(i);
-            }
-
-            float half = road.width / 2f;
-            foreach (var pair in byCell)
-            {
-                var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
-                Vector3 origin = Vector3.zero;
-                bool first = true;
-                foreach (int i in pair.Value)
+        static IEnumerable<View> Views(MapData map)
+        {
+            View V(string name, float x, float y, float z, float tx, float ty, float tz, bool all = false) =>
+                new View { name = name, eye = new Vector3(x, y, z), target = new Vector3(tx, ty, tz), allTimes = all };
+            yield return V("town-street", 1000f, 1.7f, 1080f, 930f, 2.2f, 1092f, true);
+            yield return V("town-homes", 890f, 1.7f, 1155f, 1000f, 2f, 1166f);
+            yield return V("town-square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);
+            yield return V("town-shops", 965f, 1.8f, 975f, 948f, 2.5f, 1030f);
+            yield return V("town-flyover", 975f, 9.5f, 858f, 1034f, 3.2f, 893f);
+            yield return V("town-on-the-flyover", 1010f, 8.3f, 884f, 1050f, 6.8f, 886f);
+            yield return V("town-under-the-flyover", 1027f, 1.7f, 846f, 1022f, 4f, 905f);
+            yield return V("town-look-out", 1024f, 9f, 884f, 1000f, 9f, 700f);
+            yield return V("town-above", 1130f, 120f, 770f, 1010f, 0f, 1000f);
+            yield return V("town-junction", 1010f, 9f, 950f, 1040f, 0f, 985f);
+            foreach (var v in map.villages)
+                if (v.built)
                 {
-                    for (int e = 0; e < 2; e++)
-                    {
-                        int j = i + e;
-                        var dir = (pts[Mathf.Min(j + 1, pts.Count - 1)] - pts[Mathf.Max(j - 1, 0)]).normalized;
-                        var side = new Vector2(dir.y, -dir.x) * half;
-                        var l = pts[j] - side; var r = pts[j] + side;
-                        var wl = new Vector3(l.x, Ground(l.x, l.y) + 0.12f, l.y);
-                        var wr = new Vector3(r.x, Ground(r.x, r.y) + 0.12f, r.y);
-                        if (first) { origin = wl; first = false; }
-                        v.Add(wl - origin); v.Add(wr - origin);
-                        float vc = alongAt[j] / 4f;
-                        uv.Add(new Vector2(0f, vc)); uv.Add(new Vector2(road.width / 4f, vc));
-                    }
-                    int b = v.Count - 4;
-                    t.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 });
+                    yield return V($"village-{v.id}", v.x - 16f, 1.7f, v.z - 13f, v.x + 14f, 2.5f, v.z + 26f);
+                    yield return V($"village-{v.id}-above", v.x - 60f, 38f, v.z - 75f, v.x, 0f, v.z);
                 }
-                var mesh = new Mesh();
-                mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
-                mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
-                int cx = (int)(pair.Key >> 32), cz = (int)(pair.Key & 0xffffffff);
-                SaveMesh(mesh, $"Road{road.id}_{cx:00}_{cz:00}");
-                var go = new GameObject($"Road {road.id}");
-                go.transform.position = origin;
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var rend = go.AddComponent<MeshRenderer>();
-                rend.sharedMaterial = mat;
-                rend.shadowCastingMode = ShadowCastingMode.Off;
-                PlaceAt(go, new Vector3((cx + 0.5f) * MapLayout.CellSize, 0f, (cz + 0.5f) * MapLayout.CellSize));
+            foreach (var r in map.roads)
+                if (r.built && r.kind == "main")
+                {
+                    var a = r.points[1]; var b = r.points[2];
+                    yield return V($"road-{r.id}", a.x, 1.9f, a.z, b.x, 2.5f, b.z);
+                }
+            foreach (var a in map.lands)
+            {
+                if (a.id > 9 || !cells.Contains(CellKey(a.x, a.z))) continue;
+                float dx = map.town.x - a.x, dz = map.town.z - a.z, d = Mathf.Max(1f, Mathf.Sqrt(dx * dx + dz * dz)), r = a.radius * 0.75f;
+                yield return V($"land-{a.id}", a.x + dx / d * r, 1.7f, a.z + dz / d * r, a.x, 3f, a.z);
             }
         }
 
-        // ---------------------------------------------------------------- countryside
-
-        /// Scattered trees in the built cells, away from roads, the town and villages.
-        // ---------------------------------------------------------------- pictures
+        static long CellKey(float x, float z)
+        {
+            MapLayout.CellOf(x, z, out int cx, out int cz);
+            return Key(cx, cz);
+        }
 
         static void TakePictures(Camera cam)
         {
@@ -285,80 +287,84 @@ namespace Friendvale.EditorTools
             var sun = RenderSettings.sun;
             var keepShadows = sun != null ? sun.shadows : LightShadows.None;
             if (sun != null) sun.shadows = LightShadows.None; // GitHub's software drawing can't do sun shadows
-            float fogStart = RenderSettings.fogStartDistance, fogEnd = RenderSettings.fogEndDistance;
-            var t = cam.transform;
+            var mood = Object.FindFirstObjectByType<Friendvale.SkyMood>();
+            var trees = Object.FindFirstObjectByType<Friendvale.TreeField>();
+            var grass = Object.FindFirstObjectByType<Friendvale.GrassField>();
+            Object.FindFirstObjectByType<Friendvale.FarWorld>().Refresh();
+            var farTown = Object.FindFirstObjectByType<Friendvale.TownFar>();
+            farTown.Take(Object.FindObjectsByType<Friendvale.TownBlock>(FindObjectsSortMode.None));
+            const int level = 1; // as on a Medium phone
+            QualitySettings.SetQualityLevel(level, true);
+            bool first = true;
             try
             {
-                var town = new Vector3(map.town.x, MapLayout.HeightAt(map.town.x, map.town.z), map.town.z);
-                // One throwaway frame first, so lighting is fully set up before the first real picture.
-                t.position = town + new Vector3(0f, 30f, 0f);
-                t.rotation = Quaternion.Euler(30f, 0f, 0f);
-                ProjectSetup.Render(cam, "warm-up.png");
-                File.Delete(Path.Combine(ProjectSetup.OutputDir, "warm-up.png"));
-
-                float p = map.town.plazaSize * 0.5f;
-                t.position = town + new Vector3(-p * 0.45f, 1.7f, -p * 0.7f);
-                t.LookAt(town + new Vector3(p * 0.2f, 3.5f, p * 0.5f));
-                ProjectSetup.Render(cam, "world-plaza.png");
-
-                // The same view at each time of day.
-                var mood = Object.FindFirstObjectByType<Friendvale.SkyMood>();
-                if (mood != null)
+                foreach (var v in Views(map))
                 {
-                    foreach (Friendvale.World.TimeOfDay tod in System.Enum.GetValues(typeof(Friendvale.World.TimeOfDay)))
+                    var t = cam.transform;
+                    t.position = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
+                    t.LookAt(v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z));
+                    var still = trees.Still(cam, level);
+                    grass.Still(t.position, level);
+                    farTown.LookAll(t.position);
+                    if (first)
                     {
-                        mood.SetTime(tod, instant: true);
-                        ProjectSetup.Render(cam, $"world-plaza-{tod.ToString().ToLowerInvariant()}.png");
+                        // One throwaway frame, so lighting is fully set up before the first real picture.
+                        mood.SetTime(Friendvale.World.TimeOfDay.Noon, instant: true);
+                        ProjectSetup.Render(cam, "warm-up.png");
+                        File.Delete(Path.Combine(ProjectSetup.OutputDir, "warm-up.png"));
+                        first = false;
                     }
+                    if (v.allTimes)
+                        foreach (Friendvale.World.TimeOfDay tod in System.Enum.GetValues(typeof(Friendvale.World.TimeOfDay)))
+                        {
+                            mood.SetTime(tod, instant: true);
+                            ProjectSetup.Render(cam, $"{v.name}-{tod.ToString().ToLowerInvariant()}.png");
+                        }
                     mood.SetTime(Friendvale.World.TimeOfDay.Noon, instant: true);
+                    if (!v.allTimes) ProjectSetup.Render(cam, v.name + ".png");
+                    Cost(cam, v.name, still, grass.transform);
+                    Object.DestroyImmediate(still);
                 }
-
-                foreach (var v in map.villages)
-                {
-                    if (!v.built) continue;
-                    var c = new Vector3(v.x, MapLayout.HeightAt(v.x, v.z), v.z);
-                    t.position = c + new Vector3(-14f, 1.7f, -20f);
-                    t.LookAt(c + new Vector3(20f, 3f, 30f));
-                    ProjectSetup.Render(cam, $"world-village-{v.id}.png");
-                }
-
-                // Each kind of land, seen from its edge, looking in.
-                foreach (var a in map.lands)
-                {
-                    var c = new Vector3(a.x, 0f, a.z);
-                    var toward = (town - c); toward.y = 0f;
-                    if (toward.sqrMagnitude < 1f) toward = Vector3.forward;
-                    var eye = c + toward.normalized * (a.radius + a.edge * 0.5f);
-                    eye.y = MapLayout.HeightAt(eye.x, eye.z) + 1.7f;
-                    t.position = eye;
-                    t.LookAt(new Vector3(c.x, MapLayout.HeightAt(c.x, c.z) + 4f, c.z));
-                    ProjectSetup.Render(cam, $"world-land-{a.id}.png");
-                }
-
-                foreach (var r in map.roads)
-                {
-                    if (!r.built || r.kind != "main") continue;
-                    var a = r.points[1]; var b = r.points[2];
-                    t.position = new Vector3(a.x, MapLayout.HeightAt(a.x, a.z) + 2f, a.z);
-                    t.LookAt(new Vector3(b.x, MapLayout.HeightAt(b.x, b.z) + 2f, b.z));
-                    ProjectSetup.Render(cam, $"world-road-{r.id}.png");
-                }
-
-                RenderSettings.fogStartDistance = 400f;
-                RenderSettings.fogEndDistance = 1600f;
-                // From high above, between the town and Meadowbrook, looking down at both.
-                var mid = Vector3.Lerp(town, new Vector3(map.villages[0].x, 0f, map.villages[0].z), 0.5f);
-                foreach (var v in map.villages) if (v.built) { mid = Vector3.Lerp(town, new Vector3(v.x, 0f, v.z), 0.45f); break; }
-                t.position = mid + new Vector3(160f, 260f, -200f);
-                t.LookAt(mid);
-                ProjectSetup.Render(cam, "world-above.png");
             }
             finally
             {
-                RenderSettings.fogStartDistance = fogStart;
-                RenderSettings.fogEndDistance = fogEnd;
+                grass.EndStill();
                 if (sun != null) sun.shadows = keepShadows;
             }
+        }
+
+        /// <summary>
+        /// What a view costs: triangles and draws in sight, with the versions Medium would show. Trees are counted
+        /// one draw per shape, as TreeField draws them. Shadows are not in it.
+        /// </summary>
+        static void Cost(Camera cam, string name, GameObject still, Transform grass)
+        {
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            var hidden = new HashSet<Renderer>();
+            foreach (var g in Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
+            {
+                float share = g.size / (2f * Vector3.Distance(cam.transform.position, g.transform.TransformPoint(g.localReferencePoint)) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias;
+                var lods = g.GetLODs();
+                int show = 0;
+                while (show < lods.Length && share < lods[show].screenRelativeTransitionHeight) show++;
+                for (int i = 0; i < lods.Length; i++) if (i != show) foreach (var r in lods[i].renderers) hidden.Add(r);
+            }
+            long town = 0, land = 0, trees = 0, blades = 0;
+            int draws = 0;
+            var shapes = new HashSet<Mesh>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r.forceRenderingOff || hidden.Contains(r) || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                long n = 0;
+                for (int i = 0; i < mesh.subMeshCount; i++) n += mesh.GetIndexCount(i) / 3;
+                if (r.transform.IsChildOf(still.transform)) { trees += n; if (shapes.Add(mesh)) draws++; continue; }
+                draws++;
+                if (r.transform.IsChildOf(grass)) blades += n;
+                else if (r.sharedMaterial == TownAssembler.Material) town += n;
+                else land += n;
+            }
+            Debug.Log($"[Friendvale] Cost {name}: {(town + land + trees + blades) / 1000f:0}k triangles (town {town / 1000f:0}k, trees {trees / 1000f:0}k, grass {blades / 1000f:0}k, land and far trees {land / 1000f:0}k), {draws} draws.");
         }
     }
 }

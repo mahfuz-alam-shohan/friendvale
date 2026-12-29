@@ -1,911 +1,2643 @@
 {
-  "dataVersion": 2,
-  "mapSize": 2048,
-  "cellSize": 128,
-  "terrain": {
-    "largeHillHeight": 9,
-    "largeHillSize": 240,
-    "smallHillHeight": 1.8,
-    "smallHillSize": 60,
-    "baseOffset": -3,
-    "flattenBlend": 60
+ "dataVersion": 3,
+ "mapSize": 2048,
+ "cellSize": 128,
+ "terrain": {
+  "largeHillHeight": 9,
+  "largeHillSize": 240,
+  "smallHillHeight": 1.8,
+  "smallHillSize": 60,
+  "baseOffset": -3,
+  "flattenBlend": 60
+ },
+ "town": {
+  "name": "Friendvale Town",
+  "x": 1024,
+  "z": 1024,
+  "radius": 215,
+  "plazaSize": 60,
+  "built": true,
+  "square": {
+   "x": 1024,
+   "z": 1024,
+   "width": 113.3,
+   "depth": 101.3
   },
-  "town": {
-    "name": "Friendvale Town",
-    "x": 1024,
-    "z": 1024,
-    "radius": 120,
-    "plazaSize": 66,
-    "built": true
-  },
-  "villages": [
-    {
-      "id": 1,
-      "name": "Lakeside",
-      "x": 280,
-      "z": 1300,
-      "openAtStart": true,
-      "style": "lake",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 2,
-      "name": "Meadowbrook",
-      "x": 600,
-      "z": 720,
-      "openAtStart": true,
-      "style": "meadow",
-      "houses": 8,
-      "radius": 85,
-      "built": true
-    },
-    {
-      "id": 3,
-      "name": "Orchard Hill",
-      "x": 1500,
-      "z": 1500,
-      "openAtStart": true,
-      "style": "orchard",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 4,
-      "name": "Pinewood",
-      "x": 520,
-      "z": 1580,
-      "openAtStart": true,
-      "style": "forest",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 5,
-      "name": "Millrace",
-      "x": 1270,
-      "z": 1380,
-      "openAtStart": true,
-      "style": "river",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 6,
-      "name": "Shell Cove",
-      "x": 1640,
-      "z": 380,
-      "openAtStart": true,
-      "style": "coast",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 7,
-      "name": "Vineyard",
-      "x": 1740,
-      "z": 1060,
-      "openAtStart": true,
-      "style": "vineyard",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 8,
-      "name": "Highpasture",
-      "x": 940,
-      "z": 1640,
-      "openAtStart": true,
-      "style": "hill",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 9,
-      "name": "Village 9",
-      "x": 220,
-      "z": 560,
-      "openAtStart": false,
-      "style": "meadow",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 10,
-      "name": "Village 10",
-      "x": 1020,
-      "z": 440,
-      "openAtStart": false,
-      "style": "meadow",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 11,
-      "name": "Village 11",
-      "x": 1860,
-      "z": 1640,
-      "openAtStart": false,
-      "style": "forest",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    },
-    {
-      "id": 12,
-      "name": "Village 12",
-      "x": 160,
-      "z": 1880,
-      "openAtStart": false,
-      "style": "hill",
-      "houses": 8,
-      "radius": 85,
-      "built": false
-    }
-  ],
-  "roads": [
-    {
-      "id": 1,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 991,
-          "z": 1012
-        },
-        {
-          "x": 900,
-          "z": 960
-        },
-        {
-          "x": 800,
-          "z": 880
-        },
-        {
-          "x": 700,
-          "z": 800
-        },
-        {
-          "x": 606,
-          "z": 728
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 2,
-      "kind": "lane",
-      "width": 4,
-      "points": [
-        {
-          "x": 600,
-          "z": 640
-        },
-        {
-          "x": 600,
-          "z": 800
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 3,
-      "kind": "lane",
-      "width": 4,
-      "points": [
-        {
-          "x": 520,
-          "z": 720
-        },
-        {
-          "x": 680,
-          "z": 720
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 4,
-      "kind": "street",
-      "width": 8,
-      "points": [
-        {
-          "x": 1024,
-          "z": 1057
-        },
-        {
-          "x": 1024,
-          "z": 1144
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 5,
-      "kind": "street",
-      "width": 8,
-      "points": [
-        {
-          "x": 1024,
-          "z": 991
-        },
-        {
-          "x": 1024,
-          "z": 904
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 6,
-      "kind": "street",
-      "width": 8,
-      "points": [
-        {
-          "x": 1057,
-          "z": 1024
-        },
-        {
-          "x": 1144,
-          "z": 1024
-        }
-      ],
-      "built": true
-    },
-    {
-      "id": 10,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 1584.0,
-          "z": 1024.0
-        },
-        {
-          "x": 1573.2,
-          "z": 1124.5
-        },
-        {
-          "x": 1541.4,
-          "z": 1221.2
-        },
-        {
-          "x": 1489.6,
-          "z": 1310.2
-        },
-        {
-          "x": 1420.0,
-          "z": 1388.3
-        },
-        {
-          "x": 1335.1,
-          "z": 1452.4
-        },
-        {
-          "x": 1238.3,
-          "z": 1500.0
-        },
-        {
-          "x": 1133.3,
-          "z": 1529.3
-        },
-        {
-          "x": 1024.0,
-          "z": 1539.2
-        },
-        {
-          "x": 914.7,
-          "z": 1529.3
-        },
-        {
-          "x": 809.7,
-          "z": 1500.0
-        },
-        {
-          "x": 712.9,
-          "z": 1452.4
-        },
-        {
-          "x": 628.0,
-          "z": 1388.3
-        },
-        {
-          "x": 558.4,
-          "z": 1310.2
-        },
-        {
-          "x": 506.6,
-          "z": 1221.2
-        },
-        {
-          "x": 474.8,
-          "z": 1124.5
-        },
-        {
-          "x": 464.0,
-          "z": 1024.0
-        },
-        {
-          "x": 474.8,
-          "z": 923.5
-        },
-        {
-          "x": 506.6,
-          "z": 826.8
-        },
-        {
-          "x": 558.4,
-          "z": 737.8
-        },
-        {
-          "x": 628.0,
-          "z": 659.7
-        },
-        {
-          "x": 712.9,
-          "z": 595.6
-        },
-        {
-          "x": 809.7,
-          "z": 548.0
-        },
-        {
-          "x": 914.7,
-          "z": 518.7
-        },
-        {
-          "x": 1024.0,
-          "z": 508.8
-        },
-        {
-          "x": 1133.3,
-          "z": 518.7
-        },
-        {
-          "x": 1238.3,
-          "z": 548.0
-        },
-        {
-          "x": 1335.1,
-          "z": 595.6
-        },
-        {
-          "x": 1420.0,
-          "z": 659.7
-        },
-        {
-          "x": 1489.6,
-          "z": 737.8
-        },
-        {
-          "x": 1541.4,
-          "z": 826.8
-        },
-        {
-          "x": 1573.2,
-          "z": 923.5
-        },
-        {
-          "x": 1584.0,
-          "z": 1024.0
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 11,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 1149.6,
-          "z": 1055.0
-        },
-        {
-          "x": 1564.9,
-          "z": 1157.3
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 12,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 1057.6,
-          "z": 1139.5
-        },
-        {
-          "x": 1168.9,
-          "z": 1521.6
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 13,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 932.1,
-          "z": 1108.6
-        },
-        {
-          "x": 628.0,
-          "z": 1388.3
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 14,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 898.4,
-          "z": 993.0
-        },
-        {
-          "x": 483.1,
-          "z": 890.7
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 15,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 990.4,
-          "z": 908.5
-        },
-        {
-          "x": 879.1,
-          "z": 526.4
-        }
-      ],
-      "built": false
-    },
-    {
-      "id": 16,
-      "kind": "main",
-      "width": 7,
-      "points": [
-        {
-          "x": 1115.9,
-          "z": 939.4
-        },
-        {
-          "x": 1420.0,
-          "z": 659.7
-        }
-      ],
-      "built": false
-    }
-  ],
-  "landmarks": [
-    {
-      "id": 1,
-      "kind": "lighthouse",
-      "name": "Lighthouse",
-      "x": 1890,
-      "z": 300,
-      "built": false
-    },
-    {
-      "id": 2,
-      "kind": "windmill",
-      "name": "Windmill Hill",
-      "x": 800,
-      "z": 430,
-      "built": false
-    },
-    {
-      "id": 3,
-      "kind": "waterfall",
-      "name": "Waterfall",
-      "x": 1150,
-      "z": 1700,
-      "built": false
-    },
-    {
-      "id": 4,
-      "kind": "bridge",
-      "name": "Old Stone Bridge",
-      "x": 1130,
-      "z": 900,
-      "built": false
-    },
-    {
-      "id": 5,
-      "kind": "tower",
-      "name": "Lookout Tower",
-      "x": 700,
-      "z": 1920,
-      "built": false
-    },
-    {
-      "id": 6,
-      "kind": "lake",
-      "name": "Mirror Lake",
-      "x": 440,
-      "z": 1160,
-      "built": false
-    },
-    {
-      "id": 7,
-      "kind": "harbour",
-      "name": "Harbour",
-      "x": 1400,
-      "z": 300,
-      "built": false
-    }
-  ],
-  "defaultLand": "meadow",
-  "landKinds": [
-    {
-      "id": "meadow",
-      "ground": {
-        "grass": 1,
-        "dry": 0.25,
-        "forest": 0,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "oak",
-          "perHectare": 1.5
-        },
-        {
-          "species": "birch",
-          "perHectare": 0.5
-        }
-      ],
-      "grass": 0.75,
-      "flowers": [
-        {
-          "color": "white",
-          "density": 0.12
-        },
-        {
-          "color": "yellow",
-          "density": 0.1
-        }
-      ],
-      "rocksPerHectare": 0.4
-    },
-    {
-      "id": "wildflowers",
-      "ground": {
-        "grass": 1,
-        "dry": 0.15,
-        "forest": 0,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "oak",
-          "perHectare": 0.6
-        }
-      ],
-      "grass": 0.6,
-      "flowers": [
-        {
-          "color": "yellow",
-          "density": 0.5
-        },
-        {
-          "color": "purple",
-          "density": 0.45
-        },
-        {
-          "color": "red",
-          "density": 0.4
-        },
-        {
-          "color": "white",
-          "density": 0.3
-        },
-        {
-          "color": "blue",
-          "density": 0.3
-        }
-      ],
-      "rocksPerHectare": 0
-    },
-    {
-      "id": "oakwood",
-      "ground": {
-        "grass": 0.35,
-        "dry": 0.05,
-        "forest": 1,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "oak",
-          "perHectare": 75
-        },
-        {
-          "species": "birch",
-          "perHectare": 8
-        }
-      ],
-      "grass": 0.3,
-      "flowers": [
-        {
-          "color": "white",
-          "density": 0.08
-        }
-      ],
-      "rocksPerHectare": 2
-    },
-    {
-      "id": "birchgrove",
-      "ground": {
-        "grass": 0.7,
-        "dry": 0.1,
-        "forest": 0.5,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "birch",
-          "perHectare": 65
-        },
-        {
-          "species": "oak",
-          "perHectare": 4
-        }
-      ],
-      "grass": 0.55,
-      "flowers": [
-        {
-          "color": "white",
-          "density": 0.2
-        },
-        {
-          "color": "blue",
-          "density": 0.12
-        }
-      ],
-      "rocksPerHectare": 0.5
-    },
-    {
-      "id": "pinehills",
-      "ground": {
-        "grass": 0.3,
-        "dry": 0.25,
-        "forest": 0.8,
-        "rock": 0.2
-      },
-      "trees": [
-        {
-          "species": "pine",
-          "perHectare": 85
-        },
-        {
-          "species": "birch",
-          "perHectare": 4
-        }
-      ],
-      "grass": 0.2,
-      "flowers": [],
-      "rocksPerHectare": 6
-    },
-    {
-      "id": "pinebirch",
-      "ground": {
-        "grass": 0.45,
-        "dry": 0.1,
-        "forest": 0.7,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "pine",
-          "perHectare": 40
-        },
-        {
-          "species": "birch",
-          "perHectare": 28
-        },
-        {
-          "species": "poplar",
-          "perHectare": 3
-        }
-      ],
-      "grass": 0.35,
-      "flowers": [
-        {
-          "color": "white",
-          "density": 0.06
-        }
-      ],
-      "rocksPerHectare": 2
-    },
-    {
-      "id": "rockyhill",
-      "ground": {
-        "grass": 0.3,
-        "dry": 0.45,
-        "forest": 0,
-        "rock": 1
-      },
-      "trees": [
-        {
-          "species": "pine",
-          "perHectare": 6
-        }
-      ],
-      "grass": 0.25,
-      "flowers": [
-        {
-          "color": "yellow",
-          "density": 0.12
-        }
-      ],
-      "rocksPerHectare": 28
-    },
-    {
-      "id": "farmland",
-      "ground": {
-        "grass": 0.45,
-        "dry": 0.8,
-        "forest": 0,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "poplar",
-          "perHectare": 1.5
-        },
-        {
-          "species": "oak",
-          "perHectare": 0.5
-        }
-      ],
-      "grass": 0.35,
-      "flowers": [],
-      "rocksPerHectare": 0
-    },
-    {
-      "id": "drymeadow",
-      "ground": {
-        "grass": 0.5,
-        "dry": 1,
-        "forest": 0,
-        "rock": 0
-      },
-      "trees": [
-        {
-          "species": "oak",
-          "perHectare": 2.5
-        },
-        {
-          "species": "poplar",
-          "perHectare": 1
-        }
-      ],
-      "grass": 0.65,
-      "flowers": [
-        {
-          "color": "yellow",
-          "density": 0.18
-        },
-        {
-          "color": "white",
-          "density": 0.06
-        }
-      ],
-      "rocksPerHectare": 0.5
-    }
-  ],
-  "lands": [
-    {
-      "id": 1,
-      "name": "Old Oak Wood",
-      "kind": "oakwood",
-      "x": 760,
-      "z": 960,
-      "radius": 75,
-      "edge": 30,
-      "lift": 3
-    },
-    {
-      "id": 2,
-      "name": "Birch Dell",
-      "kind": "birchgrove",
-      "x": 830,
-      "z": 795,
-      "radius": 45,
-      "edge": 20,
-      "lift": 0
-    },
-    {
-      "id": 3,
-      "name": "Pine Ridge",
-      "kind": "pinehills",
-      "x": 470,
-      "z": 880,
-      "radius": 100,
-      "edge": 40,
-      "lift": 14
-    },
-    {
-      "id": 4,
-      "name": "Poppy Meadow",
-      "kind": "wildflowers",
-      "x": 700,
-      "z": 630,
-      "radius": 55,
-      "edge": 25,
-      "lift": 0
-    },
-    {
-      "id": 5,
-      "name": "Stone Knoll",
-      "kind": "rockyhill",
-      "x": 905,
-      "z": 655,
-      "radius": 45,
-      "edge": 25,
-      "lift": 10
-    },
-    {
-      "id": 6,
-      "name": "North Wood",
-      "kind": "oakwood",
-      "x": 1005,
-      "z": 1275,
-      "radius": 80,
-      "edge": 30,
-      "lift": 4
-    },
-    {
-      "id": 7,
-      "name": "East Pines",
-      "kind": "pinebirch",
-      "x": 1265,
-      "z": 960,
-      "radius": 85,
-      "edge": 35,
-      "lift": 6
-    },
-    {
-      "id": 8,
-      "name": "Meadowbrook Fields",
-      "kind": "farmland",
-      "x": 440,
-      "z": 640,
-      "radius": 60,
-      "edge": 20,
-      "lift": 0
-    },
-    {
-      "id": 9,
-      "name": "Golden Meadow",
-      "kind": "drymeadow",
-      "x": 1090,
-      "z": 815,
-      "radius": 70,
-      "edge": 30,
-      "lift": 0
-    }
+  "plots": [
+   {
+    "id": 1,
+    "building": "shop_bakery",
+    "x": 952.65,
+    "z": 986.01,
+    "yaw": 270,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#7E302B",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 2,
+    "building": "shop_cafe",
+    "x": 952.65,
+    "z": 1011.34,
+    "yaw": 270,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 3,
+    "building": "shop_market",
+    "x": 952.65,
+    "z": 1036.66,
+    "yaw": 270,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 4,
+    "building": "shop_books",
+    "x": 952.65,
+    "z": 1061.99,
+    "yaw": 270,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#B4BFCA",
+    "accent": "#2C4A6E",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 5,
+    "building": "shop_florist",
+    "x": 1095.35,
+    "z": 986.01,
+    "yaw": 90,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#CDD6BC",
+    "roof": "#B9C2B0",
+    "accent": "#5B4A6B",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 6,
+    "building": "shop_post",
+    "x": 1095.35,
+    "z": 1011.34,
+    "yaw": 90,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 7,
+    "building": "shop_toys",
+    "x": 1095.35,
+    "z": 1036.66,
+    "yaw": 90,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F3E0AE",
+    "roof": "#FFFFFF",
+    "accent": "#BF8640",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 8,
+    "building": "shop_barber",
+    "x": 1095.35,
+    "z": 1061.99,
+    "yaw": 90,
+    "width": 25.33,
+    "depth": 32.65,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#C3D6DF",
+    "roof": "#9AA2AC",
+    "accent": "#39424E",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 9,
+    "building": "lhouse",
+    "x": 887.35,
+    "z": 990.23,
+    "yaw": 90,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#CDD6BC",
+    "roof": "#C9B3A2",
+    "accent": "#39424E",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 10,
+    "building": "bungalow",
+    "x": 887.35,
+    "z": 1024.0,
+    "yaw": 90,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E0AE",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 11,
+    "building": "cottage",
+    "x": 887.35,
+    "z": 1057.77,
+    "yaw": 90,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "none",
+    "drive": "left"
+   },
+   {
+    "id": 12,
+    "building": "gambrel",
+    "x": 1160.65,
+    "z": 990.23,
+    "yaw": 270,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F3E6C8",
+    "roof": "#C9B3A2",
+    "accent": "#2F5D50",
+    "fence": "iron",
+    "drive": "right"
+   },
+   {
+    "id": 13,
+    "building": "tcottage",
+    "x": 1160.65,
+    "z": 1024.0,
+    "yaw": 270,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#D9D2E0",
+    "roof": "#B4BFCA",
+    "accent": "#5B4A6B",
+    "fence": "wall",
+    "drive": "left"
+   },
+   {
+    "id": 14,
+    "building": "ushape",
+    "x": 1160.65,
+    "z": 1057.77,
+    "yaw": 270,
+    "width": 33.77,
+    "depth": 32.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 15,
+    "building": "crossgable",
+    "x": 903.51,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#B4BFCA",
+    "accent": "#2C4A6E",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 16,
+    "building": "cottage",
+    "x": 935.84,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C3D6DF",
+    "roof": "#E9CDB8",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 17,
+    "building": "craftsman",
+    "x": 968.16,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#D6D9D8",
+    "roof": "#C9B3A2",
+    "accent": "#7E302B",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 18,
+    "building": "bungalow",
+    "x": 1000.49,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#E9CDB8",
+    "accent": "#2C4A6E",
+    "fence": "none",
+    "drive": "right"
+   },
+   {
+    "id": 19,
+    "building": "stonecottage",
+    "x": 1047.51,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#B4BFCA",
+    "accent": "#2F5D50",
+    "fence": "iron",
+    "drive": "left"
+   },
+   {
+    "id": 20,
+    "building": "lhouse",
+    "x": 1079.84,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#A9BDCD",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "wall",
+    "drive": "right"
+   },
+   {
+    "id": 21,
+    "building": "monopitch",
+    "x": 1112.16,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#39424E",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 22,
+    "building": "gablefront",
+    "x": 1144.49,
+    "z": 1089.35,
+    "yaw": 0,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C3D6DF",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 23,
+    "building": "ranch",
+    "x": 903.51,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#C9B3A2",
+    "accent": "#2F5D50",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 24,
+    "building": "gablefront",
+    "x": 935.84,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F3E0AE",
+    "roof": "#C9B3A2",
+    "accent": "#2F5D50",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 25,
+    "building": "ushape",
+    "x": 968.16,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C4DED4",
+    "roof": "#E9CDB8",
+    "accent": "#2F5D50",
+    "fence": "none",
+    "drive": "left"
+   },
+   {
+    "id": 26,
+    "building": "stonecottage",
+    "x": 1000.49,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.32,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#B9C2B0",
+    "accent": "#7E302B",
+    "fence": "iron",
+    "drive": "right"
+   },
+   {
+    "id": 27,
+    "building": "bungalow",
+    "x": 1047.51,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#E6B498",
+    "roof": "#FFFFFF",
+    "accent": "#39424E",
+    "fence": "wall",
+    "drive": "left"
+   },
+   {
+    "id": 28,
+    "building": "craftsman",
+    "x": 1079.84,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#CDD6BC",
+    "roof": "#B9C2B0",
+    "accent": "#BF8640",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 29,
+    "building": "crossgable",
+    "x": 1112.16,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#CACACA",
+    "accent": "#2F5D50",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 30,
+    "building": "cottage",
+    "x": 1144.49,
+    "z": 1150.65,
+    "yaw": 180,
+    "width": 32.33,
+    "depth": 30.65,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#EECFBF",
+    "roof": "#FFFFFF",
+    "accent": "#4C8190",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 31,
+    "building": "tcottage",
+    "x": 882.67,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 33.33,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#9AA2AC",
+    "accent": "#4C8190",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 32,
+    "building": "gambrel",
+    "x": 916.0,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 33.33,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#D6D9D8",
+    "roof": "#B4BFCA",
+    "accent": "#2C4A6E",
+    "fence": "none",
+    "drive": "right"
+   },
+   {
+    "id": 33,
+    "building": "lhouse",
+    "x": 949.33,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 33.33,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#CACACA",
+    "accent": "#2F5D50",
+    "fence": "iron",
+    "drive": "left"
+   },
+   {
+    "id": 34,
+    "building": "playground",
+    "x": 984,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 34,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#CACACA",
+    "accent": "#2F5D50",
+    "fence": "picket",
+    "drive": "none"
+   },
+   {
+    "id": 35,
+    "building": "school",
+    "x": 1026,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 48,
+    "depth": 38,
+    "setback": 10,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#CACACA",
+    "accent": "#2F5D50",
+    "fence": "iron",
+    "drive": "none"
+   },
+   {
+    "id": 36,
+    "building": "flatmodern",
+    "x": 1068.33,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 32.67,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#39424E",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 37,
+    "building": "ranch",
+    "x": 1101.0,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 32.67,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E0AE",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 38,
+    "building": "crossgable",
+    "x": 1133.67,
+    "z": 1165.35,
+    "yaw": 0,
+    "width": 32.67,
+    "depth": 35,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#DDD4C6",
+    "roof": "#9AA2AC",
+    "accent": "#7E302B",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 39,
+    "building": "craftsman",
+    "x": 872.65,
+    "z": 922.71,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#A9BDCD",
+    "roof": "#9AA2AC",
+    "accent": "#BF8640",
+    "fence": "none",
+    "drive": "left"
+   },
+   {
+    "id": 40,
+    "building": "ushape",
+    "x": 872.65,
+    "z": 956.14,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#FFFFFF",
+    "accent": "#7E302B",
+    "fence": "iron",
+    "drive": "right"
+   },
+   {
+    "id": 41,
+    "building": "stonecottage",
+    "x": 872.65,
+    "z": 989.57,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#B4BFCA",
+    "accent": "#2F5D50",
+    "fence": "wall",
+    "drive": "left"
+   },
+   {
+    "id": 42,
+    "building": "ranch",
+    "x": 872.65,
+    "z": 1023.0,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#DDD4C6",
+    "roof": "#B9C2B0",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 43,
+    "building": "gablefront",
+    "x": 872.65,
+    "z": 1056.43,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#EECFBF",
+    "roof": "#CACACA",
+    "accent": "#5B4A6B",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 44,
+    "building": "bungalow",
+    "x": 872.65,
+    "z": 1089.86,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E0AE",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 45,
+    "building": "monopitch",
+    "x": 872.65,
+    "z": 1123.29,
+    "yaw": 270,
+    "width": 33.43,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#D6D9D8",
+    "roof": "#FFFFFF",
+    "accent": "#4C8190",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 46,
+    "building": "cottage",
+    "x": 1175.35,
+    "z": 951.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F3E6C8",
+    "roof": "#FFFFFF",
+    "accent": "#2F5D50",
+    "fence": "none",
+    "drive": "right"
+   },
+   {
+    "id": 47,
+    "building": "flatmodern",
+    "x": 1175.35,
+    "z": 985.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#DDD4C6",
+    "roof": "#FFFFFF",
+    "accent": "#BF8640",
+    "fence": "iron",
+    "drive": "left"
+   },
+   {
+    "id": 48,
+    "building": "gambrel",
+    "x": 1175.35,
+    "z": 1019.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F3E6C8",
+    "roof": "#C9B3A2",
+    "accent": "#2F5D50",
+    "fence": "wall",
+    "drive": "right"
+   },
+   {
+    "id": 49,
+    "building": "lhouse",
+    "x": 1175.35,
+    "z": 1053.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#CDD6BC",
+    "roof": "#C9B3A2",
+    "accent": "#39424E",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 50,
+    "building": "tcottage",
+    "x": 1175.35,
+    "z": 1087.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C4DED4",
+    "roof": "#CACACA",
+    "accent": "#2C4A6E",
+    "fence": "hedge",
+    "drive": "right"
+   },
+   {
+    "id": 51,
+    "building": "crossgable",
+    "x": 1175.35,
+    "z": 1121.0,
+    "yaw": 90,
+    "width": 34.0,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#B4BFCA",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "left"
+   },
+   {
+    "id": 52,
+    "building": "shop_clinic",
+    "x": 902.35,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 30.0,
+    "depth": 33,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#4C8190",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 53,
+    "building": "gablefront",
+    "x": 933.9,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C3D6DF",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "none",
+    "drive": "left"
+   },
+   {
+    "id": 54,
+    "building": "craftsman",
+    "x": 967.0,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#D6D9D8",
+    "roof": "#C9B3A2",
+    "accent": "#7E302B",
+    "fence": "iron",
+    "drive": "right"
+   },
+   {
+    "id": 55,
+    "building": "cottage",
+    "x": 1000.1,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#C3D6DF",
+    "roof": "#E9CDB8",
+    "accent": "#2C4A6E",
+    "fence": "wall",
+    "drive": "left"
+   },
+   {
+    "id": 56,
+    "building": "bungalow",
+    "x": 1047.9,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#E9CDB8",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 57,
+    "building": "stonecottage",
+    "x": 1081.0,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#F6F4EE",
+    "roof": "#B9C2B0",
+    "accent": "#7E302B",
+    "fence": "hedge",
+    "drive": "left"
+   },
+   {
+    "id": 58,
+    "building": "ushape",
+    "x": 1114.1,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 33.1,
+    "depth": 33,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#FFFFFF",
+    "accent": "#2C4A6E",
+    "fence": "picket",
+    "drive": "right"
+   },
+   {
+    "id": 59,
+    "building": "shop_tools",
+    "x": 1145.65,
+    "z": 958.65,
+    "yaw": 180,
+    "width": 30.0,
+    "depth": 33,
+    "setback": 3.2,
+    "mirror": false,
+    "wall": "#DDD4C6",
+    "roof": "#C9B3A2",
+    "accent": "#BF8640",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 60,
+    "building": "lhouse",
+    "x": 1016.65,
+    "z": 838.0,
+    "yaw": 270,
+    "width": 40.0,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": true,
+    "wall": "#A9BDCD",
+    "roof": "#B4BFCA",
+    "accent": "#7E302B",
+    "fence": "none",
+    "drive": "right"
+   },
+   {
+    "id": 61,
+    "building": "ranch",
+    "x": 1031.35,
+    "z": 838.0,
+    "yaw": 90,
+    "width": 40.0,
+    "depth": 36,
+    "setback": 8.0,
+    "mirror": false,
+    "wall": "#F6F4EE",
+    "roof": "#C9B3A2",
+    "accent": "#2F5D50",
+    "fence": "iron",
+    "drive": "left"
+   }
   ]
+ },
+ "villages": [
+  {
+   "id": 1,
+   "name": "Lakeside",
+   "x": 280,
+   "z": 1300,
+   "openAtStart": true,
+   "style": "lake",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 2,
+   "name": "Meadowbrook",
+   "x": 600,
+   "z": 720,
+   "openAtStart": true,
+   "style": "meadow",
+   "houses": 8,
+   "radius": 85,
+   "built": true
+  },
+  {
+   "id": 3,
+   "name": "Orchard Hill",
+   "x": 1500,
+   "z": 1500,
+   "openAtStart": true,
+   "style": "orchard",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 4,
+   "name": "Pinewood",
+   "x": 520,
+   "z": 1580,
+   "openAtStart": true,
+   "style": "forest",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 5,
+   "name": "Millrace",
+   "x": 1270,
+   "z": 1380,
+   "openAtStart": true,
+   "style": "river",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 6,
+   "name": "Shell Cove",
+   "x": 1640,
+   "z": 380,
+   "openAtStart": true,
+   "style": "coast",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 7,
+   "name": "Vineyard",
+   "x": 1740,
+   "z": 1060,
+   "openAtStart": true,
+   "style": "vineyard",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 8,
+   "name": "Highpasture",
+   "x": 940,
+   "z": 1640,
+   "openAtStart": true,
+   "style": "hill",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 9,
+   "name": "Village 9",
+   "x": 220,
+   "z": 560,
+   "openAtStart": false,
+   "style": "meadow",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 10,
+   "name": "Village 10",
+   "x": 1020,
+   "z": 440,
+   "openAtStart": false,
+   "style": "meadow",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 11,
+   "name": "Village 11",
+   "x": 1860,
+   "z": 1640,
+   "openAtStart": false,
+   "style": "forest",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  },
+  {
+   "id": 12,
+   "name": "Village 12",
+   "x": 160,
+   "z": 1880,
+   "openAtStart": false,
+   "style": "hill",
+   "houses": 8,
+   "radius": 85,
+   "built": false
+  }
+ ],
+ "roads": [
+  {
+   "id": 1,
+   "name": "Station Road",
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 820,
+     "z": 876,
+     "h": 0
+    },
+    {
+     "x": 770,
+     "z": 840,
+     "h": 0
+    },
+    {
+     "x": 742,
+     "z": 785,
+     "h": 0
+    },
+    {
+     "x": 718,
+     "z": 738,
+     "h": 0
+    },
+    {
+     "x": 680,
+     "z": 720,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 2,
+   "kind": "lane",
+   "width": 4,
+   "points": [
+    {
+     "x": 600,
+     "z": 640
+    },
+    {
+     "x": 600,
+     "z": 800
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 3,
+   "kind": "lane",
+   "width": 4,
+   "points": [
+    {
+     "x": 520,
+     "z": 720
+    },
+    {
+     "x": 680,
+     "z": 720
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 4,
+   "name": "Main Street",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 1024,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 1024,
+     "z": 1158,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 5,
+   "name": "Main Street",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 1024,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1024,
+     "z": 812,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 10,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 1584.0,
+     "z": 1024.0
+    },
+    {
+     "x": 1573.2,
+     "z": 1124.5
+    },
+    {
+     "x": 1541.4,
+     "z": 1221.2
+    },
+    {
+     "x": 1489.6,
+     "z": 1310.2
+    },
+    {
+     "x": 1420.0,
+     "z": 1388.3
+    },
+    {
+     "x": 1335.1,
+     "z": 1452.4
+    },
+    {
+     "x": 1238.3,
+     "z": 1500.0
+    },
+    {
+     "x": 1133.3,
+     "z": 1529.3
+    },
+    {
+     "x": 1024.0,
+     "z": 1539.2
+    },
+    {
+     "x": 914.7,
+     "z": 1529.3
+    },
+    {
+     "x": 809.7,
+     "z": 1500.0
+    },
+    {
+     "x": 712.9,
+     "z": 1452.4
+    },
+    {
+     "x": 628.0,
+     "z": 1388.3
+    },
+    {
+     "x": 558.4,
+     "z": 1310.2
+    },
+    {
+     "x": 506.6,
+     "z": 1221.2
+    },
+    {
+     "x": 474.8,
+     "z": 1124.5
+    },
+    {
+     "x": 464.0,
+     "z": 1024.0
+    },
+    {
+     "x": 474.8,
+     "z": 923.5
+    },
+    {
+     "x": 506.6,
+     "z": 826.8
+    },
+    {
+     "x": 558.4,
+     "z": 737.8
+    },
+    {
+     "x": 628.0,
+     "z": 659.7
+    },
+    {
+     "x": 712.9,
+     "z": 595.6
+    },
+    {
+     "x": 809.7,
+     "z": 548.0
+    },
+    {
+     "x": 914.7,
+     "z": 518.7
+    },
+    {
+     "x": 1024.0,
+     "z": 508.8
+    },
+    {
+     "x": 1133.3,
+     "z": 518.7
+    },
+    {
+     "x": 1238.3,
+     "z": 548.0
+    },
+    {
+     "x": 1335.1,
+     "z": 595.6
+    },
+    {
+     "x": 1420.0,
+     "z": 659.7
+    },
+    {
+     "x": 1489.6,
+     "z": 737.8
+    },
+    {
+     "x": 1541.4,
+     "z": 826.8
+    },
+    {
+     "x": 1573.2,
+     "z": 923.5
+    },
+    {
+     "x": 1584.0,
+     "z": 1024.0
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 11,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 1149.6,
+     "z": 1055.0
+    },
+    {
+     "x": 1564.9,
+     "z": 1157.3
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 12,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 1057.6,
+     "z": 1139.5
+    },
+    {
+     "x": 1168.9,
+     "z": 1521.6
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 13,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 932.1,
+     "z": 1108.6
+    },
+    {
+     "x": 628.0,
+     "z": 1388.3
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 14,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 898.4,
+     "z": 993.0
+    },
+    {
+     "x": 483.1,
+     "z": 890.7
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 15,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 990.4,
+     "z": 908.5
+    },
+    {
+     "x": 879.1,
+     "z": 526.4
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 16,
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 1115.9,
+     "z": 939.4
+    },
+    {
+     "x": 1420.0,
+     "z": 659.7
+    }
+   ],
+   "built": false
+  },
+  {
+   "id": 30,
+   "name": "Station Road",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 906,
+     "z": 884,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 31,
+   "name": "Station Road",
+   "kind": "flyover",
+   "width": 7,
+   "points": [
+    {
+     "x": 906.0,
+     "z": 884,
+     "h": 0.0
+    },
+    {
+     "x": 915.83,
+     "z": 884,
+     "h": 0.169
+    },
+    {
+     "x": 925.67,
+     "z": 884,
+     "h": 0.63
+    },
+    {
+     "x": 935.5,
+     "z": 884,
+     "h": 1.314
+    },
+    {
+     "x": 945.33,
+     "z": 884,
+     "h": 2.152
+    },
+    {
+     "x": 955.17,
+     "z": 884,
+     "h": 3.076
+    },
+    {
+     "x": 965.0,
+     "z": 884,
+     "h": 4.016
+    },
+    {
+     "x": 974.83,
+     "z": 884,
+     "h": 4.903
+    },
+    {
+     "x": 984.67,
+     "z": 884,
+     "h": 5.669
+    },
+    {
+     "x": 994.5,
+     "z": 884,
+     "h": 6.244
+    },
+    {
+     "x": 1004.33,
+     "z": 884,
+     "h": 6.561
+    },
+    {
+     "x": 1014.17,
+     "z": 884,
+     "h": 6.6
+    },
+    {
+     "x": 1024.0,
+     "z": 884,
+     "h": 6.6
+    },
+    {
+     "x": 1033.83,
+     "z": 884,
+     "h": 6.6
+    },
+    {
+     "x": 1043.67,
+     "z": 884,
+     "h": 6.561
+    },
+    {
+     "x": 1053.5,
+     "z": 884,
+     "h": 6.244
+    },
+    {
+     "x": 1063.33,
+     "z": 884,
+     "h": 5.669
+    },
+    {
+     "x": 1073.17,
+     "z": 884,
+     "h": 4.903
+    },
+    {
+     "x": 1083.0,
+     "z": 884,
+     "h": 4.016
+    },
+    {
+     "x": 1092.83,
+     "z": 884,
+     "h": 3.076
+    },
+    {
+     "x": 1102.67,
+     "z": 884,
+     "h": 2.152
+    },
+    {
+     "x": 1112.5,
+     "z": 884,
+     "h": 1.314
+    },
+    {
+     "x": 1122.33,
+     "z": 884,
+     "h": 0.63
+    },
+    {
+     "x": 1132.17,
+     "z": 884,
+     "h": 0.169
+    },
+    {
+     "x": 1142.0,
+     "z": 884,
+     "h": 0.0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 32,
+   "name": "Station Road",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 1142,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 884,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 33,
+   "name": "Hillside Lane",
+   "kind": "main",
+   "width": 7,
+   "points": [
+    {
+     "x": 1168,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 1215,
+     "z": 890,
+     "h": 0
+    },
+    {
+     "x": 1250,
+     "z": 925,
+     "h": 0
+    },
+    {
+     "x": 1262,
+     "z": 985,
+     "h": 0
+    },
+    {
+     "x": 1262,
+     "z": 1060,
+     "h": 0
+    },
+    {
+     "x": 1246,
+     "z": 1120,
+     "h": 0
+    },
+    {
+     "x": 1214,
+     "z": 1150,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 1158,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 34,
+   "name": "Maple Street",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 960,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1024,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1088,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 966,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 35,
+   "name": "Garden Street",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 960,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 1024,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 1088,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 1082,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 36,
+   "name": "Orchard Lane",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 1158,
+     "h": 0
+    },
+    {
+     "x": 1024,
+     "z": 1158,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 1158,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 37,
+   "name": "Willow Lane",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 880,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 880,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 880,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 880,
+     "z": 1158,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 38,
+   "name": "Park Row",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 960,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 960,
+     "z": 1082,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 39,
+   "name": "Bell Street",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 1088,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1088,
+     "z": 1082,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 40,
+   "name": "Meadow Lane",
+   "kind": "street",
+   "width": 7,
+   "points": [
+    {
+     "x": 1168,
+     "z": 884,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 966,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 1082,
+     "h": 0
+    },
+    {
+     "x": 1168,
+     "z": 1158,
+     "h": 0
+    }
+   ],
+   "built": true
+  },
+  {
+   "id": 41,
+   "name": "Mill Lane",
+   "kind": "lane",
+   "width": 4,
+   "points": [
+    {
+     "x": 1024,
+     "z": 812,
+     "h": 0
+    },
+    {
+     "x": 1012,
+     "z": 772,
+     "h": 0
+    },
+    {
+     "x": 962,
+     "z": 745,
+     "h": 0
+    },
+    {
+     "x": 892,
+     "z": 750,
+     "h": 0
+    },
+    {
+     "x": 832,
+     "z": 795,
+     "h": 0
+    },
+    {
+     "x": 770,
+     "z": 840,
+     "h": 0
+    }
+   ],
+   "built": true
+  }
+ ],
+ "landmarks": [
+  {
+   "id": 1,
+   "kind": "lighthouse",
+   "name": "Lighthouse",
+   "x": 1890,
+   "z": 300,
+   "built": false
+  },
+  {
+   "id": 2,
+   "kind": "windmill",
+   "name": "Windmill Hill",
+   "x": 800,
+   "z": 430,
+   "built": false
+  },
+  {
+   "id": 3,
+   "kind": "waterfall",
+   "name": "Waterfall",
+   "x": 1150,
+   "z": 1700,
+   "built": false
+  },
+  {
+   "id": 4,
+   "kind": "bridge",
+   "name": "Old Stone Bridge",
+   "x": 1130,
+   "z": 900,
+   "built": false
+  },
+  {
+   "id": 5,
+   "kind": "tower",
+   "name": "Lookout Tower",
+   "x": 700,
+   "z": 1920,
+   "built": false
+  },
+  {
+   "id": 6,
+   "kind": "lake",
+   "name": "Mirror Lake",
+   "x": 440,
+   "z": 1160,
+   "built": false
+  },
+  {
+   "id": 7,
+   "kind": "harbour",
+   "name": "Harbour",
+   "x": 1400,
+   "z": 300,
+   "built": false
+  }
+ ],
+ "defaultLand": "meadow",
+ "landKinds": [
+  {
+   "id": "meadow",
+   "ground": {
+    "grass": 1,
+    "dry": 0.25,
+    "forest": 0,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "oak",
+     "perHectare": 0.8
+    },
+    {
+     "species": "maple",
+     "perHectare": 0.6
+    },
+    {
+     "species": "linden",
+     "perHectare": 0.5
+    },
+    {
+     "species": "birch",
+     "perHectare": 0.8
+    },
+    {
+     "species": "bush",
+     "perHectare": 3
+    }
+   ],
+   "grass": 0.75,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.12
+    },
+    {
+     "color": "yellow",
+     "density": 0.1
+    }
+   ],
+   "rocksPerHectare": 0.4
+  },
+  {
+   "id": "wildflowers",
+   "ground": {
+    "grass": 1,
+    "dry": 0.15,
+    "forest": 0,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "oak",
+     "perHectare": 0.4
+    },
+    {
+     "species": "linden",
+     "perHectare": 0.3
+    },
+    {
+     "species": "bush",
+     "perHectare": 1
+    }
+   ],
+   "grass": 0.6,
+   "flowers": [
+    {
+     "color": "yellow",
+     "density": 0.5
+    },
+    {
+     "color": "purple",
+     "density": 0.45
+    },
+    {
+     "color": "red",
+     "density": 0.4
+    },
+    {
+     "color": "white",
+     "density": 0.3
+    },
+    {
+     "color": "blue",
+     "density": 0.3
+    }
+   ],
+   "rocksPerHectare": 0
+  },
+  {
+   "id": "oakwood",
+   "ground": {
+    "grass": 0.35,
+    "dry": 0.05,
+    "forest": 1,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "oak",
+     "perHectare": 52
+    },
+    {
+     "species": "linden",
+     "perHectare": 16
+    },
+    {
+     "species": "birch",
+     "perHectare": 8
+    },
+    {
+     "species": "bush",
+     "perHectare": 30
+    },
+    {
+     "species": "fern",
+     "perHectare": 70
+    }
+   ],
+   "grass": 0.3,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.08
+    }
+   ],
+   "rocksPerHectare": 2
+  },
+  {
+   "id": "birchgrove",
+   "ground": {
+    "grass": 0.7,
+    "dry": 0.1,
+    "forest": 0.5,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "birch",
+     "perHectare": 62
+    },
+    {
+     "species": "oak",
+     "perHectare": 4
+    },
+    {
+     "species": "bush",
+     "perHectare": 16
+    },
+    {
+     "species": "fern",
+     "perHectare": 30
+    }
+   ],
+   "grass": 0.55,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.2
+    },
+    {
+     "color": "blue",
+     "density": 0.12
+    }
+   ],
+   "rocksPerHectare": 0.5
+  },
+  {
+   "id": "pinehills",
+   "ground": {
+    "grass": 0.3,
+    "dry": 0.25,
+    "forest": 0.8,
+    "rock": 0.2
+   },
+   "trees": [
+    {
+     "species": "pine",
+     "perHectare": 84
+    },
+    {
+     "species": "birch",
+     "perHectare": 4
+    },
+    {
+     "species": "fern",
+     "perHectare": 36
+    },
+    {
+     "species": "bush",
+     "perHectare": 8
+    }
+   ],
+   "grass": 0.2,
+   "flowers": [],
+   "rocksPerHectare": 6
+  },
+  {
+   "id": "pinebirch",
+   "ground": {
+    "grass": 0.45,
+    "dry": 0.1,
+    "forest": 0.7,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "pine",
+     "perHectare": 40
+    },
+    {
+     "species": "birch",
+     "perHectare": 28
+    },
+    {
+     "species": "poplar",
+     "perHectare": 3
+    },
+    {
+     "species": "bush",
+     "perHectare": 14
+    },
+    {
+     "species": "fern",
+     "perHectare": 30
+    }
+   ],
+   "grass": 0.35,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.06
+    }
+   ],
+   "rocksPerHectare": 2
+  },
+  {
+   "id": "rockyhill",
+   "ground": {
+    "grass": 0.3,
+    "dry": 0.45,
+    "forest": 0,
+    "rock": 1
+   },
+   "trees": [
+    {
+     "species": "pine",
+     "perHectare": 7
+    },
+    {
+     "species": "birch",
+     "perHectare": 2
+    },
+    {
+     "species": "bush",
+     "perHectare": 10
+    }
+   ],
+   "grass": 0.25,
+   "flowers": [
+    {
+     "color": "yellow",
+     "density": 0.12
+    }
+   ],
+   "rocksPerHectare": 28
+  },
+  {
+   "id": "farmland",
+   "ground": {
+    "grass": 0.45,
+    "dry": 0.8,
+    "forest": 0,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "poplar",
+     "perHectare": 1.5
+    },
+    {
+     "species": "oak",
+     "perHectare": 0.5
+    },
+    {
+     "species": "bush",
+     "perHectare": 2
+    }
+   ],
+   "grass": 0.35,
+   "flowers": [],
+   "rocksPerHectare": 0
+  },
+  {
+   "id": "drymeadow",
+   "ground": {
+    "grass": 0.5,
+    "dry": 1,
+    "forest": 0,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "oak",
+     "perHectare": 2
+    },
+    {
+     "species": "poplar",
+     "perHectare": 1
+    },
+    {
+     "species": "bush",
+     "perHectare": 5
+    }
+   ],
+   "grass": 0.65,
+   "flowers": [
+    {
+     "color": "yellow",
+     "density": 0.18
+    },
+    {
+     "color": "white",
+     "density": 0.06
+    }
+   ],
+   "rocksPerHectare": 0.5
+  },
+  {
+   "id": "mixwood",
+   "ground": {
+    "grass": 0.4,
+    "dry": 0.05,
+    "forest": 1,
+    "rock": 0
+   },
+   "trees": [
+    {
+     "species": "maple",
+     "perHectare": 26
+    },
+    {
+     "species": "linden",
+     "perHectare": 22
+    },
+    {
+     "species": "oak",
+     "perHectare": 20
+    },
+    {
+     "species": "birch",
+     "perHectare": 10
+    },
+    {
+     "species": "bush",
+     "perHectare": 26
+    },
+    {
+     "species": "fern",
+     "perHectare": 50
+    }
+   ],
+   "grass": 0.3,
+   "flowers": [
+    {
+     "color": "white",
+     "density": 0.1
+    },
+    {
+     "color": "purple",
+     "density": 0.06
+    }
+   ],
+   "rocksPerHectare": 1
+  }
+ ],
+ "lands": [
+  {
+   "id": 1,
+   "name": "Old Oak Wood",
+   "kind": "oakwood",
+   "x": 690,
+   "z": 965,
+   "radius": 75,
+   "edge": 30,
+   "lift": 3
+  },
+  {
+   "id": 2,
+   "name": "Birch Dell",
+   "kind": "birchgrove",
+   "x": 830,
+   "z": 795,
+   "radius": 45,
+   "edge": 20,
+   "lift": 0
+  },
+  {
+   "id": 3,
+   "name": "Pine Ridge",
+   "kind": "pinehills",
+   "x": 470,
+   "z": 880,
+   "radius": 100,
+   "edge": 40,
+   "lift": 14
+  },
+  {
+   "id": 4,
+   "name": "Poppy Meadow",
+   "kind": "wildflowers",
+   "x": 700,
+   "z": 630,
+   "radius": 55,
+   "edge": 25,
+   "lift": 0
+  },
+  {
+   "id": 5,
+   "name": "Stone Knoll",
+   "kind": "rockyhill",
+   "x": 905,
+   "z": 655,
+   "radius": 45,
+   "edge": 25,
+   "lift": 10
+  },
+  {
+   "id": 6,
+   "name": "North Wood",
+   "kind": "oakwood",
+   "x": 1000,
+   "z": 1345,
+   "radius": 80,
+   "edge": 30,
+   "lift": 4
+  },
+  {
+   "id": 7,
+   "name": "East Pines",
+   "kind": "pinebirch",
+   "x": 1375,
+   "z": 950,
+   "radius": 85,
+   "edge": 35,
+   "lift": 6
+  },
+  {
+   "id": 8,
+   "name": "Meadowbrook Fields",
+   "kind": "farmland",
+   "x": 440,
+   "z": 640,
+   "radius": 60,
+   "edge": 20,
+   "lift": 0
+  },
+  {
+   "id": 9,
+   "name": "Golden Meadow",
+   "kind": "drymeadow",
+   "x": 1150,
+   "z": 735,
+   "radius": 70,
+   "edge": 30,
+   "lift": 0
+  },
+  {
+   "id": 10,
+   "name": "Beacon Hill",
+   "kind": "pinehills",
+   "x": 1330,
+   "z": 1190,
+   "radius": 110,
+   "edge": 50,
+   "lift": 22
+  },
+  {
+   "id": 11,
+   "name": "Long Wood",
+   "kind": "mixwood",
+   "x": 755,
+   "z": 1230,
+   "radius": 110,
+   "edge": 45,
+   "lift": 12
+  },
+  {
+   "id": 12,
+   "name": "Fir Slopes",
+   "kind": "pinehills",
+   "x": 1085,
+   "z": 1500,
+   "radius": 95,
+   "edge": 45,
+   "lift": 24
+  },
+  {
+   "id": 13,
+   "name": "South Wood",
+   "kind": "mixwood",
+   "x": 1080,
+   "z": 640,
+   "radius": 75,
+   "edge": 30,
+   "lift": 8
+  },
+  {
+   "id": 14,
+   "name": "Sunny Down",
+   "kind": "wildflowers",
+   "x": 1300,
+   "z": 750,
+   "radius": 85,
+   "edge": 45,
+   "lift": 11
+  },
+  {
+   "id": 15,
+   "name": "High Pines",
+   "kind": "pinehills",
+   "x": 750,
+   "z": 1470,
+   "radius": 125,
+   "edge": 60,
+   "lift": 30
+  },
+  {
+   "id": 16,
+   "name": "Eagle Hill",
+   "kind": "rockyhill",
+   "x": 1560,
+   "z": 1250,
+   "radius": 130,
+   "edge": 70,
+   "lift": 38
+  },
+  {
+   "id": 17,
+   "name": "West Ridge",
+   "kind": "pinehills",
+   "x": 330,
+   "z": 1010,
+   "radius": 120,
+   "edge": 60,
+   "lift": 30
+  },
+  {
+   "id": 18,
+   "name": "Deep Wood",
+   "kind": "mixwood",
+   "x": 760,
+   "z": 350,
+   "radius": 130,
+   "edge": 60,
+   "lift": 22
+  },
+  {
+   "id": 19,
+   "name": "Far Pines",
+   "kind": "pinehills",
+   "x": 1385,
+   "z": 560,
+   "radius": 125,
+   "edge": 60,
+   "lift": 28
+  },
+  {
+   "id": 20,
+   "name": "Lone Hill",
+   "kind": "rockyhill",
+   "x": 1190,
+   "z": 150,
+   "radius": 130,
+   "edge": 70,
+   "lift": 36
+  },
+  {
+   "id": 21,
+   "name": "Corner Ridge",
+   "kind": "pinehills",
+   "x": 200,
+   "z": 210,
+   "radius": 140,
+   "edge": 60,
+   "lift": 34
+  },
+  {
+   "id": 22,
+   "name": "Vale Wood",
+   "kind": "mixwood",
+   "x": 1850,
+   "z": 760,
+   "radius": 110,
+   "edge": 50,
+   "lift": 20
+  },
+  {
+   "id": 23,
+   "name": "East Ridge",
+   "kind": "pinehills",
+   "x": 1930,
+   "z": 1370,
+   "radius": 105,
+   "edge": 50,
+   "lift": 34
+  },
+  {
+   "id": 24,
+   "name": "Old Coppice",
+   "kind": "oakwood",
+   "x": 690,
+   "z": 1850,
+   "radius": 130,
+   "edge": 55,
+   "lift": 20
+  },
+  {
+   "id": 25,
+   "name": "North Ridge",
+   "kind": "pinehills",
+   "x": 1300,
+   "z": 1850,
+   "radius": 150,
+   "edge": 60,
+   "lift": 34
+  },
+  {
+   "id": 26,
+   "name": "Pinewood Edge",
+   "kind": "pinehills",
+   "x": 310,
+   "z": 1620,
+   "radius": 85,
+   "edge": 40,
+   "lift": 20
+  },
+  {
+   "id": 27,
+   "name": "Westing Wood",
+   "kind": "mixwood",
+   "x": 110,
+   "z": 1080,
+   "radius": 90,
+   "edge": 40,
+   "lift": 20
+  }
+ ]
 }

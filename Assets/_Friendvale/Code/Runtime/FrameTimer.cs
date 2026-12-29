@@ -91,7 +91,7 @@ namespace Friendvale
             GUI.Label(new Rect(12, 8, Screen.width, line), text, style);
             GUI.Label(new Rect(12, 8 + line, Screen.width, line), workText, style);
 
-            float h = style.fontSize * 2.2f;
+            float h = Mathf.Min(style.fontSize * 2.2f, (Screen.width - 24f) / 12.6f);
             float y = 16 + line * 2f;
 
             // Step through the four set times of day.
@@ -101,12 +101,36 @@ namespace Friendvale
                 if (mood != null) { mood.followWorldClock = false; mood.SetTime((Friendvale.World.TimeOfDay)(((int)mood.time + 1) % 4)); }
             }
 
+            // Jump to the places worth measuring: the square, the flyover, a wood, a village.
+            if (GUI.Button(new Rect(12 + h * 8.6f, y, h * 4f, h), "Place", buttonStyle))
+            {
+                var start = FindFirstObjectByType<WorldStart>();
+                if (start != null && start.Ready) NextPlace(start);
+            }
+
             // Step through the quality levels (Low, Medium, High).
             if (GUI.Button(new Rect(12 + h * 4.3f, y, h * 4f, h), "Quality", buttonStyle))
             {
                 int levels = QualitySettings.names.Length;
                 QualitySettings.SetQualityLevel((QualitySettings.GetQualityLevel() + 1) % levels, true);
             }
+        }
+
+        int place;
+
+        void NextPlace(WorldStart start)
+        {
+            var map = Friendvale.World.Map.MapLayout.Current;
+            place = (place + 1) % 4;
+            if (place == 0) { start.Go(start.spawnX, start.spawnZ, 0f); return; }
+            if (place == 1)
+                foreach (var r in map.roads)
+                    if (r.built && r.kind == "flyover") { var top = r.points[r.points.Length / 2]; start.Go(top.x, top.z, top.h + 0.3f); return; }
+            if (place == 2)
+                foreach (var a in map.lands)
+                    if (a.kind == "oakwood") { start.Go(a.x, a.z, 0f); return; }
+            foreach (var v in map.villages)
+                if (v.built) { start.Go(v.x - 16f, v.z - 13f, 0f); return; }
         }
     }
 }

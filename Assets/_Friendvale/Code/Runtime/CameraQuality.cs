@@ -5,7 +5,8 @@ namespace Friendvale
 {
     /// <summary>
     /// Camera settings that follow the graphics quality level.
-    /// Low skips the colour pass (filmic tone) to save a full-screen pass on the weakest phones.
+    /// Colour grading happens inside Friendvale's own shaders (Art/Shaders/FriendvaleLook.hlsl), so no quality
+    /// level pays for a full-screen colour pass.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class CameraQuality : MonoBehaviour
@@ -24,7 +25,7 @@ namespace Friendvale
             appliedLevel = QualitySettings.GetQualityLevel();
             var data = GetComponent<UniversalAdditionalCameraData>();
             if (data == null) data = gameObject.AddComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = appliedLevel > 0;
+            data.renderPostProcessing = false;
             data.antialiasing = AntialiasingMode.None; // edges come from MSAA, which is cheap on tile GPUs
         }
     }

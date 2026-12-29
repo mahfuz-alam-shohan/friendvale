@@ -6,6 +6,6 @@ namespace Friendvale.World
     /// </summary>
     public static class WorldData
     {
-        public const int Version = 2; // 2: hills, land kinds and land areas in the map
+        public const int Version = 3; // 3: the town plan (streets, flyover, plots); 2: hills, land kinds and land areas
     }
 }

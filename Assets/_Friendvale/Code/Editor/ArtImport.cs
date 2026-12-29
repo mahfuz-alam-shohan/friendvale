@@ -13,12 +13,15 @@ namespace Friendvale.EditorTools
     {
         const string TextureRoot = "Assets/_Friendvale/Art/Textures/";
         const string SkyRoot = "Assets/_Friendvale/Art/Sky/";
-        internal const string MadeRoot = "Assets/_Friendvale/Art/World/Textures/";
+        const string BuildingRoot = "Assets/_Friendvale/Art/Building/";
+        const string NatureRoot = "Assets/_Friendvale/Art/Nature/";
 
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith(SkyRoot)) { SkyTexture(); return; }
-            if (assetPath.StartsWith(MadeRoot)) { MadeTexture(); return; }
+            if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 5, 8192, assetPath.Contains("albedo")); return; }
+            if (assetPath == NatureRoot + "land.jpg") { Sheet(2, 2, 2048, true); return; }
+            if (assetPath.StartsWith(NatureRoot)) { CutOut(assetPath.EndsWith("fartrees.png") ? 1024 : 2048); return; }
             if (!assetPath.StartsWith(TextureRoot)) return;
             var importer = (TextureImporter)assetImporter;
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
@@ -74,31 +77,54 @@ namespace Friendvale.EditorTools
             });
         }
 
-        /// <summary>Textures the world builder draws itself: leaves, needles, grass and flowers (cut out by alpha), birch bark.</summary>
-        void MadeTexture()
+        /// <summary>A sheet of surfaces cut into the layers of one texture array: left to right, top to bottom.</summary>
+        void Sheet(int columns, int rows, int size, bool color)
         {
             var importer = (TextureImporter)assetImporter;
-            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
             importer.textureType = TextureImporterType.Default;
-            importer.mipmapEnabled = true;
-            importer.streamingMipmaps = true;
-            bool cutout = file == "leaves" || file == "needles" || file == "grass" || file == "flowers";
-            importer.wrapMode = cutout ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            importer.textureShape = TextureImporterShape.Texture2DArray;
+            var set = new TextureImporterSettings();
+            importer.ReadTextureSettings(set);
+            set.flipbookColumns = columns;
+            set.flipbookRows = rows;
+            set.npotScale = TextureImporterNPOTScale.None;
+            set.mipmapEnabled = true;
+            set.sRGBTexture = color;
+            set.wrapMode = TextureWrapMode.Repeat;
+            set.filterMode = FilterMode.Bilinear;
+            set.aniso = 3;
+            importer.SetTextureSettings(set);
+            importer.maxTextureSize = size;
             importer.textureCompression = TextureImporterCompression.Compressed;
-            importer.sRGBTexture = file != "patches";
-            if (cutout)
-            {
-                importer.alphaSource = TextureImporterAlphaSource.FromInput;
-                importer.alphaIsTransparency = true;
-                importer.mipMapsPreserveCoverage = true; // leaves stay full at a distance
-                importer.alphaTestReferenceValue = 0.5f;
-            }
+            Android(importer, size, TextureImporterFormat.ASTC_6x6);
+        }
+
+        /// <summary>Leaves, grass, flowers and far trees, cut out by alpha. Small copies keep as much leaf as the big one.</summary>
+        void CutOut(int size)
+        {
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = false;    // the sheets already carry leaf colour past their edges
+            importer.mipmapEnabled = true;
+            importer.mipMapsPreserveCoverage = true;
+            importer.alphaTestReferenceValue = 0.4f;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.anisoLevel = 2;
+            importer.maxTextureSize = size;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            Android(importer, size, TextureImporterFormat.ASTC_6x6);
+        }
+
+        static void Android(TextureImporter importer, int size, TextureImporterFormat format)
+        {
             importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "Android",
                 overridden = true,
-                maxTextureSize = 512,
-                format = TextureImporterFormat.ASTC_6x6,
+                maxTextureSize = size,
+                format = format,
                 compressionQuality = (int)TextureCompressionQuality.Normal,
             });
         }
