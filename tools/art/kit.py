@@ -219,7 +219,8 @@ class Model:
                         occ += 1.0 - 0.6 * hit[3] / reach
                 cache[key] = 1.0 - strength * occ / rays
             c = self.co[i]
-            self.co[i] = (cache[key],) + c[1:]
+            # Roof corners hidden under ridge caps would darken the whole slope: keep roofs open.
+            self.co[i] = (max(cache[key], 0.74 if c[2] > 0 else 0.0),) + c[1:]
         return self
 
     def weld(self):
@@ -454,9 +455,15 @@ def gable_roof(m, x0, x1, z0, z1, y, pitch, layer, axis="x", eave=0.5, rake=0.4,
             # underside at the rake
             inner = e + (rake if d @ A < 0 else -rake)
             m.poly([mid_p(e, 0), mid_p(inner, 0), top(inner), top(e)], -n, "paint")
-            # barge board
-            pa, pb = low(e, THICK * 0.45), top(e, THICK * 0.45)
-            m.beam(pa + d * 0.02, pb + d * 0.02 + unit(pb - pa) * 0.11, 0.05, 0.24, "paint", NONE, up=n)
+            # barge board, cut square at the ridge so the two sides meet cleanly
+            t0, t1 = THICK * 0.45 - 0.12, THICK * 0.45 + 0.12
+            f, g = d * 0.045, d * -0.01
+            c = [low(e, t0), low(e, t1), top(e, t1), top(e, t0)]
+            m.poly([p + f for p in c], d, "paint")
+            m.poly([p + g for p in c], -d, "paint")
+            m.poly([c[0] + f, c[3] + f, c[3] + g, c[0] + g], -n, "paint")
+            m.poly([c[1] + f, c[2] + f, c[2] + g, c[1] + g], n, "paint")
+            m.poly([c[0] + f, c[1] + f, c[1] + g, c[0] + g], B * s, "paint")
         # fascia and gutter along the eave
         m.beam(low(ea, 0.03) + B * s * 0.02, low(eb, 0.03) + B * s * 0.02, 0.04, 0.2, "paint", NONE)
         if gutter:

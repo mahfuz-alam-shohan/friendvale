@@ -411,24 +411,26 @@ def hedge_low():
     if m.detail:
         m.box(V(1, 0.45, 0), (2, 0.9, 0.6), "hedge", NONE, skip="y")
         return m
-    # soft, slightly bulging box
-    n = 5
-    r = random.Random(4)
-    prof = [(-0.3, 0.0), (-0.34, 0.45), (-0.29, 0.82), (0.0, 0.93), (0.29, 0.82), (0.34, 0.45), (0.3, 0.0)]
-    pts = [[V(2 * i / n, y * (1 + (0.05 * math.sin(i * 2.1 + j) if 0 < i < n else 0)), z * (1 + (0.1 * math.sin(i * 3.7 + j * 1.3) if 0 < i < n else 0))) for j, (z, y) in enumerate(prof)] for i in range(n + 1)]
+    # A clipped hedge: rounded shoulders, a wavy top and sides that bulge a little.
+    n = 8
+    prof = [(-0.27, 0.0), (-0.36, 0.3), (-0.35, 0.62), (-0.24, 0.84), (0.0, 0.92), (0.24, 0.84), (0.35, 0.62), (0.36, 0.3), (0.27, 0.0)]
+    def wob(i, j):
+        e = math.sin(math.pi * i / n)   # none at the ends, so panels meet
+        return 1 + e * (0.07 * math.sin(i * 1.9 + j * 0.7) + 0.05 * math.sin(i * 3.3 + j * 1.9))
+    pts = [[V(2 * i / n, y * (wob(i, j) if y > 0.5 else 1), z * wob(i, j + 3)) for j, (z, y) in enumerate(prof)] for i in range(n + 1)]
+    k = TILE["hedge"]
+    run = [0]
+    for a, b in zip(prof, prof[1:]):
+        run.append(run[-1] + math.hypot(a[0] - b[0], a[1] - b[1]))
+    def nrm(p):
+        return unit(V(0.0, (p[1] - 0.45) * 0.9 + 0.22, p[2] * 1.6))
     for i in range(n):
         for j in range(len(prof) - 1):
-            a, b, c, d = pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]
-            nn = np.cross(b - a, d - a)
-            mid = (a + c) / 2 - V(a[0] + 0.2, 0.45, 0)
-            if np.dot(nn, mid) < 0:
-                nn = -nn
-            k = TILE["hedge"]
-            uv = [(a[0] / k, j * 0.4 / k), (b[0] / k, j * 0.4 / k), (b[0] / k, (j + 1) * 0.4 / k), (a[0] / k, (j + 1) * 0.4 / k)]
-            ns = [unit(V(0, (p[1] - 0.4) * 1.2 + 0.25, p[2] * 2.4)) for p in (a, b, c, d)]
-            m.poly([a, b, c, d], nn, "hedge", NONE, uv, normals=ns)
-    for x, d in ((0, -1), (2, 1)):
-        m.poly([p for p in pts[0 if x == 0 else n]], V(d, 0, 0), "hedge")
+            q = [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]]
+            uv = [(2 * i / n / k, run[j] / k), (2 * (i + 1) / n / k, run[j] / k), (2 * (i + 1) / n / k, run[j + 1] / k), (2 * i / n / k, run[j + 1] / k)]
+            m.poly(q, sum(nrm(p) for p in q), "hedge", NONE, uv, normals=[nrm(p) for p in q])
+    for x, d in ((0, -1), (n, 1)):
+        m.poly(pts[x], V(d, 0, 0), "hedge")
     return m
 
 

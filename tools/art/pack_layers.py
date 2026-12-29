@@ -133,20 +133,23 @@ def hedge(src):
     r = np.random.default_rng(9)
     out = Image.new("RGB", (S, S), (14, 22, 9))
     for depth in range(4):
-        for i in range(850):
+        for i in range(1500):
             c = cuts[r.integers(0, 6)]
-            s = int(r.integers(44, 74))
+            s = int(r.integers(30, 54))
             a = float(r.random() * 360)
             l = leaf.crop(c).resize((s, s), Image.LANCZOS)
             m = al.crop(c).resize((s, s), Image.LANCZOS)
-            f = (0.28 + 0.2 * depth) * (0.75 + 0.5 * r.random())
+            f = (0.2 + 0.22 * depth) * (0.75 + 0.5 * r.random())
             l = l.point(lambda v: int(min(255, v * f)))
             l, m = l.rotate(a, expand=True), m.rotate(a, expand=True)
             x, y = int(r.integers(0, S)), int(r.integers(0, S))
             for dx in (0, -S):
                 for dy in (0, -S):
                     out.paste(l, (x + dx, y + dy), m)
-    a = np.asarray(out, float) / 255
+    a = lin(np.asarray(out, float) / 255)
+    l = a @ np.array([0.2126, 0.7152, 0.0722])
+    a = l[..., None] * 0.25 + a * 0.75
+    a = srgb(a * lin(np.array(0.31)) / l.mean() * np.array([0.92, 1.0, 0.9]))
     lum = np.asarray(out.convert("L").filter(ImageFilter.GaussianBlur(2)), float) / 255
     gx, gy = np.roll(lum, 1, 1) - np.roll(lum, -1, 1), np.roll(lum, -1, 0) - np.roll(lum, 1, 0)
     return a, np.dstack([np.clip(0.5 + gx * 1.6, 0, 1), np.clip(0.5 + gy * 1.6, 0, 1), np.full((S, S), 0.2)])
