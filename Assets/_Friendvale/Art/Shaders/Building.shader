@@ -100,8 +100,8 @@ Shader "Friendvale/Building"
                 worn *= 1.0h - saturate(w.r * 2.6h - 1.35h) * i.more.y * half3(-0.10h, 0.10h, 0.12h);                // lawn a little dry here and there
                 albedo *= worn;
                 albedo = lerp(albedo, half3(0.105h, 0.100h, 0.090h), saturate(w.r * 4.5h - 1.98h + w.b) * 0.62h * i.what.y);   // road paint worn through
-                half leaf = saturate((w.a + i.wear.w - 1.0h) * 3.0h) * step(0.01h, i.wear.w);
-                albedo = lerp(albedo, half3(0.30h + 0.02h * w.a, 0.17h + 0.12h * w.a, 0.05h + 0.02h * w.a) * (0.45h + 0.65h * w.a), leaf);
+                half leaf = saturate((w.a + i.wear.w - 1.0h) * 3.0h) * step(0.01h, i.wear.w) * (1.0h - 0.42h * i.more.z);      // on pale stones they stay soft, or each one flashes as you walk
+                albedo = lerp(albedo, half3(0.30h + 0.02h * w.a, 0.17h + 0.12h * w.a, 0.05h + 0.02h * w.a) * (0.45h + 0.65h * w.a + 0.35h * i.more.z), leaf);
                 // The bump's directions follow from the face alone, the same way the builder lays its texture.
                 half3 t = abs(g.y) > 0.99h ? half3(1, 0, 0) : normalize(cross(g, half3(0, 1, 0)));
                 half3 b = abs(g.y) > 0.99h ? half3(0, 0, 1) : cross(t, g);

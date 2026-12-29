@@ -72,6 +72,8 @@ before each GitHub run; ask the owner only for things only they can do (sign-ins
 - Wear of the town (`Building.shader`, sheet `wear.png` from `tools/art/wear.py`): one more texture read lays rain marks, damp wall feet, moss,
   cracks, worn road paint and fallen leaves over the world, so no two houses look alike. `MeshPacker.Building` stores each corner's height over
   the ground for it, `TownBuilder.Faded` gives every house its own fading.
+- Uncut grass in town: `TownBuilder.Uncut`/`Tuft` list single tufts along fences, walls, kerbs, street trees and lamps, each cell keeps its own in `LandCell.tufts`,
+  and `GrassField` draws them within 18 m of the player with the wild grass, so they cost a few draws and nothing further away.
 - `SunPictures` works out sun shadows for some pictures (`docs/pictures/sun-*.png`), because GitHub's computers can't draw them. Judge colours on these.
 - Ground and far land are drawn last, behind everything that stands on them.
 - The test screen of a development build has buttons for time of day, quality and place (square, flyover, wood, village), and the speed test.
