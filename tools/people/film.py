@@ -13,7 +13,7 @@ class Film:
         """parts: list of (film, sex, look, shift). A frame of everybody at time t."""
         out = []
         for (fps, at, bones), g, look, shift in parts:
-            i = min(len(at) - 1, int(round(t * fps))); key = (g, *look); q = s.w.__dict__.setdefault("made", {}).get(key)
+            i = min(len(at) - 1, int(round(max(0, t - (.17 if g == 'f' else 0)) * fps))); key = (g, *look); q = s.w.__dict__.setdefault("made", {}).get(key)
             if q is None: q = s.w.made[key] = s.w.dress(g, *look)
             import copy; q = copy.copy(q); P, N = skin(q, matrices(at[i] + shift, bones[i], s.w.rest(g))); out.append((q, P, N))
         return out

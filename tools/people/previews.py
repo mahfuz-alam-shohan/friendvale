@@ -1,7 +1,7 @@
 """Short videos of the movements, for looking at. usage: previews.py <repo> <films> <out folder> [name ...]"""
 import sys, os, numpy as np, film, stage
 CLIPS = {  # film, seconds, where the camera stands from the person, what it looks at, blocks
- "walk": ("stroll", 11, (3.3, 1.5, 3.6)), "run": ("dash", 8, (3.9, 1.4, 3.2)), "jump": ("hop", 8.6, (5.0, 1.5, 3.0)), "sit": ("sit", 11, (2.6, 1.5, 4.6)), "turn": ("spot", 10, (.4, 1.5, 4.4)), "stairs": ("steps", 5.5, (4.2, 1.6, .6))}
+ "walk": ("stroll", 11, (3.3, 1.5, 3.6)), "run": ("dash", 8, (3.9, 1.4, 3.2)), "jump": ("hop", 8.6, (5.0, 1.5, 3.0)), "sit": ("sit", 11, (2.6, 1.5, 4.6)), "turn": ("round", 16, (1.0, 1.9, 5.2)), "stairs": ("steps", 5.5, (4.2, 1.6, .6))}
 def smooth(a, n):
     k = np.hanning(n + 2)[1:-1]; k /= k.sum(); b = np.pad(a, ((n // 2, n // 2), (0, 0)), "edge"); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(3)], 1)
 def clip(F, d, name, out, fps=30, stills=0):

@@ -103,6 +103,7 @@ namespace Friendvale.People
         int fidget = -1;
         float modeTime, riseStart = 4f, impact, landTime = 9f, landShare, dip, hipDrop;
         bool leaping, footTurn;
+        readonly float ownStride;
         Motion turning, landing;
         float turnFrom, turnScale;
         float blinkIn = 2f, blink;
@@ -117,6 +118,9 @@ namespace Friendvale.People
             idleTime = Chance() * motions.Idle.Seconds;
             fidgetIn = 4f + Chance() * 10f;
             blinkIn = Chance() * 4f;
+            // Everybody has a rhythm of their own, so a group never walks in step.
+            footTurn = Chance() < 0.5f;
+            ownStride = 0.95f + Chance() * 0.1f;
             for (int i = 0; i < 2; i++) { feet[i].Up = new Vec(0, 1, 0); feet[i].Spin = Friendvale.People.Turn.None; }
         }
 
@@ -142,7 +146,7 @@ namespace Friendvale.People
         }
 
         /// <summary>The small crouch before a standing jump. Call it when the button is pressed; leave the ground when it is over.</summary>
-        public void GetReady(float seconds)
+        public void GetReady(float seconds = ReadyTime)
         {
             if (mode != Mode.Ground && mode != Mode.Turning) return;
             mode = Mode.Ready;
@@ -150,7 +154,9 @@ namespace Friendvale.People
             readyLength = Math.Max(0.03f, seconds);
             Fade(0.08f);
         }
-        float readyLength = 0.1f;
+        float readyLength = ReadyTime;
+        /// <summary>From the tap to the feet leaving the ground, standing and running. The knees start to bend in the first frame.</summary>
+        public const float ReadyTime = 0.18f, ReadyTimeRunning = 0.04f;
 
         public void Play(StoryMove move)
         {
@@ -223,6 +229,9 @@ namespace Friendvale.People
                     {
                         riseStart = Math.Max(2.5f, now.Rise > 1f ? now.Rise : 4f);
                         leaping = speed > 2.2f;
+                        // The front foot of the next stride is the one that lands.
+                        leapFrom = phase;
+                        leapTo = (float)Math.Ceiling(phase * 2f + 0.25f) * 0.5f;
                         Go(Mode.Air, leaping ? 0.2f : mode == Mode.Ready ? 0.07f : 0.14f);
                         return;
                     }
@@ -249,8 +258,9 @@ namespace Friendvale.People
                         landing = leaping ? Motions.Leap : Motions.Jump;
                         landTime = 0f;
                         landShare = speed > 1f ? 0.25f + 0.3f * impact : 0.45f + 0.5f * impact;
-                        if (speed > 1f) phase = 0.02f + (Forward(landing) == 0 ? 0f : 0.5f);
-                        Go(Mode.Ground, 0.07f);
+                        if (leaping) { phase = leapTo + 0.03f; phase -= (float)Math.Floor(phase); landShare *= 0.55f; }
+                        else if (speed > 1f) phase = 0.02f + (Forward(landing) == 0 ? 0f : 0.5f);
+                        Go(Mode.Ground, leaping ? 0.16f : 0.09f);
                         airTime = 0f;
                     }
                     break;
@@ -336,10 +346,10 @@ namespace Friendvale.People
 
             WalkOrRun(dt, speed);
             PickGait(out int i, out float w, out int j, out float u, out float share);
-            float stride = Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
+            float stride = ownStride * Bend.Lerp(Bend.Lerp(g[i].Stride, g[i + 1].Stride, w), Bend.Lerp(g[j].Stride, g[j + 1].Stride, u), share) * Bend.Lerp(0.5f, 1f, walking);
             if (gait > g[g.Length - 1].Travel) stride *= Math.Min(1.25f, gait / g[g.Length - 1].Travel);
-            if (mode == Mode.Ground || mode == Mode.Air) phase += gone / Math.Max(0.3f, stride) * (mode == Mode.Air ? 0f : 1f);
-            phase -= (float)Math.Floor(phase);
+            if (mode == Mode.Ground || mode == Mode.Ready) phase += gone / Math.Max(0.3f, stride);
+            if (mode != Mode.Air) phase -= (float)Math.Floor(phase);
 
             idleTime += dt;
             if (mode == Mode.Ground && walking < 0.05f)
@@ -393,7 +403,8 @@ namespace Friendvale.People
                 case Mode.StandUp: Motions.StandUp.Sample(modeTime, pose); break;
                 case Mode.Air:
                 {
-                    var m = leaping ? Motions.Leap : Motions.Jump;
+                    if (leaping) { Leap(now); break; }
+                    var m = Motions.Jump;
                     float u = now.Rise > 0f ? Bend.Clamp01(1f - now.Rise / riseStart) : Bend.Clamp01(-now.Rise / riseStart);
                     float frame = now.Rise > 0f ? Bend.Lerp(m.Off + 0.5f, m.Apex, u) : Bend.Lerp(m.Apex, m.Land - 0.5f, u);
                     m.Sample(frame / m.Fps, pose);
@@ -423,8 +434,10 @@ namespace Friendvale.People
                     }
                     if (mode == Mode.Ready)
                     {
-                        Motions.Jump.Sample(Bend.Clamp01(modeTime / readyLength) * Motions.Jump.Off / Motions.Jump.Fps, other);
-                        pose.MixIn(other, 0.6f * (1f - walking));
+                        // Down into the knees, then up through them.
+                        float u = Bend.Clamp01(modeTime / readyLength);
+                        Motions.Jump.Sample(Bend.Clamp01((u - 0.3f) / 0.7f) * Motions.Jump.Off / Motions.Jump.Fps, other);
+                        pose.MixIn(other, 0.62f * Bend.Smooth(u / 0.5f) * (1f - walking));
                     }
                     if (landTime < 1f && landing != null)
                     {
@@ -459,6 +472,26 @@ namespace Friendvale.People
             shown.CopyFrom(pose);
         }
         readonly Pose walk = new Pose(), run = new Pose();
+
+        /// <summary>
+        /// A jump out of a run: the stride opens up and hangs in the air until the front foot comes down and runs on.
+        /// A little of a recorded leap draws the knees up; the arms keep the run's swing.
+        /// </summary>
+        void Leap(in MoveInput now)
+        {
+            float u = now.Rise > 0f ? 0.5f * Bend.Clamp01(1f - now.Rise / riseStart) : 0.5f + 0.5f * Bend.Clamp01(-now.Rise / riseStart);
+            phase = leapFrom + (leapTo - leapFrom) * (1f - (1f - u) * (1f - u));
+            float at = phase - (float)Math.Floor(phase);
+            PickGait(out _, out _, out int j, out float v, out _);
+            var g = Motions.Gaits;
+            g[j].Sample(at * g[j].Seconds, pose);
+            g[j + 1].Sample(at * g[j + 1].Seconds, other);
+            pose.MixIn(other, v);
+            var m = Motions.Leap;
+            m.Sample((u < 0.5f ? Bend.Lerp(m.Off + 0.5f, m.Apex, u * 2f) : Bend.Lerp(m.Apex, m.Land - 0.5f, u * 2f - 1f)) / m.Fps, other);
+            pose.MixIn(other, 0.35f * (float)Math.Sin(Math.PI * u), 0.12f);
+        }
+        float leapFrom, leapTo;
 
         void Lean(float dt, float speed, float pull, bool onGround)
         {

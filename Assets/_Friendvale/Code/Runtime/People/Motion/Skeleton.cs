@@ -42,6 +42,13 @@ namespace Friendvale.People
             Hips = p.Hips;
         }
 
+        /// <summary>Part of the way to another pose, with its own share for hips and legs and for the rest.</summary>
+        public void MixIn(Pose p, float legs, float upper)
+        {
+            for (int i = 0; i < Local.Length; i++) Local[i] = Turn.Mix(Local[i], p.Local[i], i == 0 || i >= Bone.ThighL ? legs : upper);
+            Hips = Vec.Lerp(Hips, p.Hips, legs);
+        }
+
         /// <summary>Part of the way to another pose.</summary>
         public void MixIn(Pose p, float t)
         {
