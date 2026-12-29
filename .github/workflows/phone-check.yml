@@ -1,0 +1,67 @@
+# Starts the finished test app (branch phone-build) on a pretend Android phone, presses its buttons, and keeps pictures and
+# the app's own words. The editor's tests load the world themselves; this is the only check that starts it like a phone does.
+name: Phone check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [people]
+
+concurrency:
+  group: phone-check
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  phone:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Get the newest test app
+        run: |
+          set -euo pipefail
+          git fetch -q --depth=1 origin phone-build
+          mkdir -p /tmp/app && cd /tmp/app
+          for f in $(git -C "$GITHUB_WORKSPACE" ls-tree --name-only FETCH_HEAD); do git -C "$GITHUB_WORKSPACE" show "FETCH_HEAD:$f" > "$f"; done
+          cat *.part* > app.apk && ls -la && unzip -l app.apk | grep "lib/.*libil2cpp" || true
+          [ "$(sha256sum app.apk | cut -d' ' -f1)" = "$(cat sha256.txt)" ]
+
+      - name: Make the pretend phone
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; bin="$sdk/cmdline-tools/latest/bin"
+          image="system-images;android-33;google_apis;x86_64"
+          "$bin/sdkmanager" --install emulator platform-tools "$image" < /dev/null | tail -3
+          "$bin/avdmanager" create avd -n phone -k "$image" -d pixel_5 < /dev/null
+          ls -la /dev/kvm; free -g
+
+      - name: Start the app on it
+        run: |
+          set -uo pipefail
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; export PATH="$sdk/platform-tools:$PATH"
+          "$sdk/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 6144 > /tmp/emulator.log 2>&1 &
+          mkdir -p Builds
+          python3 -I tools/phone_check.py /tmp/app/app.apk Builds; code=$?
+          tail -5 /tmp/emulator.log
+          exit $code
+
+      - name: Keep the pictures
+        if: always()
+        run: |
+          set -uo pipefail
+          ls Builds/phone-* >/dev/null 2>&1 || exit 0
+          mkdir -p docs/pictures && cp Builds/phone-* docs/pictures/
+          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add docs/pictures/phone-*
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Save pictures of the app on a pretend phone"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}"
