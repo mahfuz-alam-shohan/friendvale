@@ -33,7 +33,10 @@ Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is m
 
 ## Not tried
 
-- Compiling and playing in Unity, the size in the APK, the cost on the phone, and how it sounds on the phone's speaker.
+The game code in `Code/Runtime/Sound` was compiled without errors outside Unity, against an older Unity's libraries (2021.3) and with small stand-ins for
+`Ride`, `Person`, `PlayerBody`, `TreeField` and `SceneStage`. `Code/Editor/SoundImport.cs` was only read through.
+
+- Playing in Unity, the import rules, the size in the APK, the cost on the phone, and how it sounds on the phone's speaker.
 
 ## Next
 
