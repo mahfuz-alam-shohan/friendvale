@@ -843,10 +843,12 @@ namespace Friendvale.People
             float chest = Vec.Dot(At[Bone.UpperChest], ahead), below = Bend.Smooth((height - shownLift - At[Bone.UpperChest].Y + 0.02f) / 0.25f);
             float back = Math.Max(0f, chest - (wall - 0.24f)) * below;
             if (back > 0f) for (int i = 0; i < Bone.Count; i++) At[i] = At[i] - ahead * back;
+            float hang = Bend.Smooth((height - shownLift - At[Bone.Hips].Y + 0.25f) / 0.3f);
             for (int f = 0; f < 2; f++)
             {
                 int ankle = f == 0 ? Bone.FootL : Bone.FootR;
-                float y = At[ankle + 1].Y, to = Fitted(y), under = Bend.Smooth((height - shownLift - to) / 0.08f);
+                // Once the hips are over the edge the last foot is drawn up close under it.
+                float y = At[ankle + 1].Y, to = Bend.Lerp(y + lift - top + height - shownLift, Fitted(y), hang), under = Bend.Smooth((height - shownLift - to) / 0.08f);
                 float past = Math.Max(0f, Vec.Dot(At[ankle + 1], ahead) - (wall - 0.09f)) * under;
                 var foot = new Foot { Target = At[ankle] + new Vec(0f, to - y, 0f) - ahead * past, Spin = Turn.None };
                 // In front of a wall the knees go up and out to the side.
