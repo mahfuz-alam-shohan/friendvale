@@ -69,7 +69,7 @@ namespace Friendvale.EditorTools
             ChooseCells(map);
             var cam = BuildWorldScene(plants);
 
-            TownAssembler.Assemble(town, TownDir, Place);
+            TownAssembler.Assemble(town, TownDir, Place, new GameObject("Far town").AddComponent<Friendvale.TownFar>());
             foreach (var key in cells)
             {
                 int cx = (int)(key >> 32), cz = (int)(key & 0xffffffff);
@@ -291,6 +291,8 @@ namespace Friendvale.EditorTools
             var trees = Object.FindFirstObjectByType<Friendvale.TreeField>();
             var grass = Object.FindFirstObjectByType<Friendvale.GrassField>();
             Object.FindFirstObjectByType<Friendvale.FarWorld>().Refresh();
+            var farTown = Object.FindFirstObjectByType<Friendvale.TownFar>();
+            farTown.Take(Object.FindObjectsByType<Friendvale.TownBlock>(FindObjectsSortMode.None));
             const int level = 1; // as on a Medium phone
             QualitySettings.SetQualityLevel(level, true);
             bool first = true;
@@ -303,7 +305,7 @@ namespace Friendvale.EditorTools
                     t.LookAt(v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z));
                     var still = trees.Still(cam, level);
                     grass.Still(t.position, level);
-                    foreach (var block in Object.FindObjectsByType<Friendvale.TownBlock>(FindObjectsSortMode.None)) block.Look(t.position);
+                    farTown.LookAll(t.position);
                     if (first)
                     {
                         // One throwaway frame, so lighting is fully set up before the first real picture.

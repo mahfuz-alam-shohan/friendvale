@@ -9,7 +9,7 @@ namespace Friendvale.EditorTools
 {
     /// <summary>
     /// The ground from the map data: one mesh per 128 m cell with a small map of what grows where, and a
-    /// simple version of the whole world for the distance (low hills, tiny houses, one picture of the map).
+    /// simple version of the whole world for the distance (low hills, one picture of the map).
     /// </summary>
     public static class LandBuilder
     {
@@ -292,8 +292,6 @@ namespace Friendvale.EditorTools
                 c.a = 1f;
                 px[z * Pixels + x] = c;
             }
-            // A white corner for things that bring their own colour (tiny houses).
-            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) px[z * Pixels + x] = new Color32(255, 255, 255, 255);
             var tex = new Texture2D(Pixels, Pixels, TextureFormat.RGB24, true, false) { name = "WorldFromAbove", wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
             tex.SetPixels32(px);
             tex.Apply(true, false);
@@ -305,7 +303,7 @@ namespace Friendvale.EditorTools
             AssetDatabase.CreateAsset(farMat, dir + "/FarLand.mat");
         }
 
-        /// <summary>Several cells' simple land with its tiny houses, as one object: from cell (x0, z0), n by n.</summary>
+        /// <summary>Several cells' simple land as one object: from cell (x0, z0), n by n.</summary>
         public static GameObject FarPiece(int x0, int z0, int n)
         {
             var origin = new Vector3(x0 * MapLayout.CellSize, 0f, z0 * MapLayout.CellSize);
@@ -374,41 +372,7 @@ namespace Friendvale.EditorTools
             }
             tris.AddRange(cut.tris);
             Skirt(pos, nrm, uv, col, tris, tris.Count, MapLayout.CellSize, 2.5f);
-            foreach (var p in town.plots) TinyHouse(p, cx, cz, new Vector3(ox, 0f, oz), pos, nrm, uv, col, tris);
             return one;
-        }
-
-        /// <summary>Walls and a pitched roof in the house's own colours: 10 triangles.</summary>
-        static void TinyHouse(TownBuilder.Plot p, int cx, int cz, Vector3 origin, List<Vector3> pos, List<Vector3> nrm, List<Vector2> uv, List<Color32> col, List<int> tris)
-        {
-            MapLayout.CellOf(p.origin.x, p.origin.z, out int px, out int pz);
-            if (px != cx || pz != cz || string.IsNullOrEmpty(p.data.wall) || p.far.pos.Count == 0) return;
-            var d = p.data;
-            bool big = d.building == "townhall" || d.building == "school";
-            float hw = big ? 11f : 5.6f, dp = big ? 10f : 8f, wall = big ? 4.2f : 2.9f, top = wall + (big ? 2.6f : 2.3f), z0 = d.setback;
-            Vector3 P(float along, float back, float up)
-            {
-                MapLayout.PlotPoint(d, along, back, out float x, out float z);
-                return new Vector3(x - origin.x, p.origin.y + up, z - origin.z);
-            }
-            var middle = P(0f, z0 + dp * 0.5f, 1f);
-            void Face(Color32 c, params Vector3[] q)
-            {
-                var n = Vector3.Cross(q[1] - q[0], q[2] - q[0]).normalized;
-                bool flip = Vector3.Dot(n, q[0] - middle) < 0f;
-                int k = pos.Count;
-                foreach (var v in q) { pos.Add(v); nrm.Add(flip ? -n : n); uv.Add(new Vector2(6f / Pixels, 6f / Pixels)); col.Add(c); }
-                for (int i = 1; i + 1 < q.Length; i++) { tris.Add(k); tris.Add(flip ? k + i + 1 : k + i); tris.Add(flip ? k + i : k + i + 1); }
-            }
-            Color32 Dim(Color32 c, float f) => new Color32((byte)(c.r * f), (byte)(c.g * f), (byte)(c.b * f), 255);
-            Color32 w = Dim(ModelLibrary.Hex(d.wall), 0.88f), r = Dim(ModelLibrary.Hex(d.roof), 0.74f);
-            float e = 0.5f;
-            Face(w, P(-hw, z0, 0f), P(hw, z0, 0f), P(hw, z0, wall), P(-hw, z0, wall));
-            Face(w, P(-hw, z0 + dp, 0f), P(hw, z0 + dp, 0f), P(hw, z0 + dp, wall), P(-hw, z0 + dp, wall));
-            foreach (float s in new[] { -hw, hw })
-                Face(w, P(s, z0, 0f), P(s, z0 + dp, 0f), P(s, z0 + dp, wall), P(s, z0 + dp * 0.5f, top), P(s, z0, wall));
-            Face(r, P(-hw - e, z0 - e, wall - 0.2f), P(hw + e, z0 - e, wall - 0.2f), P(hw + e, z0 + dp * 0.5f, top), P(-hw - e, z0 + dp * 0.5f, top));
-            Face(r, P(-hw - e, z0 + dp + e, wall - 0.2f), P(hw + e, z0 + dp + e, wall - 0.2f), P(hw + e, z0 + dp * 0.5f, top), P(-hw - e, z0 + dp * 0.5f, top));
         }
     }
 }

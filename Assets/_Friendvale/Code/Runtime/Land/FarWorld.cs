@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Friendvale
 {
     /// <summary>
-    /// The whole world in simple shapes, always there: low hills, tiny houses and flat trees out to the haze,
+    /// The whole world in simple shapes, always there: low hills and flat trees out to the haze,
     /// in a few large pieces. Where a real cell is loaded, its simple land folds away (FarLand shader); this
     /// tells the shader which cells those are.
     /// </summary>

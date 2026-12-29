@@ -18,7 +18,7 @@ namespace Friendvale.EditorTools
 
         public static ModelLibrary Library() => ModelLibrary.Load(AssetDatabase.LoadAssetAtPath<TextAsset>(Art + "/models.bytes").bytes);
 
-        public static void Assemble(TownBuilder town, string dir, Action<GameObject> place)
+        public static void Assemble(TownBuilder town, string dir, Action<GameObject> place, Friendvale.TownFar farTown)
         {
             ProjectSetup.RemakeFolder(dir);
             var albedo = AssetDatabase.LoadAssetAtPath<Texture2DArray>(Art + "/buildings_albedo.jpg");
@@ -30,7 +30,7 @@ namespace Friendvale.EditorTools
             AssetDatabase.CreateAsset(Material, dir + "/Building.mat");
 
             // Everything goes by 64 m blocks: the block's street, the plots on it, and all of it once more in one
-            // light mesh for when the block is far away (Friendvale.TownBlock switches between them).
+            // light mesh for when the block is far away (Friendvale.TownFar switches between them).
             var roots = new Dictionary<(int, int), (GameObject go, MeshBatch far)>();
             (GameObject go, MeshBatch far) Root((int, int) key)
             {
@@ -64,22 +64,27 @@ namespace Friendvale.EditorTools
                 go.transform.SetParent(root.go.transform, true);
                 root.far.AddWithout(p.far, p.origin - root.go.transform.position, least);
             }
+            var distant = new List<MeshRenderer>();
             foreach (var pair in roots)
             {
                 var (go, far) = pair.Value;
-                var parts = go.GetComponentsInChildren<MeshRenderer>();
+                var block = go.AddComponent<Friendvale.TownBlock>();
+                block.close = go.GetComponentsInChildren<MeshRenderer>();
+                block.number = distant.Count;
                 var mesh = MeshPacker.Building(go.name + "_distant", far);
                 MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
-                var one = new GameObject("Distant");
-                one.transform.SetParent(go.transform, false);
+                var one = new GameObject(go.name);
+                one.transform.position = go.transform.position;
+                one.transform.SetParent(farTown.transform, true);
                 one.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var r = one.AddComponent<MeshRenderer>();
                 LandBuilder.Quiet(r, Material);
                 r.forceRenderingOff = true;
-                var block = go.AddComponent<Friendvale.TownBlock>();
-                block.close = parts; block.distant = r; block.half = TownBuilder.BlockSize * 0.5f;
+                distant.Add(r);
                 place(go);
             }
+            farTown.blocks = distant.ToArray();
+            farTown.half = TownBuilder.BlockSize * 0.5f;
             Glows(town, dir, place);
         }
 
