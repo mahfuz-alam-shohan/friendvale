@@ -2,7 +2,7 @@
 
 **Friendvale**
 
-A realistic open town for your phone. Walk its streets, climb its walls, drive out over the flyover and into the green land around it, alone or with friends.
+A realistic open town for your phone. Walk its streets, climb over its low walls, drive out over the flyover and into the green land around it, alone or with friends.
 
 **What you can do**
 

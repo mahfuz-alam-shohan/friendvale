@@ -15,7 +15,7 @@ Walk, climb and drive through a realistic open town, alone or with friends.
 Friendvale is a realistic open town on your phone, with green land all around it. There is no clock to beat and nobody to fight. Go where you like.
 
 EXPLORE ON FOOT
-Walk or run past shops and homes, cross the square, and follow the road up onto the flyover. Jump, crouch, climb walls and wander out into meadows, woods and hills.
+Walk or run past shops and homes, cross the square, and follow the road up onto the flyover. Jump, crouch, climb over low walls and wander out into meadows, woods and hills.
 
 GET INTO A CAR
 Six kinds of cars wait around the town, among them a hatchback, an SUV and a sport sedan. Open the door, get in and drive.

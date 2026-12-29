@@ -30,8 +30,9 @@ Found while comparing Google's rules with the code. The first four come before t
 3. **A town's record is never deleted** (`world` and `removed:` in `server/src/cloudflare/worldRoom.ts`). Delete a town nobody has used for a set time, 30 days for example, and add a way to delete one by its code. Without that, the page "Delete your data" makes a promise we can't keep. Then shorten the "How long" lines in `pages/2-privacy.md` and `pages/4-delete-account.md`.
 4. **Target Android 16 (API level 36).** Google has asked this of new apps since 31 August 2026. The project says "automatic" (`AndroidTargetSdkVersion: 0`), so set 36 and read it back from the build. Google Play also takes an app bundle (.aab), not an APK.
 5. **Unity's own hardware statistics:** `submitAnalytics` is 1 in the project settings. Unity's Analytics, ads and crash reports are off. Check on a phone that the finished game sends nothing to Unity. If it does, turn it off, or change the privacy policy and the Data safety answers.
-6. **Android's backup** can copy the player name and the secret key to the player's Google account. Turn it off for the key, or keep the sentence about it in the privacy policy.
-7. The game uses the **test server's** address. The public release needs its own live server.
+6. **The maker of a town has no "Leave this town" button**, and after a restart the game doesn't show the old code. A list of own towns with a delete button would settle this and point 3 together.
+7. **Android's backup** can copy the player name and the secret key to the player's Google account. Turn it off for the key, or keep the sentence about it in the privacy policy.
+8. The game uses the **test server's** address. The public release needs its own live server.
 
 ## Credits that must be shown
 
