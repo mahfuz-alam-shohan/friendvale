@@ -13,7 +13,7 @@ namespace Friendvale.Tests
         public IEnumerator ThePlayerGetsARealBody()
         {
             yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
-            var start = Object.FindFirstObjectByType<WorldStart>();
+            var start = Object.FindAnyObjectByType<WorldStart>();
             float waited = 0f;
             while ((!start.Ready || PlayerBody.Current == null || !PlayerBody.Current.Person.Dressed) && waited < 40f) { waited += Time.unscaledDeltaTime; yield return null; }
             Assert.IsNotNull(PlayerBody.Current, "no body was added");
@@ -38,7 +38,7 @@ namespace Friendvale.Tests
         public IEnumerator ThePlayerClimbsAndCrouches()
         {
             yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
-            var start = Object.FindFirstObjectByType<WorldStart>();
+            var start = Object.FindAnyObjectByType<WorldStart>();
             float waited = 0f;
             while ((!start.Ready || PlayerBody.Current == null || !PlayerBody.Current.Person.Dressed) && waited < 40f) { waited += Time.unscaledDeltaTime; yield return null; }
             var player = start.player;

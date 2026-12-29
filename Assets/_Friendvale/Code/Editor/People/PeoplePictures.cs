@@ -20,15 +20,28 @@ namespace Friendvale.EditorTools
 
         static PeoplePictures()
         {
-            EditorSceneManager.sceneSaving += (scene, path) =>
+            EditorSceneManager.sceneSaving += (scene, path) => TryTake(path);
+        }
+
+        internal static void TryTake(string path)
+        {
+            if (done || !Application.isBatchMode || System.Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") == "1") return;
+            if (!path.Replace('\\', '/').Contains("/Cells/")) return;
+            // The town's own pictures and costs are written just before this moment. Without them there is nothing to draw on.
+            if (!File.Exists(Path.Combine(ProjectSetup.OutputDir, "costs.csv"))) return;
+            done = true;
+            try { Take(); }
+            catch (System.Exception e) { Debug.LogError("[Friendvale] No pictures of people: " + e); }
+        }
+
+        /// <summary>The same moment, seen another way, should the event not come.</summary>
+        sealed class Saving : AssetModificationProcessor
+        {
+            static string[] OnWillSaveAssets(string[] paths)
             {
-                if (done || !Application.isBatchMode || !path.Contains("/Cells/") || System.Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") == "1") return;
-                // The town's own pictures are written just before this moment. Without them there is nothing to draw on.
-                if (!File.Exists(Path.Combine(ProjectSetup.OutputDir, "town-square-noon.png"))) return;
-                done = true;
-                try { Take(); }
-                catch (System.Exception e) { Debug.LogException(e); }
-            };
+                foreach (string p in paths) TryTake(p);
+                return paths;
+            }
         }
 
         static readonly string[,] Looks =
@@ -39,11 +52,15 @@ namespace Friendvale.EditorTools
 
         static void Take()
         {
-            var cam = Camera.main;
-            var mood = Object.FindFirstObjectByType<SkyMood>();
-            var trees = Object.FindFirstObjectByType<TreeField>();
-            var grass = Object.FindFirstObjectByType<GrassField>();
-            if (cam == null || mood == null || trees == null || grass == null) return;
+            var cam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
+            var mood = Object.FindAnyObjectByType<SkyMood>();
+            var trees = Object.FindAnyObjectByType<TreeField>();
+            var grass = Object.FindAnyObjectByType<GrassField>();
+            if (cam == null || mood == null || trees == null || grass == null)
+            {
+                Debug.LogError($"[Friendvale] No pictures of people: camera {cam != null}, sky {mood != null}, trees {trees != null}, grass {grass != null}.");
+                return;
+            }
             var sun = RenderSettings.sun;
             var keep = sun != null ? sun.shadows : LightShadows.None;
             if (sun != null) sun.shadows = LightShadows.None;   // as in the town's pictures: the build server can't draw them
@@ -84,6 +101,7 @@ namespace Friendvale.EditorTools
                 foreach (var p in people) p.Main = false;
                 foreach (var p in people) p.Move(p.transform.position, p.Mover.ShownTurn * Mathf.Rad2Deg, true, 0f, false);
                 Shot("people-from-afar", middle + new Vector3(3f, 2.2f, -24f), middle + new Vector3(0f, 1.2f, 0f), 58f, TimeOfDay.Noon);
+                Motion(cam, middle, people);
                 Debug.Log("[Friendvale] Pictures of people taken.");
             }
             finally
@@ -95,6 +113,51 @@ namespace Friendvale.EditorTools
                 if (sun != null) sun.shadows = keep;
             }
         }
+
+        /// <summary>
+        /// The world's own check for flicker, on people: the camera creeps along from three distances and a spot that flashes
+        /// for one picture counts. The rows go into costs.csv beside the world's, so the same test holds them.
+        /// </summary>
+        static void Motion(Camera cam, Vector3 middle, List<Person> people)
+        {
+            var rows = new List<string>();
+            foreach (float far in new[] { 2.5f, 7f, 18f })
+            {
+                foreach (var p in people)
+                {
+                    p.Main = far < 4f;
+                    p.Move(p.transform.position, p.Mover.ShownTurn * Mathf.Rad2Deg, true, 0f, false);
+                }
+                var shots = new List<Color32[]>();
+                for (int i = 0; i < 6; i++)
+                {
+                    var eye = middle + new Vector3(0.4f + i * 0.012f, 1.6f, -far + i * 0.03f);
+                    cam.transform.position = eye + Vector3.up * MapLayout.HeightAt(eye.x, eye.z);
+                    cam.transform.rotation = Quaternion.Euler(4f, 0f, 0f);
+                    shots.Add(ProjectSetup.Look(cam, 640, 360));
+                }
+                float most = 0f;
+                int worst = 0;
+                for (int i = 1; i < shots.Count - 1; i++)
+                {
+                    var squares = new int[80 * 45];
+                    int n = 0;
+                    for (int k = 0; k < 640 * 360; k++)
+                    {
+                        if (Far(shots[i - 1][k], shots[i][k]) < 40 || Far(shots[i][k], shots[i + 1][k]) < 40 || Far(shots[i - 1][k], shots[i + 1][k]) > 16) continue;
+                        n++;
+                        squares[k / 640 / 8 * 80 + k % 640 / 8]++;
+                    }
+                    most = Mathf.Max(most, n * 100f / (640 * 360));
+                    foreach (int q in squares) worst = Mathf.Max(worst, q);
+                }
+                Debug.Log($"[Friendvale] Motion people {far} m: flicker {most:0.000}% of the picture (worst spot {worst} of 64).");
+                rows.Add(System.FormattableString.Invariant($"motion,people-{far:0},{most:0.000},{worst},0,0"));
+            }
+            File.AppendAllLines(Path.Combine(ProjectSetup.OutputDir, "costs.csv"), rows);
+        }
+
+        static int Far(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
 
         /// <summary>Lets somebody move for a while so that they reach the spot in the middle of what they do.</summary>
         static void Bring(Person p, Vector3 spot, float turn, float speed, bool jumps)
