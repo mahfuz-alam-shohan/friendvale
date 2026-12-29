@@ -69,6 +69,9 @@ namespace Friendvale.EditorTools
             var square = MapLayout.Current.town.square;
             var middle = new Vector3(square.x, 0f, square.z - square.depth * 0.5f + 13f);
             var people = new List<Person>();
+            // Near blocks in full, the raised far ones away, as in the game.
+            var town = Object.FindAnyObjectByType<TownFar>();
+            if (town != null) town.LookAll(middle + new Vector3(0f, 1.6f, -6f));
             FindGround(middle, 9f);
             float floor = Ground(middle);
             try
@@ -91,6 +94,7 @@ namespace Friendvale.EditorTools
                     cam.transform.position = eye + Vector3.up * floor;
                     cam.transform.LookAt(at + Vector3.up * floor);
                     mood.SetTime(time, instant: true);
+                    if (town != null) town.LookAll(cam.transform.position);
                     var still = trees.Still(cam, 1);
                     grass.Still(cam.transform.position, 1);
                     ProjectSetup.Render(cam, name + ".png");
@@ -201,7 +205,7 @@ namespace Friendvale.EditorTools
             foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
             {
                 var r = f.GetComponent<MeshRenderer>();
-                if (r == null || !r.enabled || f.sharedMesh == null || f.GetComponentInParent<Person>() != null) continue;
+                if (r == null || !r.enabled || r.forceRenderingOff || f.sharedMesh == null || f.GetComponentInParent<Person>() != null) continue;
                 var b = r.bounds;
                 if (Mathf.Abs(b.center.x - middle.x) > b.extents.x + reach || Mathf.Abs(b.center.z - middle.z) > b.extents.z + reach) continue;
                 var m = f.transform.localToWorldMatrix;
