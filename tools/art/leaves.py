@@ -377,8 +377,8 @@ def main():
         elif k == "rock": rock()
         elif k.startswith("bark"): bark(k)
         else: ground(k)
-    if not all(os.path.exists(f"{WORK}/{k}.png") for k in TREE_CELLS + GROUND_CELLS): return
-    for cells, rows, name in ((TREE_CELLS, 4, "leaves"), (GROUND_CELLS, 2, "groundcover")):
+    if not all(os.path.exists(f"{WORK}/{k}.png") for k in TREE_CELLS): return
+    for cells, rows, name in ((TREE_CELLS, 4, "leaves"),):   # the ground sheet comes from grass.py
         W = Image.new("RGBA", (2048, 512 * rows))
         for i, k in enumerate(cells): W.paste(bleed(grade(Image.open(f"{WORK}/{k}.png").convert("RGBA"), k)), (i % 4 * 512, i // 4 * 512))
         W.save(f"{OUT}/{name}.png", optimize=True)

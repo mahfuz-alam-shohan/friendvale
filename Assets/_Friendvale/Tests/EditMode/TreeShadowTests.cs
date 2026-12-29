@@ -15,7 +15,10 @@ namespace Friendvale.Tests
         {
             var set = AssetDatabase.LoadAssetAtPath<PlantSet>("Assets/_Friendvale/Art/World/Plants/Plants.asset");
             Assert.IsNotNull(set, "No plants made");
-            var toSun = -(Quaternion.Euler(SkyMood.MoodFor(time).sunAngles) * Vector3.forward);
+            // The sun of the sky photos stands lower than the set angles: 15 degrees in the morning and evening.
+            var angles = SkyMood.MoodFor(time).sunAngles;
+            if (time == Friendvale.World.TimeOfDay.Morning || time == Friendvale.World.TimeOfDay.Evening) angles.x = 14f;
+            var toSun = -(Quaternion.Euler(angles) * Vector3.forward);
             var go = new GameObject("walk", typeof(Camera));
             try
             {
@@ -51,9 +54,12 @@ namespace Friendvale.Tests
 
         static bool ShadowInPicture(Camera cam, Vector3 foot, float height, Vector3 toSun)
         {
+            // The trunk from foot to top, and the crown a quarter of the height to each side.
+            var side = Vector3.Cross(toSun, Vector3.up).normalized * (height * 0.25f);
             for (float f = 0f; f <= 1f; f += 0.1f)
+            for (int w = f > 0.4f && f < 0.9f ? -1 : 0; w <= (f > 0.4f && f < 0.9f ? 1 : 0); w++)
             {
-                var at = foot + Vector3.up * (height * f) - toSun * (height * f / toSun.y);
+                var at = foot + side * w + Vector3.up * (height * f) - toSun * (height * f / toSun.y);
                 var p = cam.WorldToViewportPoint(at);
                 if (p.z > 0.3f && p.x > 0f && p.x < 1f && p.y > 0f && p.y < 1f && Vector3.Distance(at, cam.transform.position) < Range) return true;
             }

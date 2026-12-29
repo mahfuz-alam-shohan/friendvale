@@ -248,6 +248,8 @@ namespace Friendvale.EditorTools
         {
             View V(string name, float x, float y, float z, float tx, float ty, float tz, bool all = false) =>
                 new View { name = name, eye = new Vector3(x, y, z), target = new Vector3(tx, ty, tz), allTimes = all };
+            foreach (var a in map.lands)
+                if (a.kind == "drymeadow") { yield return V("meadow", a.x, 1.7f, a.z, a.x - 40f, 1.2f, a.z + 60f, true); break; }
             yield return V("town-street", 1000f, 1.7f, 1080f, 930f, 2.2f, 1092f, true);
             yield return V("town-homes", 890f, 1.7f, 1155f, 1000f, 2f, 1166f);
             yield return V("town-square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);

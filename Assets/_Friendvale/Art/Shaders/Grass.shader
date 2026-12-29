@@ -1,4 +1,4 @@
-// Wild grass and flowers around the player (GrassField). They sink into the ground towards the edge of their range.
+// Wild grass and flowers around the player (GrassField). Each tuft is one card that turns to the viewer; further out they sink into the ground one by one.
 Shader "Friendvale/Grass"
 {
     Properties { [NoScaleOffset] _BaseMap ("Grass sheet", 2D) = "white" {} _Cutoff ("Cut-out", Range(0, 1)) = 0.35 _Wind ("Wind", Range(0, 1)) = 0.12 }
@@ -25,44 +25,45 @@ Shader "Friendvale/Grass"
             float _FvGrassRange;
             struct Attributes
             {
-                float4 positionOS : POSITION;
-                half4 color : COLOR;        // tint, height above its root (a, in 1/1 m)
+                float4 positionOS : POSITION;   // the root of the tuft, the same for its four corners
+                half4 color : COLOR;            // tint; how far away it still stands (a, part of the range)
                 float2 uv : TEXCOORD0;
+                float2 corner : TEXCOORD1;      // metres to the side, metres up
             };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; half4 light : TEXCOORD1; half3 sunlight : TEXCOORD2; float3 positionWS : TEXCOORD3; float4 shadow : TEXCOORD4; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 light : TEXCOORD1; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                float3 w = TransformObjectToWorld(v.positionOS.xyz);
-                float dist = distance(w.xz, _WorldSpaceCameraPos.xz);
-                float sink = saturate((dist - _FvGrassRange * 0.72) / (_FvGrassRange * 0.26));
-                float up = v.color.a;
-                float t = _Time.y, p = w.x * 0.35 + w.z * 0.27;
-                float a = sin(t * 1.3 + p) + 0.4 * sin(t * 3.1 + p * 2.7);
-                w.xz += float2(a, a * 0.6) * (up * up * _Wind);
-                w.y -= up * sink + sink * 0.05;
+                float3 root = TransformObjectToWorld(v.positionOS.xyz);
+                float2 away = root.xz - _WorldSpaceCameraPos.xz;
+                float dist = max(length(away), 0.01);
+                away /= dist;
+                // Each tuft sinks away at its own distance, over some metres.
+                float stands = 1.0 - saturate((dist - _FvGrassRange * v.color.a * 0.86) / (_FvGrassRange * 0.14));
+                float up = v.corner.y * stands;
+                // Turned to the viewer, and leaning back a little, so that from above one sees into the tuft.
+                float3 w = root + float3(-away.y, 0, away.x) * (v.corner.x * (0.4 + 0.6 * stands)) + float3(away.x * 0.30, 0.95, away.y * 0.30) * up;
+                float t = _Time.y, p = root.x * 0.35 + root.z * 0.27;
+                float a = sin(t * 1.3 + p) + 0.4 * sin(t * 3.1 + p * 2.7 + v.color.a * 6.0);
+                w.xz += float2(a, a * 0.6) * (up * _Wind);
+                if (stands <= 0.0) w = root;    // nothing to draw
                 o.positionCS = TransformWorldToHClip(w);
-                o.uv = float3(v.uv, up * 5.0);
-                o.positionWS = w;
+                o.uv = v.uv;
                 Light sun = GetMainLight();
-                half3 n = half3(0, 1, 0);
-                half shade = 0.90h + 0.24h * saturate(up * 2.6h);
-                half3 view = normalize(_WorldSpaceCameraPos - w);
-                half through = pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.5h * up;
-                o.sunlight = sun.color * v.color.rgb * ((saturate(sun.direction.y * 0.8h + 0.2h) + through) * shade);
-                o.light = half4(FvAmbient(n) * v.color.rgb * shade, FvFogAmount(w));
-                o.shadow = FvShadowCoord(w);
+                half3 view = half3(-away.x, 0, -away.y);
+                half through = pow(saturate(dot(-sun.direction, view)), 2.0h) * 0.35h * saturate(v.corner.y * 2.0h);   // sun shining through the blades
+                // The whole tuft is in the sun or in the shade, so the shadow is read once a corner and not at every pixel.
+                half shadow = FvShadow(FvShadowCoord(root + float3(0, 0.12, 0)), root);
+                half3 sunlight = sun.color * ((saturate(sun.direction.y * 0.75h + 0.25h) + through) * shadow);
+                o.light = half4((sunlight + FvAmbient(half3(0, 1, 0))) * v.color.rgb * (0.86h + 0.20h * saturate(up * 2.5h)), FvFogAmount(w));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
             {
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy);
-                // Roots take the colour of the meadow they stand in, so no tuft shows a cut-off foot.
-                t.rgb = lerp(half3(0.135h, 0.200h, 0.047h), t.rgb, saturate(i.uv.z));
+                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
                 clip(a - 0.15h);
-                half shadow = FvShadow(i.shadow, i.positionWS);
-                return half4(FvFinish(t.rgb * (i.light.rgb + i.sunlight * shadow), i.light.a), a);
+                return half4(FvFinish(t.rgb * i.light.rgb, i.light.a), a);
             }
             ENDHLSL
         }

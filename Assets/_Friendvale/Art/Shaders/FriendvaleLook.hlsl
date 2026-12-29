@@ -36,7 +36,7 @@ half3 FvTone(half3 c)
 half3 FvOwnGreen(float2 foot)
 {
     half a = sin(foot.x * 1.73 + foot.y * 2.31), b = sin(foot.x * 0.91 - foot.y * 1.37);
-    return half3(1.0h + 0.17h * a, 1.0h + 0.03h * a, 1.0h - 0.10h * a) * (1.0h + 0.11h * b);
+    return half3(1.0h + 0.10h * a, 1.0h + 0.01h * a, 1.0h - 0.07h * a) * (1.0h + 0.11h * b);
 }
 
 half FvFogAmount(float3 positionWS)
