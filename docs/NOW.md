@@ -6,6 +6,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Garage, car wash, petrol station** (branch `cars`, with `fast` merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
+  repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
+  a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
 - **Speed** (branch `fast`): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
@@ -21,8 +24,6 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   balls that fly when hit; the makers' own dark insides, all six with seat patterns and screens that show a picture; a slim health bar. 210 of 213 editor tests passed,
   3 were skipped because that run took no new pictures (they passed in run 52691310015), 16 of 16 play tests passed; merged into main. Not tried on a phone yet.
   Test drives: `Tests/PlayMode/CarMotionTests.cs`; the same sums without Unity: `tools/cars/drive`.
-- **For the garage step:** the inner mirror is a flat dark shape, the steering wheel's rim has corners up close and the gear lever is simple. Small bright dots under
-  the shut front doors were changed in `Car.shader` (a shut door is no longer turned by zero); look at them in the next run's `car-front-noon`.
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
