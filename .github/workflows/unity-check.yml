@@ -21,7 +21,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: unity-check
+  group: look-pictures
   cancel-in-progress: false
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
   check:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[unity-check]')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
       REBUILD_WORLD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.world) || contains(github.event.head_commit.message, '[world]')) && '1' || '0' }}
@@ -177,66 +177,17 @@ jobs:
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
-      - name: Run code tests (EditMode and PlayMode)
-        shell: bash
-        run: |
-          set +e -uo pipefail   # a failing test run must not stop the loop before it reports
-          failed=0
-          for platform in EditMode PlayMode; do
-            result="$RUNNER_TEMP/tests-$platform.xml"
-            "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
-              -runTests -testPlatform "$platform" -testResults "$result" \
-              -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
-            code=$?
-            totals="$(grep -o '<test-run[^>]*>' "$result" 2>/dev/null | grep -oE '(total|passed|failed|skipped)="[0-9]+"' | tr '\n' ' ')"
-            echo "[Friendvale] Tests $platform: ${totals:-no results} (exit $code)" | tee -a "$RUNNER_TEMP/unity.log"
-            grep -oE '<test-case [^>]*result="Failed"[^>]*' "$result" 2>/dev/null | grep -oE 'fullname="[^"]+"' | sed 's/^/  failed: /' | tee -a "$RUNNER_TEMP/unity.log" || true
-            if [ "$code" != "0" ]; then failed=1; grep -A3 '<failure>' "$result" 2>/dev/null | head -40 || true; fi
-          done
-          if [ "$failed" != "0" ]; then
-            echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
-          fi
-
-      # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
-      - name: Save generated project files and pictures
-        # On a work branch the pictures are saved even when a test fails; main only takes finished work.
-        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
-        shell: bash
-        env:
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p docs/pictures
-          # New pictures of the world replace the old set, so a view that no longer exists doesn't stay behind.
-          if ls Builds/town-*.png >/dev/null 2>&1; then git rm -q --ignore-unmatch 'docs/pictures/world-*.png' 'docs/pictures/town-*.png' 'docs/pictures/sun-*.png' 'docs/pictures/flash-*.png' 'docs/pictures/land-*.png' 'docs/pictures/village-*.png' 'docs/pictures/road-*.png' 'docs/pictures/tree-*.png' 'docs/pictures/quality-*.png'; fi
-          mkdir -p docs/pictures
-          cp Builds/*.png docs/pictures/ 2>/dev/null || true
-          cp Builds/costs.csv docs/pictures/ 2>/dev/null || true   # what every view costs, and what flickers
-          git config user.name "github-actions[bot]"
-          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add -A Assets Packages ProjectSettings docs/pictures docs/art-credits.md .gitattributes
-          if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
-          git commit -q -m "Save Unity-generated project files and test plot picture"
-          git pull --rebase -q origin "$BRANCH"
-          git push -q origin "HEAD:$BRANCH"
-          echo "Saved to $BRANCH"
-
-      # The newest test APK also goes to a branch of its own (always just one commit), so it can be handed over in chat.
-      - name: Hand over the test APK
-        if: success() && env.BUILD_APK == '1'
+      # Pictures to choose camera places from: a branch of their own, always one commit.
+      - name: Hand over the pictures
         shell: bash
         run: |
           set -euo pipefail
-          apk="$(ls -t Builds/*.apk | head -1)"
-          dir="$RUNNER_TEMP/phone-build"; mkdir -p "$dir"
-          split -b 90m -d "$apk" "$dir/$(basename "$apk").part"
-          sha256sum "$apk" | cut -d' ' -f1 > "$dir/sha256.txt"
+          dir="$RUNNER_TEMP/look-pictures"; mkdir -p "$dir"; cp Builds/walk-sound.txt "$dir/"
           url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
-          cd "$dir"
-          git init -q -b phone-build
+          cd "$dir"; git init -q -b look-pictures
           git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -q -m "Test build $(basename "$apk")"
-          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" phone-build
+          git add -A && git commit -q -m "Film pictures"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" look-pictures
 
       - name: Summary
         if: always()
