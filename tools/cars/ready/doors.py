@@ -86,7 +86,7 @@ def edges(poly, outer, inner, side, dash):
         bad = np.isnan(x)
         x[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), x[~bad], period=len(x))
     # Thin round the window, thicker below it.
-    deep = np.where(p[:, 1] > np.median(p[:, 1]), .07, .15)
+    deep = np.where(p[:, 1] > np.median(p[:, 1]), .04, .15)
     xi = np.clip(xi, xo - deep, xo - .004)
     xi = np.where(p[:, 0] > dash, xo - .05, xi)
     e = np.roll(p, -1, 0) - p
@@ -132,6 +132,11 @@ def open_up(car, name, m, colour):
     dash = car.at["Steering_Wheel"][2, 3] + .06
     whole = shapely.Polygon(poly)
     behind, before = whole.intersection(shapely.box(-9, -9, dash, 9)), shapely.box(dash, -9, 9, 9)
+    # Round the window the trim stays with the car: only what lies below the glass is the door's own inside.
+    pane = V[T[G & (kind == 1)]]
+    c = pane.mean(1)
+    belt = pane[np.array([whole.contains(shapely.Point(q[2], q[1])) for q in c]) & (np.abs(c[:, 0]) > .5)][..., 1].min() - .015
+    behind = behind.intersection(shapely.box(-9, -9, 9, belt))
     painted, black = spot(m, T[kind == 1], colour, True), spot(m, T[kind == 2], colour, False)
     groups = [(V, T[kind == 0], A, G[kind == 0], np.zeros((kind == 0).sum(), int))]
     extra = []
