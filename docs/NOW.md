@@ -1,18 +1,24 @@
-# Friendvale: where things stand (Dec 30, 2026, 01:40 UTC)
+# Friendvale: where things stand (Dec 30, 2026, 02:10 UTC)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 ## Newest first
 
-- **Entry screen "Evening drive"** (the owner's pick of Dec 30): built on `all`, see `docs/screens.md`. The start picture glides into a menu in which two
+- **App 0.1.85** (run 52657912423, 02:06 UTC): the entry screen, the warmer town and everything of 0.1.69. 200 of 200 editor and 11 of 11 play tests passed; merged
+  into main. Not tried on a phone yet.
+- **Entry screen "Evening drive"** (the owner's pick of Dec 30), see `docs/screens.md`. The start picture glides into a menu in which two
   friends drive round the town. The four walkers behind the menu are gone. The red coupe's sheets were painted again with softer edges
   (`tools/cars/ready/paint.py`); the other five cars still have the older, rougher painting and can be made again the same way, five minutes a car.
 - **App 0.1.69** (run 52590153990): button editor, camera distance, map and clothes fixes; passed everything and is with the owner. No word yet from their phone.
 - In main since Dec 30: a warmer town with worn houses and streets, uncut grass at fences and kerbs, richer green lawns and meadow, a dark grey road,
-  calmer light at noon (all checks passed). No app has it yet; the owner has seen pictures of it.
+  calmer light at noon (all checks passed). First app with it: 0.1.85.
 - The owner, Dec 29: "everything feels like made new", "real life not that organized and clean". Next world job, after the entry screen: ONE street and its homes
   as a full sample with uneven edges, trodden paths, leaning posts, things people leave about and homes in different states; before and after pictures; then the rest.
 - River, lake and sea: sketches and a map were sent on Dec 29. Not built. They wait until the owner has seen the street.
+
+- **In work on `all`:** music and nature sounds the owner loves (Dec 30, 01:57 and 02:02 UTC): the song on the entry screen, three tunes in the world,
+  songbird and porch chimes, a Music row in Settings. Files and notes come from ElevenLabs on the owner's plan.
+- **Wind in films:** pictures taken one by one must set `_FvWindClock` (`FvWindTime` in `FriendvaleLook.hlsl`), or leaves jump between them.
 
 ## Branches
 
