@@ -1,0 +1,128 @@
+[
+ {
+  "name": "Houses and streets, High",
+  "shader": "Assets/_Friendvale/Art/Shaders/Building.shader",
+  "soft": true,
+  "take": {
+   "i.lit.z > 0.0h": false,
+   "fade > 0.996h": false
+  },
+  "limit": 7.2,
+  "before": {
+   "glass > 0.5h": false
+  }
+ },
+ {
+  "name": "Houses and streets, Medium and Low",
+  "shader": "Assets/_Friendvale/Art/Shaders/Building.shader",
+  "take": {
+   "i.lit.z > 0.0h": false,
+   "fade > 0.996h": false
+  },
+  "limit": 6.5,
+  "before": {
+   "glass > 0.5h": false
+  }
+ },
+ {
+  "name": "Houses and streets, past the shadows",
+  "shader": "Assets/_Friendvale/Art/Shaders/Building.shader",
+  "take": {
+   "i.lit.z > 0.0h": false,
+   "fade > 0.996h": true
+  },
+  "limit": 6.2,
+  "before": {
+   "glass > 0.5h": false
+  }
+ },
+ {
+  "name": "Windows and lamps, High",
+  "shader": "Assets/_Friendvale/Art/Shaders/Building.shader",
+  "soft": true,
+  "take": {
+   "i.lit.z > 0.0h": true,
+   "fade > 0.996h": false
+  },
+  "limit": 9.2,
+  "before": {
+   "glass > 0.5h": true
+  }
+ },
+ {
+  "name": "Ground, one kind, High",
+  "shader": "Assets/_Friendvale/Art/Shaders/Land.shader",
+  "soft": true,
+  "take": {
+   "lead < 1.25h": false,
+   "fade > 0.996h": false
+  },
+  "limit": 5.4,
+  "before": {
+   "lead < 1.35h": false
+  }
+ },
+ {
+  "name": "Ground, one kind, Medium and Low",
+  "shader": "Assets/_Friendvale/Art/Shaders/Land.shader",
+  "take": {
+   "lead < 1.25h": false,
+   "fade > 0.996h": false
+  },
+  "limit": 4.8,
+  "before": {
+   "lead < 1.35h": false
+  }
+ },
+ {
+  "name": "Ground, two kinds meet, High",
+  "shader": "Assets/_Friendvale/Art/Shaders/Land.shader",
+  "soft": true,
+  "take": {
+   "lead < 1.25h": true,
+   "fade > 0.996h": false
+  },
+  "limit": 7.2,
+  "before": {
+   "lead < 1.35h": true
+  }
+ },
+ {
+  "name": "Leaves and bark",
+  "shader": "Assets/_Friendvale/Art/Shaders/Foliage.shader",
+  "take": {
+   "fade > 0.996h": false
+  },
+  "limit": 3.2
+ },
+ {
+  "name": "Grass and flowers",
+  "shader": "Assets/_Friendvale/Art/Shaders/Grass.shader",
+  "limit": 2.2
+ },
+ {
+  "name": "Far trees",
+  "shader": "Assets/_Friendvale/Art/Shaders/FarTrees.shader",
+  "limit": 4
+ },
+ {
+  "name": "Far land",
+  "shader": "Assets/_Friendvale/Art/Shaders/FarLand.shader",
+  "limit": 5
+ },
+ {
+  "name": "Sky",
+  "shader": "Assets/_Friendvale/Art/Shaders/Sky.shader",
+  "limit": 4
+ },
+ {
+  "name": "People",
+  "shader": "Assets/_Friendvale/Art/People/Resources/People/Person.shader",
+  "soft": true,
+  "take": {
+   "fade > 0.996h": false
+  },
+  "limit": 11,
+  "half": true
+ }
+]

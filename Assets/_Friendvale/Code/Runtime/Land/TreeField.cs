@@ -46,7 +46,7 @@ namespace Friendvale
             if (nearLists != null) return;
             nearLists = Lists(plants.near.Length * Sides);
             farLists = Lists(plants.near.Length);
-            shadowLists = Lists(plants.near.Length * Sides);
+            shadowLists = Lists(plants.near.Length);
             nearFrom = new float[nearLists.Length];
         }
 
@@ -74,9 +74,9 @@ namespace Friendvale
                 {
                     int l = s * Sides + k;
                     Draw(plants.near[s], k, nearLists[l], ShadowCastingMode.Off, NearProps(level), Turn(nearFrom[l]));
-                    // In the sun's view too, the leaves nearest to it come first.
-                    Draw(plants.far[s], 1 + k, shadowLists[l], ShadowCastingMode.ShadowsOnly, Whole, 0);
                 }
+                // One list a shape: by the sun's quarter it was four times the draws, which cost the processor more than it saved.
+                Draw(plants.far[s], 0, shadowLists[s], ShadowCastingMode.ShadowsOnly, Whole, 0);
                 Draw(plants.far[s], 0, farLists[s], ShadowCastingMode.Off, FarProps(level, plants.small[s]), Turns - 1);
             }
         }
@@ -180,7 +180,6 @@ namespace Friendvale
             }
             System.Array.Sort(howFar, which, 0, found);
             for (int l = 0; l < nearFrom.Length; l++) nearFrom[l] = 1e9f;
-            float sunWay = Mathf.Atan2(toSun.x, toSun.z) * Mathf.Rad2Deg;
             for (int f = 0; f < found; f++)
             {
                 int i = which[f], s = plants.shape[i];
@@ -193,7 +192,7 @@ namespace Friendvale
                 if (!seen && !casts) continue;
                 float yaw = plants.yaw[i] * (360f / 256f);
                 var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), new Vector3(size, size, size));
-                if (casts) { shadowLists[s * Sides + Quarter(sunWay - yaw)].Add(m); casters?.Add(i); }
+                if (casts) { shadowLists[s].Add(m); casters?.Add(i); }
                 if (!seen) continue;
                 if (d < near * near)
                 {

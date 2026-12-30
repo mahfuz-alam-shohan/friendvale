@@ -32,7 +32,8 @@ half3 FvTone(half3 c)
     c *= _FvGrade.a;
     c = saturate((c * (2.51h * c + 0.03h)) / (c * (2.43h * c + 0.59h) + 0.14h));
     half l = dot(c, half3(0.2126h, 0.7152h, 0.0722h));
-    return lerp(l.xxx, c, _FvNight.y) * _FvGrade.rgb;
+    // The bracketed parts are the same for the whole picture; the chip works them out once.
+    return c * (_FvGrade.rgb * _FvNight.y) + l * (_FvGrade.rgb * (1.0h - _FvNight.y));
 }
 
 // No two trees have quite the same green: warmer, cooler, lighter or deeper from its place, slowly changing so that
@@ -77,6 +78,29 @@ half FvSunSeen(float4 coord)
     return coord.z <= 0.0 || coord.z >= 1.0 ? 1.0h : lerp(1.0h, s * 0.25h, GetMainLightShadowParams().x);
 #else
     return MainLightRealtimeShadow(coord);
+#endif
+}
+
+// The same for a surface that already knows how far the viewer is (squared), or how much the shadows have faded there (1: gone).
+half FvShadowFaded(float3 coord, half fade)
+{
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+    // Past the shadows' reach nothing is read from the shadow map at all: most of a wide view.
+    UNITY_BRANCH if (fade > 0.996h) return 1.0h;
+    return lerp(FvSunSeen(float4(coord, 0)), 1.0h, fade);
+#else
+    return 1.0h;
+#endif
+}
+
+half FvShadowAt(float3 coord, float far2) { return FvShadowFaded(coord, saturate(far2 * _MainLightShadowParams.z + _MainLightShadowParams.w)); }
+
+half FvShadowFade(float3 positionWS)
+{
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+    return GetMainLightShadowFade(positionWS);
+#else
+    return 1.0h;
 #endif
 }
 
