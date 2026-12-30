@@ -22,7 +22,7 @@ the player.
 
 | Per car | Near | from about 10 m | from 40 m | from 105 m |
 |---|---|---|---|---|
-| Triangles | 11,500 | 3,300 | 1,300 | 550 |
+| Triangles | 12,000 | 3,300 | 1,300 | 550 |
 | Draws | 2 (body, windows) | 2 | 1 | 1 |
 | Shadow | 1 draw, 1,300 | same | 550 | 550 |
 
@@ -56,7 +56,7 @@ the player.
   (`tools/cars/ready/marks.py`; run it again whenever a car's `.bytes` changes). Try it without Unity: `tools/cars/hurt`.
 - `CarDamage` tells the driving and the drawing, throws parts and glass about (`LostPart`, at most ten), and does steam, smoke and fire (`Puffs`: one draw for all).
 - Facts are saved with the car and are small enough for friends. The same crash ends the same way on every phone.
-- A bent car draws up to 17,000 triangles near by instead of 11,700; only the cars one has crashed have a mesh of their own.
+- A bent car draws up to 17,000 triangles near by instead of 12,000; only the cars one has crashed have a mesh of their own.
 - `tools/cars/ready/fittings.py` rounds steering wheel, gear lever and mirror of a newly made car; then `marks.py`.
 
 ## Garage, car wash, petrol station
