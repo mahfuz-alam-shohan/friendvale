@@ -4,7 +4,8 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import light
-from paint import pixels
+from paint import Maker, pixels
+from trim import face
 
 TRIM = np.array([.050, .049, .047])         # what a cabin shows where the maker let bare paint or nothing be seen
 ROOF = np.array([.46, .445, .42])            # cloth under the roof
@@ -24,8 +25,8 @@ def in_the_air(car, V, T, reach=.03):
     return (d > reach).sum(1) >= 3
 
 
-def cabin(part, colour, surface):
-    """Works on the cabin's own piece of the sheet: no body paint, no black, a light roof lining, no dark blots on the seats."""
+def cabin(car, part, colour, surface):
+    """Works on the cabin's own piece of the sheet: no body paint, no black, a light roof lining, screens that show their picture, no dark blots on the seats."""
     V, T, N, U = part
     size = len(colour)
     r = pixels(U, T, size)
@@ -73,6 +74,20 @@ def cabin(part, colour, surface):
     colour[y, x, :3] = c
     colour[y, x, 3] = .5
     b = blot[y - y0, x - x0]
+    # The screens, straight from the maker's: the skin lies a little before or behind them.
+    flat = face(V, T)[0][i]
+    maker = Maker(car, "Body", keep={"Screens"})
+    lo, hi = maker.v[maker.t].min((0, 1)) - (.004, .004, .06), maker.v[maker.t].max((0, 1)) + (.004, .004, .06)
+    d = -np.median(maker.n[np.unique(maker.t)], axis=0); d /= np.linalg.norm(d)
+    k = np.flatnonzero(((P > lo) & (P < hi)).all(1) & ((flat * d).sum(1) < -.35))
+    if len(k):
+        m = maker.look(P[k] - d * .07, np.tile(d, (len(k), 1)), .14)
+        k, col = k[m["depth"] < 8], m["col"][m["depth"] < 8]
+        colour[y[k], x[k], :3] = np.maximum(col * 1.3, .006)
+        surface[y[k], x[k]] = 0, 0, 0, .3
+        b[k] = False
+        shown = np.zeros(len(y), bool); shown[k] = True
+        lamp &= ~shown
     surface[y[b], x[b], :2] = 0
     surface[y[lamp], x[lamp]] = 0, 0, 0, .08
     lining = (P[:, 1] > top - .16) & (n[:, 1] < -.2)

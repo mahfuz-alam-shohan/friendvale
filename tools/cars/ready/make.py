@@ -62,7 +62,7 @@ def finish(path, name):
     V, T, N, U = parts["int"]
     T = T[~tidy.in_the_air(car, V, T)]
     parts["int"] = V, T, N, U
-    colour, surface, blots = tidy.cabin(parts["int"], colour, surface)
+    colour, surface, blots = tidy.cabin(car, parts["int"], colour, surface)
     levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
     os.makedirs(OUT, exist_ok=True)
