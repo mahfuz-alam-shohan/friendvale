@@ -21,6 +21,7 @@ const I={
  horn(c){O(c,-30,10,13);st(c,8);c.beginPath();c.moveTo(-20,6);c.lineTo(2,2);c.stroke();c.beginPath();c.moveTo(-2,-3);c.quadraticCurveTo(16,-5,24,-24);c.lineTo(24,26);c.quadraticCurveTo(16,8,-2,8);c.closePath();st(c,5);c.fill();c.stroke();st(c,6);L(c,34,-20,42,-26);L(c,36,1,45,1);L(c,34,22,42,28)},
  gas(c){c.beginPath();c.roundRect(-19,-42,38,84,9);c.moveTo(-10,-30);for(const y of [-28,-12,4,20]){c.rect(-10,y,20,7)}c.fill('evenodd')},
  brake(c){c.beginPath();c.roundRect(-34,-26,68,52,9);for(const x of [-23,-9,5,19]){c.rect(x-1,-16,7,32)}c.fill('evenodd')},
+ heart(c){c.beginPath();c.moveTo(0,-18);c.bezierCurveTo(6,-33,38,-38,38,-8);c.bezierCurveTo(38,12,14,26,0,38);c.bezierCurveTo(-14,26,-38,12,-38,-8);c.bezierCurveTo(-38,-38,-6,-33,0,-18);c.closePath();c.fill()},
  lock(c){c.beginPath();c.roundRect(-24,-6,48,40,7);c.fill();st(c,8);c.beginPath();c.moveTo(-14,-8);c.lineTo(-14,-18);c.arc(0,-18,14,Math.PI,0);c.lineTo(14,-8);c.stroke()},
  car(c){c.beginPath();c.moveTo(-27,-8);c.lineTo(-19,-27);c.quadraticCurveTo(-17,-31,-12,-31);c.lineTo(12,-31);c.quadraticCurveTo(17,-31,19,-27);c.lineTo(27,-8);c.closePath();st(c,7);c.stroke();c.beginPath();c.roundRect(-38,-10,76,32,9);c.moveTo(-18,6);c.arc(-25,6,6,0,7,true);c.moveTo(31,6);c.arc(25,6,6,0,7,true);c.fill('evenodd');c.beginPath();c.roundRect(-34,18,15,17,4);c.roundRect(19,18,15,17,4);c.fill()},
 };

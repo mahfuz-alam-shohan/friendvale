@@ -18,7 +18,7 @@ for(const [font,size,chars] of faces){const f={name:font.split('-')[1],size,glyp
 const add=(name,w,h,draw)=>{const g={name,x:0,y:0,w:w+2*PAD,h:h+2*PAD,iw:w,ih:h};json.icons.push(g);items.push({g,w:g.w,h:g.h,draw:c=>{c.translate(PAD,PAD);draw(c)}})};
 add('logo',900,Math.round(900*M.h/M.w),c=>{c.scale(.9,.9);c.fill(new Path2D(M.d),'evenodd')});
 add('disc',128,128,c=>{c.beginPath();c.arc(64,64,64,0,7);c.fill()});
-for(const n of ['jump','crouch','friends','menu','person','back','share','close','erase','pen','find','door','horn','gas','brake','car'])add(n,n==='jump'||n==='crouch'?136:100,n==='jump'||n==='crouch'?136:100,function(s){return c=>icon(c,n,s/2,s/2,s,'#fff')}(n==='jump'||n==='crouch'?136:100));
+for(const n of ['jump','crouch','friends','menu','person','back','share','close','erase','pen','find','door','horn','gas','brake','car','heart'])add(n,n==='jump'||n==='crouch'?136:100,n==='jump'||n==='crouch'?136:100,function(s){return c=>icon(c,n,s/2,s/2,s,'#fff')}(n==='jump'||n==='crouch'?136:100));
 add('arrow',72,72,c=>{c.translate(36,36);c.beginPath();c.moveTo(0,-32);c.lineTo(27,29);c.lineTo(0,14);c.lineTo(-27,29);c.closePath();c.fill()});
 // shelves, tallest first
 items.sort((a,b)=>b.h-a.h||b.w-a.w);let x=0,y=0,row=0;for(const i of items){if(x+i.w>WIDE){x=0;y+=row;row=0}i.x=i.g.x=x;i.y=i.g.y=y;x+=i.w;row=Math.max(row,i.h)}let tall=y+row;

@@ -1,0 +1,10 @@
+{
+  "about": "What hurts and how it comes back. Speeds are metres a second straight into it: 8 is 29 km/h. A fall of 3 m lands at about 8.7.",
+  "crashFrom": 8.0,
+  "crashAll": 27.0,
+  "fallFrom": 9.0,
+  "fallAll": 19.0,
+  "restSeconds": 10.0,
+  "fullSeconds": 150.0,
+  "wakesWith": 0.45
+}

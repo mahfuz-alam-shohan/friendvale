@@ -36,6 +36,8 @@ namespace Friendvale
             Arrow(mapX, mapY, 38f, me.z);
             if (Open == Paper.None && hand.Tap(KeyMap, x - 20f, 32f, 2f * Little + 40f, 2f * Little + 40f)) OpenMap();
 
+            HealthBar(x, seen);
+
             // Names over friends' heads.
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
@@ -54,6 +56,30 @@ namespace Friendvale
             if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = 1f;
+            if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
+        }
+
+        float healthSeen = -1f, healthLost, barSeen = 1f;
+
+        /// <summary>
+        /// A heart and a slim bar under the map, clear of everything that can be moved. Quiet while the player is well; when something hurts
+        /// it comes forward, and what was lost stays light for a moment.
+        /// </summary>
+        void HealthBar(float x, float seen)
+        {
+            float now = game.Health, wide = 2f * Little - 40f, tall = 13f, y = 311f, left = x + 40f;
+            if (healthSeen < 0f) healthSeen = healthLost = now;
+            healthSeen = Mathf.MoveTowards(healthSeen, now, dt * 1.6f);
+            healthLost = game.SinceHurt < 0.7f ? Mathf.Max(healthLost, healthSeen) : Mathf.Max(healthSeen, healthLost - dt * 0.7f);
+            barSeen = Mathf.MoveTowards(barSeen, now > 0.995f && game.SinceHurt > 4f ? 0.62f : 1f, dt * 2f);
+            pen.Fade = seen * barSeen;
+            var low = Style.Mix(Style.Hurt, Style.White, (healthSeen - 0.25f) / 0.2f);       // white; red when little is left
+            pen.Icon("heart", x + 14f, y + tall * 0.5f, 47f, Style.Dark(0.5f));
+            pen.Icon("heart", x + 14f, y + tall * 0.5f, 37f, low);
+            pen.Round(left - 3f, y - 3f, wide + 6f, tall + 6f, tall * 0.5f + 3f, Style.Dark(0.5f));
+            if (healthLost > healthSeen + 0.004f) pen.Round(left, y, Mathf.Max(tall, wide * healthLost), tall, tall * 0.5f, Style.Sun);
+            if (healthSeen > 0f) pen.Round(left, y, Mathf.Max(tall, wide * healthSeen), tall, tall * 0.5f, low);
+            pen.Fade = seen;
         }
 
         void Arrow(float x, float y, float size, float degrees)

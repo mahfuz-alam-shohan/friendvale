@@ -40,6 +40,11 @@ namespace Friendvale
         /// <summary>The player on the map: x, z and the way they look in degrees (0 is north).</summary>
         Vector3 Player { get; }
 
+        /// <summary>The player's health, 0 to 1; seconds since something hurt; and how dark the picture is while they come round.</summary>
+        float Health { get; }
+        float SinceHurt { get; }
+        float Faint { get; }
+
         // Walking.
         bool Walking { get; }
         /// <summary>Where the thumb went down, in pixels from the lower left, and how far it pushes.</summary>

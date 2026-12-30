@@ -41,6 +41,7 @@ static class Program
         public string[][] Things; public Dictionary<string, float[]> Spots;
         public bool ClothesPicture(int k, int w, out float a, out float b, out float c, out float d) { a = b = c = d = 0; if (!Spots.TryGetValue(Things[k][w], out var s)) return false; a = s[0]; b = s[1]; c = s[2]; d = s[3]; return true; }
         public int Quality { get; set; } = 1; public int Frames { get; set; } = 30; public float LookSpeed { get; set; } = .5f; public float Loudness { get; set; } = .8f; public float MusicLoudness { get; set; } = .65f;
+        public float Health { get; set; } = 1f; public float SinceHurt { get; set; } = 1000f; public float Faint { get; set; }
         public MapData Map { get; set; } public Vector3 Player { get; set; } = new Vector3(1024, 987, 0);
         public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
         public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why => "No town has this code"; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
@@ -106,7 +107,7 @@ static class Program
         void Step(Show s, float t) { now.Begin(nowW, nowH); s.Draw(t); }
         Shot("start", "start", (s, h) => { s.Jump(Show.Page.Start); for (int i = 0; i < 60; i++) Step(s, .02f); });
         Shot("menu", "menu", (s, h) => s.Jump(Show.Page.Menu)); Shot("menu-noon", "noon", (s, h) => s.Jump(Show.Page.Menu)); Shot("menu-night", "night", (s, h) => s.Jump(Show.Page.Menu)); Shot("menu-wide16-9", "menu", (s, h) => s.Jump(Show.Page.Menu), 1920, 1080); Shot("menu-tablet", "menu", (s, h) => s.Jump(Show.Page.Menu), 2048, 1536);
-        game.Open = true; Shot("play", "play", (s, h) => s.Jump(Show.Page.Play)); game.Open = false; Shot("play-alone", "play", (s, h) => s.Jump(Show.Page.Play));
+        game.Open = true; Shot("play", "play", (s, h) => s.Jump(Show.Page.Play)); game.Health = .3f; game.SinceHurt = .4f; Shot("play-hurt", "play", (s, h) => { s.Jump(Show.Page.Play); game.Health = .62f; Step(s, .02f); game.Health = .3f; Step(s, .3f); }); game.Health = 1f; game.SinceHurt = 99f; game.Open = false; Shot("play-alone", "play", (s, h) => s.Jump(Show.Page.Play));
         game.Open = true; Shot("map", "play", (s, h) => { s.Jump(Show.Page.Play); Press(s, h, 300, 170); }); game.Player = new Vector3(850, 905, 0); Shot("map-whole", "play", (s, h) => { s.Jump(Show.Page.Play); Press(s, h, 300, 170); }); game.Player = new Vector3(1024, 987, 0);
         void Press(Show s, Hand h, float x, float y) { h.Begin(.03f); Finger(h, x, y, true, false); Step(s, .03f); Finger(h, x, y, false, true); Step(s, .03f); h.Count = 0; for (int i = 0; i < 40; i++) { h.Begin(.03f); Step(s, .03f); } }
         Shot("join-open", "join", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); });
