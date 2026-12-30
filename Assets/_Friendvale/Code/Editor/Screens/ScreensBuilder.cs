@@ -83,6 +83,7 @@ namespace Friendvale.EditorTools
                 var game = new PretendGame();
                 var show = new Show(pen, hand, game) { CreditLines = Resources.Load<TextAsset>("Screens/credits").text.Split('\n') };
                 cam.targetTexture = rt;
+                cam.ResetAspect();      // or it keeps the shape of the pictures taken before, and round things turn oval
                 // The evening drive as the menu shows it when it has settled.
                 film = new EveningPictures(cam);
                 film.At(6f, w, h);

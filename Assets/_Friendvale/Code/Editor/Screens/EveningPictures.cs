@@ -84,7 +84,6 @@ namespace Friendvale.EditorTools
         /// </summary>
         public static void TakeStart(Camera cam)
         {
-            float aspect = cam.aspect;
             Texture2D now = null, old = null;
             try
             {
@@ -119,7 +118,7 @@ namespace Friendvale.EditorTools
                 SunPictures.End();
                 if (now != null) UnityEngine.Object.DestroyImmediate(now);
                 if (old != null) UnityEngine.Object.DestroyImmediate(old);
-                cam.aspect = aspect;
+                cam.ResetAspect();
             }
         }
 
