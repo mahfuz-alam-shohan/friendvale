@@ -190,6 +190,7 @@ namespace Friendvale.EditorTools
             zones.Add(new Zone { centre = World(d, 0f, d.depth * 0.5f), half = new Vector2(hw, d.depth * 0.5f), yaw = d.yaw, lawn = true });
 
             var paints = new Paints { wall = Faded(ModelLibrary.Hex(d.wall), d.id, 31), roof = Faded(ModelLibrary.Hex(d.roof), d.id, 41), accent = Faded(ModelLibrary.Hex(d.accent), d.id, 51) };
+            if (Lived(d)) paints = Years(paints, d);
             if (d.building == "green") { Green(d, plot); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);

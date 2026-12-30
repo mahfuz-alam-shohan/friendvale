@@ -47,7 +47,7 @@ namespace UnityEngine
         public static Vector3 operator /(Vector3 a, float k) => new Vector3(a.x / k, a.y / k, a.z / k);
     }
     public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
-    public struct Color32 { public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
+    public struct Color32 { public byte r, g, b, a; public static Color32 Lerp(Color32 a, Color32 b, float t) { byte M(byte p, byte q) => (byte)(p + (q - p) * Mathf.Clamp01(t)); return new Color32(M(a.r, b.r), M(a.g, b.g), M(a.b, b.b), M(a.a, b.a)); } public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
     public static class Mathf
     {
         public const float PI = (float)System.Math.PI;

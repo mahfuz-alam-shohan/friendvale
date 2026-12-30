@@ -157,6 +157,17 @@ namespace Friendvale.EditorTools
 
         // ---------------------------------------------------------------- the plots
 
+        /// <summary>One home was painted last summer, the next has waited ten years for it: paler and greyer walls, a roof that turns green, a front door that lost its colour.</summary>
+        static Paints Years(Paints p, PlotData d)
+        {
+            float tired = Mathf.Clamp01(Roll(d.id, 60) * 1.7f - 0.6f);
+            Color32 Old(Color32 c, Color32 to, float much) => Color32.Lerp(c, to, much * tired);
+            p.wall = Old(p.wall, new Color32(216, 209, 194, 255), 0.42f);
+            p.roof = Old(p.roof, new Color32(150, 156, 118, 255), 0.45f);
+            p.accent = Old(p.accent, new Color32(132, 128, 118, 255), 0.45f);
+            return p;
+        }
+
         /// <summary>A trodden way over the grass: short pieces, some worn bare, some only thin.</summary>
         void Trod(PlotData d, Vector2 a, Vector2 b, float wide)
         {
