@@ -31,7 +31,7 @@ Shader "Friendvale/Grass"
                 float2 uv : TEXCOORD0;
                 float2 corner : TEXCOORD1;      // metres to the side, metres up
             };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; half4 light : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 light : TEXCOORD1; half stands : TEXCOORD2; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -51,7 +51,7 @@ Shader "Friendvale/Grass"
                 w.xz += float2(a, a * 0.6) * (up * _Wind);
                 if (stands <= 0.1) w = root;    // nothing to draw
                 o.positionCS = TransformWorldToHClip(w);
-                o.uv = float3(v.uv, stands);
+                o.uv = v.uv; o.stands = stands;
                 Light sun = GetMainLight();
                 half3 view = half3(-away.x, 0, -away.y);
                 half through = pow(saturate(dot(-sun.direction, view)), 2.0h) * 0.35h * saturate(v.corner.y * 2.0h);   // sun shining through the blades
@@ -63,8 +63,8 @@ Shader "Friendvale/Grass"
             }
             half4 frag(Varyings i) : SV_Target
             {
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy);
-                half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h) * i.uv.z;
+                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                half a = min((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h, i.stands);    // a tuft that thins away covers no more than its share
                 clip(a - 0.15h);
                 return half4(FvFinish(t.rgb * i.light.rgb, i.light.a), a);
             }
