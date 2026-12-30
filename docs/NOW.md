@@ -4,6 +4,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Paused Dec 30, 11:50 UTC (usage limit).** App 0.1.114 is in main and with the owner for one speed test (seven minutes, one photo of the last screen).
+  Left to do, in order: 1. read that photo ("what the picture needs", the parts, the empty picture) and go on with the dearest part until every place takes 33 ms or
+  less on High; 2. this branch, `street` (Orchard Lane, the lived-in sample): it holds main as of 0.1.114, its check is run 52736153415. Look at its result, at
+  `docs/pictures/sun-lived-*` and at `costs.csv` (town-homes was over 80,000 triangles; loose kerbstones and logs were made lighter since). Merge it only when the
+  speed test is good and the owner has seen the pictures; 3. river, lake and sea; 4. ask whether shadows stay put on the phone.
+  Limits for shaders: `python3 tools/mali/cycles.py`. Delete `Resources/SpeedTest/TownOf0100.shader` and its part in `SpeedTest.cs` once the gain is known.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
