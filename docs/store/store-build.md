@@ -17,7 +17,7 @@ The run makes the bundle (`StoreBuild.cs`), runs all tests, holds the bundle aga
 
 Then run **Phone check** by hand with that run's number in `store_run` (the long number in its address). It starts the very same file on a pretend phone, taps Play
 and keeps pictures (`docs/pictures/store-*.png`, `tools/store/start_on_phone.py`). Unity 6.7 makes no PC chip code for Android any more, so the pretend phone has to
-be one that runs ARM code on a PC: Android 11 does, Android 13 does not.
+be one that runs ARM code on a PC: Android 15's does; 11 and 12 stop on it and 13 can't install it.
 
 Only the branch's own code is in it. A finished store build says nothing about speed: only a real phone can.
 
