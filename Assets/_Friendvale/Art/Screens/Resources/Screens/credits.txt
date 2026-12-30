@@ -29,6 +29,11 @@ The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding
 from NSF EIA-0196217.
 
+# Music
+"Take the long way home", "Sunny town", "Woods in the
+morning" and "Quiet night", with the songbird and the
+porch chimes: made for Friendvale with ElevenLabs.
+
 # Cars
 "Executive Sedan", "Sport Sedan", "Hot Hatchback",
 "Luxury SUV", "Electric Fastback" and "Grand Tourer",

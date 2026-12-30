@@ -8,7 +8,7 @@ namespace Friendvale
     {
         /// <summary>Where the white sheet's cut edge meets the top of the screen.</summary>
         public const float SheetTop = 1740f;
-        const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122, KeySound = 123, KeyCamera = 124, KeyButtons = 125,
+        const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122, KeySound = 123, KeyCamera = 124, KeyButtons = 125, KeyMusic = 126,
             KeySend = 130, KeyLock = 131, KeyLeave = 132, KeyRemove = 140, KeyScroll = 190;
 
         void Opened(Paper paper)
@@ -211,29 +211,30 @@ namespace Friendvale
         void DrawSettings(float x)
         {
             const float second = 470f;
-            pen.Text(words.YourName, x, 288f, 54f, Weight.Strong, Style.Ink);
+            pen.Text(words.YourName, x, 262f, 54f, Weight.Strong, Style.Ink);
             string name = game.PlayerName;
-            float w = pen.Text(name, x + second, 288f, 54f, Weight.Strong, Style.Ink);
-            pen.Icon("pen", x + second + (name.Length > 0 ? w + 52f : 20f), 268f, 56f, Style.Grey);
-            if (hand.Tap(KeyRename, x, 210f, 1000f, 116f)) game.AskName();
+            float w = pen.Text(name, x + second, 262f, 54f, Weight.Strong, Style.Ink);
+            pen.Icon("pen", x + second + (name.Length > 0 ? w + 52f : 20f), 242f, 56f, Style.Grey);
+            if (hand.Tap(KeyRename, x, 184f, 1000f, 110f)) game.AskName();
 
-            int q = Pick(KeyQuality, x, 388f, words.Picture, qualities, game.Quality, second);
+            int q = Pick(KeyQuality, x, 352f, words.Picture, qualities, game.Quality, second);
             if (q >= 0) game.Quality = q;
-            int f = Pick(KeyFrames, x, 508f, words.Smoothness, frames, game.Frames >= 60 ? 1 : 0, second);
+            int f = Pick(KeyFrames, x, 464f, words.Smoothness, frames, game.Frames >= 60 ? 1 : 0, second);
             if (f >= 0) game.Frames = f == 1 ? 60 : 30;
 
-            float look = Slide(KeyLook, x, 628f, words.LookSpeed, game.LookSpeed, second), far = Slide(KeyCamera, x, 748f, words.Camera, game.CameraFar, second),
-                loud = Slide(KeySound, x, 868f, words.Sound, game.Loudness, second);
+            float look = Slide(KeyLook, x, 570f, words.LookSpeed, game.LookSpeed, second), far = Slide(KeyCamera, x, 676f, words.Camera, game.CameraFar, second),
+                loud = Slide(KeySound, x, 782f, words.Sound, game.Loudness, second), song = Slide(KeyMusic, x, 888f, words.Music, game.MusicLoudness, second);
             if (look != game.LookSpeed) game.LookSpeed = look;
             if (far != game.CameraFar) game.CameraFar = far;
             if (loud != game.Loudness) game.Loudness = loud;
+            if (song != game.MusicLoudness) game.MusicLoudness = song;
 
             float d = hand.Down(KeyButtons), wide = pen.Width(words.MoveButtons, 54f, Weight.Strong);
             pen.Text(words.MoveButtons, x + d * 8f, 1006f, 54f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, d));
             pen.Icon("back", x + wide + 42f + d * 8f, 988f, 46f, Style.Mix(Style.Green, Style.Ink, d), Mathf.PI);
-            if (hand.Tap(KeyButtons, x - 40f, 930f, wide + 130f, 124f)) { On = Page.Buttons; Open = Paper.None; paperShare = 0f; since = 0f; OpenButtons(); return; }
+            if (hand.Tap(KeyButtons, x - 40f, 942f, wide + 130f, 124f)) { On = Page.Buttons; Open = Paper.None; paperShare = 0f; since = 0f; OpenButtons(); return; }
             pen.Text(words.Credits, x + 760f, 1006f, 46f, Weight.Plain, Style.Mix(Style.Grey, Style.Ink, hand.Down(KeyCredits)));
-            if (hand.Tap(KeyCredits, x + 700f, 930f, 280f, 124f)) Turn(Paper.Credits);
+            if (hand.Tap(KeyCredits, x + 700f, 942f, 280f, 124f)) Turn(Paper.Credits);
         }
 
         /// <summary>A line with a knob to slide; gives back where the knob is, 0 to 1. A value nobody touches is given back as it was.</summary>
@@ -246,7 +247,7 @@ namespace Friendvale
         float Slider(int key, float from, float y, float wide, float value)
         {
             float at = Mathf.Clamp01(value);
-            int held = hand.Hold(key, from - 60f, y - 60f, wide + 120f, 120f);
+            int held = hand.Hold(key, from - 60f, y - 53f, wide + 120f, 106f);
             if (held >= 0) value = at = Mathf.Clamp01((hand.Fingers[held].At.x - pen.ShiftX - from) / wide);
             pen.Round(from, y - 6f, wide, 12f, 6f, Style.Line);
             pen.Round(from, y - 6f, Mathf.Max(12f, wide * at), 12f, 6f, Style.Green);
@@ -265,7 +266,7 @@ namespace Friendvale
                 float w = pen.Width(choices[i], 50f, Weight.Strong);
                 if (i == chosen) pen.Slab(at - 34f, y - 50f, w + 44f, 100f, Style.Sun);
                 pen.Text(choices[i], at, y + 18f, 50f, Weight.Strong, i == chosen ? Style.Ink : Style.Grey);
-                if (hand.Tap(key + i, at - 50f, y - 66f, w + 100f, 132f) && i != chosen) picked = i;
+                if (hand.Tap(key + i, at - 50f, y - 56f, w + 100f, 112f) && i != chosen) picked = i;
                 at += w + 112f;
             }
             return picked;

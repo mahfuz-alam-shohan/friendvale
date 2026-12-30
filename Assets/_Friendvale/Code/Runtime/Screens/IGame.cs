@@ -33,6 +33,8 @@ namespace Friendvale
         float CameraFar { get; set; }
         /// <summary>How loud the game is, 0 to 1.</summary>
         float Loudness { get; set; }
+        /// <summary>How loud the music is, 0 to 1.</summary>
+        float MusicLoudness { get; set; }
 
         MapData Map { get; }
         /// <summary>The player on the map: x, z and the way they look in degrees (0 is north).</summary>

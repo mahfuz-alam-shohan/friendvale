@@ -1,8 +1,8 @@
 # Sounds: where they come from
 
-Everything here may be used in a game that is sold. All recordings are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
+Everything here may be used in this game, also when it earns money; for the music there is a limit, see "Music" below. All recordings are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
 no credit is needed. The freesound licences were read on each sound's own freesound page on 29 December 2026, Kenney's in the README of his own
-repositories. Nothing comes from Banganime, and there is no generated speech or music.
+repositories. Nothing comes from Banganime, and there is no generated speech.
 
 | In the game | Recording | Author | Licence | Taken from |
 |---|---|---|---|---|
@@ -16,3 +16,17 @@ repositories. Nothing comes from Banganime, and there is no generated speech or 
 Made by us from nothing, in `tools/sound/make.py`: the engine, the electric car, tyres, horn, door_open, wind, leaves, taps, and the heel, grit,
 grass and plank parts of the steps.
 Changes to the recordings: cut into loops, hiss and far-off beeps taken down, split into high (birds) and low (town), louder.
+
+## Music, songbird, porch chimes, stream and sea waves
+
+Made for Friendvale with ElevenLabs on 30 December 2026, on the owner's own paid plan (Starter), from written descriptions: `Resources/Music/*`,
+`Resources/Sound/songbird_*`, `Resources/Sound/chimes_*`, `Later/*`. Made ready by `tools/sound/music.py`.
+
+What the terms say, read on 30 December 2026:
+
+- **Music** (https://elevenlabs.io/music-terms, version of 9 October 2026): the plans from Starter to Business allow commercial use online and
+  offline, except film, TV, radio and "Studio Games". A game is an "Indie Game", and so allowed, while it has earned **less than 500,000 US dollars**
+  since its release and its maker's games together earned less than 1,000,000 in the last financial year. Beyond that a bigger plan is
+  needed, within 60 days. No credit has to be given on a paid plan; we give it anyway.
+- The songs may not be put on streaming services from the Starter plan, nor offered as a music library.
+- **Sound effects** (https://elevenlabs.io/creative-terms): commercial use together with other material, as in a game; not sold by themselves.

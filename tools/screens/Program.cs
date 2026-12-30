@@ -40,7 +40,7 @@ static class Program
         public int Choices(int k) => Things[k].Length; public int Chosen(int k) => Picked[k]; public void Choose(int k, int w) => Picked[k] = w;
         public string[][] Things; public Dictionary<string, float[]> Spots;
         public bool ClothesPicture(int k, int w, out float a, out float b, out float c, out float d) { a = b = c = d = 0; if (!Spots.TryGetValue(Things[k][w], out var s)) return false; a = s[0]; b = s[1]; c = s[2]; d = s[3]; return true; }
-        public int Quality { get; set; } = 1; public int Frames { get; set; } = 30; public float LookSpeed { get; set; } = .5f; public float Loudness { get; set; } = .8f;
+        public int Quality { get; set; } = 1; public int Frames { get; set; } = 30; public float LookSpeed { get; set; } = .5f; public float Loudness { get; set; } = .8f; public float MusicLoudness { get; set; } = .65f;
         public MapData Map { get; set; } public Vector3 Player { get; set; } = new Vector3(1024, 987, 0);
         public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
         public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why => "No town has this code"; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }

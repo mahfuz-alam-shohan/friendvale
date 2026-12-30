@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What the player chose in the settings, kept on the phone.</summary>
     public static class Choices
     {
-        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound", CameraKey = "set.camera";
+        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound", MusicKey = "set.music", CameraKey = "set.camera";
         public const int LongestName = 14;
 
         public static string Name
@@ -40,6 +40,14 @@ namespace Friendvale
             set { sound = value; PlayerPrefs.SetFloat(SoundKey, value); }
         }
         static float? sound;
+
+        /// <summary>How loud the music is, 0 to 1, whatever the other sounds are.</summary>
+        public static float Music
+        {
+            get => music ??= PlayerPrefs.GetFloat(MusicKey, 1f);
+            set { music = value; PlayerPrefs.SetFloat(MusicKey, value); }
+        }
+        static float? music;
 
         /// <summary>How far the camera stays behind the player: 0 near, 0.5 usual, 1 far.</summary>
         public static float Camera

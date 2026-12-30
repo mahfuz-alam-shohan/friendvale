@@ -253,6 +253,7 @@ namespace Friendvale
 
         public float CameraFar { get => Choices.Camera; set => Choices.Camera = value; }
         public float Loudness { get => Choices.Sound; set => Choices.Sound = value; }
+        public float MusicLoudness { get => Choices.Music; set => Choices.Music = value; }
 
         public MapData Map => MapLayout.Current;
 

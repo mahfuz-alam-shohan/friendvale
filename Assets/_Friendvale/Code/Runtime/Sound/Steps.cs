@@ -36,16 +36,20 @@ namespace Friendvale.Sound
             var body = PlayerBody.Current;
             var mover = body != null && body.Person != null ? body.Person.Mover : null;
             if (mover == null || body.Away || SceneStage.Active) { down[0] = down[1] = true; return; }
-            bool air = body.InTheAir;
+            Step(mover, body.InTheAir, body.Crouching);
+        }
+
+        internal void Step(Mover mover, bool air, bool crouching)
+        {
             float speed = mover.Speed;
             for (int f = 0; f < 2; f++)
             {
                 bool now = mover.IsDown(f);
                 bool lands = now && !down[f];
                 down[f] = now;
-                if (!lands || Time.time - last[f] < 0.16f || Time.time - last[1 - f] < 0.07f) continue;
-                last[f] = Time.time;
-                float loud = wasInAir ? 1f : body.Crouching ? 0.16f : speed < 0.3f ? 0.14f : Mathf.Lerp(0.3f, 0.62f, speed / 4.6f);
+                if (!lands || SoundStage.Now - last[f] < 0.16f || SoundStage.Now - last[1 - f] < 0.07f) continue;
+                last[f] = SoundStage.Now;
+                float loud = wasInAir ? 1f : crouching ? 0.16f : speed < 0.3f ? 0.14f : Mathf.Lerp(0.3f, 0.62f, speed / 4.6f);
                 Sound(f, mover.ShownPlace, wasInAir || speed > Runs, loud);
                 wasInAir = false;
             }

@@ -20,6 +20,16 @@ namespace Friendvale.Sound
         AudioSource taps;
         AudioClip[] tapClips;
         int tapped;
+        Deck deck;
+        Tunes tunes;
+        PhoneCall call;
+
+        /// <summary>Seconds that sound has run.</summary>
+        internal static float Now { get; private set; }
+        /// <summary>For films: told whenever something starts to sound, with its loudness within its voice.</summary>
+        internal static System.Action<AudioSource, AudioClip, float> Started;
+        internal Tunes Tunes => tunes;
+        internal Steps Steps => steps;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -30,7 +40,9 @@ namespace Friendvale.Sound
             go.AddComponent<SoundStage>();
         }
 
-        void Awake()
+        void Awake() => Open();
+
+        internal void Open()
         {
             foreach (var clip in Resources.LoadAll<AudioClip>("Sound")) clips[clip.name] = clip;
             if (clips.Count == 0) { enabled = false; return; }
@@ -41,23 +53,39 @@ namespace Friendvale.Sound
             taps = Voice(null, false);
             tapClips = new[] { Clip("tap_1"), Clip("tap_2") };
             tapped = Hand.Taps;
+            deck = new Deck(this);
+            tunes = new Tunes(deck, () => Random.value);
+            call = new PhoneCall();
         }
+
+        /// <summary>Unity itself stops all sound while the app is out of sight; back again, the music comes softly.</summary>
+        void OnApplicationPause(bool away) { if (!away) deck?.Return(); }
 
         void OnDestroy() => Wheel.HasHorn = false;
 
         void Update()
         {
+            var on = Screens.Current != null ? Screens.Current.Show.On : Show.Page.Play;
+            Step(Mathf.Min(Time.unscaledDeltaTime, 0.1f), on == Show.Page.Start || on == Show.Page.Menu);
+        }
+
+        internal void Step(float dt, bool menu)
+        {
             AudioListener.volume = Choices.Sound;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            Now += dt;
             if (tapped != Hand.Taps)
             {
                 tapped = Hand.Taps;
                 taps.pitch = Random.Range(0.97f, 1.03f);
-                Play(taps, tapClips[tapped & 1], 0.5f);
+                Play(taps, tapClips[tapped & 1], menu ? 0.8f : 0.5f);      // over the song
             }
             steps.Step();
             car.Step(dt);
-            around.Step(dt, car.Inside);
+            around.Step(dt, car.Inside, !menu);
+            call.Step(dt);
+            deck.Held = call.Now;
+            tunes.Step(menu ? Place.Menu : around.Music, dt);
+            deck.Step(dt);
         }
 
         internal AudioClip Clip(string name) => clips.TryGetValue(name, out var c) ? c : null;
@@ -80,6 +108,14 @@ namespace Friendvale.Sound
             if (clip == null) return;
             s.volume = 1f;
             s.PlayOneShot(clip, volume);
+            Started?.Invoke(s, clip, volume);
+        }
+
+        /// <summary>Plays a voice's own clip from where it stands.</summary>
+        internal static void Begin(AudioSource s)
+        {
+            s.Play();
+            Started?.Invoke(s, s.clip, 1f);
         }
 
         /// <summary>Sets a loop's loudness; one that can't be heard rests and costs nothing.</summary>

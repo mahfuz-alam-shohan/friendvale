@@ -3,15 +3,29 @@ using UnityEngine;
 
 namespace Friendvale.EditorTools
 {
-    /// <summary>Import rules for Art/Sound: short sounds lie ready in memory, so the first one doesn't stutter; long loops stay packed.</summary>
+    /// <summary>Import rules for Art/Sound: short sounds lie ready in memory, so the first one doesn't stutter; long loops stay packed; music is streamed.</summary>
     public sealed class SoundImport : AssetPostprocessor
     {
-        const string Folder = "Assets/_Friendvale/Art/Sound/Resources/Sound/";
+        const string Folder = "Assets/_Friendvale/Art/Sound/Resources/Sound/", Music = "Assets/_Friendvale/Art/Sound/Resources/Music/";
 
         void OnPreprocessAudio()
         {
-            if (!assetPath.StartsWith(Folder)) return;
             var importer = (AudioImporter)assetImporter;
+            if (assetPath.StartsWith(Music))
+            {
+                // Read from the app's file while it plays and opened beside the game: a song takes little memory and stops no picture.
+                importer.forceToMono = false;
+                importer.loadInBackground = true;
+                var m = importer.defaultSampleSettings;
+                m.loadType = AudioClipLoadType.Streaming;
+                m.compressionFormat = AudioCompressionFormat.Vorbis;
+                m.quality = 0.4f;
+                m.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                m.preloadAudioData = false;
+                importer.defaultSampleSettings = m;
+                return;
+            }
+            if (!assetPath.StartsWith(Folder)) return;
             string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             bool brief = name.StartsWith("step_") || name.StartsWith("door_") || name.StartsWith("tap_");
             // The engine's loops are played at changing speeds and must join without a gap, so they stay plain (ADPCM) as well.

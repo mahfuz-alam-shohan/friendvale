@@ -42,6 +42,7 @@ namespace Friendvale.EditorTools
         public float LookSpeed { get; set; } = 0.5f;
         public float CameraFar { get; set; } = 0.5f;
         public float Loudness { get; set; } = 0.8f;
+        public float MusicLoudness { get; set; } = 0.65f;
         public MapData Map => MapLayout.Current;
         public Vector3 Player { get; set; } = new Vector3(1024f, 987f, 0f);
         public bool Walking { get; set; }

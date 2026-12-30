@@ -238,7 +238,7 @@ namespace Friendvale.EditorTools
             Debug.Log($"[Friendvale] Under the people: {flat.Count / 3} triangles, seen {Ground(middle) - land:0.00} m over the land, solid {(hit ? (solid.point.y - land).ToString("0.00") + " m " + solid.collider.name : "nothing")}.");
         }
 
-        static float Ground(Vector3 at)
+        internal static float Ground(Vector3 at)
         {
             float best = float.MinValue;
             for (int i = 0; i < flat.Count; i += 3)

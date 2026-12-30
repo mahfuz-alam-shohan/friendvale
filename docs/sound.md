@@ -1,7 +1,7 @@
 # Sound
 
-First version, 29 December 2026, branch `sound` (from `all`). **Never opened in Unity and not heard on a phone yet.** It was made
-without anybody listening: levels and tones were judged by measurements only, so the owner's ear decides.
+First version 29 December 2026; music and sounds with a place 30 December. It was made without anybody listening: levels and tones were
+judged by measurements only, so the owner's ear decides.
 
 ## What is in
 
@@ -16,6 +16,37 @@ without anybody listening: levels and tones were judged by measurements only, so
 
 Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is made again with `python3 tools/sound/make.py SOURCES sample.wav`
 (the top of the file says what SOURCES holds); the second file is a sample with every sound.
+
+## Music
+
+| File in `Resources/Music` | Where it plays |
+|---|---|
+| take_the_long_way_home | start screen and menu: comes in 2.5 s, goes round, leaves in 3 s when the game begins |
+| sunny_town | streets of the town and of villages that stand, morning and noon |
+| woods_in_the_morning | everywhere else, morning and noon |
+| quiet_night | from late in the evening (60 % of it) until morning |
+
+- `Tunes` decides (plain sums, tested by `SoundTests`): the first tune 25 s after the game begins, later ones after about 2 to 4 quiet minutes. Somebody who
+  stays 7 s in another place gets that place's tune by a 7 s crossfade. Early evening starts none.
+- `Deck` plays: two streamed voices, fades, one loudness of its own (`Choices.Music`, the Music row in Settings), apart from `Choices.Sound`.
+  **For the car radio:** set `Tunes.Hush` while the radio is on, and give the radio a `Deck` of its own (`Play`, `Stop`, `Held`).
+- `PhoneCall` asks Android once a second whether the phone rings or is in a call; the music rests meanwhile. Out of sight Unity stops all sound, and the music
+  comes back softly.
+- All four files are equally loud (-18 LUFS); `SongLoud` and `TuneLoud` set how loud they are in the game. The song's file goes round by itself:
+  its last ringing 2.4 s lie under its first ones.
+- Made ready with `python3 tools/sound/music.py SOURCES` (the owner's files, kept outside the repo). `Art/Sound/Later` holds the stream and the sea waves, lifted and made
+  to go round, for the river and the sea. No Resources folder holds them, so they aren't in the app.
+
+## Sounds with a place
+
+`Spots`: a songbird in a grown tree 9 to 30 m away in the morning (three calls, often two from the same tree, then 10 to 24 s of quiet), and chimes on
+porches (bungalow, craftsman, gablefront; none within 64 m of another, 8 in the town). Loudness falls with distance, left and right follow
+the camera. While a bird sings near by, the birds all around go down to half.
+
+## A film with sound
+
+`SoundFilm.Walk` (editor) draws a walk and writes what the game's sound code asked of every voice; `python3 tools/sound/film.py` mixes the
+files by that list.
 
 ## How it works (`Code/Runtime/Sound`)
 
@@ -33,10 +64,7 @@ Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is m
 
 ## Not tried
 
-The game code in `Code/Runtime/Sound` was compiled without errors outside Unity, against an older Unity's libraries (2021.3) and with small stand-ins for
-`Ride`, `Person`, `PlayerBody`, `TreeField` and `SceneStage`. `Code/Editor/SoundImport.cs` was only read through.
-
-- Playing in Unity, the import rules, the size in the APK, the cost on the phone, and how it sounds on the phone's speaker.
+The cost on the phone, how it sounds on the phone's speaker, and the music resting for a real call.
 
 ## Next
 
