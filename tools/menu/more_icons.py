@@ -109,7 +109,14 @@ def stop(p):
     p.box(-24, -24, 48, 48, 9)
 
 
-ICONS = [wrench, pump, bolt, wash, hose, tow, can, stop]
+def seat(p):
+    # a car seat from the side: head rest, back, cushion
+    p.line(15, -25, -36, -22, -29)
+    p.line(20, -21, -11, -12, 20); p.line(20, -10, 23, 26, 19)
+    p.line(7, -12, 41, 28, 41)
+
+
+ICONS = [wrench, pump, bolt, wash, hose, tow, can, stop, seat]
 
 if __name__ == "__main__":
     j = json.load(open(OUT + "sheet.json"))

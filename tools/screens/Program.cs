@@ -121,7 +121,7 @@ static class Program
         game.Open = true; game.Gone = 2;
         foreach (var (name, news) in new[] { ("online-came", "Amina is here"), ("online-dropped", "The internet dropped. Coming back...") })
         { game.News = news; Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }
-        game.News = ""; Shot("online-friend-away", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Gone = -1;
+        game.News = ""; game.Open = true; game.State = Company.Here; Shot("online-friend-away", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Gone = -1;
         foreach (var (name, why) in new[] { ("online-no-internet", "Your phone has no internet"), ("online-slow", "Slow internet. Still trying...") })
         {
             Shot(name, "join", (s, h) => { game.State = Company.Alone; game.Why = why; s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9, 3, 12 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); game.State = why[0] == 'Y' ? Company.CantReach : Company.Joining; Step(s, .03f); });
@@ -132,7 +132,8 @@ static class Program
         Shot("settings", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Settings)); Shot("credits", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Credits));
         Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Deed.Fuel = .62f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); 
         Deed.Fuel = .08f; Deed.Offer("pump", "Fill it up"); Shot("drive-fill", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Deed.Fuel = .55f; Deed.Offer("wash", "Washing", .4f); Shot("drive-wash", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Deed.Nothing(); Deed.Fuel = -1f;
-        Wheel.Driving = false; Deed.Offer("hose", "Take the washer"); Shot("play-deed", "play", (s, h) => s.Jump(Show.Page.Play)); Deed.Nothing(); Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;
+        Wheel.Driving = false; Deed.Offer("hose", "Take the washer"); Shot("play-deed", "play", (s, h) => s.Jump(Show.Page.Play)); Deed.Nothing(); Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanRide = true; Shot("beside-car-friends", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = Wheel.CanRide = false;
+        Wheel.Driving = Wheel.Passenger = Wheel.CanGetOut = true; Wheel.Speed = 0f; Shot("ride-along", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = Wheel.Passenger = false;
         Wheel.CanGetIn = false; Shot("buttons-walking", "menu", (s, h) => s.Jump(Show.Page.Buttons)); Shot("buttons-driving", "menu", (s, h) => { s.Jump(Show.Page.Buttons); now.Begin(nowW, nowH); Step(s, .03f); Press(s, h, 760, 75); });
         // The way from the start picture to the menu, over the film's single pictures (raw/film/0000.raw ... from EveningPictures.Film), 30 a second.
         if (only.Contains("glide"))

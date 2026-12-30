@@ -40,7 +40,7 @@ namespace Friendvale.Cars
     /// stands parked and costs nothing; bumped hard enough it gives way and parks again.
     /// </summary>
     [RequireComponent(typeof(Car))]
-    public sealed class CarBody : MonoBehaviour
+    public sealed partial class CarBody : MonoBehaviour
     {
         /// <summary>Cars and what belongs to them; springs must not feel the car they carry.</summary>
         public const int Layer = 2;     // Ignore Raycast
@@ -59,7 +59,7 @@ namespace Friendvale.Cars
         public Rigidbody Rigid { get; private set; }
         public CarDrive Motion { get; private set; }
         /// <summary>Metres a second forwards; below 0 backwards.</summary>
-        public float Speed => Rigid == null || Rigid.isKinematic ? 0f : Motion.Speed;
+        public float Speed => Followed ? pace : Rigid == null || Rigid.isKinematic ? 0f : Motion.Speed;
         public bool Driven { get; private set; }
         /// <summary>The car's own number in the town (parked.json), 0 for none; and whether anybody drove it since it was put there.</summary>
         public int Number;
@@ -82,7 +82,7 @@ namespace Friendvale.Cars
         /// <summary>How hard it pulls away (above 0) or brakes, m/s², softly followed. Worked out in the physics' own even steps, so it never trembles.</summary>
         public float Pull { get; private set; }
         /// <summary>How many wheels touch something.</summary>
-        public int Touching => Motion.Touching;
+        public int Touching => Followed ? 4 : Motion.Touching;
         /// <summary>Told when the car runs into something, or something into it.</summary>
         public event System.Action<Crash> Hit;
         /// <summary>What is broken on it.</summary>
@@ -146,6 +146,7 @@ namespace Friendvale.Cars
         public void Drive(bool on)
         {
             if (Driven == on) return;
+            if (on) Unfollow(false);
             Driven = on;
             Gas = Brake = Wheel = 0f;
             Car.Braking = false;
@@ -157,7 +158,7 @@ namespace Friendvale.Cars
 
         internal void Wake()
         {
-            if (held) return;
+            if (held || Followed || sliding) return;
             Rigid.isKinematic = false;
             Rigid.interpolation = RigidbodyInterpolation.Interpolate;
             Rigid.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -169,6 +170,7 @@ namespace Friendvale.Cars
         /// <summary>Puts the car somewhere at once, standing still on its wheels.</summary>
         public void Stand(Vector3 place, float turn)
         {
+            sliding = false;
             transform.SetPositionAndRotation(place, Quaternion.Euler(0f, turn, 0f));
             Rigid.position = place;
             Rigid.rotation = transform.rotation;
@@ -184,7 +186,7 @@ namespace Friendvale.Cars
 
         void FixedUpdate()
         {
-            if (Rigid == null || held) return;
+            if (Rigid == null || held || Followed || sliding) return;
             bool near = false;
             if (moving != null && moving != this)
             {
@@ -318,9 +320,11 @@ namespace Friendvale.Cars
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return;
+            if (c.contactCount == 0 || Followed) return;       // what happens to a friend's car, their phone says
             var first = c.GetContact(0);
-            float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, first.normal));
+            var meets = c.relativeVelocity;
+            if (c.rigidbody != null && c.rigidbody.TryGetComponent<CarBody>(out var other) && other.Followed) meets += other.Going;      // Unity thinks it stands
+            float into = Mathf.Abs(Vector3.Dot(meets, first.normal));
             if (into <= 0.8f) return;
             // Its middle, and how far apart the outermost places lie: a wall is wide, a post is narrow.
             Vector3 low = first.point, high = low;
@@ -332,6 +336,7 @@ namespace Friendvale.Cars
 
         void Update()
         {
+            if (sliding) SlideOn();
             if (Rigid == null || Rigid.isKinematic) return;
             Car.Steer = Motion.Steer;
             float roll = Motion.Speed / Car.Model.WheelRadius * Time.deltaTime;

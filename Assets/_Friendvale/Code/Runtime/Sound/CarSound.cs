@@ -45,7 +45,7 @@ namespace Friendvale.Sound
             Door(car.Car.LeftDoor, ref left);
             Door(car.Car.RightDoor, ref right);
 
-            bool runs = car.Driven;
+            bool runs = car.Runs;
             on = Mathf.MoveTowards(on, runs ? 1f : 0f, dt / (runs ? 0.5f : 0.35f));
             if (on <= 0f) { Rest(dt); return; }
 
@@ -71,7 +71,7 @@ namespace Friendvale.Sound
             skid.pitch = 0.88f + 0.12f * Mathf.Clamp01(speed / 20f);
             SoundStage.Set(skid, on * 0.3f * sliding);
 
-            horning = Mathf.MoveTowards(horning, Wheel.Horn && Wheel.Driving ? 1f : 0f, dt / 0.04f);
+            horning = Mathf.MoveTowards(horning, Wheel.Horn && Wheel.Driving && !Wheel.Passenger ? 1f : 0f, dt / 0.04f);
             SoundStage.Set(horn, 0.5f * horning);
         }
 

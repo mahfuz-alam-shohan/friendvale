@@ -248,7 +248,7 @@ namespace Friendvale.Online
             for (int i = 0; i < friends.Count; i++)
             {
                 var friend = friends[i];
-                if (friend.Visible) friend.Shown = friend.Track.Show(worldNow);
+                if (friend.Track.HasPlace && !friend.Away) friend.Shown = friend.Track.Show(worldNow);
             }
         }
 

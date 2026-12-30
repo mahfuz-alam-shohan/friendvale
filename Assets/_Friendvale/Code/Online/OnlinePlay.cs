@@ -35,6 +35,7 @@ namespace Friendvale.Online
         public static Func<Friend, FriendLook> MakeLook { get; set; } = SimpleFriendLook.Make;
 
         OnlineRoom room;
+        readonly OnlineCars cars = new OnlineCars();
         readonly Dictionary<Friend, FriendLook> looks = new Dictionary<Friend, FriendLook>();
         WorldSeed seedAlone;
         bool usesWorldSeed;
@@ -67,6 +68,7 @@ namespace Friendvale.Online
             internet = Application.internetReachability;
             room = new OnlineRoom(server, Remembered.Key(), WorldTime.Clock, (address, hello, patience) => new WebSocketLink(address, hello, patience, () => WorldTime.Tick));
             LoadBlocked();
+            cars.Begin(room);
             room.Arrived += () =>
             {
                 WorldTime.Seed = room.Seed;
@@ -84,6 +86,7 @@ namespace Friendvale.Online
 
         void OnDestroy()
         {
+            cars.End();
             room.Leave();
             BackToOwnSeed();
             foreach (var look in looks.Values)
@@ -116,6 +119,7 @@ namespace Friendvale.Online
             if (room.State == RoomState.Off || room.State == RoomState.Refused)
             {
                 BackToOwnSeed();
+                cars.Leave();
                 return;
             }
             LookAtInternet();
@@ -131,6 +135,7 @@ namespace Friendvale.Online
                 movement.Direction = me.eulerAngles.y / 360f;
             }
             room.Step(WorldTime.Tick, WorldTime.Now, movement);
+            cars.Step(Time.deltaTime);
             foreach (var pair in looks) pair.Value.Show(pair.Key);
         }
 

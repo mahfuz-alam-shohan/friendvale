@@ -56,6 +56,38 @@ namespace Friendvale.Cars
             Shape();
         }
 
+        /// <summary>
+        /// A friend's phone says how it is by now. What is new breaks here as it broke there: glass, parts, flames. burning: seconds since
+        /// it caught fire, below 0 when it doesn't burn.
+        /// </summary>
+        public void Follow(CarHurt now, float burning)
+        {
+            var before = Hurt;
+            Hurt = now.Copy();
+            bool burns = burning >= 0f && burning < Burns;
+            if (!burns) { Burning = -1f; if (Hurt.burnt > 0f && Hurt.burnt < 1f) Hurt.burnt = 1f; }
+            else if (Burning < 0f || Mathf.Abs(Burning - burning) > 4f) Burning = burning;
+            float deeper = 0f; Dent worst = default;
+            foreach (var d in Hurt.dents)
+            {
+                float was = 0f;
+                foreach (var o in before.dents) if ((o.at - d.at).sqrMagnitude < 0.04f) was = Mathf.Max(was, o.deep);
+                if (d.deep - was > deeper) { deeper = d.deep - was; worst = d; }
+            }
+            if (deeper > 0.02f)
+            {
+                last = Time.time;
+                bool end = Mathf.Abs(worst.into.z) > 0.7f;
+                body.Felt(new Crash(body, transform.TransformPoint(worst.at), 3f + deeper / (end ? 0.029f : 0.017f), false, transform.TransformDirection(worst.into), worst.wide));
+            }
+            Glass(before);
+            Tell();
+            var lost = new List<Sheet>();
+            for (int i = 1; i < 16; i++) if ((Hurt.gone >> i & 1) != 0 && (before.gone >> i & 1) == 0) lost.Add((Sheet)i);
+            if (deeper > 0.02f && (lost.Count > 0 || Hurt.wheels >> 4 != before.wheels >> 4)) Fall(before, lost.ToArray());
+            Shape();
+        }
+
         /// <summary>The garage mends a part (Hurt.Part tells which are broken).</summary>
         public void Mend(int part)
         {
@@ -78,7 +110,7 @@ namespace Friendvale.Cars
 
         void Crash(Crash c)
         {
-            if (c.Light) return;
+            if (c.Light || body.Followed) return;       // their phone says what broke
             // One crash reports several times while the car presses on; only a harder knock counts again.
             if (Time.time - last < 0.35f && c.Fast < lastFast * 1.25f) return;
             if (Mathf.Abs(c.Into.y) > 0.75f && c.OnCar.y < 0.9f) return;        // came down on its wheels
@@ -145,7 +177,7 @@ namespace Friendvale.Cars
                 if ((fell >> i & 1) == 0) continue;
                 float y = box.max.y * 0.78f;
                 var at = i == 0 ? new Vector3(0f, y, 0.9f) : i == 1 ? new Vector3(0f, y, -1.3f) : new Vector3((i & 1) == 0 ? -box.extents.x * 0.85f : box.extents.x * 0.85f, y, i < 4 ? 0.2f : -0.75f);
-                Puffs.Burst(Puff.Glass, transform.TransformPoint(at), body.Rigid.linearVelocity * 0.6f + transform.TransformDirection(new Vector3(Mathf.Sign(at.x) * 1.2f, 0.4f, 0f)), 0.32f, 2.2f, 26);
+                Puffs.Burst(Puff.Glass, transform.TransformPoint(at), body.Going * 0.6f + transform.TransformDirection(new Vector3(Mathf.Sign(at.x) * 1.2f, 0.4f, 0f)), 0.32f, 2.2f, 26);
             }
             if (fell != 0) Noises.Say("knock_glass", transform.position + Vector3.up, 0.9f);
             Broke?.Invoke(this, fell);
@@ -192,10 +224,10 @@ namespace Friendvale.Cars
         void Steam()
         {
             // A dead engine steams for a while after the crash and then lies still; a hurt one as long as it runs.
-            bool runs = body.Driven && Hurt.engine < 1f && !dry;
+            bool runs = body.Runs && Hurt.engine < 1f && !dry;
             float since = Time.time - last;
             if (!runs && since > 25f) return;
-            if (runs && Hurt.engine > 0.45f)
+            if (runs && body.Driven && Hurt.engine > 0.45f)
             {
                 // It overheats: driven on, it dies.
                 float was = Hurt.engine;
@@ -207,7 +239,7 @@ namespace Friendvale.Cars
             float bad = Mathf.InverseLerp(0.3f, 1f, Hurt.engine) * (runs ? 1f : Mathf.Clamp01(1f - since / 25f));
             puff = Mathf.Lerp(0.30f, 0.11f, bad);
             float grey = Mathf.Lerp(0.85f, 0.22f, Mathf.InverseLerp(0.55f, 0.95f, Hurt.engine));
-            Puffs.Smoke(Nose(), Vector3.up * 0.9f + body.Rigid.linearVelocity * 0.35f, 0.22f, 1.5f, 2.4f, grey, 0.34f + 0.22f * bad);
+            Puffs.Smoke(Nose(), Vector3.up * 0.9f + body.Going * 0.35f, 0.22f, 1.5f, 2.4f, grey, 0.34f + 0.22f * bad);
         }
 
         Vector3 Nose()
@@ -244,7 +276,7 @@ namespace Friendvale.Cars
             puff -= dt;
             if (puff > 0f) return;
             puff = 0.045f;
-            var up = Vector3.up * (1.6f + strong) + body.Rigid.linearVelocity * 0.4f;
+            var up = Vector3.up * (1.6f + strong) + body.Going * 0.4f;
             Puffs.Flame(Nose(), up, Random.Range(0.30f, 0.62f) * (0.45f + 0.55f * strong), 0.55f, strong);
             if (Burning > 9f && Random.value < 0.5f) Puffs.Flame(transform.TransformPoint(new Vector3(Random.Range(-0.5f, 0.5f), 1.0f, Random.Range(-0.9f, 0.7f))), up, Random.Range(0.25f, 0.5f), 0.5f, strong);
             if (Random.value < 0.28f) Puffs.Smoke(Nose() + Vector3.up * 0.9f, up * 1.1f, 0.45f, 2.4f, 3.6f, 0.07f, 0.55f * strong);
@@ -306,7 +338,7 @@ namespace Friendvale.Cars
             b.maxDepenetrationVelocity = 2f;
             b.interpolation = RigidbodyInterpolation.Interpolate;
             var out_ = from.transform.TransformDirection(new Vector3(mid.x * 1.2f, 0f, mid.z * 0.5f));
-            b.linearVelocity = from.Rigid.linearVelocity * 0.35f + out_ * 1.3f + Vector3.up * 1.6f;
+            b.linearVelocity = from.Going * 0.35f + out_ * 1.3f + Vector3.up * 1.6f;
             b.angularVelocity = new Vector3(Mathf.Sin(mid.x * 9f + mid.z), Mathf.Sin(mid.z * 5f), Mathf.Sin(mid.x * 4f + 1f)) * (wheel ? 1f : 3f);
             foreach (var c in from.GetComponents<Collider>()) foreach (var o in go.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, o);
             return p;

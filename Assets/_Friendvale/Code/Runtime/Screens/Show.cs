@@ -73,7 +73,8 @@ namespace Friendvale
             if (!Free) return true;
             if (y < 330f && x < Left + 2f * Little + 20f && x > Left - 20f) return true;
             if (y < 190f && x > Right - 270f) return true;
-            return Wheel.CanGetIn && Controls.Now.At(Controls.Part.GetIn, Frame).Has(x, y, 14f);
+            var door = Controls.Now.At(Controls.Part.GetIn, Frame);
+            return Wheel.CanGetIn && door.Has(x, y, 14f) || Wheel.CanRide && Beside(door).Has(x, y, 14f);
         }
 
         /// <summary>Where the main buttons of the open page are, in design units from the upper left, for tests.</summary>

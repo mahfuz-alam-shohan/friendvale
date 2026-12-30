@@ -178,7 +178,7 @@ namespace Friendvale.Places
         }
 
         /// <summary>The car somebody sits in here, or stands beside.</summary>
-        protected static CarBody Mine => Ride.Current == null || Ride.Current.Moving ? null : Ride.Current.In;
+        protected static CarBody Mine => Ride.Current == null || Ride.Current.Moving ? null : Ride.Current.Own;
         protected static bool OnFoot => Ride.Current != null && Ride.Current.In == null && !Ride.Current.Moving;
         protected static bool Stands(CarBody c) => c != null && Mathf.Abs(c.Speed) < 0.5f;
         protected static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;

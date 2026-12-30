@@ -93,6 +93,9 @@ namespace Friendvale.Cars
             }
         }
 
+        /// <summary>Which cars have something saved.</summary>
+        public static List<int> Numbers() { var n = new List<int>(); foreach (var c in Kept.cars) n.Add(c.id); return n; }
+
         public static bool Find(int id, out CarLook look, out CarHurt hurt)
         {
             foreach (var c in Kept.cars) if (c.id == id) { look = c.look; hurt = c.hurt ?? new CarHurt(); return true; }

@@ -84,11 +84,11 @@ namespace Friendvale.Places
                 int n = p.Offer(out var i, out var w, out float s);
                 if (n > best) { best = n; icon = i; words = w; share = s; offers = p; }
             }
-            var car = Ride.Current != null ? Ride.Current.In : null;
+            var car = Ride.Current != null ? Ride.Current.Own : null;        // a passenger has nothing to do with fuel and tows
             if (may && best == 0)
             {
                 var stuck = car != null ? car : Ride.Current != null ? Ride.Current.Beside : null;
-                if (stuck != null && stuck.Damage.Stuck && Mathf.Abs(stuck.Speed) < 0.4f && stuck.Damage.Burning < 0f && !(Ride.Current?.Moving ?? false) && Garage != null && !Garage.Has(stuck)) { icon = "tow"; words = "Call a tow"; tow = true; towed = stuck; }
+                if (stuck != null && !stuck.Followed && stuck.Damage.Stuck && Mathf.Abs(stuck.Speed) < 0.4f && stuck.Damage.Burning < 0f && !(Ride.Current?.Moving ?? false) && Garage != null && !Garage.Has(stuck)) { icon = "tow"; words = "Call a tow"; tow = true; towed = stuck; }
             }
             if (icon != null) Deed.Offer(icon, words, share); else Deed.Nothing();
             Deed.Fuel = car != null ? car.Car.Look.fuel : -1f;
