@@ -18,9 +18,14 @@ namespace Friendvale.Cars
         /// <summary>Only a bin, a cone, a sign or a ball.</summary>
         public readonly bool Light;
 
-        public Crash(CarBody car, Vector3 at, float fast, bool light)
+        /// <summary>Which way it went into the car, in the car's own space, and half as wide as what it met.</summary>
+        public readonly Vector3 Into;
+        public readonly float Wide;
+
+        public Crash(CarBody car, Vector3 at, float fast, bool light, Vector3 into = default, float wide = 0.3f)
         {
-            At = at; Fast = fast; Light = light;
+            At = at; Fast = fast; Light = light; Wide = wide;
+            Into = car.transform.InverseTransformDirection(into);
             OnCar = car.transform.InverseTransformPoint(at);
             var box = car.Car.Model.Box;
             float x = (OnCar.x - box.center.x) / box.extents.x, y = (OnCar.y - box.center.y) / box.extents.y, z = (OnCar.z - box.center.z) / box.extents.z;
@@ -58,13 +63,30 @@ namespace Friendvale.Cars
         public bool Driven { get; private set; }
         /// <summary>The car's own number in the town (parked.json), 0 for none; and whether anybody drove it since it was put there.</summary>
         public int Number;
-        public bool Used { get; private set; }
+        public bool Used { get; internal set; }
+        /// <summary>Something else moves it: the lift, the wash. It has no weight of its own meanwhile.</summary>
+        public bool Held
+        {
+            get => held;
+            set
+            {
+                if (held == value) return;
+                held = value;
+                Rigid.isKinematic = true;
+                Rigid.interpolation = RigidbodyInterpolation.None;
+                Motion.Forget();
+                if (!held && (Driven || Damage.Hurt.wheels != 0)) Wake();
+            }
+        }
+        bool held;
         /// <summary>How hard it pulls away (above 0) or brakes, m/s², softly followed. Worked out in the physics' own even steps, so it never trembles.</summary>
         public float Pull { get; private set; }
         /// <summary>How many wheels touch something.</summary>
         public int Touching => Motion.Touching;
         /// <summary>Told when the car runs into something, or something into it.</summary>
         public event System.Action<Crash> Hit;
+        /// <summary>What is broken on it.</summary>
+        public CarDamage Damage { get; private set; }
 
         readonly Footing[] under = new Footing[4];
         readonly float[] road = new float[4];
@@ -79,6 +101,7 @@ namespace Friendvale.Cars
             if (b == null) b = car.gameObject.AddComponent<CarBody>();
             b.Car = car;
             b.Build();
+            b.Damage = CarDamage.Make(b);
             return b;
         }
 
@@ -132,8 +155,9 @@ namespace Friendvale.Cars
             Motion.Parked = !on;
         }
 
-        void Wake()
+        internal void Wake()
         {
+            if (held) return;
             Rigid.isKinematic = false;
             Rigid.interpolation = RigidbodyInterpolation.Interpolate;
             Rigid.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -160,7 +184,7 @@ namespace Friendvale.Cars
 
         void FixedUpdate()
         {
-            if (Rigid == null) return;
+            if (Rigid == null || held) return;
             bool near = false;
             if (moving != null && moving != this)
             {
@@ -170,6 +194,7 @@ namespace Friendvale.Cars
             if (Rigid.isKinematic) { if (!near) return; Wake(); }
             float dt = Time.fixedDeltaTime;
             Gather(dt);
+            Burn(dt);
             var rot = Rigid.rotation;
             var pos = Rigid.position;
             var speed = Rigid.linearVelocity;
@@ -207,6 +232,22 @@ namespace Friendvale.Cars
             look.dust = Mathf.Min(1f, look.dust + dusty * 1.4f);          // the wheels throw it at the doors first
             look.dustTop = Mathf.Min(1f, look.dustTop + dusty);
             dusty = 0f;
+            Car.Wear(look);
+        }
+
+        float used;
+
+        /// <summary>Petrol runs down with every metre, more under full gas, and a little while the engine only turns.</summary>
+        void Burn(float dt)
+        {
+            if (!Driven) return;
+            var look = Car.Look;
+            if (look.fuel <= 0f) { Damage.Dry = true; return; }
+            Damage.Dry = false;
+            used += (Mathf.Abs(Motion.Speed) * (0.65f + 0.7f * Gas) + 1.2f) * dt / Mathf.Max(1000f, Car.Kind.range);
+            if (used < 0.002f) return;
+            look.fuel = Mathf.Max(0f, look.fuel - used);
+            used = 0f;
             Car.Wear(look);
         }
 
@@ -278,10 +319,16 @@ namespace Friendvale.Cars
         void OnCollisionEnter(Collision c)
         {
             if (c.contactCount == 0) return;
-            var at = c.GetContact(0);
-            float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, at.normal));
-            if (into > 0.8f) Hit?.Invoke(new Crash(this, at.point, into, c.gameObject.layer == LooseThings.Layer));
+            var first = c.GetContact(0);
+            float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, first.normal));
+            if (into <= 0.8f) return;
+            // Its middle, and how far apart the outermost places lie: a wall is wide, a post is narrow.
+            Vector3 low = first.point, high = low;
+            for (int i = 1; i < c.contactCount; i++) { var p = c.GetContact(i).point; low = Vector3.Min(low, p); high = Vector3.Max(high, p); }
+            Hit?.Invoke(new Crash(this, (low + high) * 0.5f, into, c.gameObject.layer == LooseThings.Layer, first.normal, 0.17f + Flat(high - low) * 0.5f));
         }
+
+        static float Flat(Vector3 v) => Mathf.Sqrt(v.x * v.x + v.z * v.z);
 
         void Update()
         {

@@ -1,0 +1,2 @@
+using UnityEngine;
+namespace Friendvale.EditorTools { static class ProjectSetup{ public const string Root="",OutputDir=""; internal static void RemakeFolder(string d){} internal static void Render(Camera c,string f){} internal static Color32[] Look(Camera c,int w,int h)=>null; } static class WorldBuilder{ public static Friendvale.World.Map.MapData LoadMap()=>null; } }

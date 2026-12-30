@@ -80,8 +80,8 @@ namespace Friendvale.EditorTools
                 b.pos.Add(Turn(m.pos[i]) * scale + at);
                 b.nrm.Add(Turn(m.nrm[i]));
                 var t = m.uv[i];
-                if (mirror && (int)t.z != (int)Surface.Glass && (int)t.z != (int)Surface.Signs) t.x = -t.x;
-                if (mirror && (int)t.z == (int)Surface.Signs) t.x = MirrorSign(m, i);
+                if (mirror && (int)t.z != (int)Surface.Glass && !Letters(t.z)) t.x = -t.x;
+                if (mirror && Letters(t.z)) t.x = MirrorSign(m, i);
                 b.uv.Add(t);
                 var k = m.mask[i];
                 b.col.Add(new Color32(Mix(k.g, paints.wall.r, k.b, paints.roof.r, k.a, paints.accent.r),
@@ -97,13 +97,15 @@ namespace Friendvale.EditorTools
             }
         }
 
+        static bool Letters(float surface) => (int)surface == (int)Surface.Signs || (int)surface == (int)Surface.Signs2;
+
         // Lettering must not come out mirrored: swap a sign's left and right within its own board.
         static float MirrorSign(Model m, int i)
         {
             float lo = float.MaxValue, hi = float.MinValue;
             for (int k = Math.Max(0, i - 15); k < Math.Min(m.uv.Length, i + 16); k++)
             {
-                if ((int)m.uv[k].z != (int)Surface.Signs || (m.nrm[k] - m.nrm[i]).sqrMagnitude > 0.01f) continue;
+                if ((int)m.uv[k].z != (int)m.uv[i].z || (m.nrm[k] - m.nrm[i]).sqrMagnitude > 0.01f) continue;
                 lo = Mathf.Min(lo, m.uv[k].x); hi = Mathf.Max(hi, m.uv[k].x);
             }
             return lo + hi - m.uv[i].x;

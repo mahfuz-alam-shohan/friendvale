@@ -2,16 +2,38 @@
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
+- Before a run: `bash tools/check/code.sh /tmp/work` and `python3 tools/check/shaders.py` find typing mistakes in code and shaders in a minute, without Unity.
+
 ## Newest first
 
 - **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
   release are the owner's. No pretend phone: the owner tries the game on their own phone. Next: "Fix first" in `docs/store/README.md`.
+- **Garage, car wash, petrol station** (branch `cars`, with main merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
+  repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
+  a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
+  **Goes on since Dec 30, 13:20 UTC.** State:
+  - Done and checked in run 52731059833 (11:43 UTC, commit c09650b): 221 of 221 editor tests, 16 of 17 play tests. Its pictures are in `docs/pictures`
+    (`sun-place-*`, `sun-crash-*`, `car-*`, `people-*`). It made no app, since one test failed.
+  - Changed after that run, checked only without Unity (`code.sh`, `shaders.py`, `cycles.py` are clean), so no picture shows it yet:
+    the failed test (a cone in a row was stopped by the next cone and pressed under the car: `LooseThings.Bump` waits 0.08 s now, not 0.25);
+    the sun's gleam on glass and paint, which had grown too wide (`Car.shader`, compared with `before_after.py`); lamplight of the three places at night,
+    too weak and pinkish at its rim (`LampLight.shader` `_Most`, layers in `TownBuilder.Gleam`, material `PlaceLight`); a thin gap over the garage's big doors
+    (`tools/art/places.py`); two more stops in the speed test, petrol station at night and garage inside; main of 0.1.114 is merged in.
+  - Run 52759127136 (13:24 UTC, f548184) showed those: all 17 play tests pass, 220 of 221 editor tests. The one that failed: `tree-birch` had 96 draws, the share is 95, since
+    the places' lamplight was a surface of its own. No app. Its pictures are in `docs/pictures`.
+  - Run 52766775406 (14:29 UTC, 530a88b): all 221 editor and 17 play tests pass, `tree-birch` 95 draws, app 0.1.121 on `phone-build`. Seen in Unity and good: crashed cars
+    (`bay.py`, `onCar` in `Car.shader`, `CarDents.cs`), the pool of light on the forecourt, the light before the garage's doors, clean walls inside.
+  - Run 52778406148 (15:39 UTC, b6540c5): all 221 editor and 17 play tests pass, app 0.1.123 on `phone-build`. The roof over the pumps is white paint below
+    (`service.py`: canopy), so its lamps light it; `sun-place-petrol*` look right by day and night. Nothing is left open on this branch.
+  - Next step: merge `cars` into main, but only when the owner says so (his phone's speed test was to come first). Main may have moved on: bring it in here first and run the tests.
+  - Still weak: car insides dark (the maker's own, the owner's choice), torn chrome a little jagged close up. Not tried on a real phone.
+  - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
-  was made anew: seven minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
+  was made anew: eight minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
 - **App 0.1.100** (run 52706583881, 08:20 UTC): everything stands in the ground now. Trunks widen into roots, bushes grow from the soil, bare earth and shade lie at
   the foot of trees, walls, fences and benches (`Editor/Town/Footings.cs`: marks worked into each cell's own map; `tools/art/nature.py`); the barn house's roof meets
   its walls. Faster on High with the same look: soft shadows with 4 reads in place of 9, trees drawn from near to far, the leaves nearest the sun first in the
@@ -23,8 +45,6 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   balls that fly when hit; the makers' own dark insides, all six with seat patterns and screens that show a picture; a slim health bar. 210 of 213 editor tests passed,
   3 were skipped because that run took no new pictures (they passed in run 52691310015), 16 of 16 play tests passed; merged into main. Not tried on a phone yet.
   Test drives: `Tests/PlayMode/CarMotionTests.cs`; the same sums without Unity: `tools/cars/drive`.
-- **For the garage step:** the inner mirror is a flat dark shape, the steering wheel's rim has corners up close and the gear lever is simple. Small bright dots under
-  the shut front doors were changed in `Car.shader` (a shut door is no longer turned by zero); look at them in the next run's `car-front-noon`.
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).

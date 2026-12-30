@@ -7,9 +7,10 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import civic
 import houses
+import service
 from kit import save_library
 
-ALL = houses.HOUSES + civic.SHOPS + civic.CIVIC + civic.PROPS
+ALL = houses.HOUSES + civic.SHOPS + civic.CIVIC + civic.PROPS + service.SERVICE
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Assets/_Friendvale/Art/Building/models.bytes")
 
 

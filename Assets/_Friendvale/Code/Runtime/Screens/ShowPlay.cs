@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What lies over the world while playing: the little map, friends, menu, the stick, jump and crouch, and the driving buttons.</summary>
     public sealed partial class Show
     {
-        const int KeyMap = 200, KeyFriends = 201, KeyMenu = 202, KeyDoor = 203, KeyGas = 204, KeyBrake = 205, KeySteer = 206, KeyHorn = 207;
+        const int KeyMap = 200, KeyFriends = 201, KeyMenu = 202, KeyDoor = 203, KeyGas = 204, KeyBrake = 205, KeySteer = 206, KeyHorn = 207, KeyDeed = 209;
 
         const float Little = 122f;      // the round map's radius
         float stickSeen = 0.55f, rideShare;
@@ -58,6 +58,8 @@ namespace Friendvale
 
             if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
+            pen.Fade = seen;
+            DrawDeed(free);
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
         }
@@ -212,6 +214,38 @@ namespace Friendvale
             string number = Number(Mathf.RoundToInt(speed));
             pen.Outlined(number, half + 10f, low - 68f, 92f, Weight.Heavy, Style.White, Style.Dark(0.55f), 1f);
             pen.Outlined(words.Kmh, half + 22f, low - 70f, 36f, Weight.Strong, Style.White, Style.Dark(0.55f), 0f);
+            FuelGauge(half - 60f, low - 48f);
+        }
+
+        /// <summary>What can be done here, as one button in the middle: fill up, wash, open the workshop. The bar along its foot says how far it has come.</summary>
+        void DrawDeed(bool free)
+        {
+            if (Deed.Icon == null) return;
+            const float tall = 104f, size = 46f;
+            float wide = pen.Width(Deed.Words, size, Weight.Strong) + 168f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 296f : 190f), d = 4f * hand.Down(KeyDeed);
+            pen.Round(x + d, y + d, wide - 2f * d, tall - 2f * d, tall * 0.5f - d, Style.Dark(0.62f));
+            if (Deed.Share >= 0f)
+            {
+                float whole = wide - 2f * tall * 0.5f;
+                pen.Round(x + tall * 0.5f, y + tall - 17f, whole, 7f, 3.5f, new Color32(255, 255, 255, 70));
+                pen.Round(x + tall * 0.5f, y + tall - 17f, Mathf.Max(7f, whole * Mathf.Clamp01(Deed.Share)), 7f, 3.5f, Style.Sun);
+            }
+            pen.Disc(x + tall * 0.5f, y + tall * 0.5f, 40f, Style.Sun);
+            pen.Icon(Deed.Icon, x + tall * 0.5f, y + tall * 0.5f, 54f, Style.Ink);
+            pen.Text(Deed.Words, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
+            if (hand.Tap(KeyDeed, x - 10f, y - 14f, wide + 20f, tall + 28f) && free) Deed.Press();
+        }
+
+        /// <summary>How much is left to drive on: small under the speed, and it asks for attention only when it runs low.</summary>
+        void FuelGauge(float x, float y)
+        {
+            if (Deed.Fuel < 0f) return;
+            const float wide = 150f, tall = 11f;
+            var c = Deed.Fuel < 0.12f ? Style.Hurt : Style.White;
+            pen.Icon(Deed.Electric ? "bolt" : "pump", x - 26f, y + tall * 0.5f, 44f, Style.Dark(0.55f));
+            pen.Icon(Deed.Electric ? "bolt" : "pump", x - 26f, y + tall * 0.5f, 34f, c);
+            pen.Round(x - 3f, y - 3f, wide + 6f, tall + 6f, tall * 0.5f + 3f, Style.Dark(0.55f));
+            pen.Round(x, y, Mathf.Max(tall, wide * Mathf.Clamp01(Deed.Fuel)), tall, tall * 0.5f, c);
         }
 
         const int KeyLookAround = 208;

@@ -53,6 +53,11 @@ namespace Friendvale.Cars
         /// <summary>Nobody at the wheel: the handbrake is on.</summary>
         public bool Parked;
 
+        /// <summary>What crashes and an empty tank leave of the engine, 0 to 1.</summary>
+        public float Power = 1f;
+        /// <summary>For each wheel: how much lower the car stands on it (a flat tyre, none at all), what is left of its grip, and what it holds back.</summary>
+        public readonly float[] Low = new float[4], GripLeft = { 1f, 1f, 1f, 1f }, Drags = new float[4];
+
         public readonly CarSetup Setup;
         public readonly float HalfTrack, FrontZ, RearZ, Radius, Top, Pull, Stop;
         /// <summary>How the weight is spread: turning about x (nodding), y (turning) and z (leaning).</summary>
@@ -135,7 +140,7 @@ namespace Friendvale.Cars
             for (int i = 0; i < 4; i++)
             {
                 ref var u = ref under[i];
-                float p = u.Hit ? Reach - u.Far : -1f;           // how far the spring is pressed, 0 where it just touches
+                float p = u.Hit ? Reach - Low[i] - u.Far : -1f;           // how far the spring is pressed, 0 where it just touches
                 if (!u.Hit || p <= 0f) { press[i] = -1f; continue; }
                 press[i] = Math.Min(p, Droop + Bump + 0.12f);
                 Touching++;
@@ -172,9 +177,9 @@ namespace Friendvale.Cars
                 var at = v + Vec.Cross(w, arm);
                 float along = Vec.Dot(at, ahead), across = Vec.Dot(at, side);
 
-                float most = load * Setup.grip * (front ? 1f : Setup.rearGrip) * u.Grip;
+                float most = load * Setup.grip * (front ? 1f : Setup.rearGrip) * u.Grip * GripLeft[i];
                 float share = front ? Setup.front : 1f - Setup.front;
-                Tyre(i, dt, along, across, most, push * share * 0.5f, hold * (front ? 0.62f : 0.38f) * 0.5f + load * u.Drag, m * 0.25f, out float fx, out float fy);
+                Tyre(i, dt, along, across, most, push * share * 0.5f, hold * (front ? 0.62f : 0.38f) * 0.5f + load * (u.Drag + Drags[i]), m * 0.25f, out float fx, out float fy);
                 var f = up * load + ahead * fx + side * fy;
                 force += f;
                 // The body is held a little above the road (its suspension's own middle), so it leans as a car does and not as a boat.
@@ -221,7 +226,7 @@ namespace Friendvale.Cars
             if (go > 0.05f || fast > 2.5f) stands = false; else if (fast < 0.4f) stands = true;
             engine += (go - engine) * (1f - (float)Math.Exp(-dt / (go > engine ? 0.16f : 0.07f)));
             float top = Backwards ? 8f : Top, pull = Backwards ? 2.8f : Pull, share = Bend.Clamp01(1f - fast * fast / (top * top));
-            push = engine * pull * share * Setup.weight * (Backwards ? -1f : 1f);
+            push = engine * Power * pull * share * Setup.weight * (Backwards ? -1f : 1f);
 
             float want = stop * Stop;
             Braking = !Parked && (stop > 0.05f && fast > 0.3f || go < 0.05f && fast < 0.3f);

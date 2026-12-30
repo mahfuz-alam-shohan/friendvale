@@ -44,3 +44,7 @@ Assets/_Friendvale/Art/Cars/**     !filter !diff !merge -text
 
 # Made by tools/sound, also pushed from a machine that can't reach Git LFS storage.
 Assets/_Friendvale/Art/Sound/**    !filter !diff !merge -text
+
+# Made by tools/effects and tools/art/make_places.py, also pushed from a machine that can't reach Git LFS storage.
+Assets/_Friendvale/Art/Effects/**  !filter !diff !merge -text
+Assets/_Friendvale/Art/Places/**   !filter !diff !merge -text

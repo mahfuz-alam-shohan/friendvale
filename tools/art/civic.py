@@ -1,13 +1,15 @@
 """Shops and town buildings (single floor), and the street and garden pieces."""
 from houses import *
-from pack_layers import SIGNS, signs
+from pack_layers import SIGNS, SIGNS2, signs, signs2
 
 signs()  # fills SIGNS with where each board sits in the signs layer
+signs2()
 
 
 def board(m, name, c, n, w, h=None, depth=0.06, frame=True, tint=NONE):
     """A lettered board centred at c facing n."""
-    col, row, cw, ch = SIGNS[name]
+    where = SIGNS2 if name in SIGNS2 else SIGNS
+    col, row, cw, ch = where[name]
     h = h or w * (ch / 16) / (cw / 8)
     n = unit(np.asarray(n, float))
     u = across(n)
@@ -17,7 +19,7 @@ def board(m, name, c, n, w, h=None, depth=0.06, frame=True, tint=NONE):
     f = c + n * (depth / 2 + 0.012)
     e = 0.004
     u0, u1, v0, v1 = col / 8 + e, (col + cw) / 8 - e, 1 - (row + ch) / 16 + e, 1 - row / 16 - e
-    m.poly([f - u * w / 2 - UP * h / 2, f + u * w / 2 - UP * h / 2, f + u * w / 2 + UP * h / 2, f - u * w / 2 + UP * h / 2], n, "signs", NONE,
+    m.poly([f - u * w / 2 - UP * h / 2, f + u * w / 2 - UP * h / 2, f + u * w / 2 + UP * h / 2, f - u * w / 2 + UP * h / 2], n, "signs2" if where is SIGNS2 else "signs", NONE,
            [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
 
 

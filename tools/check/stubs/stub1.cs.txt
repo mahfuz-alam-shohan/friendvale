@@ -1,0 +1,10 @@
+using System; using System.Collections.Generic; using UnityEngine;
+namespace UnityEngine.InputSystem {
+ namespace Controls { public class KeyControl:ButtonControl{} public class ButtonControl{public bool isPressed,wasPressedThisFrame,wasReleasedThisFrame; public float ReadValue()=>0;} public class Vector2Control{public Vector2 ReadValue()=>default;} public class DeltaControl:Vector2Control{} public class IntegerControl{public int ReadValue()=>0;} public class TouchPressControl:ButtonControl{}
+  public class TouchControl{public TouchPressControl press; public Vector2Control position,startPosition; public DeltaControl delta; public IntegerControl touchId;} }
+ public class Keyboard{public Controls.KeyControl shiftKey;public static Keyboard current; public Controls.KeyControl eKey,escapeKey,wKey,aKey,sKey,dKey,cKey,spaceKey,leftShiftKey,hKey,upArrowKey,downArrowKey,leftArrowKey,rightArrowKey,rightShiftKey,leftCtrlKey;}
+ public class Mouse{public static Mouse current; public Controls.ButtonControl leftButton,rightButton; public Controls.Vector2Control position; public Controls.DeltaControl delta,scroll;}
+ public class Touchscreen{public static Touchscreen current; public List<Controls.TouchControl> touches; public Controls.TouchControl primaryTouch;}
+}
+namespace UnityEngine.Rendering.Universal { public class UniversalRenderPipelineAsset:RenderPipelineAsset{ public override RenderPipeline CreatePipeline()=>null; public float renderScale,shadowDistance; public int msaaSampleCount;public bool supportsMainLightShadows; } }
+namespace UnityEngine.Rendering.Universal { public enum AntialiasingMode{None,FastApproximateAntialiasing,SubpixelMorphologicalAntiAliasing} public class UniversalAdditionalCameraData:MonoBehaviour{public AntialiasingMode antialiasing; public bool renderPostProcessing,renderShadows,allowXRRendering; public bool requiresDepthTexture,requiresColorTexture;} public static class UniversalRenderPipeline{public static UniversalRenderPipelineAsset asset;} public static class CamX{public static UniversalAdditionalCameraData GetUniversalAdditionalCameraData(this Camera c)=>null;} }

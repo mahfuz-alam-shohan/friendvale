@@ -42,6 +42,7 @@ namespace Friendvale
         {
             Ready = false;
             streamer.target = null;
+            bool walks = player.enabled;        // in a car it doesn't, and its body stays off too
             player.enabled = false;
             var spot = new Vector3(x, MapLayout.HeightAt(x, z) + up + 0.1f, z);
             var body = player.GetComponent<CharacterController>();
@@ -49,9 +50,9 @@ namespace Friendvale
             player.transform.position = spot;
 
             yield return streamer.LoadAround(spot);
-            body.enabled = true;
+            body.enabled = walks;
             streamer.target = player.transform;
-            player.enabled = true;
+            player.enabled = walks;
             Ready = true;
         }
     }

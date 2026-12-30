@@ -1,0 +1,2 @@
+using System; using UnityEngine;
+namespace UnityEngine.TestTools { [AttributeUsage(AttributeTargets.Method)] public class UnityTestAttribute:Attribute{} }

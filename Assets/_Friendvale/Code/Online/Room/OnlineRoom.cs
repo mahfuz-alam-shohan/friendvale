@@ -236,7 +236,7 @@ namespace Friendvale.Online
             if (State == RoomState.Off || State == RoomState.Refused) return;
 
             if (link != null) UseLink(me);
-            if (State != RoomState.Refused) MakeLink();
+            if (State != RoomState.Refused && State != RoomState.Off) MakeLink();
 
             for (int i = 0; i < friends.Count; i++)
             {

@@ -82,7 +82,7 @@ namespace Friendvale
         [Tooltip("While playing, follow the shared world clock. Test buttons turn this off.")]
         public bool followWorldClock = true;
 
-        static readonly int SkyId = Shader.PropertyToID("_FvSky"), HorizonId = Shader.PropertyToID("_FvHorizon"), GroundId = Shader.PropertyToID("_FvGround"),
+        static readonly int SkyId = Shader.PropertyToID("_FvSky"), HorizonId = Shader.PropertyToID("_FvHorizon"), GroundId = Shader.PropertyToID("_FvGround"), UpId = Shader.PropertyToID("_FvUp"), DownId = Shader.PropertyToID("_FvDown"),
             FogColorId = Shader.PropertyToID("_FvFogColor"), FogId = Shader.PropertyToID("_FvFog"), GradeId = Shader.PropertyToID("_FvGrade"), NightId = Shader.PropertyToID("_FvNight");
 
         Mood current;
@@ -253,6 +253,8 @@ namespace Friendvale
             Shader.SetGlobalVector(SkyId, Linear(m.skyLight));
             Shader.SetGlobalVector(HorizonId, Linear(m.horizonLight));
             Shader.SetGlobalVector(GroundId, Linear(m.groundLight));
+            Shader.SetGlobalVector(UpId, Linear(m.skyLight) - Linear(m.horizonLight));
+            Shader.SetGlobalVector(DownId, Linear(m.groundLight) - Linear(m.horizonLight));
             Shader.SetGlobalVector(FogColorId, (Vector4)m.fogColor.linear);
             Shader.SetGlobalVector(FogId, new Vector4(m.fogStart, 1f / Mathf.Max(1f, m.fogEnd - m.fogStart), 1f, 0f));
             Shader.SetGlobalVector(GradeId, new Vector4(m.grade.r, m.grade.g, m.grade.b, m.grade.a));

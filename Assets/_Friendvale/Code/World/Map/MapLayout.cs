@@ -16,11 +16,14 @@ namespace Friendvale.World.Map
         public const int CellsPerSide = 16;
 
         public static MapData Current { get; private set; }
+        /// <summary>Plots whose yards cars drive on: the ground is made level for them, also at the town's edge.</summary>
+        static PlotData[] level = Array.Empty<PlotData>();
 
         /// <summary>Use this map data from now on (the game and the world builder call it once).</summary>
         public static void Use(MapData data)
         {
             Current = data ?? throw new ArgumentNullException(nameof(data));
+            level = new List<PlotData>(ServicePlaces.All(data)).ToArray();
         }
 
         public static VillageData VillageById(int id)
@@ -140,7 +143,23 @@ namespace Friendvale.World.Map
             }
             float flat = Flatness(x, z, map.town.x, map.town.z, map.town.radius, t.flattenBlend);
             foreach (var v in map.villages) flat = Math.Max(flat, Flatness(x, z, v.x, v.z, v.radius, t.flattenBlend));
+            if (flat < 1f) foreach (var p in level) flat = Math.Max(flat, LevelYard(p, x, z, t.flattenBlend));
             return h * (1f - flat);
+        }
+
+        /// <summary>1 on the plot and 2 m round it, easing out like the town's own edge.</summary>
+        static float LevelYard(PlotData p, float x, float z, float blend)
+        {
+            float reach = (p.width + p.depth) * 0.5f + blend + 2f;
+            if (Math.Abs(x - p.x) > reach || Math.Abs(z - p.z) > reach) return 0f;
+            double a = p.yaw * Math.PI / 180.0;
+            float sin = (float)Math.Sin(a), cos = (float)Math.Cos(a), dx = x - p.x, dz = z - p.z;
+            float u = Math.Max(0f, Math.Abs(dx * cos - dz * sin) - p.width * 0.5f), v = dx * sin + dz * cos;
+            v = Math.Max(0f, Math.Max(-v, v - p.depth));
+            float s = ((float)Math.Sqrt(u * u + v * v) - 2f) / blend;
+            if (s <= 0f) return 1f;
+            if (s >= 1f) return 0f;
+            return 1f - s * s * (3f - 2f * s);
         }
 
         static float Flatness(float x, float z, float cx, float cz, float radius, float blend)

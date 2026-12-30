@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 namespace Friendvale
 {
     /// <summary>
-    /// The speed test of test builds: about seven minutes, one screen of numbers to photograph.
+    /// The speed test of test builds: about eight minutes, one screen of numbers to photograph.
     ///
     /// A phone slows its graphics chip down until a frame just fits between two pictures of the screen, and the screen shows a
     /// picture only every 16.7 ms. So a plain reading jumps in steps and says little about the work itself. Here every reading is taken
@@ -50,6 +50,15 @@ namespace Friendvale
                 new Stop { name = "Square, noon", x = start.spawnX, z = start.spawnZ, face = 0f, time = Friendvale.World.TimeOfDay.Noon, parts = true },
                 new Stop { name = "Main Street, night", x = 1000f, z = 1080f, face = 280f, time = Friendvale.World.TimeOfDay.Night },
             };
+            // The dearest spots of the places for cars: under the station's lamps, and inside the garage among its machines.
+            foreach (var p in ServicePlaces.All(map))
+            {
+                bool petrol = p.building == ServicePlaces.Petrol;
+                if (!petrol && p.building != ServicePlaces.Garage) continue;
+                var spot = petrol ? new ServicePlaces.Spot(-8.5f, 6.8f, 40f) : new ServicePlaces.Spot(ServicePlaces.GarageHouse.Along + 2f, ServicePlaces.GarageHouse.Back - 4f, -25f);
+                ServicePlaces.At(p, spot, out float x, out float z, out float turn);
+                list.Add(new Stop { name = petrol ? "Petrol station, night" : "Garage, inside", x = x, z = z, up = 0.1f, face = turn, time = petrol ? Friendvale.World.TimeOfDay.Night : Friendvale.World.TimeOfDay.Noon });
+            }
             foreach (var r in map.roads)
                 if (r.built && r.kind == "flyover")
                 {

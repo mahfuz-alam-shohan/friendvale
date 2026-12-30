@@ -25,6 +25,11 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
   something hurts (what was lost stays yellow for a moment) and turns red when little is left. The numbers are in `Data/Health/Resources/Health/health.json`,
   the sums in `People/Health.cs`; `PlayerHealth` listens to crashes (`CarBody.Hit`) and landings, and wakes the player beside a road near by when nothing
   is left. Whatever else hurts calls `PlayerHealth.Current.Take(share)`.
+- **What can be done here:** one button with a picture and two or three words comes up beside the walking or driving buttons when something can be done at this spot:
+  fill up, wash, take the hose, onto the lift, fetch the car (`Screens/Deed.cs`). A place offers it every frame (`Deed.Offer`) and takes it with `Deed.Take`; without an
+  offer it goes away by itself. While it runs (filling, washing, towing) a ring round it shows how far it is.
+- **Fuel:** a slim gauge by the speed, for petrol and electric cars; it turns red when little is left (`ShowPlay.FuelGauge`).
+- **Garage screen:** the same stage as the clothes, but the car stands on the real lift. Four pages: colour, finish, wheels, repair (`IWorkshop` is what the screen asks of the garage).
 - **Clothes** (`Closet`): what goes with the face that is worn, and each thing's own picture. The pictures of the screens use the same one.
 - **Driving:** `Wheel` is where the car code and the driving buttons meet. The car sets `Driving`, `CanGetIn`, `CanGetOut`, `Speed`; the screens set
   `Steer`, `Gas`, `Brake`, `Horn` and the door. The horn's button shows once `HasHorn` is set, so when there is a sound for it.

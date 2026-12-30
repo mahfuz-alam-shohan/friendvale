@@ -6,7 +6,7 @@ namespace Friendvale.Cars
 {
     /// <summary>
     /// What is one car's own: paint, dust, water and fuel. Plain data that can change while the game runs (Car.Wear shows it), is saved with the
-    /// player's things, and packs into eight bytes for friends' phones. Fuel is only kept so far; nothing uses it yet.
+    /// player's things, and packs into eight bytes for friends' phones. What crashes did is beside it, in CarHurt.
     /// </summary>
     [Serializable]
     public struct CarLook
@@ -21,12 +21,12 @@ namespace Friendvale.Cars
         public float wet, wetTop;
         /// <summary>0 empty, 1 full.</summary>
         public float fuel;
-        /// <summary>Room for damage, 0 whole to 1 badly hit: front, rear, left, right. Nothing fills or shows it yet (Crash tells where a knock landed).</summary>
-        public Vector4 hurt;
+        /// <summary>The kind of car whose wheels it wears; empty: its own.</summary>
+        public string rims;
 
         public CarLook(string finish, Color colour, float dust = 0f, float fuel = 1f)
         {
-            this.finish = finish; this.colour = "#" + ColorUtility.ToHtmlStringRGB(colour); this.dust = dustTop = dust; this.fuel = fuel; wet = wetTop = 0f; hurt = Vector4.zero;
+            this.finish = finish; this.colour = "#" + ColorUtility.ToHtmlStringRGB(colour); this.dust = dustTop = dust; this.fuel = fuel; wet = wetTop = 0f; rims = "";
         }
 
         /// <summary>
@@ -51,20 +51,22 @@ namespace Friendvale.Cars
 
         public Color Colour => ColorUtility.TryParseHtmlString(colour, out var c) ? c : Color.gray;
 
-        /// <summary>Finish, red, green, blue, dust low and high, water, fuel: a byte each. Damage will need four more.</summary>
+        /// <summary>Finish (and whose wheels), red, green, blue, dust low and high, water, fuel: a byte each. What is broken travels by itself (CarHurt).</summary>
         public ulong Pack()
         {
             Color32 c = Colour;
             int f = Mathf.Max(0, Array.FindIndex(CarKinds.Finishes, OfThis));
-            return (ulong)f | (ulong)c.r << 8 | (ulong)c.g << 16 | (ulong)c.b << 24 | (ulong)Byte(dust) << 32 | (ulong)Byte(dustTop) << 40 | (ulong)Byte(wetTop) << 48 | (ulong)Byte(fuel) << 56;
+            int r = string.IsNullOrEmpty(rims) ? 0 : 1 + Array.FindIndex(CarKinds.All, WithThese);
+            return (ulong)(f | r << 4) | (ulong)c.r << 8 | (ulong)c.g << 16 | (ulong)c.b << 24 | (ulong)Byte(dust) << 32 | (ulong)Byte(dustTop) << 40 | (ulong)Byte(wetTop) << 48 | (ulong)Byte(fuel) << 56;
         }
 
         bool OfThis(CarFinish f) => f.id == finish;
+        bool WithThese(CarKind k) => k.id == rims;
 
         public static CarLook Unpack(ulong p)
         {
             var all = CarKinds.Finishes;
-            return new CarLook(all[Mathf.Min((int)(p & 255), all.Length - 1)].id, new Color32((byte)(p >> 8), (byte)(p >> 16), (byte)(p >> 24), 255), (p >> 32 & 255) / 255f, (p >> 56) / 255f) { dustTop = (p >> 40 & 255) / 255f, wet = (p >> 48 & 255) / 255f, wetTop = (p >> 48 & 255) / 255f };
+            return new CarLook(all[Mathf.Min((int)(p & 15), all.Length - 1)].id, new Color32((byte)(p >> 8), (byte)(p >> 16), (byte)(p >> 24), 255), (p >> 32 & 255) / 255f, (p >> 56) / 255f) { rims = (p >> 4 & 15) == 0 ? "" : CarKinds.All[Mathf.Min((int)(p >> 4 & 15), CarKinds.All.Length) - 1].id, dustTop = (p >> 40 & 255) / 255f, wet = (p >> 48 & 255) / 255f, wetTop = (p >> 48 & 255) / 255f };
         }
 
         static byte Byte(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255f);
@@ -73,7 +75,7 @@ namespace Friendvale.Cars
     /// <summary>The looks of the cars this player has changed, by the car's own number. Kept on the phone.</summary>
     public static class CarLooks
     {
-        [Serializable] struct One { public int id; public CarLook look; }
+        [Serializable] struct One { public int id; public CarLook look; public CarHurt hurt; }
         [Serializable] sealed class Saved { public List<One> cars = new List<One>(); }
 
         const string Key = "cars.looks";
@@ -91,19 +93,19 @@ namespace Friendvale.Cars
             }
         }
 
-        public static bool Find(int id, out CarLook look)
+        public static bool Find(int id, out CarLook look, out CarHurt hurt)
         {
-            foreach (var c in Kept.cars) if (c.id == id) { look = c.look; return true; }
-            look = default;
+            foreach (var c in Kept.cars) if (c.id == id) { look = c.look; hurt = c.hurt ?? new CarHurt(); return true; }
+            look = default; hurt = null;
             return false;
         }
 
-        public static void Set(int id, in CarLook look)
+        public static void Set(int id, in CarLook look, CarHurt hurt)
         {
             changed = true;
             for (int i = 0; i < Kept.cars.Count; i++)
-                if (Kept.cars[i].id == id) { Kept.cars[i] = new One { id = id, look = look }; return; }
-            Kept.cars.Add(new One { id = id, look = look });
+                if (Kept.cars[i].id == id) { Kept.cars[i] = new One { id = id, look = look, hurt = hurt.Copy() }; return; }
+            Kept.cars.Add(new One { id = id, look = look, hurt = hurt.Copy() });
         }
 
         /// <summary>Writes them down, if anything is new.</summary>
