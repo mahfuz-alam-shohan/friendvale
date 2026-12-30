@@ -23,6 +23,9 @@ namespace Friendvale
 
         // Near trees: one list per shape and side one sees them from (see Side). Then light models, then shadows alone.
         List<Matrix4x4>[] nearLists, farLists, shadowLists;
+        float[] nearFrom;                       // how far the nearest of each near list stands
+        float[] howFar = new float[256];        // the plants in reach, sorted from near to far
+        int[] which = new int[256];
         readonly Plane[] planes = new Plane[6];
         Camera cam;
         Light sun;
@@ -43,7 +46,8 @@ namespace Friendvale
             if (nearLists != null) return;
             nearLists = Lists(plants.near.Length * Sides);
             farLists = Lists(plants.near.Length);
-            shadowLists = Lists(plants.near.Length);
+            shadowLists = Lists(plants.near.Length * Sides);
+            nearFrom = new float[nearLists.Length];
         }
 
         static List<Matrix4x4>[] Lists(int n)
@@ -66,9 +70,14 @@ namespace Friendvale
             Pick(cam, level, true, sun != null ? -sun.transform.forward : Vector3.up, shadows ? pipeline.shadowDistance : 0f);
             for (int s = 0; s < farLists.Length; s++)
             {
-                for (int k = 0; k < Sides; k++) Draw(plants.near[s], k, nearLists[s * Sides + k], ShadowCastingMode.Off, NearProps(level));
-                Draw(plants.far[s], 0, farLists[s], ShadowCastingMode.Off, FarProps(level, plants.small[s]));
-                Draw(plants.far[s], 0, shadowLists[s], ShadowCastingMode.ShadowsOnly, Whole);
+                for (int k = 0; k < Sides; k++)
+                {
+                    int l = s * Sides + k;
+                    Draw(plants.near[s], k, nearLists[l], ShadowCastingMode.Off, NearProps(level), Turn(nearFrom[l]));
+                    // In the sun's view too, the leaves nearest to it come first.
+                    Draw(plants.far[s], 1 + k, shadowLists[l], ShadowCastingMode.ShadowsOnly, Whole, 0);
+                }
+                Draw(plants.far[s], 0, farLists[s], ShadowCastingMode.Off, FarProps(level, plants.small[s]), Turns - 1);
             }
         }
 
@@ -96,10 +105,36 @@ namespace Friendvale
             bushProps.SetVector(SwapId, new Vector4(near - Band, 1f / 3.5f, far * SmallShare - 8f, -1f / 8f));
         }
 
-        void Draw(Mesh mesh, int part, List<Matrix4x4> list, ShadowCastingMode shadows, MaterialPropertyBlock props)
+        // Trees near the camera are drawn before those behind them, so the phone skips the leaves they hide. Unity would sort by
+        // state on this chip, so each distance has its own place in the queue: the same material, drawn a moment later.
+        const int Turns = 5;
+        static readonly float[] TurnFrom = { 9f, 18f, 32f };
+        Material[] turns;
+
+        static int Turn(float nearest)
+        {
+            int t = 0;
+            while (t < TurnFrom.Length && nearest > TurnFrom[t]) t++;
+            return t;
+        }
+
+        Material InTurn(int turn)
+        {
+            if (turn == 0) return plants.leaves;
+            if (turns == null) turns = new Material[Turns];
+            if (turns[turn] == null) turns[turn] = new Material(plants.leaves) { renderQueue = plants.leaves.renderQueue + turn, hideFlags = HideFlags.DontSave };
+            return turns[turn];
+        }
+
+        void OnDestroy()
+        {
+            if (turns != null) foreach (var m in turns) if (m != null) Destroy(m);
+        }
+
+        void Draw(Mesh mesh, int part, List<Matrix4x4> list, ShadowCastingMode shadows, MaterialPropertyBlock props, int turn)
         {
             if (list.Count == 0) return;
-            var rp = new RenderParams(plants.leaves)
+            var rp = new RenderParams(InTurn(turn))
             {
                 camera = cam,
                 shadowCastingMode = shadows,
@@ -127,6 +162,7 @@ namespace Friendvale
             GeometryUtility.CalculateFrustumPlanes(c, planes);
             MapLayout.CellOf(eye.x - far, eye.z - far, out int x0, out int z0);
             MapLayout.CellOf(eye.x + far, eye.z + far, out int x1, out int z1);
+            int found = 0;
             for (int cz = z0; cz <= z1; cz++)
             for (int cx = x0; cx <= x1; cx++)
             {
@@ -135,21 +171,37 @@ namespace Friendvale
                 {
                     var p = plants.at[i];
                     float dx = p.x - eye.x, dz = p.z - eye.z, d = dx * dx + dz * dz;
-                    int s = plants.shape[i];
-                    float reach = plants.small[s] ? far * SmallShare : far;
+                    float reach = plants.small[plants.shape[i]] ? far * SmallShare : far;
                     if (d >= reach * reach) continue;
-                    float size = plants.size[i], h = plants.height[s] * size, r = h * 0.62f;
-                    var middle = new Vector3(p.x, p.y + h * 0.5f, p.z);
-                    bool seen = !cull || Seen(middle, r);
-                    bool casts = shadowRange > 0f && ShadowSeen(middle, r, h, toSun, eye, shadowRange);
-                    if (!seen && !casts) continue;
-                    float yaw = plants.yaw[i] * (360f / 256f);
-                    var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), new Vector3(size, size, size));
-                    if (casts) { shadowLists[s].Add(m); casters?.Add(i); }
-                    if (!seen) continue;
-                    if (d < near * near) nearLists[s * Sides + Side(dx, dz, yaw)].Add(m);
-                    if (d > (near - Band) * (near - Band)) farLists[s].Add(m);
+                    if (found == which.Length) { System.Array.Resize(ref which, found * 2); System.Array.Resize(ref howFar, found * 2); }
+                    which[found] = i;
+                    howFar[found++] = d;
                 }
+            }
+            System.Array.Sort(howFar, which, 0, found);
+            for (int l = 0; l < nearFrom.Length; l++) nearFrom[l] = 1e9f;
+            float sunWay = Mathf.Atan2(toSun.x, toSun.z) * Mathf.Rad2Deg;
+            for (int f = 0; f < found; f++)
+            {
+                int i = which[f], s = plants.shape[i];
+                var p = plants.at[i];
+                float dx = p.x - eye.x, dz = p.z - eye.z, d = howFar[f];
+                float size = plants.size[i], h = plants.height[s] * size, r = h * 0.62f;
+                var middle = new Vector3(p.x, p.y + h * 0.5f, p.z);
+                bool seen = !cull || Seen(middle, r);
+                bool casts = shadowRange > 0f && ShadowSeen(middle, r, h, toSun, eye, shadowRange);
+                if (!seen && !casts) continue;
+                float yaw = plants.yaw[i] * (360f / 256f);
+                var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), new Vector3(size, size, size));
+                if (casts) { shadowLists[s * Sides + Quarter(sunWay - yaw)].Add(m); casters?.Add(i); }
+                if (!seen) continue;
+                if (d < near * near)
+                {
+                    int l = s * Sides + Side(dx, dz, yaw);
+                    if (nearLists[l].Count == 0) nearFrom[l] = Mathf.Sqrt(d);
+                    nearLists[l].Add(m);
+                }
+                if (d > (near - Band) * (near - Band)) farLists[s].Add(m);
             }
         }
 
@@ -158,7 +210,9 @@ namespace Friendvale
         /// so the phone never works out leaves that others hide.
         /// </summary>
         static int Side(float dx, float dz, float yaw) =>
-            Mathf.RoundToInt((Mathf.Atan2(-dx, -dz) * Mathf.Rad2Deg - yaw) / (360f / Sides)) & (Sides - 1);
+            Quarter(Mathf.Atan2(-dx, -dz) * Mathf.Rad2Deg - yaw);
+
+        static int Quarter(float degrees) => Mathf.RoundToInt(degrees / (360f / Sides)) & (Sides - 1);
 
         bool Seen(Vector3 centre, float radius)
         {

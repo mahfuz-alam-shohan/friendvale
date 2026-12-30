@@ -64,13 +64,29 @@ float4 FvShadowCoord(float3 positionWS)
 #endif
 }
 
+// The sun's shadow at a spot. High has soft edges: four smoothed reads that lie 0.9 texels to each corner blur as wide as
+// Unity's nine (a spread of 1.0 texel for both), for less than half the work.
+half FvSunSeen(float4 coord)
+{
+#if defined(_SHADOWS_SOFT) && !defined(_MAIN_LIGHT_SHADOWS_SCREEN) && (defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE))
+    float4 o = GetMainLightShadowSamplingData().shadowmapSize.xyxy * float4(0.9, 0.9, -0.9, 0.9);
+    half s = SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(coord.xy + o.xy, coord.z))
+           + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(coord.xy - o.xy, coord.z))
+           + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(coord.xy + o.zw, coord.z))
+           + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(coord.xy - o.zw, coord.z));
+    return coord.z <= 0.0 || coord.z >= 1.0 ? 1.0h : lerp(1.0h, s * 0.25h, GetMainLightShadowParams().x);
+#else
+    return MainLightRealtimeShadow(coord);
+#endif
+}
+
 half FvShadow(float4 coord, float3 positionWS)
 {
 #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
     // Past the shadows' reach nothing is read from the shadow map at all: most of a wide view.
     half fade = GetMainLightShadowFade(positionWS);
     UNITY_BRANCH if (fade > 0.996h) return 1.0h;
-    return lerp(MainLightRealtimeShadow(coord), 1.0h, fade);
+    return lerp(FvSunSeen(coord), 1.0h, fade);
 #else
     return 1.0h;
 #endif

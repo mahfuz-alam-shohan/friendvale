@@ -71,7 +71,7 @@ namespace Friendvale
         {
             StopAllCoroutines();
             Ready = false;
-            StartCoroutine(view == View.Menu ? Road() : view == View.Clothes ? Square() : Play());
+            StartCoroutine(view == View.Menu ? Road() : view == View.Clothes ? Square() : view == View.Garage ? Workshop() : Play());
         }
 
         void Leave()
@@ -135,8 +135,26 @@ namespace Friendvale
             Ready = true;
         }
 
+        /// <summary>The car on the garage's lift. The player is there already, so nothing has to be fetched.</summary>
+        IEnumerator Workshop()
+        {
+            Leave();
+            showing = View.Garage;
+            var garage = Places.Places.Current.Garage;
+            garage.Enter();
+            garage.Camera(cam, 0f, Wide, Tall);
+            stage.CutTo(cam.transform.position, cam.transform.rotation, cam.fieldOfView);
+            for (int i = 0; i < 4; i++) yield return null;
+            Ready = true;
+        }
+
+        static float Unit => Mathf.Max(0.01f, Mathf.Min(Screen.height / 1080f, Screen.width / 1800f));
+        static float Wide => Screen.width / Unit;
+        static float Tall => Screen.height / Unit;
+
         IEnumerator Play()
         {
+            if (Places.Places.Current != null && Places.Places.Current.Garage != null) Places.Places.Current.Garage.Leave();
             showing = View.Play;
             End();
             Bare(ref model);
@@ -244,6 +262,7 @@ namespace Friendvale
             if (PlayerBody.Current != null && PlayerBody.Current.Person != null) PlayerBody.Current.Person.Hidden = true;
             if (showing == View.Menu && moves) Follow();
             else if (showing == View.Clothes) Aim();
+            else if (showing == View.Garage) Places.Places.Current.Garage.Camera(cam, Screens.Current != null ? Screens.Current.Show.CarTurned : 0f, Wide, Tall);
         }
 
         void Aim() => cam.transform.rotation = ClothesShot.Look(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));

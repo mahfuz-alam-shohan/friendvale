@@ -121,6 +121,8 @@ namespace Friendvale.EditorTools
                 car.LeftDoor = 0f;
                 car.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
                 Shot("car-cones", new Vector3(-7.5f, 1.7f, 12f), new Vector3(-1.5f, 0.5f, 5f), 46f, TimeOfDay.Noon);
+                car.gameObject.SetActive(false);
+                PlacePictures.Take(cam, mood, trees, grass, town);
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
@@ -255,7 +257,7 @@ namespace Friendvale.EditorTools
 
         static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
 
-        static Person Somebody(Look look)
+        internal static Person Somebody(Look look)
         {
             var p = new GameObject("Person") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
             p.Main = true;
@@ -292,7 +294,7 @@ namespace Friendvale.EditorTools
             return (spot, turn);
         }
 
-        static float Ground(Vector3 at)
+        internal static float Ground(Vector3 at)
         {
             float land = MapLayout.HeightAt(at.x, at.z);
             // The land lies a little lower under streets and squares; their own surface is what counts.

@@ -14,13 +14,15 @@ namespace Friendvale.EditorTools
         const string TextureRoot = "Assets/_Friendvale/Art/Textures/";
         const string SkyRoot = "Assets/_Friendvale/Art/Sky/";
         const string BuildingRoot = "Assets/_Friendvale/Art/Building/";
+        const string EffectRoot = "Assets/_Friendvale/Art/Effects/Resources/Effects/";
         const string NatureRoot = "Assets/_Friendvale/Art/Nature/";
 
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith(SkyRoot)) { SkyTexture(); return; }
             if (assetPath == BuildingRoot + "wear.png") { Wear(); return; }
-            if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 5, 8192, assetPath.Contains("albedo")); return; }
+            if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 6, 8192, assetPath.Contains("albedo")); return; }
+            if (assetPath == EffectRoot + "puffs.png") { Puffs(); return; }
             if (assetPath == NatureRoot + "land.jpg") { Sheet(2, 2, 2048, true); return; }
             if (assetPath.StartsWith(NatureRoot)) { CutOut(assetPath.EndsWith("fartrees.png") ? 1024 : 2048); return; }
             if (!assetPath.StartsWith(TextureRoot)) return;
@@ -79,6 +81,22 @@ namespace Friendvale.EditorTools
                 format = TextureImporterFormat.ASTC_6x6,
                 compressionQuality = (int)TextureCompressionQuality.Normal,
             });
+        }
+
+        /// <summary>Smoke, fire and water: colours ready-mixed with their cover, squared in the shader.</summary>
+        void Puffs()
+        {
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = false;
+            importer.mipmapEnabled = true;
+            importer.streamingMipmaps = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            Android(importer, 1024, TextureImporterFormat.ASTC_5x5);
         }
 
         /// <summary>Sky photos (HDR, wrapped round the world): 2048 wide, no mipmaps (they leave a seam), HDR ASTC on Android.</summary>

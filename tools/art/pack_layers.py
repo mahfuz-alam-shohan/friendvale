@@ -1,9 +1,10 @@
-"""Makes the building texture array: 20 surfaces of 1024 px in one 4 x 5 sheet Unity cuts into layers.
+"""Makes the building texture array: 24 surfaces of 1024 px in one 4 x 6 sheet Unity cuts into layers.
 buildings_albedo.jpg: colour with the small shadows (ambient occlusion) already in it.
 buildings_surface.jpg: red and green are the bumps (normal x, y), blue is how shiny it is.
 Source photos: CC0 from Poly Haven and ambientCG, fetched on the art-lab branch (see docs/art-credits.md).
 
 Usage: python3 pack_layers.py <folder with the fetched textures> <output folder>
+       python3 pack_layers.py <folder> <output folder> concrete signs2 ...     (only these layers, the others stay as they are)
 """
 import os
 import sys
@@ -24,7 +25,8 @@ SOURCES = dict(
     cobble=("cobblestone_floor_08", None, 0.7, 0.2, 1.0), metal=("box_profile_metal_sheet", 0.45, 0.0, 0.5, 1.0),
     palebrick=("red_brick", 0.72, 0.12, 0.15, 0.9),
     lawn=("Grass005", 0.40, 0.62, 0.06, 0.7), planks=("brown_planks_03", 0.55, 0.5, 0.15, 1.0),
-    soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
+    soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0),
+    wornbrick=("painted_worn_brick", 0.74, 0.35, 0.18, 1.0))
 
 # The average colour a photo is brought to, where the scan's own hue is off.
 TINT = {"Grass005": (75, 111, 34),
@@ -234,20 +236,209 @@ def signs():
     return np.asarray(im, float) / 255 * 0.95, np.dstack([np.full((S, S), 0.5), np.full((S, S), 0.5), np.full((S, S), 0.35)])
 
 
-def main(src, out):
+def concrete(src):
+    """A smooth workshop floor and forecourt: cast slabs of 4 m with a sawn joint, worn grey, a few dark spots."""
+    a, n = photo(src, "clean_asphalt", 0.56, 0.0, 0.30, 0.9)
+    big, small = noise(3, 21), noise(12, 22)
+    a = a * (0.90 + 0.20 * big)[..., None] * np.array([1.0, 0.985, 0.955])
+    a *= (1 - 0.16 * np.clip((small - 0.60) * 6, 0, 1))[..., None]
+    n[..., 2] = np.clip(0.30 + 0.25 * (big - 0.5) + 0.3 * np.clip((small - 0.62) * 6, 0, 1), 0, 1)
+    k = np.arange(S)
+    d = np.minimum(k, S - 1 - k) / S * 4.0                       # metres from the slab's edge
+    cut = np.clip(1.3 - d / 0.012, 0, 1)
+    line = np.maximum(cut[None, :], cut[:, None])
+    return a * (1 - 0.55 * line)[..., None], n
+
+
+def tiles():
+    """White wall tiles, 15 cm, with a grey joint and a soft edge."""
+    k = 8
+    x = (np.arange(S) + 0.5) / S * k
+    e = np.minimum(x % 1, 1 - x % 1) * 0.15 / 1.0                # metres from the joint's middle (tile 0.15 m)
+    joint = np.clip(1.5 - e / 0.0020, 0, 1)
+    j = np.maximum(joint[None, :], joint[:, None])
+    r = np.random.default_rng(4)
+    each = np.kron(r.random((k, k)), np.ones((S // k, S // k)))
+    a = np.array([0.89, 0.885, 0.86]) * (0.965 + 0.05 * each)[..., None]
+    a = a * (1 - j)[..., None] + np.array([0.60, 0.585, 0.55]) * j[..., None]
+    slope = np.clip(1 - e / 0.0085, 0, 1) ** 2 * 0.30
+    s = np.where(x % 1 < 0.5, -1, 1) * slope
+    nx = np.repeat(s[None, :], S, 0) * (1 - joint[:, None])
+    ny = np.repeat(-s[:, None], S, 1) * (1 - joint[None, :])
+    tilt = np.kron(r.normal(0, 0.012, (k, k)), np.ones((S // k, S // k)))
+    return a, np.dstack([0.5 + 0.5 * nx + tilt, 0.5 + 0.5 * ny - tilt, 0.72 * (1 - j) + 0.1 * j])
+
+
+SIGNS2 = {}          # on an 8 x 16 grid too: the garage, the wash and the petrol station
+
+
+def signs2():
+    """Their signs, and the goods on the shop's shelves (rows of packets, bottles and tins without any brand)."""
+    k = 2                                                      # drawn at twice the size, then made smaller
+    im = Image.new("RGB", (S * k, S * k), (226, 222, 212))
+    d = ImageDraw.Draw(im)
+    u, v = S * k // 8, S * k // 16
+    cream, ink, navy, red, teal = (244, 238, 222), (32, 34, 38), (28, 46, 74), (158, 34, 30), (22, 86, 98)
+
+    def at(name, c, r, w, h):
+        SIGNS2[name] = (c, r, w, h)
+        return c * u, r * v, (c + w) * u, (r + h) * v
+
+    def text(x, y, t, px, fill, serif=False, room=None, anchor="mm"):
+        while room and d.textlength(t, font=font(px, serif)) > room:
+            px -= 1
+        d.text((x, y), t, font=font(px, serif), fill=fill, anchor=anchor)
+
+    def board(name, t, c, r, w, h, back, pen, serif=True, size=0.62):
+        x0, y0, x1, y1 = at(name, c, r, w, h)
+        d.rectangle((x0, y0, x1, y1), fill=back)
+        d.rectangle((x0 + 12, y0 + 12, x1 - 13, y1 - 13), outline=pen, width=5)
+        text((x0 + x1) / 2, (y0 + y1) / 2, t, int((y1 - y0) * size), pen, serif, x1 - x0 - 80)
+    board("garage", "Friendvale Garage", 0, 0, 4, 1, navy, cream)
+    board("wash", "Car Wash", 4, 0, 4, 1, teal, (250, 250, 246))
+    board("petrol", "Station Road Petrol", 0, 1, 4, 1, red, cream)
+    board("station_shop", "Shop", 4, 1, 2, 1, red, cream)
+    board("enter", "Enter", 6, 1, 1, 1, (30, 96, 62), (250, 250, 246), False, 0.4)
+    board("exit", "Exit", 7, 1, 1, 1, (120, 36, 32), (250, 250, 246), False, 0.4)
+
+    # the tall price board: names of the fuels, no numbers of money yet
+    x0, y0, x1, y1 = at("prices", 0, 2, 2, 5)
+    d.rectangle((x0, y0, x1, y1), fill=(30, 32, 36))
+    d.rectangle((x0, y0, x1, y0 + v * 1.4), fill=red)
+    text((x0 + x1) / 2, y0 + v * 0.72, "Petrol", 118, cream, True, x1 - x0 - 60)
+    for i, (n, c) in enumerate((("Petrol", (74, 170, 92)), ("Diesel", (222, 170, 60)), ("Electric", (86, 156, 214)))):
+        y = y0 + v * (1.75 + i * 1.05)
+        d.rounded_rectangle((x0 + 26, y, x1 - 26, y + v * 0.86), 14, fill=(46, 49, 54))
+        d.rectangle((x0 + 26, y + 14, x0 + 42, y + v * 0.86 - 14), fill=c)
+        text(x0 + 70, y + v * 0.43, n, 58, (236, 236, 232), anchor="lm")
+        d.ellipse((x1 - 84, y + v * 0.43 - 15, x1 - 54, y + v * 0.43 + 15), fill=c)
+
+    x0, y0, x1, y1 = at("open", 2, 2, 2, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(20, 22, 26))
+    d.rounded_rectangle((x0 + 24, y0 + 20, x1 - 24, y1 - 20), 30, outline=(232, 92, 62), width=8)
+    text((x0 + x1) / 2, (y0 + y1) / 2, "OPEN", 74, (255, 206, 150))
+    x0, y0, x1, y1 = at("height", 3, 3, 1, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(244, 196, 48))
+    text((x0 + x1) / 2, (y0 + y1) / 2, "3.0 m", 90, ink, False, u - 40)
+    x0, y0, x1, y1 = at("stripes", 3, 4, 1, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(236, 186, 40))
+    for i in range(-1, 5):
+        a = x0 + i * u / 4
+        d.polygon([(a, y1), (a + u / 8, y1), (a + u / 8 + v, y0), (a + v, y0)], fill=(28, 28, 30))
+    x0, y0, x1, y1 = at("no_smoking", 2, 3, 1, 2)
+    d.rectangle((x0, y0, x1, y1), fill=(248, 248, 244))
+    cx, cy, q = (x0 + x1) / 2, y0 + u * 0.40, u * 0.33
+    d.rectangle((cx - q * 0.62, cy - 8, cx + q * 0.35, cy + 12), fill=ink)
+    d.rectangle((cx + q * 0.40, cy - 8, cx + q * 0.6, cy + 12), fill=(210, 90, 40))
+    d.ellipse((cx - q, cy - q, cx + q, cy + q), outline=(196, 28, 32), width=22)
+    d.line((cx - q * 0.7, cy - q * 0.7, cx + q * 0.7, cy + q * 0.7), fill=(196, 28, 32), width=22)
+    text(cx, y1 - 34, "No smoking", 44, ink, False, u - 24)
+    x0, y0, x1, y1 = at("tools_board", 2, 5, 2, 2)                                     # a board with the outlines of tools
+    d.rectangle((x0, y0, x1, y1), fill=(122, 92, 62))
+    for gx in range(int(x0) + 16, int(x1), 24):
+        for gy in range(int(y0) + 16, int(y1), 24):
+            d.ellipse((gx - 3, gy - 3, gx + 3, gy + 3), fill=(74, 54, 36))
+    r = np.random.default_rng(12)
+    for i in range(9):
+        a = x0 + 40 + i * (x1 - x0 - 80) / 8
+        L = 150 - i * 11
+        d.line((a, y0 + 40, a, y0 + 40 + L), fill=(178, 182, 186), width=13)
+        for yy in (y0 + 40, y0 + 40 + L):
+            d.ellipse((a - 16, yy - 16, a + 16, yy + 16), fill=(188, 192, 196)); d.ellipse((a - 7, yy - 7, a + 7, yy + 7), fill=(92, 70, 48))
+    for i in range(7):
+        a = x0 + 60 + i * 62
+        d.line((a, y1 - 40, a, y1 - 96), fill=(184, 188, 192), width=8)
+        d.rounded_rectangle((a - 10, y1 - 150, a + 10, y1 - 92), 8, fill=[(186, 40, 34), (226, 160, 40), (34, 92, 150)][i % 3])
+
+    x0, y0, x1, y1 = at("map", 4, 2, 2, 3)                                             # a poster of hills and a road
+    d.rectangle((x0, y0, x1, y1), fill=(238, 220, 178))
+    d.ellipse((x0 + 300, y0 + 60, x0 + 400, y0 + 160), fill=(240, 132, 62))
+    d.polygon([(x0, y0 + 260), (x0 + 170, y0 + 130), (x0 + 330, y0 + 250), (x1, y0 + 170), (x1, y1), (x0, y1)], fill=(92, 132, 108))
+    d.polygon([(x0, y0 + 330), (x0 + 260, y0 + 230), (x1, y0 + 330), (x1, y1), (x0, y1)], fill=(58, 98, 78))
+    d.polygon([(x0 + 200, y1), (x0 + 330, y1), (x0 + 268, y0 + 250), (x0 + 258, y0 + 250)], fill=(206, 200, 186))
+    d.rectangle((x0, y1 - 74, x1, y1), fill=(32, 52, 60))
+    text((x0 + x1) / 2, y1 - 38, "Drive slowly, see more", 44, cream, True, x1 - x0 - 40)
+    d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=(60, 44, 34), width=10)
+    x0, y0, x1, y1 = at("screen", 6, 2, 2, 2)                                          # a till's or a machine's screen
+    d.rectangle((x0, y0, x1, y1), fill=(16, 24, 34))
+    for i in range(4):
+        d.rounded_rectangle((x0 + 30, y0 + 34 + i * 52, x0 + 30 + [300, 220, 260, 180][i], y0 + 66 + i * 52), 8, fill=[(72, 148, 206), (66, 92, 118), (66, 92, 118), (82, 172, 112)][i])
+    d.ellipse((x1 - 130, y0 + 60, x1 - 40, y0 + 150), outline=(82, 172, 112), width=14)
+    x0, y0, x1, y1 = at("notice", 6, 4, 1, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(246, 244, 236))
+    for i in range(6):
+        d.line((x0 + 24, y0 + 20 + i * 16, x1 - 24 - (i * 37 % 70), y0 + 20 + i * 16), fill=(120, 122, 126), width=5)
+    x0, y0, x1, y1 = at("dial", 7, 4, 1, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(26, 28, 32))
+    text((x0 + x1) / 2, (y0 + y1) / 2, "000.0", 84, (140, 226, 160), False, u - 40)
+
+    # shelves: rows of goods, each one row high and eight wide
+    def shelf(name, r0, kind, seed):
+        x0, y0, x1, y1 = at(name, 0, r0, 8, 1)
+        d.rectangle((x0, y0, x1, y1), fill=(40, 38, 36))
+        r = np.random.default_rng(seed)
+        x = x0 + 4
+        while x < x1 - 20:
+            c = np.array([(176, 48, 40), (222, 160, 44), (40, 96, 150), (52, 122, 74), (232, 226, 210), (120, 62, 110), (222, 112, 48), (58, 60, 70)][r.integers(0, 8)])
+            n, w, h = int(r.integers(2, 6)), int(r.integers(*{"packet": (44, 70), "bottle": (26, 34), "tin": (36, 48)}[kind])), int(v * r.uniform(*{"packet": (0.62, 0.92), "bottle": (0.74, 0.92), "tin": (0.44, 0.6)}[kind]))
+            for _ in range(n):
+                if x + w > x1 - 6:
+                    break
+                t = tuple(int(q) for q in np.clip(c * r.uniform(0.86, 1.08), 0, 255))
+                pale = tuple(int(q) for q in np.clip(c * 0.4 + 150, 0, 255))
+                dark = tuple(int(q * 0.62) for q in t)
+                if kind == "bottle":
+                    d.rounded_rectangle((x, y1 - h * 0.70, x + w, y1 - 2), 7, fill=t)
+                    d.polygon([(x + 2, y1 - h * 0.68), (x + w - 2, y1 - h * 0.68), (x + w * 0.66, y1 - h * 0.88), (x + w * 0.34, y1 - h * 0.88)], fill=t)
+                    d.rectangle((x + w * 0.32, y1 - h, x + w * 0.68, y1 - h * 0.86), fill=pale)
+                    d.rectangle((x, y1 - h * 0.52, x + w, y1 - h * 0.24), fill=pale)
+                elif kind == "tin":
+                    d.rounded_rectangle((x, y1 - h, x + w, y1 - 2), 5, fill=t)
+                    d.rectangle((x, y1 - h, x + w, y1 - h + 6), fill=(196, 198, 200)); d.rectangle((x, y1 - 8, x + w, y1 - 2), fill=(170, 172, 176))
+                    d.ellipse((x + w * 0.2, y1 - h * 0.72, x + w * 0.8, y1 - h * 0.3), fill=pale)
+                else:
+                    d.rectangle((x, y1 - h, x + w, y1 - 2), fill=t)
+                    d.rectangle((x + w * 0.12, y1 - h * 0.86, x + w * 0.88, y1 - h * 0.60), fill=pale)
+                    d.ellipse((x + w * 0.24, y1 - h * 0.48, x + w * 0.76, y1 - h * 0.14), fill=dark)
+                d.line((x + w, y1 - h * 0.7, x + w, y1), fill=dark, width=3)
+                x += w + 4
+            x += int(r.integers(2, 14))
+    for i, kd in enumerate(("packet", "bottle", "tin", "packet", "bottle", "tin", "packet")):
+        shelf("shelf%d" % i, 8 + i, kd, 60 + i)
+    x0, y0, x1, y1 = at("oilcans", 4, 5, 4, 1)
+    d.rectangle((x0, y0, x1, y1), fill=(46, 44, 42))
+    x = x0 + 8
+    for i in range(12):
+        c = [(34, 88, 142), (196, 60, 40), (228, 178, 52), (62, 66, 74)][i % 4]
+        d.rounded_rectangle((x, y0 + 30, x + 70, y1 - 2), 9, fill=c)
+        d.rectangle((x + 8, y0 + 12, x + 28, y0 + 32), fill=(24, 24, 26))
+        d.rounded_rectangle((x + 36, y0 + 38, x + 62, y0 + 62), 6, fill=(46, 44, 42))
+        d.rectangle((x + 8, y0 + 72, x + 62, y1 - 14), fill=(238, 234, 222))
+        x += 84
+    im = im.resize((S, S), Image.LANCZOS)
+    return np.asarray(im, float) / 255 * 0.95, np.dstack([np.full((S, S), 0.5), np.full((S, S), 0.5), np.full((S, S), 0.35)])
+
+
+def main(src, out, only=()):
     os.makedirs(out, exist_ok=True)
-    A, N = Image.new("RGB", (4 * S, 5 * S)), Image.new("RGB", (4 * S, 5 * S))
+    rows = (len(LAYERS) + 3) // 4
+    A, N = Image.new("RGB", (4 * S, rows * S)), Image.new("RGB", (4 * S, rows * S))
+    if only:
+        A.paste(Image.open(out + "/buildings_albedo.jpg"), (0, 0))
+        N.paste(Image.open(out + "/buildings_surface.jpg"), (0, 0))
     for i, name in enumerate(LAYERS):
+        if only and name not in only:
+            continue
         if name in SOURCES:
             a, n = photo(src, *SOURCES[name])
         else:
-            a, n = {"paint": paint, "glass": glass, "hedge": lambda: hedge(src), "signs": signs}[name]()
+            a, n = {"paint": paint, "glass": glass, "hedge": lambda: hedge(src), "signs": signs, "concrete": lambda: concrete(src), "tiles": tiles, "signs2": signs2}[name]()
         at = (i % 4 * S, i // 4 * S)
         A.paste(Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype("u1")), at)
         N.paste(Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype("u1")), at)
-    A.save(out + "/buildings_albedo.jpg", quality=91, subsampling=0)
+    A.save(out + "/buildings_albedo.jpg", quality=92, subsampling=0)
     N.save(out + "/buildings_surface.jpg", quality=92, subsampling=0)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3:])

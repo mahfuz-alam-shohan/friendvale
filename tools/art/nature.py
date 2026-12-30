@@ -19,6 +19,7 @@ CELLS = ["oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "shrub"
          "rose", "lavender", "fern", "rock", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
 V = lambda *a: np.array(a, float)
 UP = V(0, 1, 0)
+EVEN = {"bark_oak": (.05, .62), "bark_smooth": (.35, .80), "bark_pine": (.42, 1)}   # the part of a bark's picture that makes no bands
 REACH = 1.6  # metres: the furthest a tuft's corner can lie from its middle, as in Foliage.shader
 
 
@@ -53,28 +54,54 @@ def cell(name, inset=.012):
 
 class Plant:
     def __init__(self, name):
-        self.name = name; self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
+        self.name = name; self.strip = 0; self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
         self.centers, self.sizes = [], []  # tufts, for shade
 
     def vert(self, p, n, uv, wind, phase, leaf):
-        self.v.append(tuple(p)); self.n.append(tuple(unit(n))); self.uv.append(uv); self.la.append(wind); self.sp.append(phase); self.co.append([1.0, leaf, 0, 0])
+        self.v.append(tuple(p)); self.n.append(tuple(unit(n))); self.uv.append(uv); self.la.append(wind); self.sp.append(phase); self.co.append([1.0, leaf, .502, .502])
         return len(self.v) - 1
 
-    def limb(self, pts, radii, sides, barkcell, height, seg=1.6):
-        u0, v0, u1, v1 = cell(barkcell, .02); rows = []; run = 0.0; flip = 0
+    def limb(self, pts, radii, sides, barkcell, height, lobes=None, turn=None):
+        """A round limb. lobes: for each ring and side, how far that corner stands out (the roots of a trunk).
+        turn: which strip of the bark a thin limb takes, 0 to 1. Left out, limbs share the strips among them."""
+        if turn is None: self.strip += len(pts) * (sides + 1); turn = (self.strip - len(pts) * (sides + 1)) * .37 % 1
+        u0, v0, u1, v1 = cell(barkcell, .02); rows = []
+        # A thin twig takes a narrow strip of the bark, so the bark keeps its shape instead of stretching into rings. Limbs take
+        # theirs from the evenest part of each picture: cross marks and pale resin would turn into bands round the wood.
+        long_ = max(.3, np.linalg.norm(pts[-1] - pts[0]) / (len(pts) - 1)); wide = min(1, math.pi * radii[0] / long_)
+        a, b = EVEN.get(barkcell, (0, 1)) if wide < .5 else (0, 1); skip = min(max(a, a + (b - wide - a) * turn), 1 - wide)
+        half = sides // 2   # across the bark and back again, so there is no seam; with an odd number of sides the way back takes one step more
         for i, p in enumerate(pts):
             d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]); a = side_of(d); b = np.cross(d, a)
             vv = v0 if i % 2 == 0 else v1
             row = []
-            # A thin twig takes a narrow strip of the bark, so the bark keeps its shape instead of stretching into rings.
-            long_ = max(.3, np.linalg.norm(pts[-1] - pts[0]) / (len(pts) - 1)); wide = min(1, math.pi * radii[0] / long_); skip = (1 - wide) * ((len(self.v) * .37) % 1 if i == 0 else skip0); skip0 = skip / max(1e-6, 1 - wide) if i == 0 else skip0
             for q in range(sides + 1):
-                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = skip + wide * (1 - abs(2 * q / sides - 1))
-                row.append(self.vert(p + o * radii[i], o, (u0 + (u1 - u0) * u, vv), min(1, max(0, p[1] / height)) ** 2 * .35, .5, 0))
+                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = skip + wide * (q / half if q <= half else (sides - q) / (sides - half))
+                k = lobes[i][q % sides] if lobes else 1
+                row.append(self.vert(p + o * radii[i] * k, o + (UP * .35 if lobes and i < 3 else 0), (u0 + (u1 - u0) * u, vv), min(1, max(0, p[1] / height)) ** 2 * .35, .5, 0))
             rows.append(row)
         for r0, r1 in zip(rows, rows[1:]):
             for q in range(sides):
                 self.t += [r0[q], r0[q + 1], r1[q], r0[q + 1], r1[q + 1], r1[q]]
+
+    def trunk(self, axis, ys, girth, sides, roots, spread, barkcell, height, seed, free=0):
+        """A trunk that stands on roots: every second side runs out into the ground, the ones between stay back.
+        free: how many roots go on as ridges of their own before the soil covers them."""
+        r = random.Random(seed).random; out = [spread * (.70 + .60 * r()) for _ in range(roots)]; assert sides == roots * 2
+        low = {-.30: 1.60, 0.0: 1.0, .12: .55, .38: .18}; ys = sorted(low) + [y for y in ys if y > .9]
+        rows = [[1 + low.get(y, 0) * (out[q // 2] if q % 2 == 0 else .34) for q in range(sides)] for y in ys]
+        self.limb([axis(y) if y > .1 else V(0, y, 0) for y in ys], [girth(max(0, y)) for y in ys], sides, barkcell, height, rows)
+        a, b = side_of(UP), np.cross(UP, side_of(UP)); w = girth(0)
+        for q in sorted(range(roots), key=lambda q: -out[q])[:free]:
+            t = q * 2 / sides * math.tau + (r() - .5) * .3; o = a * math.cos(t) + b * math.sin(t); side = np.cross(UP, o) * (r() - .5) * 1.2; end = w * (2.0 + 1.3 * r() + out[q]); bend = np.cross(UP, o) * w * (r() - .5)
+            self.limb([o * w * .9 + UP * w * .32, o * w * 2.0 + bend * 1.3 + UP * w * .02, o * (w * 1.9 + end) * .78 + bend * 2.2 + side * w * .8 - UP * w * .28], [w * .60, w * .42, w * .22], 4, barkcell, height)
+
+    def soiled(self, high, low=.46):
+        """The foot of the wood: earth-brown, a little mossy and in its own shade, clean again higher up."""
+        for i, c in enumerate(self.co):
+            if c[1]: continue
+            k = 1 - min(1, max(0, self.v[i][1] + .02) / high); k *= k
+            c[0] *= 1 - (1 - low) * k; c[2] = .502 - .06 * k; c[3] = .502 - .24 * k   # red and blue against green: 0.502 leaves the bark as it is
 
     def card(self, base, d, w, l, roll, name, lobe, crown, height, phase, fold=.18, uplift=.38, flip=False):
         """One leafy branch from its base outward, folded along the middle. lobe/crown = (centre, radius) for soft light."""
@@ -88,7 +115,7 @@ class Plant:
             for x in xs:
                 p = base + d * l * t + across * (w * .5 * x) - nrm * fold * w * abs(x) * (1 if fold else 0)
                 n = unit(p - lobe[0]) * .55 + unit((p - crown[0]) / crown[1]) * .55 + UP * uplift + nrm * .12
-                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1)); self.co[-1][2:] = (.502, .502)
+                row.append(self.vert(p, n, (u0 + (u1 - u0) * (x + 1) / 2, vv), min(1, (.35 + .65 * t) * (.25 + .75 * p[1] / height)), phase, 1))
             rows.append(row)
         for i in range(len(xs) - 1):
             self.t += [rows[0][i], rows[1][i], rows[0][i + 1], rows[0][i + 1], rows[1][i], rows[1][i + 1]]
@@ -179,9 +206,10 @@ def broadleaf(kind, shape, far):
     lead = bottom + tall * min(.84, .30 + .62 * upright); turn = r() * 6; sway = (.10 + .10 * r()) * H / 10
     def axis(y): k = y / H; return V((math.sin(turn + k * 4) - math.sin(turn)) * sway * 1.6, y, (math.cos(turn + k * 3.4) - math.cos(turn)) * sway * 1.6)
     def girth(y): return tr * (1 - .30 * min(1, y / bottom)) * (1 if y < bottom else max(.10, 1 - .80 * (y - bottom) / (lead - bottom)))
-    ys = ([-.3, bottom * .5, lead] if far else [-.3, .03, .30, bottom * .5, bottom] + [bottom + (lead - bottom) * f for f in ((.5, 1) if upright < .2 else (.35, .7, 1))])
-    flare = {-.3: 1.55, .03: 1.38, .30: 1.10}
-    p.limb([axis(y) if y > .1 else V(0, y, 0) for y in ys], [girth(max(0, y)) * flare.get(y, 1) for y in ys], 5 if far else 8, barkc, H)
+    if far: ys = [-.3, .35, bottom * .7, lead]; p.limb([axis(y) if y > .1 else V(0, y, 0) for y in ys], [girth(max(0, y)) * (1.75 if y < 0 else 1) for y in ys], 5, barkc, H)
+    else:
+        ys = [bottom * .5, bottom] + [bottom + (lead - bottom) * f for f in ((.5, 1) if upright < .2 else (.35, .7, 1))]
+        p.trunk(axis, ys, girth, 10, 5, 1.35 if tr > .2 else 1.15, barkc, H, f"{kind}{shape}roots", 0 if tr < .2 else 3)
     # A limb to every lobe.
     spots = pts[took]; owner = np.array([min(range(len(balls)), key=lambda i: np.linalg.norm((q - balls[i][0]) / balls[i][1])) for q in spots]); limbs = []
     for i, (c, q) in enumerate(balls):
@@ -196,7 +224,7 @@ def broadleaf(kind, shape, far):
             if i < 5 and i < len(balls) - 1: p.limb(line, rad, 3, barkc, H)
             continue
         joint = a + unit(line[1] - a) * girth(y0) * .55; line_ = [a - UP * girth(y0) * .5, joint + unit(line[1] - a) * girth(y0) * .9] + line[1:]   # grows out of the trunk's own wood
-        p.limb(line_, [girth(y0) * .5, min(thick * 1.3, girth(y0) * .9)] + rad[1:-1] + [.012], 6 if thick > .11 else 5 if thick > .06 else 4, barkc, H)
+        p.limb(line_, [girth(y0) * .5, min(thick * 1.3, girth(y0) * .9)] + rad[1:-1] + [.012], 6 if thick > .16 else 5 if thick > .08 else 4, barkc, H)
     # Branches from each limb to its groups of tufts.
     if not far:
         for i, (line, rad) in enumerate(limbs):
@@ -223,7 +251,7 @@ def broadleaf(kind, shape, far):
         ball = balls[owner[i]]; stray = .02 + (.16 * r() if r() < .22 else 0); at = spots[i] + (spots[i] - ball[0]) * stray + V(r() - .5, r() - .5, r() - .5) * .25
         nrm = unit(unit((at - ball[0]) / ball[1]) * .85 + unit((at - mid) / round_) * .60 + UP * .22)
         p.tuft(at, sz * (.66 + .62 * r()), (r() - .5) * 2.8 * hang, leaf, nrm, H, r(), flip=r() > .5)
-    p.shade(R * .30, 15 / (len(use) * sz * sz) * (R / 3.5) ** 2, .20)
+    p.shade(R * .30, 15 / (len(use) * sz * sz) * (R / 3.5) ** 2, .20); p.soiled(1.1 if tr > .2 else .7)
     return p
 
 
@@ -231,8 +259,8 @@ def spruce(shape, far):
     """Whorls of hanging branches round a straight trunk, long below and short on top."""
     rnd = random.Random(f"spruce{shape}b"); r = rnd.random; H = 11.5 + 1.8 * shape; R = 2.55 + .2 * shape
     p = Plant(f"spruce{shape}" + ("#far" if far else "")); bottom = 1.35 + .3 * r(); tr = .19
-    if far: p.limb([V(0, -.2, 0), V(0, H * .5, 0)], [tr * 1.3, tr * .5], 4, "bark_oak", H)
-    else: p.limb([V(0, -.3, 0), V(0, .03, 0), V(0, .3, 0), V(0, H * .3, 0), V(0, H * .62, 0), V(0, H * .97, 0)], [tr * 1.6, tr * 1.4, tr * 1.1, tr * .8, tr * .45, .015], 7, "bark_oak", H)
+    if far: p.limb([V(0, -.2, 0), V(0, .4, 0), V(0, H * .5, 0)], [tr * 1.7, tr, tr * .5], 4, "bark_oak", H)
+    else: p.trunk(lambda y: V(0, y, 0), [H * .3, H * .62, H * .97], lambda y: max(.015, tr * (1 - y / (H * .97))), 10, 5, 1.2, "bark_oak", H, f"spruce{shape}roots", 2)
     y = bottom; turn = r() * 6
     while y < H * .955:
         f = (y - bottom) / (H - bottom); L = (R * (1 - f) ** .88 + .22) * (.90 + .2 * r()); n = max(3, round((3.2 if far else 6.4) * (1 - f) ** .35 + .6)); turn += 1.1 + r()
@@ -244,17 +272,25 @@ def spruce(shape, far):
             if not far and L > 1.3 and j % 2: p.limb([V(0, y, 0), V(0, y, 0) + out * LL * .5 - UP * LL * .5 * drop], [.028, .010], 3, "bark_oak", H)
         y += (.95 if far else .56) * (1 - .45 * f)
     for q in range(2): p.tuft(V(0, H - .55 + .25 * q, 0), 1.25 - .4 * q, 0, "spruce", UP + V(.01, 0, 0), H, .3, wide=.6)
-    p.shade(1.1, .055 * (1.5 if far else 1), .30); return p
+    p.shade(1.1, .055 * (1.5 if far else 1), .30); p.soiled(.9); return p
 
 
-def bush(name, leaf, w, h, n, size, far, seed, seeds=()):
-    """A round garden bush, w wide and h high, leaves to the ground."""
+def bush(name, leaf, w, h, n, size, far, seed):
+    """A garden bush, w wide and h high. It grows out of the ground: widest near its foot, a few low shoots leaning out
+    over the grass, dark and dense where the stems are, never a ball put down on the lawn."""
     rnd = random.Random(seed); r = rnd.random; p = Plant(name + ("#far" if far else "")); c = V(0, h * .40, 0)
     n = max(5, round(n * .30)) if far else n; k = 1.55 if far else 1
-    for i, d in enumerate(sphere_dirs(n, rnd, -.30)):
-        sz = size * k * (.82 + .36 * r()); at = c + d * np.array([w / 2 - sz * .30, h * .60 - sz * .22, w / 2 - sz * .30]) * (.82 + .25 * r()); at[1] = max(at[1], sz * .34)
-        p.tuft(at, sz, (r() - .5) * .8, leaf, unit(d + UP * .25), h * 1.4, r(), flip=r() > .5)
-    p.shade(w * .30, 2.6 / (n * size * size * k * k) * w * w, .30); return p
+    lean = [(math.tau * r(), .10 + .12 * r()) for _ in range(3)]   # it grew more to some sides than to others
+    for i, d in enumerate(sphere_dirs(n, rnd, -.42)):
+        sz = size * k * (.82 + .36 * r()); a = math.atan2(d[2], d[0]); grown = 1 + sum(q * math.cos((j + 1) * (a - t)) for j, (t, q) in enumerate(lean))
+        flat = V(d[0], 0, d[2]); flat = flat / (np.linalg.norm(flat) + 1e-6); low = min(1, max(0, (.20 - d[1]) / .5))   # the lower it sits, the less it turns in under the bush
+        at = c + (d * (1 - low) + (flat + UP * d[1]) * low) * np.array([(w / 2 - sz * .30) * grown, h * .60 - sz * .22, (w / 2 - sz * .30) * grown]) * (.74 + .42 * r())
+        at[1] = max(at[1], sz * (.14 + .24 * r()))
+        p.tuft(at, sz, (r() - .5) * .9, leaf, unit(d + UP * (.25 + .5 * low)), h * 1.4, r(), flip=r() > .5)
+    p.shade(w * .30, 2.6 / (n * size * size * k * k) * w * w, .30)
+    for i, q in enumerate(p.co):   # the foot lies in the bush's own shade
+        y = p.v[i][1] + (q[3] - .502) * 2 * REACH; q[0] *= .56 + .44 * min(1, max(0, y / (h * .60)))
+    return p
 
 
 def bed(name, leaf, w, h, n, far, seed, d=.5):

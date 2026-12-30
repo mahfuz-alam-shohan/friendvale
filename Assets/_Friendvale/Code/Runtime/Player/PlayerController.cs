@@ -113,6 +113,7 @@ namespace Friendvale
             if (GetComponent<People.PlayerBody>() == null) gameObject.AddComponent<People.PlayerBody>();
             if (GetComponent<Cars.Ride>() == null) gameObject.AddComponent<Cars.Ride>();
             if (GetComponent<People.PlayerHealth>() == null) gameObject.AddComponent<People.PlayerHealth>();
+            if (GetComponent<Places.Places>() == null) gameObject.AddComponent<Places.Places>();
             yaw = transform.eulerAngles.y;
         }
 

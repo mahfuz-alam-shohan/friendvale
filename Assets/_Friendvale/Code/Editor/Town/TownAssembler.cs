@@ -68,7 +68,9 @@ namespace Friendvale.EditorTools
                 foreach (var v in p.near.pos) { lo = Vector3.Min(lo, v); hi = Vector3.Max(hi, v); }
                 var middle = p.origin + (lo + hi) * 0.5f;
                 var root = Root((Mathf.FloorToInt(middle.x / TownBuilder.BlockSize), Mathf.FloorToInt(middle.z / TownBuilder.BlockSize)));
-                var go = Pair(name, p.origin, MeshPacker.Building(name, p.origin, p.near), MeshPacker.Building(name + "_far", p.origin, p.far), dir, 60f, 340f);
+                bool open = p.shut != null;
+                var go = Pair(name, p.origin, MeshPacker.Building(name, p.origin, p.near), MeshPacker.Building(name + "_far", p.origin, p.far), dir, 60f, 340f, open);
+                if (open) Shut(go, name, p, dir);
                 go.transform.SetParent(root.go.transform, true);
                 root.far.AddWithout(p.far, p.origin - root.go.transform.position, least);
             }
@@ -133,6 +135,25 @@ namespace Friendvale.EditorTools
             group.SetLODs(lods);
         }
 
+        /// <summary>The doors and windows that stand in for a house's inside until it is loaded (Runtime/Places). They show with the near version only; the far one has its own.</summary>
+        static void Shut(GameObject plot, string name, TownBuilder.Plot p, string dir)
+        {
+            var mesh = MeshPacker.Building(name + "_shut", p.origin, p.shut);
+            MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
+            var go = new GameObject("Shut");
+            go.transform.SetParent(plot.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            LandBuilder.Quiet(r, Material);
+            var group = plot.GetComponent<LODGroup>();
+            var lods = group.GetLODs();
+            lods[0].renderers = new List<Renderer>(lods[0].renderers) { r }.ToArray();
+            group.SetLODs(lods);
+            var shell = plot.AddComponent<Friendvale.Places.PlaceShell>();
+            shell.plot = p.data.id;
+            shell.shut = r;
+        }
+
         /// <summary>The pools of light under the lamps, one mesh per cell.</summary>
         static void Glows(TownBuilder town, string dir, Action<GameObject> place)
         {
@@ -173,10 +194,10 @@ namespace Friendvale.EditorTools
         }
 
         /// <summary>nearTo, farTo: metres to which each version shows on Medium.</summary>
-        static GameObject Pair(string name, Vector3 at, Mesh near, Mesh far, string dir, float nearTo, float farTo)
+        static GameObject Pair(string name, Vector3 at, Mesh near, Mesh far, string dir, float nearTo, float farTo, bool open = false)
         {
             bool hasFar = far.vertexCount > 0;
-            MeshPacker.Save(near, $"{dir}/{near.name}.asset", !hasFar);
+            MeshPacker.Save(near, $"{dir}/{near.name}.asset", !hasFar || open);
             if (hasFar) MeshPacker.Save(far, $"{dir}/{far.name}.asset", true);
             var root = new GameObject(name);
             root.transform.position = at;
@@ -214,7 +235,7 @@ namespace Friendvale.EditorTools
                 group.SetLODs(lods);
             }
             var solid = root.AddComponent<MeshCollider>();
-            solid.sharedMesh = hasFar ? far : near;
+            solid.sharedMesh = hasFar && !open ? far : near;       // one walks through the openings of an open house
             return root;
         }
     }

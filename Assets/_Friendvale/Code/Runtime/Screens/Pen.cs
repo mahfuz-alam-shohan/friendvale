@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Friendvale
 {
     /// <summary>Which picture a piece of the screen is drawn with. Letters, icons and plain areas all come from Shapes.</summary>
-    public enum Ink { Shapes, Map, Start, Clothes }
+    public enum Ink { Shapes, Map, Start, Clothes, Rims }
 
     /// <summary>
     /// Draws a screen into one list of triangles: letters, icons, plain areas and pictures, in the order they are asked for.

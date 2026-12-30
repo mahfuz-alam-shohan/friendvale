@@ -2,6 +2,7 @@
 // angles). Paint, chrome, lamps and seats all come from one sheet per car: two texture reads and one sun shadow a pixel, a third
 // read only where something mirrors (chrome, windows, lacquer) or is dusty. The kind of paint is data (kinds.json, "finishes"):
 // matt has a wide soft sheen and mirrors nothing, so it is also the cheapest.
+// _HURT is on only for cars that crashed: scraped paint and bare metal, cracked glass, flat tyres, soot (tools/cars/hurt/see.py).
 // Light, haze and grading are the world's own (Art/Shaders/FriendvaleLook.hlsl). tools/cars/ready/show.py draws with the same sums.
 Shader "Friendvale/Car"
 {
@@ -10,7 +11,7 @@ Shader "Friendvale/Car"
         [NoScaleOffset] _Sheet ("Colour (rgb), paint and glass (a)", 2D) = "grey" {}
         [NoScaleOffset] _Surface ("Bump (rg), metal or glow (b), smooth (a)", 2D) = "grey" {}
         [NoScaleOffset] _Street ("What paint mirrors at eye height", 2D) = "black" {}
-        [NoScaleOffset] _Dust ("Dust: how it lies", 2D) = "grey" {}
+        [NoScaleOffset] _Dust ("Dust: how it lies (r), cracks in a windscreen (g)", 2D) = "grey" {}
         _Paint ("Paint", Color) = (0.05, 0.15, 0.36, 1)
         _Finish ("Paint: smooth, flakes", Vector) = (0.36, 0, 0, 0)
         _Film ("Dust low and high, water low and high", Vector) = (0, 0, 0, 0)
@@ -21,6 +22,9 @@ Shader "Friendvale/Car"
         _Doors ("Left and right door (radians), hinge x and z", Vector) = (0, 0, 0.87, 0.93)
         _Under ("Strength of the soft shade on the ground", Float) = 0.8
         _Lamps ("Front, tail, indicators, main beam", Vector) = (0.4, 0.35, 0, 0)
+        _Flat ("Flat tyres: front left, front right, rear left, rear right", Vector) = (0, 0, 0, 0)
+        _Burnt ("Burnt out", Range(0, 1)) = 0
+        [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Src ("", Float) = 1
         [HideInInspector] _Dst ("", Float) = 0
     }
@@ -37,15 +41,15 @@ Shader "Friendvale/Car"
         TEXTURE2D(_Dust); SAMPLER(sampler_Dust);
         CBUFFER_START(UnityPerMaterial)
             half4 _Paint, _Finish, _Film;
-            float4 _Axles, _Turn, _Drop, _Column, _Doors;
+            float4 _Axles, _Turn, _Drop, _Column, _Doors, _Flat;
             half4 _Lamps;
-            half _Src, _Dst, _Under;
+            half _Src, _Dst, _Under, _Burnt, _Cull;
         CBUFFER_END
 
         struct Attributes
         {
             float4 positionOS : POSITION;
-            float4 normalOS : NORMAL;
+            float4 normalOS : NORMAL;      // w, on a crashed car: how bare the metal is; below 0 the engine's own metal; on glass 1: cracked
             float4 tangentOS : TANGENT;
             half4 marks : COLOR;           // part (and 16 for windows), front lamps, tail lamps, indicators
             float2 uv : TEXCOORD0;
@@ -69,6 +73,12 @@ Shader "Friendvale/Car"
                 p.yz = Spin(p.yz, roll); n.yz = Spin(n.yz, roll); t.yz = Spin(t.yz, roll);
                 p.xz = Spin(p.xz, steer); n.xz = Spin(n.xz, steer); t.xz = Spin(t.xz, steer);
                 p += hub;
+            #if defined(_HURT)
+                // A flat tyre: what would lie under the road is pressed up and bulges out beside the rim.
+                float low = 0.075 * (part < 1.5 ? _Flat.x : part < 2.5 ? _Flat.y : part < 3.5 ? _Flat.z : _Flat.w), under = max(0.0, low - p.y);
+                p.y += under;
+                p.x += under * 0.55 * (abs(p.x) > _Axles.x ? 1.0 : -1.0) * sign(p.x);
+            #endif
                 p.y -= part < 1.5 ? _Drop.x : part < 2.5 ? _Drop.y : part < 3.5 ? _Drop.z : _Drop.w;
             }
             else if (part > 5.5 && part < 7.5)
@@ -96,11 +106,13 @@ Shader "Friendvale/Car"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_Src] [_Dst]
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_local _ _HURT
 
             struct Varyings
             {
@@ -112,6 +124,9 @@ Shader "Friendvale/Car"
                 half3 lamps : TEXCOORD4;
                 float4 shadow : TEXCOORD5;
                 float3 onCar : TEXCOORD6;      // where dust is looked up, height over the ground
+            #if defined(_HURT)
+                half3 hurt : TEXCOORD7;        // how bare; place in the cracks
+            #endif
             };
 
             Varyings vert(Attributes v)
@@ -130,6 +145,9 @@ Shader "Friendvale/Car"
                 o.lamps = v.marks.yzw;
                 o.shadow = FvShadowCoord(w);
                 o.onCar = float3(float2(v.positionOS.z + v.positionOS.x, v.positionOS.y + 0.5 * (v.positionOS.z - v.positionOS.x)) * 0.8, v.positionOS.y);
+            #if defined(_HURT)
+                o.hurt = half3(v.normalOS.w, v.tangentOS.xy);
+            #endif
                 return o;
             }
 
@@ -143,12 +161,15 @@ Shader "Friendvale/Car"
                 return lerp(sky, low, r.y < -0.05h ? 1.0h : row.a);
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 if (i.uv.z > 1.5) return half4(0, 0, 0, i.lamps.x * i.lamps.x * (3.0h - 2.0h * i.lamps.x) * _Under * (1.0h - i.worldFog.w));
                 half4 c = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, i.uv.xy);
                 half4 s = SAMPLE_TEXTURE2D(_Surface, sampler_Surface, i.uv.xy);
                 half3 v = normalize(_WorldSpaceCameraPos - i.worldFog.xyz);
+            #if defined(_HURT)
+                i.normal *= front ? 1.0h : -1.0h;     // folded metal shows its back as well
+            #endif
                 half3 g = normalize(i.normal), t = normalize(i.tangent.xyz), b = cross(g, t) * i.tangent.w;
                 half3 n = normalize(g + t * (s.r * 2.0h - 1.0h) + b * (s.g * 2.0h - 1.0h));
                 // Where the surface turns within one pixel (grille bars, spokes), its gleam is spread out, or it sparkles as you walk.
@@ -162,6 +183,39 @@ Shader "Friendvale/Car"
                 half3 base = c.rgb + paint * (pm * (0.88h - 0.16h * _Finish.y));
                 half clean = c.a < 0.55h ? 1.0h : saturate(pm * 1.3h);
                 half gleam = lerp(s.a, min(s.a, _Finish.x), pm);
+            #if defined(_HURT)
+                half cracks = 0.0h;
+                if (i.uv.z < 0.5)
+                {
+                    half bad = saturate(i.hurt.x), was = step(0.02h, pm);
+                    half g1 = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, i.onCar.xy * 1.9).r, g2 = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, i.onCar.yx * 0.83 + 0.37).r;
+                    half mark = (g1 + g2) * 0.5h + bad * bad * 0.24h, any = step(0.03h, bad);
+                    half primer = pm * smoothstep(0.61h, 0.67h, mark) * any, steel = pm * smoothstep(0.67h, 0.73h, mark) * any;
+                    base = lerp(lerp(base, half3(0.16h, 0.155h, 0.147h), primer * 0.9h), half3(0.34h, 0.34h, 0.345h), steel * 0.8h);
+                    metal = max(metal, steel * 0.6h);
+                    gleam = lerp(gleam, lerp(0.12h, 0.5h, steel), max(primer, steel));
+                    flakes *= 1.0h - primer;
+                    // Lamps, trims and plastic that were hit are dull.
+                    half other = 1.0h - was;
+                    base *= 1.0h - 0.55h * bad * other;
+                    metal *= 1.0h - 0.6h * bad * other;
+                    if (i.hurt.x < -0.01h) { base = (-0.42h * i.hurt.x * (0.6h + 0.8h * g1)).xxx; metal = 0.35h; gleam = 0.42h; clean = 1.0h; }
+                    if (_Burnt > 0.01h)
+                    {
+                        half burns = saturate(_Burnt * 1.6h - 0.5h + g2 * 0.6h), old = g1 * 0.35h + g2 * 0.65h;
+                        half3 ash = lerp(half3(0.030h, 0.028h, 0.027h), lerp(half3(0.085h, 0.080h, 0.076h), half3(0.090h, 0.052h, 0.034h), smoothstep(0.40h, 0.75h, g1)), pm);
+                        base = lerp(base, lerp(half3(0.016h, 0.015h, 0.0145h), ash, smoothstep(0.36h, 0.78h, old)), burns);
+                        metal *= 1.0h - burns; gleam *= 1.0h - 0.8h * burns; flakes *= 1.0h - burns; lamp *= 1.0h - burns;
+                    }
+                }
+                else
+                {
+                    if (i.hurt.x > 0.5h) cracks = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, saturate(i.hurt.yz * 0.5 + 0.5)).g;
+                    base = lerp(base, (0.02h).xxx, _Burnt);
+                    open *= 1.0h - 0.75h * _Burnt;
+                    clean = 1.0h;
+                }
+            #endif
                 // Dust and water, each with an amount for wheels and doors and one for hood, glass and roof.
                 half above = saturate((half)i.onCar.z * 2.2h - 0.9h);
                 half dusty = lerp(_Film.x, _Film.y, above), wet = lerp(_Film.z, _Film.w, above);
@@ -201,6 +255,12 @@ Shader "Friendvale/Car"
                 UNITY_BRANCH if (clear > 0.0h) seen = lerp(seen, Mirror(r, gleam), clear);
                 colour += seen * fres * clean + sun.color * fres * (direct * pow(nh, power) * lerp(power * 0.04h + 0.3h, power * 0.12h + 1.0h, pm));
 
+            #if defined(_HURT)
+                // Cracks scatter the light: white lines that nothing is seen through.
+                colour = lerp(colour, (FvAmbient(n) + sun.color * direct * 0.35h) * 0.62h, cracks * 0.8h);
+                fres = saturate(fres + cracks * 0.7h);
+                c.rgb *= 1.0h - _Burnt;
+            #endif
                 // The strips shine, and behind the red glass a little of it is everywhere: seen from far the strips alone are thinner than a pixel.
                 half3 glow = c.rgb * (smoothstep(0.55h, 0.90h, s.b) * dot(i.lamps, _Lamps.xyz) + i.lamps.y * _Lamps.y * 0.9h + smoothstep(0.3h, 0.45h, s.b) * i.lamps.x * _Lamps.w);
                 half alpha = lerp(1.0h, saturate(0.42h + fres.g * 1.2h), open);
@@ -214,9 +274,11 @@ Shader "Friendvale/Car"
             Name "ShadowCaster"
             Tags { "LightMode" = "ShadowCaster" }
             ColorMask 0
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local_vertex _ _HURT
             #include "Assets/_Friendvale/Art/Shaders/FriendvaleShadow.hlsl"
             float4 vert(Attributes v) : SV_POSITION
             {

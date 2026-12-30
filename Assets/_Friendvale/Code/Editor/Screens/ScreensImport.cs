@@ -36,7 +36,7 @@ namespace Friendvale.EditorTools
             importer.streamingMipmaps = false;
             importer.anisoLevel = 1;
             importer.isReadable = false;
-            importer.alphaIsTransparency = clothes;
+            importer.alphaIsTransparency = clothes || file == "rims";
             importer.maxTextureSize = 4096;
             if (sheet)
             {

@@ -99,6 +99,13 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>One corner on its own, for shapes that share theirs. Gives its number.</summary>
+        internal int Corner(Vector3 p, Vector3 n, Surface s, Color32 paint, float spare, float shade)
+        {
+            Add(p, n, s, paint, spare, shade);
+            return pos.Count - 1;
+        }
+
         void Add(Vector3 p, Vector3 n, Surface s, Color32 paint, float spare, float shade)
         {
             pos.Add(p);
@@ -117,7 +124,7 @@ namespace Friendvale.EditorTools
             return new Vector2(Vector3.Dot(p, t), Vector3.Dot(p, b));
         }
 
-        static readonly float[] Tiles = { 3f, 2f, 1.7f, 2.6f, 2.2f, 2.4f, 2f, 2f, 1.5f, 1f, 2.4f, 5f, 3f, 1.6f, 2f, 1.5f, 4f, 1.6f, 2.5f, 1f };
+        static readonly float[] Tiles = { 3f, 2f, 1.7f, 2.6f, 2.2f, 2.4f, 2f, 2f, 1.5f, 1f, 2.4f, 5f, 3f, 1.6f, 2f, 1.5f, 4f, 1.6f, 2.5f, 1f, 4f, 2.4f, 1.2f, 1f };
         public static float Tile(Surface s) => Tiles[(int)s];
     }
 
@@ -126,5 +133,6 @@ namespace Friendvale.EditorTools
     {
         Plaster, Brick, Siding, ClayTile, Slate, Shingle, Stone, Wood, Paint, Glass,
         Paving, Asphalt, Cobble, Metal, PaleBrick, Hedge, Lawn, Planks, Soil, Signs,
+        Concrete, WornBrick, Tiles, Signs2,
     }
 }

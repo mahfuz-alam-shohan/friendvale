@@ -17,11 +17,11 @@ import numpy as np
 # Order of the layers in the building texture array (tools/art/pack_layers.py makes it).
 LAYERS = ["plaster", "brick", "siding", "claytile", "slate", "shingle", "stone", "wood",
           "paint", "glass", "paving", "asphalt", "cobble", "metal", "palebrick", "hedge",
-          "lawn", "planks", "soil", "signs"]
+          "lawn", "planks", "soil", "signs", "concrete", "wornbrick", "tiles", "signs2"]
 # Metres one repeat covers.
 TILE = dict(plaster=3.0, brick=2.0, siding=1.7, claytile=2.6, slate=2.2, shingle=2.4, stone=2.0, wood=2.0,
             paint=1.5, glass=1.0, paving=2.4, asphalt=5.0, cobble=3.0, metal=1.6, palebrick=2.0, hedge=1.5,
-            lawn=4.0, planks=1.6, soil=2.5, signs=1.0)
+            lawn=4.0, planks=1.6, soil=2.5, signs=1.0, concrete=4.0, wornbrick=2.4, tiles=1.2, signs2=1.0)
 NONE, WALL, ROOF, ACCENT = (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)
 UP = np.array([0.0, 1.0, 0.0])
 

@@ -45,6 +45,7 @@ namespace Friendvale.EditorTools
         public float MusicLoudness { get; set; } = 0.65f;
         public MapData Map => MapLayout.Current;
         public float Health { get; set; } = 1f; public float SinceHurt { get; set; } = 1000f; public float Faint { get; set; }
+        public IWorkshop Workshop { get; set; }
         public Vector3 Player { get; set; } = new Vector3(1024f, 987f, 0f);
         public bool Walking { get; set; }
         public Vector2 StickCentre => new Vector2(400f, 300f);

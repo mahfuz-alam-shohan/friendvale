@@ -53,13 +53,16 @@ namespace Friendvale
         bool JumpHeld { get; }
         bool Crouching { get; }
 
+        /// <summary>The car on the garage's lift; null when there is none.</summary>
+        IWorkshop Workshop { get; }
+
         ITogether Together { get; }
         /// <summary>Where something in the world is on the screen, in pixels from the lower left. False when it is behind or far.</summary>
         bool OnScreen(Vector3 place, out Vector2 at);
         void Send(string text);
     }
 
-    public enum View { Menu, Clothes, Play }
+    public enum View { Menu, Clothes, Play, Garage }
 
     public enum Company { Alone, Joining, Here, ComingBack, Refused, CantReach }
 

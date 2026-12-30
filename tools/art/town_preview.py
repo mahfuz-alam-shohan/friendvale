@@ -19,7 +19,9 @@ VIEWS = dict(
     above=((1130, 120, 770), (1010, 0, 1000), 58), flyover=((985, 1.7, 838), (1040, 5, 890), 68), under=((1027, 1.7, 846), (1022, 4, 905), 65),
     deck=((960, 8.0, 885), (1060, 5.5, 960), 62), street=((1000, 1.7, 1080), (930, 2.2, 1092), 62), square=((1027, 1.8, 968), (1020, 4, 1040), 64),
     shops=((965, 1.8, 975), (948, 2.5, 1030), 64), junction=((1010, 9, 950), (1040, 0, 985), 60), homes=((890, 1.7, 1155), (1000, 2, 1166), 60),
-    low=((900, 45, 830), (1010, 0, 930), 55))
+    low=((900, 45, 830), (1010, 0, 930), 55),
+    petrol=((905, 2.0, 884), (886, 2.2, 862), 66), wash=((1142, 2.4, 886), (1161, 2, 858), 62), garage=((1168.5, 1.9, 903), (1190, 2.4, 917), 68),
+    yards=((870, 38, 905), (890, 0, 860), 50), yards2=((1165, 42, 902), (1172, 0, 885), 62))
 
 
 def read(path):
@@ -73,7 +75,7 @@ def material(i):
     nt.links.new(c.outputs[0], x.inputs[7])
     nt.links.new(x.outputs[2], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.1 if LAYERS[i] == "glass" else 0.8
-    if LAYERS[i] not in ("glass", "signs", "paint"):
+    if LAYERS[i] not in ("glass", "signs", "paint", "signs2"):
         n = N.new("ShaderNodeTexImage")
         n.image = bpy.data.images.load(P.split(i, "surface"), check_existing=True)
         n.image.colorspace_settings.name = "Non-Color"

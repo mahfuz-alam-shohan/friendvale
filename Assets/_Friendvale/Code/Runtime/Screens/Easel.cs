@@ -20,7 +20,7 @@ namespace Friendvale
         const string Folder = "Screens/";
         readonly Canvas canvas;
         readonly Layer[] layers = new Layer[Pen.MostParts];
-        readonly Texture2D[] pictures = new Texture2D[4];
+        readonly Texture2D[] pictures = new Texture2D[5];
         readonly Material shapes, picture;
         readonly Vector3[] places = new Vector3[Pen.MostCorners];
         readonly Color32[] colours = new Color32[Pen.MostCorners];
@@ -73,7 +73,7 @@ namespace Friendvale
             }
         }
 
-        static string NameOf(Ink ink) => ink == Ink.Shapes ? "sheet" : ink == Ink.Map ? "map" : ink == Ink.Start ? "start" : "clothes";
+        static string NameOf(Ink ink) => ink == Ink.Shapes ? "sheet" : ink == Ink.Map ? "map" : ink == Ink.Start ? "start" : ink == Ink.Rims ? "rims" : "clothes";
 
         /// <summary>Gives a picture's memory back when no screen needs it any more.</summary>
         public void Forget(Ink ink)

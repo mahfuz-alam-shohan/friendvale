@@ -139,6 +139,16 @@ namespace Friendvale.EditorTools
             if (p.building == "park" || p.building == "pond") return;
             float w = Math.Min(p.width * 0.62f, 17f), d = Math.Min(p.depth * 0.4f, 11f), back = p.setback + d * 0.5f, a = p.yaw * MathF.PI / 180f;
             float x = p.x + MathF.Sin(a) * back, z = p.z + MathF.Cos(a) * back;
+            if (ServicePlaces.Is(p.building))
+            {
+                // Its paved yard, the house at the back and, at the pumps, the roof over them.
+                void Part(ServicePlaces.Spot s, float wide, float deep, Paint c) { ServicePlaces.At(p, s, out float px, out float pz, out float turn); Slab(px, pz, wide, deep, turn, c); }
+                Part(new ServicePlaces.Spot(0f, p.depth * 0.45f), p.width * 0.9f, p.depth * 0.82f, 0xD9D6CC);
+                if (p.building == ServicePlaces.Garage) Part(ServicePlaces.GarageHouse, 16f, 10f, 0x6F8396);
+                else if (p.building == ServicePlaces.CarWash) Part(ServicePlaces.WashHouse, 13f, 6f, 0x6F8396);
+                else { Part(ServicePlaces.Shop, 12f, 7f, 0x6F8396); Part(ServicePlaces.Canopy, 13f, 7.5f, 0xF2EFE6); }
+                return;
+            }
             if (p.building == "playground") { Slab(x, z, 14f, 14f, p.yaw, 0xE3D3A2); return; }
             bool shop = p.building.StartsWith("shop") || p.building == "school";
             Slab(x + 0.8f, z - 1f, w, d, p.yaw, 0x8FAF77);      // a little shade

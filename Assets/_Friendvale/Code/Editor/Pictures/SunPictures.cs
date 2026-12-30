@@ -111,14 +111,15 @@ namespace Friendvale.EditorTools
                     float u = (s.x * 0.5f + 0.5f) * N - 0.5f, v = (s.y * 0.5f + 0.5f) * N - 0.5f, z = s.z * 0.5f + 0.5f - bias;
                     int a = (int)u, b = (int)v;
                     if (a < 3 || b < 3 || a > N - 5 || b > N - 5) continue;
-                    int hidden = 0;
-                    for (int q = -2; q <= 2; q++)
-                        for (int r = -2; r <= 2; r++)
+                    // Weighed by where between the points it lies, as the phone's own smoothed reads do: no steps along an edge.
+                    float hidden = 0f, fu = u - a, fv = v - b;
+                    for (int q = -2; q <= 3; q++)
+                        for (int r = -2; r <= 3; r++)
                         {
                             float n = seen[(b + q) * N + a + r];
-                            if ((turned ? 1f - n : n) < z) hidden++;
+                            if ((turned ? 1f - n : n) < z) hidden += (q == -2 ? 1f - fv : q == 3 ? fv : 1f) * (r == -2 ? 1f - fu : r == 3 ? fu : 1f);
                         }
-                    if (hidden == 0) continue;
+                    if (hidden <= 0f) continue;
                     float t = hidden / 25f * fade;
                     lit[i] = Color32.Lerp(lit[i], shaded[i], t);
                     mine++;

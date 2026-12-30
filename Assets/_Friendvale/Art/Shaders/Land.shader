@@ -55,9 +55,9 @@ Shader "Friendvale/Land"
                 float2 dx = ddx(p), dy = ddy(p);
                 half3 c = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_Grounds, p, first).rgb;
                 // The second ground is read only where two really meet. Blend by brightness too, so blades and
-                // leaves poke through instead of melting together.
-                half lead = (a - b) * 1.4h + 0.5h;
-                UNITY_BRANCH if (lead < 1.35h)
+                // leaves poke through instead of melting together. The steeper the lead grows, the narrower the strip with two reads.
+                half lead = (a - b) * 2.2h + 0.5h;
+                UNITY_BRANCH if (lead < 1.25h)
                 {
                     half3 cb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Grounds, sampler_Grounds, p, second, dx, dy).rgb;
                     c = lerp(cb, c, saturate(lead + (c.g - cb.g) * 0.8h));

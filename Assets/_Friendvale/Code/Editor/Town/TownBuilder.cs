@@ -12,7 +12,7 @@ namespace Friendvale.EditorTools
     /// Small choices (which tree, where the bench) come from a hash of the plot's id, so a rebuild gives the
     /// same town. This class only makes faces and lists; TownAssembler puts them into the scenes.
     /// </summary>
-    public sealed class TownBuilder
+    public sealed partial class TownBuilder
     {
         public const float BlockSize = 64f;
 
@@ -35,6 +35,8 @@ namespace Friendvale.EditorTools
             public Vector3 origin;
             public readonly MeshBatch near = new MeshBatch();
             public readonly MeshBatch far = new MeshBatch();
+            /// <summary>What fills the openings of a house one can walk into while its inside isn't there: shown near by until then. Null for all others.</summary>
+            public MeshBatch shut;
         }
 
         public struct Plant { public string kind; public Vector3 at; public float yaw, size; public int seed; }
@@ -49,6 +51,8 @@ namespace Friendvale.EditorTools
         public struct Glow { public Vector3 at; public float radius; }
         public readonly List<Glow> glows = new List<Glow>();
         public readonly RoadNet net;
+        /// <summary>The marks that all this leaves on open ground.</summary>
+        public readonly Footings feet = new Footings();
 
         readonly MapData map;
         readonly ModelLibrary lib;
@@ -67,6 +71,8 @@ namespace Friendvale.EditorTools
         public void Build()
         {
             var streets = new StreetMesher(net, p => BlockAt(p).streets);
+            foreach (var d in map.town.plots)
+                foreach (var e in ServicePlaces.Drives(d)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, e.Along, 0f), half = e.Half });
             foreach (var d in map.town.plots)
                 if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
             streets.Build();
@@ -187,6 +193,7 @@ namespace Friendvale.EditorTools
 
             var paints = new Paints { wall = Faded(ModelLibrary.Hex(d.wall), d.id, 31), roof = Faded(ModelLibrary.Hex(d.roof), d.id, 41), accent = Faded(ModelLibrary.Hex(d.accent), d.id, 51) };
             if (d.building == "green") { Green(d, plot); return; }
+            if (ServicePlaces.Is(d.building)) { Service(d, plot, paints); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);
             FenceIn(d, plot, paints);
@@ -212,13 +219,79 @@ namespace Friendvale.EditorTools
             if (LooseKinds.Find(model) != null) { Loosen(model, p.origin + at, p.data.yaw + yaw, paints); return; }
             lib.Append(p.near, model, at, p.data.yaw + yaw, paints, false, mirror);
             if (farToo) lib.Append(p.far, model, at, p.data.yaw + yaw, paints, true, mirror);
+            Foot(p, model, along, back, yaw, up, mirror);
+        }
+
+        /// <summary>What a piece does to the ground under it: worn earth and shade on a lawn, only shade on paving.</summary>
+        void Foot(Plot p, string model, float along, float back, float yaw, float up, bool mirror)
+        {
+            LowPart(model, out var min, out var max);
+            float hx = (max.x - min.x) * 0.5f, hz = (max.z - min.z) * 0.5f;
+            var mid = Turned((max.x + min.x) * (mirror ? -0.5f : 0.5f), (max.z + min.z) * 0.5f, yaw);
+            if (up > 0.02f)
+            {
+                if (model != "bench" && model != "planter" && model != "lamp" && model != "fountain") return;
+                var on = p.data.id == 0 ? Surface.Cobble : Surface.Paving;
+                if (model == "lamp") { hx = hz = 0.14f; mid = Vector3.zero; }
+                Footings.Under(p.near, Local(p.data, along + mid.x, back + mid.z, p.data.id == 0 ? up : Forecourt), p.data.yaw + yaw, Vector3.zero, hx, hz, model == "fountain" ? 0.6f : 0.32f, on, model == "bench" ? 0.55f : 0.30f, 1f);
+                return;
+            }
+            float soil, reach, shade, fall;
+            switch (model)
+            {
+                case "canopy": case "price_board": case "garage_shut": case "carwash_shut": case "petrol_shut": return;      // on paving
+                case "bench": case "picnic": case "swings": case "slide": soil = 0.85f; reach = 0.55f; shade = 0.34f; fall = 0.35f; break;   // worn by feet
+                case "fence_board": hz = 0.05f; soil = 0.85f; reach = 0.30f; shade = 0.55f; fall = 0.34f; break;
+                case "fence_wall": soil = 0.85f; reach = 0.28f; shade = 0.6f; fall = 0.4f; break;
+                case "fence_picket": case "fence_iron": hz = 0.04f; soil = 0.7f; reach = 0.24f; shade = 0.32f; fall = 0.24f; break;
+                case "hedge_low": soil = 0.9f; reach = 0.30f; shade = 0.72f; fall = 0.42f; break;
+                case "shed": case "gazebo": soil = 0.85f; reach = 0.32f; shade = 0.66f; fall = 0.6f; break;
+                default: soil = 0.95f; reach = 0.52f; shade = 0.72f; fall = 0.7f; break;   // houses: the strip under the eaves
+            }
+            MapLayout.PlotPoint(p.data, along + mid.x, back + mid.z, out float x, out float z);
+            feet.Box(x, z, hx, hz, p.data.yaw + yaw, soil, reach, shade, fall);
+        }
+
+        readonly Dictionary<string, (Vector3, Vector3)> lowParts = new Dictionary<string, (Vector3, Vector3)>();
+
+        /// <summary>The room a model takes at its foot, without its eaves and arms higher up.</summary>
+        void LowPart(string model, out Vector3 min, out Vector3 max)
+        {
+            if (!lowParts.TryGetValue(model, out var part))
+            {
+                var m = lib.Get(model);
+                min = new Vector3(99f, 0f, 99f); max = -min;
+                foreach (var p in m.pos)
+                {
+                    if (p.y > 0.3f) continue;
+                    min = new Vector3(Mathf.Min(min.x, p.x), 0f, Mathf.Min(min.z, p.z)); max = new Vector3(Mathf.Max(max.x, p.x), 0f, Mathf.Max(max.z, p.z));
+                }
+                lowParts[model] = part = min.x < max.x ? (min, max) : (m.min, m.max);
+            }
+            (min, max) = part;
+        }
+
+        static Vector3 Turned(float x, float z, float yaw)
+        {
+            float a = yaw * Mathf.PI / 180f, s = Mathf.Sin(a), c = Mathf.Cos(a);
+            return new Vector3(x * c + z * s, 0f, -x * s + z * c);
+        }
+
+        /// <summary>The worn edge of a path or a bed on a lawn.</summary>
+        void Edge(PlotData d, float x0, float x1, float z0, float z1)
+        {
+            MapLayout.PlotPoint(d, (x0 + x1) * 0.5f, (z0 + z1) * 0.5f, out float x, out float z);
+            feet.Box(x, z, (x1 - x0) * 0.5f, (z1 - z0) * 0.5f, d.yaw, 0.72f, 0.24f, 0.26f, 0.2f);
         }
 
         void Flat(Plot p, float x0, float x1, float z0, float z1, float up, Surface s, Color32 paint, float shade = 1f)
         {
             Vector3 a = Local(p.data, x0, z0, up), b = Local(p.data, x1, z0, up), c = Local(p.data, x1, z1, up), e = Local(p.data, x0, z1, up);
             foreach (var m in new[] { p.near, p.far }) m.Face(a, b, c, e, Vector3.up, s, paint, 0f, shade, shade, shade, shade);
+            Edge(p.data, x0, x1, z0, z1);
         }
+
+        const float Forecourt = StreetMesher.WalkHeight + 0.03f;   // height of the paving before a shop
 
         void Home(PlotData d, Plot p, Paints paints)
         {
@@ -244,7 +317,7 @@ namespace Friendvale.EditorTools
             if (shop)
             {
                 // Shops stand on a paved forecourt.
-                Flat(p, -hw, hw, -0.02f, d.setback + 0.6f, StreetMesher.WalkHeight + 0.03f, Surface.Paving, MeshBatch.White);
+                Flat(p, -hw, hw, -0.10f, d.setback + 0.6f, Forecourt, Surface.Paving, MeshBatch.White);
                 Solid(d, 0f, d.setback * 0.5f, hw, d.setback * 0.5f + 0.4f);
                 if (d.building != "school")
                 {
@@ -309,7 +382,7 @@ namespace Friendvale.EditorTools
         // Uncut grass where the mower doesn't reach: x, height over the ground, z, how tall (0 to 15).
         readonly List<Vector4> tufts = new List<Vector4>();
 
-        void Tuft(float x, float z, float up, int tall) => tufts.Add(new Vector4(x, up, z, tall));
+        internal void Tuft(float x, float z, float up, int tall) => tufts.Add(new Vector4(x, up, z, tall));
 
         /// <summary>Tufts along a line on a plot, a little to each side of it.</summary>
         void Uncut(PlotData d, Vector2 a, Vector2 b, float step, float aside, int tall)
@@ -609,7 +682,9 @@ namespace Friendvale.EditorTools
                             float turn = i * 1.05f + t, out1 = 0.24f + Roll((int)(p.x * 5f + p.z * 9f) + i, 76) * 0.22f;
                             Tuft(p.x + Mathf.Cos(turn) * out1, p.z + Mathf.Sin(turn) * out1, p.y - Ground(p.x, p.z), 6);
                         }
-                        if ((k + (side > 0f ? 0 : 1)) % 3 == 0) Piece("lamp", p, 0f, Street);
+                        bool lamp = (k + (side > 0f ? 0 : 1)) % 3 == 0;
+                        Footings.Disc(BlockAt(p).near, p, Rise(e, t), lamp ? 0.2f : 0.56f, lamp ? 0.5f : 0.77f, lamp ? 1f : 1.9f, Surface.Lawn, lamp ? 0.42f : 0.22f, 0.9f, (int)(p.x * 7f + p.z * 3f));
+                        if (lamp) Piece("lamp", p, 0f, Street);
                         else Grow(Street3[Hash(road.id, 3) % Street3.Length], p, 0.82f + Roll((int)(p.x * 7f + p.z * 13f), 19) * 0.22f, (int)(p.x * 31f + p.z * 17f));
                     }
                 }
@@ -628,7 +703,12 @@ namespace Friendvale.EditorTools
                 {
                     float s = (a + b) * 0.5f + 3f;
                     var p = Side(s, 1f, StreetMesher.VergeEnd + 1.6f, StreetMesher.WalkHeight);
-                    if (!NearGate(p, 5f) && !UnderDeck(p)) Piece("bench", p, FaceRoad(s, 1f), Street);
+                    if (!NearGate(p, 5f) && !UnderDeck(p))
+                    {
+                        Piece("bench", p, FaceRoad(s, 1f), Street);
+                        LowPart("bench", out var min, out var max);
+                        Footings.Under(BlockAt(p).near, p, FaceRoad(s, 1f), Rise(e, s), (max.x - min.x) * 0.5f, (max.z - min.z) * 0.5f, 0.32f, Surface.Paving, 0.55f, 1f);
+                    }
                     p = Side(a - 2f, 1f, StreetMesher.KerbTop + 0.3f, StreetMesher.WalkHeight);
                     var dir = e.Dir(a);
                     Piece("sign_limit", p, YawTo(-dir), Paints.None);
@@ -647,6 +727,15 @@ namespace Friendvale.EditorTools
                     Grow(k % 3 == 0 ? "poplar" : k % 3 == 1 ? "oak" : "linden", p, 0.95f + Roll(k, road.id + 7) * 0.3f, road.id * 1000 + k);
                 }
             }
+        }
+
+        /// <summary>The way a street runs at s; y is how much it climbs to a metre.</summary>
+        static Vector3 Rise(RoadNet.Edge e, float s)
+        {
+            float a = Mathf.Max(0f, s - 0.7f), b = Mathf.Min(e.Length, s + 0.7f);
+            var d = e.Dir(s);
+            d.y = (e.At(b).y - e.At(a).y) / Mathf.Max(0.1f, b - a);
+            return d;
         }
 
         bool UnderDeck(Vector3 p)

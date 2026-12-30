@@ -46,7 +46,10 @@ namespace UnityEngine
         public static Vector3 operator *(float k, Vector3 a) => a * k;
         public static Vector3 operator /(Vector3 a, float k) => new Vector3(a.x / k, a.y / k, a.z / k);
     }
-    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
+    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Vector4 operator +(Vector4 a, Vector4 b) => new Vector4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+        public static Vector4 operator *(Vector4 a, float k) => new Vector4(a.x * k, a.y * k, a.z * k, a.w * k);
+    }
     public struct Color32 { public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
     public static class Mathf
     {
@@ -72,7 +75,34 @@ namespace UnityEngine
         public static float Sign(float v) => v >= 0f ? 1f : -1f;
         public static float Pow(float a, float b) => (float)System.Math.Pow(a, b);
         public static int FloorToInt(float v) => (int)System.Math.Floor(v);
+        public static float Floor(float v) => (float)System.Math.Floor(v);
         public static int CeilToInt(float v) => (int)System.Math.Ceiling(v);
         public static int RoundToInt(float v) => (int)System.Math.Round(v);
+    }
+}
+
+namespace Friendvale
+{
+    /// <summary>The names in Resources/Loose/loose.json.</summary>
+    public static class LooseKinds
+    {
+        static System.Collections.Generic.HashSet<string> ids;
+        public static object Find(string id)
+        {
+            if (ids == null)
+            {
+                ids = new System.Collections.Generic.HashSet<string>();
+                string root = System.Environment.GetCommandLineArgs()[1];
+                foreach (var file in System.IO.Directory.GetFiles(root + "/Assets", "loose.json", System.IO.SearchOption.AllDirectories))
+                    foreach (var k in System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file)).RootElement.GetProperty("kinds").EnumerateArray()) ids.Add(k.GetProperty("id").GetString());
+            }
+            return ids.Contains(id) ? id : null;
+        }
+    }
+
+    /// <summary>Only what the town's builder fills in: the game's own class needs Unity's physics.</summary>
+    public static class LooseThings
+    {
+        public struct Item { public string kind; public UnityEngine.Vector3 at; public float yaw; public int corner, corners, index, indices; }
     }
 }
