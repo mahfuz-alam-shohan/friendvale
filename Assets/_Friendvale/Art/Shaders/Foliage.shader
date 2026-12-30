@@ -60,6 +60,8 @@ Shader "Friendvale/Foliage"
             w = Swap(w, leaf, size);
             if (leaf)
             {
+                // Leaves right in front of the camera would cover the whole picture: they close up as it comes within two metres. Not for the shadow (way).
+                if (dot(way, way) < 0.5) size *= saturate((distance(w, _WorldSpaceCameraPos) - 0.8) * 0.8);
                 float2 o = (float2(v.color.ba) - 0.502) * (3.2 * size);
                 float3 f = dot(way, way) > 0.5 ? way : UNITY_MATRIX_V[2].xyz;   // as the view is turned, not to the camera's place: leaves keep still when one walks past
                 float3 up = v.color.g > 0.75h ? float3(0, 1, 0) : float3(n.x, n.y * 0.3 - 0.25, n.z);

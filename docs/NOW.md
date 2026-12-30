@@ -12,6 +12,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *People:* m02 and f03 are new people with everyday clothes; the long shirts and the scarf are gone. Necks and chests are one skin, hands and arms take the face's colour, cloth
     of a skin-like colour is no longer tinted (`tools/people/parts.py`: `hand_tone`, `chest`, "bare" in `make_body`). `tools/people/check.py` finds clothes that poke
     through when sitting: worst is the wrap cardigan, about 3 cm, as before. Still weak: faces stare a little, the stance is stiff.
+  - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m in one frame,
+    so the whole world jumped forward. Now one that only passes doesn't move it, one that stays (0.18 s) brings it in softly; walls still at once. Kerbs and steps lifted the
+    view in one frame; now it rises with the body. Leaves within two metres of the camera close up instead of covering the picture (`Foliage.shader`, Spread).
+  - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
+    puts the game away (it did nothing).
   - Unity's tests have not run on this branch yet.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface

@@ -1,3 +1,4 @@
+using Friendvale.World.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -23,7 +24,7 @@ namespace Friendvale
         float yaw;
         float pitch = 12f;
         float fallSpeed;
-        float reach = 6.5f;   // how far behind the player the camera is now
+        Follow follow = new Follow(6.5f);
         float away = -1f;     // how far it would like to be; follows the choice softly
         int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, buttonTouchId = -1, lookTouchId = -1, zoomTouchId = -1;
         float apart;          // between the two fingers that move the camera; 0 while there is only one
@@ -73,7 +74,7 @@ namespace Friendvale
             return to <= from || !Physics.SphereCast(foot + Vector3.up * from, body.radius * 0.9f, Vector3.up, out _, to - from, ~0, QueryTriggerInteraction.Ignore);
         }
 
-        public float CameraReach => reach;
+        public float CameraReach => follow.Reach;
         /// <summary>The jump button on the screen: middle (from the lower left) and radius in pixels.</summary>
         public static Vector3 JumpCircle => Circle(Controls.Part.Jump);
         /// <summary>The smaller button, for crouching.</summary>
@@ -188,16 +189,39 @@ namespace Friendvale
                 readyLeft -= dt;
                 if (readyLeft < 0f) fallSpeed = JumpSpeed;
             }
+            // The world ends here: nobody walks off its edge.
+            var here = transform.position;
+            going.x = Inside(here.x, going.x);
+            going.y = Inside(here.z, going.y);
             var hit = body.Move(new Vector3(going.x, fallSpeed, going.y) * dt);
             if ((hit & CollisionFlags.Above) != 0 && fallSpeed > 0f) fallSpeed = 0f;
             OnGround = body.isGrounded && fallSpeed <= 0f;
             Rise = OnGround ? 0f : fallSpeed;
             if (!OnGround && fallSpeed < -30f) fallSpeed = -30f;
+            if (fallSpeed < -6f) BackOnTheLand();
 
             if (move.sqrMagnitude > 0.01f)
             {
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(push), 1f - Mathf.Exp(-9f * dt));
             }
+        }
+
+        const float Rim = 12f;
+
+        /// <summary>A speed along one side of the map, without the part that leads over its edge.</summary>
+        public static float Inside(float at, float speed) =>
+            at < Rim ? Mathf.Max(speed, 0f) : at > MapLayout.MapSize - Rim ? Mathf.Min(speed, 0f) : speed;
+
+        /// <summary>Fallen through a hole, or where the ground isn't loaded yet: the map still knows how high the land is.</summary>
+        void BackOnTheLand()
+        {
+            var at = transform.position;
+            float land = MapLayout.HeightAt(at.x, at.z);
+            if (at.y > land - 3f) return;
+            body.enabled = false;
+            transform.position = new Vector3(at.x, land + 0.1f, at.z);
+            body.enabled = true;
+            fallSpeed = 0f;
         }
 
         void OnControllerColliderHit(ControllerColliderHit hit) => LooseBody.Push(hit, new Vector3(going.x, 0f, going.y));
@@ -206,19 +230,53 @@ namespace Friendvale
         {
             if (cameraTransform == null || !HasCamera) return;
             var orbit = Quaternion.Euler(pitch, yaw, 0f);
-            var focus = transform.position + Vector3.up * 1.6f;
+            var foot = transform.position;
+            var focus = new Vector3(foot.x, follow.Up(foot.y, OnGround && !Held, Time.deltaTime) + 1.6f, foot.z);
             // Where the camera would like to be, brought in front of any wall, bridge or trunk on the way.
             float wish = Led ? cameraDistance : Choices.CameraMetres;
             away = away < 0f || Led ? wish : Mathf.Lerp(away, wish, 1f - Mathf.Exp(-14f * Time.deltaTime));
             var arm = -(orbit * Vector3.forward) * away + Vector3.up * (cameraHeight - 1.6f);
             float want = arm.magnitude;
             var way = arm / want;
-            float free = Physics.SphereCast(focus, 0.28f, way, out var hit, want, ~(1 << LooseThings.Layer), QueryTriggerInteraction.Ignore) ? Mathf.Max(0.6f, hit.distance) : want;
-            // In at once, so it never looks through a wall; back out gently.
-            reach = free < reach ? free : Mathf.MoveTowards(reach, free, 7f * Time.deltaTime);
+            Look(focus, way, want, out float wall, out float thin);
+            float reach = follow.Back(wall, thin, Time.deltaTime);
             cameraTransform.position = focus + way * reach;
             cameraTransform.rotation = Quaternion.LookRotation(-way);
         }
+
+        static readonly RaycastHit[] inTheWay = new RaycastHit[32];
+        const float Eye = 0.28f;    // the camera keeps this far from everything
+
+        /// <summary>How far the view back from the player is free of walls, and of thin things: trunks, posts, lamps.</summary>
+        static void Look(Vector3 focus, Vector3 way, float want, out float wall, out float thin)
+        {
+            wall = thin = want;
+            const int all = ~(1 << LooseThings.Layer);
+            int n = Physics.SphereCastNonAlloc(focus, Eye, way, inTheWay, want, all, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var hit = inTheWay[i];
+                if (hit.distance <= 0f) continue;       // already touching it, such as the player's own body
+                float at = Mathf.Max(0.6f, hit.distance);
+                if (hit.collider is CapsuleCollider) thin = Mathf.Min(thin, at);   // a trunk
+                else wall = Mathf.Min(wall, at);
+            }
+            if (wall >= want) return;
+            // A post: the view is free on both sides of it, above and below, all the way from beside the player to beside the camera.
+            var side = Vector3.Cross(Vector3.up, way).normalized * 0.5f;
+            var up = Vector3.Cross(way, side).normalized * (Eye + 0.04f);
+            var end = way * (want + Eye);
+            for (int i = 0; i < 4; i++)
+            {
+                var from = focus + ((i & 1) == 0 ? side : -side) + (i < 2 ? up : -up);
+                if (!Free(focus, from, all) || !Free(from, from + end, all)) return;
+            }
+            thin = Mathf.Min(thin, wall);
+            wall = want;
+        }
+
+        static bool Free(Vector3 a, Vector3 b, int layers) =>
+            !Physics.Linecast(a, b, out var hit, layers, QueryTriggerInteraction.Ignore) || hit.collider is CapsuleCollider;
 
         void ReadTouch(ref Vector2 move, ref Vector2 look)
         {
