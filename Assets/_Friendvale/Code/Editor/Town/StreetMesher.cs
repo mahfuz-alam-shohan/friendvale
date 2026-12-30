@@ -248,7 +248,7 @@ namespace Friendvale.EditorTools
                     float d0 = Mathf.Lerp(p.drop, q.drop, t0), d1 = Mathf.Lerp(p.drop, q.drop, t1);
                     // Most stones lie almost right; one in six has really gone.
                     float bad = Chance(id, 5) < 0.17f ? 1f : 0.32f;
-                    float up = (Chance(id, 1) - 0.62f) * 0.055f * bad, tip = (Chance(id, 2) - 0.5f) * 0.045f * bad, slide = (Chance(id, 3) - 0.6f) * 0.07f * bad, turn = (Chance(id, 4) - 0.5f) * 0.05f * bad;
+                    float up = (Chance(id, 1) - 0.62f) * 0.055f * bad, tip = (Chance(id, 2) - 0.5f) * 0.045f * bad, slide = (Chance(id, 3) - 0.6f) * 0.052f * bad, turn = (Chance(id, 4) - 0.5f) * 0.04f * bad;
                     float grey = 0.86f + 0.14f * Chance(id, 6);
                     var paint = new Color32((byte)(Kerb.r * grey), (byte)(Kerb.g * grey), (byte)(Kerb.b * (grey - 0.02f)), 255);
                     const float joint = 0.007f, back = KerbTop + 0.07f;
