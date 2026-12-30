@@ -27,9 +27,23 @@ It lives outside `Assets/`, so Unity never imports it.
 - Different protocol or world data version: the phone is told whether its game is too old or too new. A world moves on to
   newer world data when nobody with the older one is in it, and never goes back.
 - The owner can lock the world (nobody new) or remove someone (who can't come back with the same phone key).
+- The owner can delete the world. Everything saved about it goes, and its code leads nowhere.
+- Each player has a mark that is the same in every world, so a phone can go on hiding someone its player blocked.
 - Wrong or too many messages end only that phone's connection.
 
 The numbers are in `src/room/settings.ts`. Up to 100 players are let in, but only 8 are tested so far.
+
+## When someone asks us to delete their town
+
+`SUPPORT_KEY` is a secret of the Worker (`npx wrangler secret put SUPPORT_KEY`), never in this repository. Look first, then delete:
+
+```
+curl -H "Authorization: Bearer $SUPPORT_KEY" https://friendvale-server.mahfuz-alam-shohan.workers.dev/v1/support/CODE
+curl -X DELETE -H "Authorization: Bearer $SUPPORT_KEY" https://friendvale-server.mahfuz-alam-shohan.workers.dev/v1/support/CODE
+```
+
+The first answers when the town was made (milliseconds since 1970), whether it is closed to new friends and how many are in it.
+To be sure that a town is the writer's own, ask them to close it to new friends and look again. Deleting can't be undone.
 
 ## Run and test
 

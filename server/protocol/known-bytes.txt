@@ -14,3 +14,5 @@ gone = 440901
 moves = 45017b038865d0b3c140a001fa84020000ffffffffffff
 time = 46c87b4342659b01
 world = 4700
+delete = 07
+marks = 4803efcdab8967452301faefcdab8967452301

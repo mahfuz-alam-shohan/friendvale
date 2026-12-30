@@ -18,7 +18,7 @@ namespace Friendvale.Online
     [AddComponentMenu("")]
     public sealed class OnlinePlay : MonoBehaviour
     {
-        const string KeyName = "online.key";
+        const string KeyName = "online.key", BlockedName = "online.blocked";
 
         static OnlinePlay instance;
 
@@ -65,6 +65,7 @@ namespace Friendvale.Online
         {
             seedAlone = WorldTime.Seed;
             room = new OnlineRoom(server, LoadKey(), WorldTime.Clock, address => new WebSocketLink(address, () => WorldTime.Tick));
+            LoadBlocked();
             room.Arrived += () =>
             {
                 WorldTime.Seed = room.Seed;
@@ -131,6 +132,25 @@ namespace Friendvale.Online
                 player = FindAnyObjectByType<PlayerController>();
             }
             return player == null ? null : player.transform;
+        }
+
+        /// <summary>Hide a friend, now and in every world, until Unblock.</summary>
+        public static void Block(Friend friend, bool on)
+        {
+            if (instance == null) return;
+            if (on) instance.room.Block(friend); else instance.room.Unblock(friend);
+            var marks = new List<string>();
+            foreach (ulong mark in instance.room.Blocked) marks.Add(mark.ToString("x16"));
+            PlayerPrefs.SetString(BlockedName, string.Join(" ", marks));
+            PlayerPrefs.Save();
+        }
+
+        void LoadBlocked()
+        {
+            foreach (var word in PlayerPrefs.GetString(BlockedName, "").Split(' '))
+            {
+                if (ulong.TryParse(word, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out ulong mark)) room.Blocked.Add(mark);
+            }
         }
 
         /// <summary>

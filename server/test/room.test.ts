@@ -25,6 +25,12 @@ class FakeHost implements Host {
   savePlace = (p: SavedPlace): void => void this.places.set(p.number, structuredClone(p));
   deletePlace = (n: number): void => void this.places.delete(n);
   saveRemoved = (k: string): void => void this.removed.add(k);
+  deleteAll = (): void => {
+    this.world = null;
+    this.places.clear();
+    this.removed.clear();
+    this.alarm = null;
+  };
   startTicking = (): void => void (this.ticking = true);
   stopTicking = (): void => void (this.ticking = false);
   wakeAt = (time: number | null): void => void (this.alarm = time);
@@ -295,6 +301,48 @@ describe("the owner", () => {
     expect([owner.closedWith, c.closedWith]).toEqual([null, null]);
     owner.say(phone.remove(1)).say(phone.remove(99));
     expect(owner.closedWith).toBeNull();
+  });
+});
+
+describe("deleting a world", () => {
+  it("only the owner can, and nothing is left of it", () => {
+    const friend = join(2);
+    const third = join(3);
+    owner.say(phone.remove(third.welcome.number));
+    friend.say(phone.deleteWorld);
+    expect(host.world).not.toBeNull();
+    owner.say(move({ x: 5 }));
+    friend.say(move({ x: 6 }));
+    owner.say(phone.deleteWorld);
+    expect([owner.refusal, friend.refusal]).toEqual([Refusal.NoSuchWorld, Refusal.NoSuchWorld]);
+    expect([owner.closedWith, friend.closedWith]).toEqual([4003, 4003]);
+    owner.lose();
+    friend.lose();
+    host.pass(10 * 60_000);
+    expect([host.world, host.places.size, host.removed.size, host.alarm, host.ticking]).toEqual([null, 0, 0, null, false]);
+    expect([host.room.taken, host.room.about()]).toEqual([false, null]);
+    expect(join(2).refusal).toBe(Refusal.NoSuchWorld);
+    host.restart();
+    expect(join(1).refusal).toBe(Refusal.NoSuchWorld);
+  });
+});
+
+describe("marks", () => {
+  it("are the same for a player in every world, different for others, and don't give the key's hash away", () => {
+    const friend = join(2);
+    const number = friend.welcome.number;
+    const mark = owner.all("marks").at(-1)!.marks;
+    expect(mark).toHaveLength(1);
+    expect(mark[0]!.number).toBe(number);
+    expect(friend.all("marks")[0]!.marks.map((m) => m.number)).toEqual([owner.welcome.number]);
+    expect(friend.all("marks")[0]!.marks[0]!.mark).not.toBe(mark[0]!.mark);
+    expect(host.hash(keyOf(2))).not.toContain(mark[0]!.mark);
+
+    const other = new FakeHost();
+    other.room = new Room(other, other.saved());
+    const maker = new FakePhone(other, keyOf(9), "WXZ789").hello();
+    new FakePhone(other, keyOf(2)).hello("Another name");
+    expect(maker.all("marks").at(-1)!.marks[0]!.mark).toBe(mark[0]!.mark);
   });
 });
 

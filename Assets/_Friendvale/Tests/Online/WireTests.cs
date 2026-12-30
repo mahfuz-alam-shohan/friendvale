@@ -114,6 +114,19 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void KnownMarks_ReadBack()
+        {
+            var m = Read("marks");
+            Assert.AreEqual(Wire.Marks, m.Byte());
+            Assert.AreEqual(3, m.Byte());
+            Assert.AreEqual(0x0123456789abcdefUL, m.Seed());
+            Assert.AreEqual(250, m.Byte());
+            Assert.AreEqual(0x0123456789abcdefUL, m.Seed());
+            Assert.AreEqual(0, m.Left);
+            Assert.AreEqual(known["delete"], Hex(new[] { Wire.Delete }, 1));
+        }
+
+        [Test]
         public void MovementTime_IsTheOneNearestToNow()
         {
             var bytes = new byte[Movement.Bytes];

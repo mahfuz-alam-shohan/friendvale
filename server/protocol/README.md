@@ -26,6 +26,7 @@ wake a sleeping room.
 | 4 | Leave | nothing. Gives the place up at once |
 | 5 | Lock | 1 = nobody new may join, 0 = open. Owner only |
 | 6 | Remove | player number (1). Owner only |
+| 7 | Delete | nothing. Deletes the world for good; everyone in it gets NoSuchWorld. Owner only |
 
 Hello comes first, within 10 seconds. Its first four bytes never change in any version, and neither
 does Refused, so old and new games always understand a "no".
@@ -41,9 +42,12 @@ does Refused, so old and new games always understand a "no".
 | 69 | Moves | for each player who moved: player number (1), movement (10) |
 | 70 | Time | the number from AskTime (1), server time (6) |
 | 71 | World | world flags (1) |
+| 72 | Marks | for each player: player number (1), mark (8). Follows Welcome and each Player who joins |
 
 - **A player:** number (1 to 250), flags (1), name (text), then movement (10) if flag 4 is set.
 - **Player flags:** 1 = away (the connection dropped, the place is kept), 2 = owner, 4 = has a movement.
+- **Mark:** the same for a player in every world, made from their key so that nothing can be worked out from it. A phone
+  remembers the marks of the players it blocked. Games from before Marks ignore the message.
 - **World flags:** 1 = locked, 2 = you are the owner (in Welcome only).
 - **Server time:** milliseconds since 1970, UTC.
 

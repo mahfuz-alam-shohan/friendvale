@@ -1,4 +1,4 @@
-import { FromPhone, KEY_BYTES, MOVE_BYTES, packMove, PROTOCOL, ToPhone, type Movement } from "../src/protocol";
+import { FromPhone, KEY_BYTES, MARK_BYTES, MOVE_BYTES, packMove, PROTOCOL, ToPhone, type Movement } from "../src/protocol";
 
 /** What a phone sends and understands, for the tests and the simulated players. */
 
@@ -18,6 +18,7 @@ export const askTime = (ask: number): Uint8Array => Uint8Array.of(FromPhone.AskT
 export const leave = Uint8Array.of(FromPhone.Leave);
 export const lock = (locked: boolean): Uint8Array => Uint8Array.of(FromPhone.Lock, locked ? 1 : 0);
 export const remove = (number: number): Uint8Array => Uint8Array.of(FromPhone.Remove, number);
+export const deleteWorld = Uint8Array.of(FromPhone.Delete);
 
 export interface SeenPlayer {
   number: number;
@@ -34,7 +35,8 @@ export type Heard =
   | { type: "gone"; number: number; removed: boolean }
   | { type: "moves"; moves: { number: number; move: Uint8Array }[] }
   | { type: "time"; ask: number; time: number }
-  | { type: "world"; locked: boolean };
+  | { type: "world"; locked: boolean }
+  | { type: "marks"; marks: { number: number; mark: string }[] };
 
 export function readServer(bytes: Uint8Array): Heard {
   const view = Buffer.from(bytes);
@@ -77,6 +79,14 @@ export function readServer(bytes: Uint8Array): Heard {
         return { type: "time", ask: u8(), time: time() };
       case ToPhone.World:
         return { type: "world", locked: u8() === 1 };
+      case ToPhone.Marks:
+        return {
+          type: "marks",
+          marks: Array.from({ length: (bytes.length - 1) / (1 + MARK_BYTES) }, () => ({
+            number: u8(),
+            mark: Buffer.from(take(MARK_BYTES)).toString("hex"),
+          })),
+        };
       default:
         throw new Error(`Unknown message ${bytes[0]}`);
     }
