@@ -45,12 +45,18 @@ Run it before and after every change to a shader, and give every new shader its 
 | Ground, two kinds meet | 10.1, half | 7.7 | 6.8 | 7.2 |
 | Leaves and bark | | 2.9 | 2.8 | 3.2 |
 | Grass and flowers | | 2.0 | 2.1 | 2.2 |
-| People | | 10.8, half | 10.8, half | 11 |
+| People | 10.8, half | 10.8, half | 8.8 | 9.3 |
+| Cars, matt, clean and dusty | 13.9, half | 13.9 to 15.0, half | 8.9, 9.8 | 9.4, 10.3 |
+| Cars, chrome, windows, satin paint | 17.0, half | 17.0, 17.0, 15.0, half | 10.3, 10.7, 10.8 | 10.9, 12, 11.3 |
+| Cars after a crash (few on the screen) | | | 11.4, half | 12 |
+| Inside garage, wash and shop; machines in the sun | | | 3.9; 5.3 | 4.2; 5.7 |
+| Spray, foam, smoke | | | 3.9 | 4 |
 
 - One cycle more on every pixel of the 1604 x 720 picture is about 0.6 ms, and more where surfaces lie over each other.
 - "Half": the shader keeps more than 32 values in mind at once, so the chip works on half as many pixels at a time. No new surface may.
 - This chip runs out of **arithmetic** long before it runs out of texture reads. Until 0.1.100 this page counted texture reads and draws only. So
   0.1.100's wear on walls and streets looked free (one read) and cost 2.3 to 4.5 cycles; its test on the phone found what the page could not.
+- Numbers that are the same for a whole draw (`_FvSky`, `_Paint`) don't count among the 32: the chip keeps them in a store of their own.
 - What keeps a shader cheap: read the sun's shadow first; work out at the corners whatever is even over a face; one formula with numbers from the
   corner in place of a choice for each kind of surface; `half` everywhere but places and texture coordinates; no `lerp` or `? :` that mixes `half` with `float`.
 
