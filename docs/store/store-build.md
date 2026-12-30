@@ -43,6 +43,20 @@ with the finished run's number in "Only sign" (`sign_run`, the long number in th
 
 If the upload key is ever lost or seen by somebody else, Google can swap it, because Google keeps the key that players' phones trust (Play App Signing).
 
+## Putting it on internal testing
+
+`tools/store/publish.py` sends the signed file to Google Play. It needs the key file of the Google service account (`play-key.json`), which the owner keeps
+with the upload key in one private zip (`friendvale-play-keys.zip`, made December 30, 2026). Neither may ever be in this repository.
+
+```
+python3 tools/store/publish.py play-key.json status
+UPLOAD_KEY="$(cat friendvale-upload.txt)" UPLOAD_PASSWORD="..." tools/store/sign.sh friendvale-store-0.1.N.aab /usr/bin
+python3 tools/store/publish.py play-key.json friendvale-store-0.1.N.aab --notes "What's new"
+```
+
+It only reaches the test tracks; the public release is made by the owner in Play Console. While the app has never been released, Google may take only
+a draft: then add `--draft` and finish it in Play Console.
+
 ## Google's rules it was held against
 
 Read on Google's own pages, December 30, 2026: new apps must be made for Android 16 (API 36) since August 31, 2026; apps with native code need 64-bit and
