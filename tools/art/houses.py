@@ -397,7 +397,8 @@ def gambrel():
         dress(m, w[k], 2.9 + B, "brick", NONE, [win(m, w[k], 2.0, bars=(2, 2)), win(m, w[k], 5.8, bars=(2, 2))])
     dress(m, w["back"], 2.9 + B, "brick", NONE, [win(m, w["back"], 2.4), win(m, w["back"], 6.4)])
     y = 2.9 + B
-    prof = [(-5.0, y - 0.25), (-3.5, y + 1.75), (0, y + 3.0), (3.5, y + 1.75), (5.0, y - 0.25)]
+    # Steep from the knee down onto the top of the side walls, then a short, flatter kick that makes the eaves.
+    prof = [(-5.05, y - 0.27), (-4.42, y + 0.03), (-3.5, y + 1.75), (0, y + 3.0), (3.5, y + 1.75), (4.42, y + 0.03), (5.05, y - 0.27)]
     z0, z1 = -4.3, 4.6
     for (xa, ya), (xb, yb) in zip(prof, prof[1:]):
         n = V(-(yb - ya), xb - xa, 0)
@@ -406,9 +407,10 @@ def gambrel():
         m.poly([p + n * THICK for p in a], n, "shingle", ROOF, origin=a[0] if xa < 0 else a[1])
         m.poly(a, -n, "paint")
         for z, d in ((z0, -1), (z1, 1)):
-            m.beam(V(xa, ya, z) + n * 0.03, V(xb, yb, z) + n * 0.03, 0.06, 0.26, "paint", NONE, up=n)
+            go = unit(V(xb - xa, yb - ya, 0)) * 0.05   # the boards run into each other at every bend
+            m.beam(V(xa, ya, z) + n * 0.03 - go, V(xb, yb, z) + n * 0.03 + go, 0.06, 0.26, "paint", NONE, up=n)
     for z, d in ((-3.8, -1), (4.2, 1)):
-        m.poly([V(-4.4, y, z), V(-3.4, y + 1.72, z), V(0, y + 2.95, z), V(3.4, y + 1.72, z), V(4.4, y, z)], V(0, 0, d), "siding", WALL)
+        m.poly([V(-4.4, y, z), V(-3.48, y + 1.74, z), V(0, y + 2.98, z), V(3.48, y + 1.74, z), V(4.4, y, z)], V(0, 0, d), "siding", WALL)
         m.box(V(0, y + 0.02, z + d * 0.04), (8.8, 0.2, 0.08), "paint")
     a = Wall(V(-4.4, y, -3.8), V(0, 0, -1), 8.8)
     m.obox(a.at(4.4, 1.15, 0.0), a.u, UP, a.n, (1.5, 1.3, 0.06), "paint", NONE, skip="z")

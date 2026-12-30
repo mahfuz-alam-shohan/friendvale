@@ -19,6 +19,7 @@ CELLS = ["oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "shrub"
          "rose", "lavender", "fern", "rock", "bark_oak", "bark_birch", "bark_pine", "bark_smooth"]
 V = lambda *a: np.array(a, float)
 UP = V(0, 1, 0)
+EVEN = {"bark_oak": (.05, .62), "bark_smooth": (.35, .80), "bark_pine": (.42, 1)}   # the part of a bark's picture that makes no bands
 REACH = 1.6  # metres: the furthest a tuft's corner can lie from its middle, as in Foliage.shader
 
 
@@ -53,24 +54,29 @@ def cell(name, inset=.012):
 
 class Plant:
     def __init__(self, name):
-        self.name = name; self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
+        self.name = name; self.strip = 0; self.v, self.n, self.uv, self.la, self.sp, self.co, self.t = [], [], [], [], [], [], []
         self.centers, self.sizes = [], []  # tufts, for shade
 
     def vert(self, p, n, uv, wind, phase, leaf):
         self.v.append(tuple(p)); self.n.append(tuple(unit(n))); self.uv.append(uv); self.la.append(wind); self.sp.append(phase); self.co.append([1.0, leaf, .502, .502])
         return len(self.v) - 1
 
-    def limb(self, pts, radii, sides, barkcell, height, lobes=None):
-        """A round limb. lobes: for each ring and side, how far that corner stands out (the roots of a trunk)."""
-        u0, v0, u1, v1 = cell(barkcell, .02); rows = []; run = 0.0; flip = 0
+    def limb(self, pts, radii, sides, barkcell, height, lobes=None, turn=None):
+        """A round limb. lobes: for each ring and side, how far that corner stands out (the roots of a trunk).
+        turn: which strip of the bark a thin limb takes, 0 to 1. Left out, limbs share the strips among them."""
+        if turn is None: self.strip += len(pts) * (sides + 1); turn = (self.strip - len(pts) * (sides + 1)) * .37 % 1
+        u0, v0, u1, v1 = cell(barkcell, .02); rows = []
+        # A thin twig takes a narrow strip of the bark, so the bark keeps its shape instead of stretching into rings. Limbs take
+        # theirs from the evenest part of each picture: cross marks and pale resin would turn into bands round the wood.
+        long_ = max(.3, np.linalg.norm(pts[-1] - pts[0]) / (len(pts) - 1)); wide = min(1, math.pi * radii[0] / long_)
+        a, b = EVEN.get(barkcell, (0, 1)) if wide < .5 else (0, 1); skip = min(max(a, a + (b - wide - a) * turn), 1 - wide)
+        half = sides // 2   # across the bark and back again, so there is no seam; with an odd number of sides the way back takes one step more
         for i, p in enumerate(pts):
             d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]); a = side_of(d); b = np.cross(d, a)
             vv = v0 if i % 2 == 0 else v1
             row = []
-            # A thin twig takes a narrow strip of the bark, so the bark keeps its shape instead of stretching into rings.
-            long_ = max(.3, np.linalg.norm(pts[-1] - pts[0]) / (len(pts) - 1)); wide = min(1, math.pi * radii[0] / long_); skip = (1 - wide) * ((len(self.v) * .37) % 1 if i == 0 else skip0); skip0 = skip / max(1e-6, 1 - wide) if i == 0 else skip0
             for q in range(sides + 1):
-                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = skip + wide * (1 - abs(2 * q / sides - 1))
+                t = q / sides * math.tau; o = a * math.cos(t) + b * math.sin(t); u = skip + wide * (q / half if q <= half else (sides - q) / (sides - half))
                 k = lobes[i][q % sides] if lobes else 1
                 row.append(self.vert(p + o * radii[i] * k, o + (UP * .35 if lobes and i < 3 else 0), (u0 + (u1 - u0) * u, vv), min(1, max(0, p[1] / height)) ** 2 * .35, .5, 0))
             rows.append(row)
@@ -277,13 +283,13 @@ def bush(name, leaf, w, h, n, size, far, seed):
     lean = [(math.tau * r(), .10 + .12 * r()) for _ in range(3)]   # it grew more to some sides than to others
     for i, d in enumerate(sphere_dirs(n, rnd, -.42)):
         sz = size * k * (.82 + .36 * r()); a = math.atan2(d[2], d[0]); grown = 1 + sum(q * math.cos((j + 1) * (a - t)) for j, (t, q) in enumerate(lean))
-        if d[1] < .12: flat = V(d[0], 0, d[2]); flat = flat / (np.linalg.norm(flat) + 1e-6); d = unit(flat + UP * d[1] * .5)   # the foot keeps its full width
-        at = c + d * np.array([(w / 2 - sz * .30) * grown, h * .60 - sz * .22, (w / 2 - sz * .30) * grown]) * (.74 + .42 * r())
-        if d[1] < .12: at[1] = sz * (.12 + .26 * r())
-        p.tuft(at, sz, (r() - .5) * (.8 if d[1] > .12 else 1.6), leaf, unit(d + UP * .25), h * 1.4, r(), flip=r() > .5)
+        flat = V(d[0], 0, d[2]); flat = flat / (np.linalg.norm(flat) + 1e-6); low = min(1, max(0, (.20 - d[1]) / .5))   # the lower it sits, the less it turns in under the bush
+        at = c + (d * (1 - low) + (flat + UP * d[1]) * low) * np.array([(w / 2 - sz * .30) * grown, h * .60 - sz * .22, (w / 2 - sz * .30) * grown]) * (.74 + .42 * r())
+        at[1] = max(at[1], sz * (.14 + .24 * r()))
+        p.tuft(at, sz, (r() - .5) * .9, leaf, unit(d + UP * (.25 + .5 * low)), h * 1.4, r(), flip=r() > .5)
     p.shade(w * .30, 2.6 / (n * size * size * k * k) * w * w, .30)
     for i, q in enumerate(p.co):   # the foot lies in the bush's own shade
-        y = p.v[i][1] + (q[3] - .502) * 2 * REACH; q[0] *= .50 + .50 * min(1, max(0, y / (h * .45)))
+        y = p.v[i][1] + (q[3] - .502) * 2 * REACH; q[0] *= .56 + .44 * min(1, max(0, y / (h * .60)))
     return p
 
 
