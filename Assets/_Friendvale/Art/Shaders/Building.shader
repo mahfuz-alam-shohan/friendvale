@@ -95,11 +95,11 @@ Shader "Friendvale/Building"
                 worn *= (1.0h - foot * half3(0.34h, 0.40h, 0.52h)) * (1.0h - rain * half3(0.80h, 0.92h, 1.05h));
                 half moss = saturate(w.r * 4.0h - 2.48h) * 0.45h * i.what.w;
                 worn = lerp(worn, half3(0.62h, 0.72h, 0.36h), moss);
-                worn *= 1.0h - w.b * 0.55h * i.what.x;                                                               // cracks
+                worn *= 1.0h - w.b * 0.42h * i.what.x;                                                               // thin cracks
                 worn *= 1.0h - saturate(w.r * 3.2h - 1.92h) * 0.38h * i.more.z * half3(0.75h, 0.45h, 1.15h);         // green between the stones
                 worn *= 1.0h - saturate(w.r * 2.6h - 1.35h) * i.more.y * half3(-0.04h, 0.08h, 0.12h);                // lawn a little dry here and there
                 albedo *= worn;
-                albedo = lerp(albedo, half3(0.105h, 0.100h, 0.090h), saturate(w.r * 4.5h - 1.98h + w.b) * 0.62h * i.what.y);   // road paint worn through
+                albedo = lerp(albedo, half3(0.072h, 0.073h, 0.077h), saturate(w.r * 4.5h - 1.98h + w.b) * 0.62h * i.what.y);   // road paint worn through
                 half leaf = saturate((w.a + i.wear.w - 1.0h) * 3.0h) * step(0.01h, i.wear.w) * (1.0h - 0.42h * i.more.z);      // on pale stones they stay soft, or each one flashes as you walk
                 albedo = lerp(albedo, half3(0.30h + 0.02h * w.a, 0.17h + 0.12h * w.a, 0.05h + 0.02h * w.a) * (0.45h + 0.65h * w.a + 0.35h * i.more.z), leaf);
                 // The bump's directions follow from the face alone, the same way the builder lays its texture.

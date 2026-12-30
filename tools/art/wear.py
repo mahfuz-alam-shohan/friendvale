@@ -38,7 +38,7 @@ def cracks():
     xx = xx + 46 * (noise(9, 9, 22) - .5) + 16 * (noise(40, 40, 23) - .5); yy = yy + 46 * (noise(9, 9, 24) - .5) + 16 * (noise(40, 40, 25) - .5); d1 = np.full((S, S), 1e9); d2 = d1.copy()
     for x, y in pts:
         dx = np.abs(xx - x) % S; dy = np.abs(yy - y) % S; d = np.hypot(np.minimum(dx, S - dx), np.minimum(dy, S - dy)); near = d < d1; d2 = np.where(near, d1, np.minimum(d2, d)); d1 = np.where(near, d, d1)
-    line = np.clip(1.25 - (d2 - d1) / 2.6, 0, 1); keep = np.clip((level(noise(6, 6, 26)) - .52) * 5, 0, 1); return line * keep
+    line = np.clip(1.15 - (d2 - d1) / 1.5, 0, 1); keep = np.clip((level(noise(6, 6, 26)) - .60) * 4, 0, 1); return line * keep
 
 
 def leaves(n=430):
