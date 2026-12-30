@@ -21,10 +21,12 @@ namespace Friendvale.Cars
         public float wet, wetTop;
         /// <summary>0 empty, 1 full.</summary>
         public float fuel;
+        /// <summary>Room for damage, 0 whole to 1 badly hit: front, rear, left, right. Nothing fills or shows it yet (Crash tells where a knock landed).</summary>
+        public Vector4 hurt;
 
         public CarLook(string finish, Color colour, float dust = 0f, float fuel = 1f)
         {
-            this.finish = finish; this.colour = "#" + ColorUtility.ToHtmlStringRGB(colour); this.dust = dustTop = dust; this.fuel = fuel; wet = wetTop = 0f;
+            this.finish = finish; this.colour = "#" + ColorUtility.ToHtmlStringRGB(colour); this.dust = dustTop = dust; this.fuel = fuel; wet = wetTop = 0f; hurt = Vector4.zero;
         }
 
         /// <summary>
@@ -49,7 +51,7 @@ namespace Friendvale.Cars
 
         public Color Colour => ColorUtility.TryParseHtmlString(colour, out var c) ? c : Color.gray;
 
-        /// <summary>Finish, red, green, blue, dust low and high, water, fuel: a byte each.</summary>
+        /// <summary>Finish, red, green, blue, dust low and high, water, fuel: a byte each. Damage will need four more.</summary>
         public ulong Pack()
         {
             Color32 c = Colour;

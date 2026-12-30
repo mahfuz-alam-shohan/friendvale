@@ -299,7 +299,7 @@ namespace Friendvale.Cars
         float coming = 1f, yaw, yawSpeed, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f, high, highSpeed, push, shake;
 
         /// <summary>A knock goes through the picture, small and short.</summary>
-        void Knock(Vector3 at, float fast) => shake = Mathf.Max(shake, Mathf.Clamp(fast * 0.16f, 0f, 1.6f));
+        void Knock(Crash c) => shake = Mathf.Max(shake, Mathf.Clamp(c.Fast * (c.Light ? 0.04f : 0.16f), 0f, 1.6f));
 
         void Look(Vector2 d)
         {

@@ -37,9 +37,10 @@ namespace Friendvale.Sound
             if (car != null) car.Hit += Crash;
         }
 
-        void Crash(Vector3 at, float fast)
+        void Crash(Crash c)
         {
-            if (fast < 1.2f || SoundStage.Now - lastCrash < 0.18f) return;
+            float fast = c.Fast;
+            if (c.Light || fast < 1.2f || SoundStage.Now - lastCrash < 0.18f) return;
             lastCrash = SoundStage.Now;
             Play(fast > 7f ? "crash_2" : "crash_1", Mathf.Clamp01(0.12f + fast * 0.06f), Mathf.Lerp(1.12f, 0.92f, Mathf.Clamp01(fast / 14f)));
         }

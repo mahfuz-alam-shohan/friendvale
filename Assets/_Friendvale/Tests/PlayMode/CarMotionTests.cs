@@ -194,7 +194,8 @@ namespace Friendvale.Tests
             Box(new Vector3(800f, High + 2f, 1100f), new Vector3(40f, 4f, 0.5f), Quaternion.identity);
             Make("sedan", new Vector3(800f, High + 0.02f, 1040f), 0f);
             float hit = 0f, furthest = 0f, back = 0f, lean = 0f;
-            car.Hit += (at, fast) => hit = Mathf.Max(hit, fast);
+            var side = CarSide.Roof;
+            car.Hit += c => { if (c.Fast > hit) { hit = c.Fast; side = c.Side; } };
             yield return Reach(16f);
             for (int i = 0; i < 250; i++)
             {
@@ -204,6 +205,7 @@ namespace Friendvale.Tests
             }
             Debug.Log($"[Friendvale] Wall: hit at {hit * 3.6f:0} km/h, nose {1099.75f - furthest - car.Car.Model.Box.max.z:0.00} m before it, back at {-back:0.0} m/s, tilts {lean:0.0} degrees.");
             Assert.Greater(hit, 12f, "The car should have run into the wall");
+            Assert.AreEqual(CarSide.Front, side);
             Assert.Less(furthest + car.Car.Model.Box.max.z, 1100.1f, "Nothing gets through a wall");
             Assert.Greater(back, -5f); Assert.Less(lean, 25f); Assert.Greater(car.transform.up.y, 0.98f);
             Object.Destroy(car.gameObject);

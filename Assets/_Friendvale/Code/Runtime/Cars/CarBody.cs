@@ -5,6 +5,29 @@ using UnityEngine;
 
 namespace Friendvale.Cars
 {
+    public enum CarSide { Front, Rear, Left, Right, Roof }
+
+    /// <summary>One knock: where on the car, from which side and how hard. What damage and repair will go by.</summary>
+    public readonly struct Crash
+    {
+        /// <summary>In the world, and in the car's own space (metres from its middle on the ground: x right, y up, z forward).</summary>
+        public readonly Vector3 At, OnCar;
+        /// <summary>Metres a second, straight into it.</summary>
+        public readonly float Fast;
+        public readonly CarSide Side;
+        /// <summary>Only a bin, a cone, a sign or a ball.</summary>
+        public readonly bool Light;
+
+        public Crash(CarBody car, Vector3 at, float fast, bool light)
+        {
+            At = at; Fast = fast; Light = light;
+            OnCar = car.transform.InverseTransformPoint(at);
+            var box = car.Car.Model.Box;
+            float x = (OnCar.x - box.center.x) / box.extents.x, y = (OnCar.y - box.center.y) / box.extents.y, z = (OnCar.z - box.center.z) / box.extents.z;
+            Side = y > 0.8f && Mathf.Abs(z) < 0.6f ? CarSide.Roof : Mathf.Abs(z) >= Mathf.Abs(x) ? (z > 0f ? CarSide.Front : CarSide.Rear) : x > 0f ? CarSide.Right : CarSide.Left;
+        }
+    }
+
     /// <summary>
     /// A car as a thing with weight in the world. CarDrive works out what springs, tyres, engine and brakes do; this class looks for the
     /// ground under the wheels, hands the forces to Unity and lets it do the bumping into things. Works on anything with a collider
@@ -40,8 +63,8 @@ namespace Friendvale.Cars
         public float Pull { get; private set; }
         /// <summary>How many wheels touch something.</summary>
         public int Touching => Motion.Touching;
-        /// <summary>Told when the car runs into something: where, and how fast (metres a second, straight into it).</summary>
-        public event System.Action<Vector3, float> Hit;
+        /// <summary>Told when the car runs into something, or something into it.</summary>
+        public event System.Action<Crash> Hit;
 
         readonly Footing[] under = new Footing[4];
         readonly float[] road = new float[4];
@@ -257,7 +280,7 @@ namespace Friendvale.Cars
             if (c.contactCount == 0) return;
             var at = c.GetContact(0);
             float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, at.normal));
-            if (into > 0.8f) Hit?.Invoke(at.point, into);
+            if (into > 0.8f) Hit?.Invoke(new Crash(this, at.point, into, c.gameObject.layer == LooseThings.Layer));
         }
 
         void Update()
