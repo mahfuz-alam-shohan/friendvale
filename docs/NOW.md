@@ -1,9 +1,13 @@
-# Friendvale: where things stand (Dec 30, 2026, 02:10 UTC)
+# Friendvale: where things stand (Dec 30, 2026, 04:10 UTC)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 ## Newest first
 
+- **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
+  Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
+  The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
+- **Next:** cars (control, physics, matt finishes, lighter inside), from `main`. The car radio is a later job; `docs/sound.md` says how it takes the music over.
 - **App 0.1.85** (run 52657912423, 02:06 UTC): the entry screen, the warmer town and everything of 0.1.69. 200 of 200 editor and 11 of 11 play tests passed; merged
   into main. Not tried on a phone yet.
 - **Entry screen "Evening drive"** (the owner's pick of Dec 30), see `docs/screens.md`. The start picture glides into a menu in which two
@@ -16,14 +20,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   as a full sample with uneven edges, trodden paths, leaning posts, things people leave about and homes in different states; before and after pictures; then the rest.
 - River, lake and sea: sketches and a map were sent on Dec 29. Not built. They wait until the owner has seen the street.
 
-- **In work on `all`:** music and nature sounds the owner loves (Dec 30, 01:57 and 02:02 UTC): the song on the entry screen, three tunes in the world,
-  songbird and porch chimes, a Music row in Settings. Files and notes come from ElevenLabs on the owner's plan.
 - **Wind in films:** pictures taken one by one must set `_FvWindClock` (`FvWindTime` in `FriendvaleLook.hlsl`), or leaves jump between them.
 
 ## Branches
 
 - `main`: everything that passed: world, people, menu, cars, new grass, sound, test server's address, store texts (c5a92e6, app 0.1.67).
-- `all`: main + what is being worked on (now the entry screen). Merge into main once its run passes.
+- `all`: main + what is being worked on (now only a film fix on top of main). Merge into main once its run passes.
 - `look`: `all` with its own version of the Unity check that only films (13 minutes): the start and menu as single pictures, one lap of the drive and the
   screens. They land on `look-pictures`. Never merge its workflow file or its `WorldBuilder.cs`.
 - `land`, `cars`, `menu`, `sound`, `store-texts`: finished parts, all in main.
