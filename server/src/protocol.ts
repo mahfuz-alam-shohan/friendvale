@@ -5,12 +5,13 @@ export const PROTOCOL = 1;
 export const MOVE_BYTES = 10;
 export const KEY_BYTES = 16;
 export const CODE_LETTERS = 6;
+export const MARK_BYTES = 8;
 export const MAX_NAME_LETTERS = 24;
 /** The largest message a phone may send: a Hello with the longest name. */
 export const MAX_PHONE_MESSAGE = 128;
 
-export const FromPhone = { Hello: 1, Move: 2, AskTime: 3, Leave: 4, Lock: 5, Remove: 6 } as const;
-export const ToPhone = { Welcome: 65, Refused: 66, Player: 67, Gone: 68, Moves: 69, Time: 70, World: 71 } as const;
+export const FromPhone = { Hello: 1, Move: 2, AskTime: 3, Leave: 4, Lock: 5, Remove: 6, Delete: 7 } as const;
+export const ToPhone = { Welcome: 65, Refused: 66, Player: 67, Gone: 68, Moves: 69, Time: 70, World: 71, Marks: 72 } as const;
 
 export const Refusal = {
   GameTooOld: 1,
@@ -37,7 +38,8 @@ export type PhoneMessage =
   | { type: "askTime"; ask: number }
   | { type: "leave" }
   | { type: "lock"; locked: boolean }
-  | { type: "remove"; number: number };
+  | { type: "remove"; number: number }
+  | { type: "delete" };
 
 export interface PlayerInfo {
   number: number;
@@ -64,6 +66,8 @@ export function readPhoneMessage(bytes: Uint8Array): PhoneMessage | null {
       return bytes.length === 2 && first <= 1 ? { type: "lock", locked: first === 1 } : null;
     case FromPhone.Remove:
       return bytes.length === 2 ? { type: "remove", number: first } : null;
+    case FromPhone.Delete:
+      return bytes.length === 1 ? { type: "delete" } : null;
     default:
       return null;
   }
@@ -184,6 +188,13 @@ export function time(ask: number, now: number): Uint8Array {
 
 export function world(locked: boolean): Uint8Array {
   return Uint8Array.of(ToPhone.World, locked ? 1 : 0);
+}
+
+/** Who is behind each number, so that a phone knows a blocked player again, in any world. */
+export function marks(list: readonly { number: number; mark: Uint8Array }[]): Uint8Array {
+  const w = new Writer().u8(ToPhone.Marks);
+  for (const { number, mark } of list) w.u8(number).raw(mark);
+  return w.done();
 }
 
 export interface Movement {

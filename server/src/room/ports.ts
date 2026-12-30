@@ -56,6 +56,8 @@ export interface Host {
   savePlace(place: SavedPlace): void;
   deletePlace(number: number): void;
   saveRemoved(keyHash: string): void;
+  /** Forget everything about this world. */
+  deleteAll(): void;
 
   /** Call room.tick() every TICK_MS until stopped. While it runs, the room can't sleep. */
   startTicking(): void;

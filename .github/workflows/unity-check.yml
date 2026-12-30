@@ -17,6 +17,14 @@ on:
         description: "Rebuild the generated project files from scratch"
         type: boolean
         default: false
+      build_store:
+        description: "Make the Google Play file (docs/store/store-build.md)"
+        type: boolean
+        default: false
+      sign_run:
+        description: "Only sign the Google Play file of an earlier run: that run's number from its address"
+        type: string
+        default: ""
   push:
     branches: [main]
 
@@ -29,11 +37,12 @@ permissions:
 
 jobs:
   check:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[unity-check]')
+    if: (github.event_name == 'workflow_dispatch' && inputs.sign_run == '') || contains(github.event.head_commit.message, '[unity-check]')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.build_store && 90 || 45 }}
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
+      BUILD_STORE: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_store) && '1' || '0' }}
       REBUILD_WORLD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.world) || contains(github.event.head_commit.message, '[world]')) && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
@@ -161,6 +170,7 @@ jobs:
         shell: bash
         env:
           FRIENDVALE_BUILD_APK: ${{ env.BUILD_APK }}
+          FRIENDVALE_BUILD_STORE: ${{ env.BUILD_STORE }}
           FRIENDVALE_REBUILD: ${{ env.REBUILD }}
           FRIENDVALE_REBUILD_WORLD: ${{ env.REBUILD_WORLD }}
         run: |
@@ -174,6 +184,7 @@ jobs:
           if run_unity xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH"; then
             exit 0
           fi
+          if grep -q "Store build failed" "$RUNNER_TEMP/unity.log"; then echo "The store build failed; not trying it a second time."; exit 1; fi
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
@@ -199,6 +210,47 @@ jobs:
           if [ "$failed" != "0" ]; then
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
           fi
+
+      # The Google Play file: held against Google's rules, then signed if the owner's upload key is in GitHub's secrets.
+      - name: Check the Google Play file
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          player="$(dirname "$UNITY_EDITOR_PATH")/Data/PlaybackEngines/AndroidPlayer"
+          jar="$(find "$player" -name 'bundletool*.jar' | head -1)"; java="$(find "$player/OpenJDK" -name java -path '*bin*' | head -1)"
+          echo "With $jar"
+          echo "JDK_PROGRAMS=$(dirname "$java")" >> "$GITHUB_ENV"
+          python3 -I tools/store/check_bundle.py "$(ls Builds/*.aab)" "$jar" "$java" "$RUNNER_TEMP/made" 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
+
+      - name: Sign the Google Play file
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
+        shell: bash
+        env:
+          UPLOAD_KEY: ${{ secrets.FRIENDVALE_UPLOAD_KEY }}
+          UPLOAD_PASSWORD: ${{ secrets.FRIENDVALE_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools/store/sign.sh "$(ls Builds/*.aab)" "$JDK_PROGRAMS" 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
+          (cd Builds && sha256sum *.aab | tee -a "$RUNNER_TEMP/unity.log")
+
+      - name: Keep the Google Play file
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: friendvale-google-play-${{ github.run_number }}
+          retention-days: 30
+          if-no-files-found: error
+          path: Builds/*.aab
+
+      # Made from the very same file; Phone check starts it (give it this run's number).
+      - name: Keep the app for the pretend phone
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pretend-phone
+          retention-days: 7
+          path: ${{ runner.temp }}/made/pretend-phone.apk
 
       # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
       - name: Save generated project files and pictures
@@ -262,6 +314,43 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           path: |
-            Builds/*.apk
+            Builds/friendvale-*.apk
             Builds/*.png
             Builds/unity.log
+
+  # A minute's work: signs the Google Play file an earlier run made, once the owner's key is in GitHub's secrets.
+  sign-only:
+    if: github.event_name == 'workflow_dispatch' && inputs.sign_run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: friendvale-google-play-*
+          merge-multiple: true
+          run-id: ${{ inputs.sign_run }}
+          github-token: ${{ github.token }}
+          path: got
+      - name: Sign it
+        shell: bash
+        env:
+          UPLOAD_KEY: ${{ secrets.FRIENDVALE_UPLOAD_KEY }}
+          UPLOAD_PASSWORD: ${{ secrets.FRIENDVALE_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          aab="$(ls got/*.aab | head -1)"; name="got/$(basename "$aab" | sed 's/-NOT-SIGNED//')"
+          [ "$aab" = "$name" ] || mv "$aab" "$name"
+          [ -n "$UPLOAD_KEY" ] && [ -n "$UPLOAD_PASSWORD" ] || { echo "Set the secrets FRIENDVALE_UPLOAD_KEY and FRIENDVALE_UPLOAD_PASSWORD first (docs/store/store-build.md)"; exit 1; }
+          tools/store/sign.sh "$name" "$JAVA_HOME_17_X64/bin" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friendvale-google-play-signed
+          retention-days: 30
+          if-no-files-found: error
+          path: got/*.aab

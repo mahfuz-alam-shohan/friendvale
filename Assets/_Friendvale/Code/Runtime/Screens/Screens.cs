@@ -287,6 +287,9 @@ namespace Friendvale
             return true;
         }
 
+        const string Pages = "https://softora.cc/friendvale/";
+        public void OpenPage(string page) => Application.OpenURL(Pages + page);
+
         public void Send(string text)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR

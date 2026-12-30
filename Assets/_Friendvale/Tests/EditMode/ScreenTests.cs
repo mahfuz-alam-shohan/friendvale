@@ -209,6 +209,74 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void AFriendCanBeReportedBlockedAndRemoved_AndBroughtBack()
+        {
+            game.Online = true;
+            game.With = Company.Here;
+            foreach (bool owner in new[] { false, true })
+            {
+                game.Owns = owner;
+                game.Hidden = 0;
+                game.Removed = -1;
+                game.Page = "";
+                show.Jump(Show.Page.Play, Show.Paper.Friends);
+                Frame();
+                Tap(640f, 516f);
+                Assert.AreEqual((0, -1, ""), (game.Hidden, game.Removed, game.Page), "the first tap only opens the choices");
+                Tap(660f, 516f);
+                Assert.AreEqual("support#town=KR7M4D&player=Amina", game.Page);
+                Tap(840f, 516f);
+                Assert.AreEqual(1, game.Hidden);
+                Tap(640f, 230f);
+                Assert.AreEqual(0, game.Hidden, "unblocked");
+                Tap(300f, 628f);
+                Tap(990f, 628f);
+                Assert.AreEqual(owner ? 1 : -1, game.Removed);
+            }
+        }
+
+        [Test]
+        public void DeletingATownIsAskedTwice()
+        {
+            game.Online = true;
+            game.With = Company.Here;
+            show.Jump(Show.Page.Play, Show.Paper.Friends);
+            Frame();
+            Tap(300f, 970f);
+            Assert.AreEqual(0, game.Deletes);
+            for (int i = 0; i < 160; i++) Frame();
+            Tap(300f, 970f);
+            Assert.AreEqual(0, game.Deletes, "too long ago to belong together");
+            Tap(300f, 970f);
+            Assert.AreEqual(1, game.Deletes);
+        }
+
+        [Test]
+        public void PrivacyTermsAndCreditsAreInTheSettings_AndTheTermsWherePlayingTogetherBegins()
+        {
+            foreach (var (x, page) in new[] { (770f, "privacy"), (935f, "terms") })
+            {
+                show.Jump(Show.Page.Menu, Show.Paper.Settings);
+                game.Page = "";
+                Frame();
+                Tap(x, 992f);
+                Assert.AreEqual(page, game.Page);
+                Assert.AreEqual(Show.Paper.Settings, show.Open);
+            }
+            Tap(1090f, 992f);
+            Assert.AreEqual(Show.Paper.Credits, show.Open);
+            game.Online = true;
+            foreach (var (paper, y) in new[] { (Show.Paper.Friends, 490f), (Show.Paper.Join, 1046f) })
+            {
+                show.Jump(Show.Page.Menu, paper);
+                game.Page = "";
+                Frame();
+                Tap(400f, y);
+                Assert.AreEqual("terms", game.Page);
+            }
+        }
+
+        [Test]
         public void EveryClothesPictureBelongsToItsTabAndItsItem()
         {
             var catalog = Wardrobe.Catalog;

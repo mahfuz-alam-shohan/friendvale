@@ -4,6 +4,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
+  lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
+  143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
+  release are the owner's. No pretend phone: the owner tries the game on their own phone. Next: "Fix first" in `docs/store/README.md`.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
@@ -71,7 +75,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Online
 
-- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account, commit `eafad5d`. The app's address is in `Code/Online/ServerAddress.cs`.
+- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account. Last deploy Dec 30, 16:34 UTC, commit `272ea3b` (deleting a town, marks for blocking); games from before go on working. Its `SUPPORT_KEY` secret deletes a town on request, see `server/README.md`. The app's address is in `Code/Online/ServerAddress.cs`.
 - Tested with two simulated players live and eight locally, not with real phones. No accounts yet, so anyone with the address can make worlds.
 - Rate-limit ids are 7201 and 7202. Never go back to 1001 and 1002: other workers on that account use them.
 
