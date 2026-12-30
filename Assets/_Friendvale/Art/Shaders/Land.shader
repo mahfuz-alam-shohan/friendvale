@@ -69,9 +69,9 @@ Shader "Friendvale/Land"
                 // Past the grass the ground itself keeps the light and dark of tufts, or it would lie there like a carpet.
                 half far = saturate(distance(i.worldFog.xyz, _WorldSpaceCameraPos) * 0.04 - 0.3);
                 c *= lerp(1.0h, 0.40h + 4.0h * wide, wild * far * 0.8h);
-                c *= lerp(half3(1, 1, 1), half3(1.34h, 1.13h, 0.92h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
+                c *= lerp(half3(1, 1, 1), half3(1.17h, 1.09h, 0.90h), saturate(saturate(m.a * 2.0h - 1.0h) * (0.4h + 0.6h * vary)));
                 // Yellower and browner here, deeper green there, in patches of ten to seventy metres.
-                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.14h, 1.02h, 0.92h), half3(0.84h, 0.95h, 0.90h), saturate(vary * 1.6h - 1.1h)), wild);
+                c *= lerp(half3(1.0h, 1.0h, 1.0h), lerp(half3(1.09h, 1.03h, 0.90h), half3(0.84h, 0.95h, 0.90h), saturate(vary * 1.6h - 1.1h)), wild);
                 half3 n = normalize(i.normalWide.xyz);
                 Light sun = GetMainLight();
                 half shadow = FvShadow(i.shadow, i.worldFog.xyz);
