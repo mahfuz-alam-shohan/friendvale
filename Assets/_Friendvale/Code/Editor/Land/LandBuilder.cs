@@ -175,6 +175,7 @@ namespace Friendvale.EditorTools
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
             var land = go.AddComponent<Friendvale.LandCell>();
             land.cx = cx; land.cz = cz; land.growth = growth;
+            land.tufts = town.TuftsIn(cx, cz).ConvertAll(t => Friendvale.LandCell.Tuft(t.x, t.z, t.y, (int)t.w)).ToArray();
             land.Register();
             return go;
         }
@@ -268,8 +269,8 @@ namespace Friendvale.EditorTools
         // ---------------------------------------------------------------- the distance
 
         const int Pixels = 1024;
-        static readonly Color32 Lawn = new Color32(78, 108, 50, 255), Meadow = new Color32(86, 112, 52, 255), Dry = new Color32(122, 126, 66, 255),
-            Forest = new Color32(74, 92, 42, 255), Stone = new Color32(127, 123, 102, 255), Road = new Color32(98, 97, 95, 255), Lane = new Color32(128, 108, 82, 255);
+        static readonly Color32 Lawn = new Color32(73, 109, 33, 255), Meadow = new Color32(78, 112, 33, 255), Dry = new Color32(96, 119, 40, 255),
+            Forest = new Color32(68, 92, 32, 255), Stone = new Color32(127, 123, 102, 255), Road = new Color32(98, 97, 95, 255), Lane = new Color32(128, 108, 82, 255);
 
         /// <summary>One picture of the world from above: 2 m a pixel, roads included.</summary>
         public static void FarPicture()

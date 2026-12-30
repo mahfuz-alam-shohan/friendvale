@@ -27,7 +27,9 @@ SOURCES = dict(
     soil=("winter_leaves", 0.27, 0.6, 0.05, 1.0))
 
 # The average colour a photo is brought to, where the scan's own hue is off.
-TINT = {"Grass005": (82, 110, 50)}
+TINT = {"Grass005": (75, 111, 34),
+        # Pale things carry some warmth: in full sun a neutral light grey comes out as plain white.
+        "white_stucco": (204, 199, 188), "WoodSiding009": (200, 195, 184), "PavingStones126A": (152, 142, 126), "asphalt_04": (75, 76, 78)}
 
 
 def lin(a):
@@ -73,7 +75,7 @@ def noise(size, seed):
 
 def paint():
     n = noise(8, 3)
-    a = np.repeat((0.90 + 0.05 * (n - 0.5))[..., None], 3, 2) * np.array([1.0, 0.99, 0.965])
+    a = np.repeat((0.81 + 0.05 * (n - 0.5))[..., None], 3, 2) * np.array([1.0, 0.965, 0.885])
     return a, np.dstack([np.full((S, S), 0.5), np.full((S, S), 0.5), 0.35 + 0.1 * (n - 0.5)])
 
 

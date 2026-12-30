@@ -104,6 +104,14 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>The same paint after years of sun on this very house: a little lighter or darker, warmer or cooler than next door's.</summary>
+        static Color32 Faded(Color32 c, int id, int salt)
+        {
+            float light = 0.93f + 0.07f * Roll(id, salt), warm = 0.05f * (Roll(id, salt + 1) - 0.5f);
+            byte B(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v), 0, 255);
+            return new Color32(B(c.r * light * (1f + warm)), B(c.g * light), B(c.b * light * (1f - warm)), c.a);
+        }
+
         static float Roll(int a, int salt) => Hash(a, salt) % 10000 / 10000f;
 
         /// <summary>A street piece, near and far, in the block it stands in.</summary>
@@ -142,7 +150,7 @@ namespace Friendvale.EditorTools
             float hw = d.width * 0.5f;
             zones.Add(new Zone { centre = World(d, 0f, d.depth * 0.5f), half = new Vector2(hw, d.depth * 0.5f), yaw = d.yaw, lawn = true });
 
-            var paints = new Paints { wall = ModelLibrary.Hex(d.wall), roof = ModelLibrary.Hex(d.roof), accent = ModelLibrary.Hex(d.accent) };
+            var paints = new Paints { wall = Faded(ModelLibrary.Hex(d.wall), d.id, 31), roof = Faded(ModelLibrary.Hex(d.roof), d.id, 41), accent = Faded(ModelLibrary.Hex(d.accent), d.id, 51) };
             if (d.building == "green") { Green(d, plot); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);
@@ -231,6 +239,13 @@ namespace Friendvale.EditorTools
             }
             if (shop) return;
 
+            // Grass grown up along the foot of the walls, under the drip of the roof.
+            float x0 = hx + Mathf.Min(model.min.x * mx, model.max.x * mx) + 0.3f, x1 = hx + Mathf.Max(model.min.x * mx, model.max.x * mx) - 0.3f;
+            float z0 = back + model.min.z + 0.3f, z1 = back + model.max.z - 0.3f;
+            Uncut(d, new Vector2(x0, z0), new Vector2(x0, z1), 0.5f, 0.14f, 6);
+            Uncut(d, new Vector2(x1, z0), new Vector2(x1, z1), 0.5f, 0.14f, 6);
+            Uncut(d, new Vector2(x0, z1), new Vector2(x1, z1), 0.5f, 0.14f, 8);
+
             // Garden: shrubs along the front wall, a letterbox, trees, something to sit on behind.
             Put(p, "mailbox", door + 1.25f, 0.45f, 0f, paints, false);
             for (int i = 0; i < 6; i++)
@@ -253,6 +268,36 @@ namespace Friendvale.EditorTools
                 Solid(d, bx, bz, 2f, 1.2f);
                 for (int i = 0; i < 6; i++) Grow("flowers", World(d, bx - 1.6f + i % 3 * 1.6f, bz - 0.6f + i / 3 * 1.2f), 0.8f, id + 60 + i);
             }
+        }
+
+        // Uncut grass where the mower doesn't reach: x, height over the ground, z, how tall (0 to 15).
+        readonly List<Vector4> tufts = new List<Vector4>();
+
+        void Tuft(float x, float z, float up, int tall) => tufts.Add(new Vector4(x, up, z, tall));
+
+        /// <summary>Tufts along a line on a plot, a little to each side of it.</summary>
+        void Uncut(PlotData d, Vector2 a, Vector2 b, float step, float aside, int tall)
+        {
+            float len = (b - a).magnitude;
+            var dir = (b - a) / Mathf.Max(0.01f, len);
+            for (float s = 0f; s < len; s += step)
+            {
+                int k = (int)(s * 97f + a.x * 311f + a.y * 173f);
+                if (Roll(d.id * 53 + k, 71) < 0.18f) continue;
+                var q = a + dir * (s + Roll(d.id * 59 + k, 72) * step) + new Vector2(-dir.y, dir.x) * ((Roll(d.id * 61 + k, 73) - 0.5f) * 2f * aside);
+                MapLayout.PlotPoint(d, q.x, q.y, out float x, out float z);
+                Tuft(x, z, 0f, tall);
+            }
+        }
+
+        /// <summary>The uncut grass of one cell: place in the cell, height over the ground and how tall.</summary>
+        public List<Vector4> TuftsIn(int cx, int cz)
+        {
+            float ox = cx * MapLayout.CellSize, oz = cz * MapLayout.CellSize;
+            var found = new List<Vector4>();
+            foreach (var t in tufts)
+                if (t.x >= ox && t.z >= oz && t.x < ox + MapLayout.CellSize && t.z < oz + MapLayout.CellSize) found.Add(new Vector4(t.x - ox, t.y, t.z - oz, t.w));
+            return found;
         }
 
         void Solid(PlotData d, float along, float back, float halfAlong, float halfBack)
@@ -388,6 +433,7 @@ namespace Friendvale.EditorTools
                 var mid = a + dir * (len * (i + 0.5f) / n);
                 if (AtGate(World(p.data, mid.x, mid.y))) continue;
                 Put(p, model, q.x, q.y, yaw, paints);
+                Uncut(p.data, q, q + dir * (len / n), model == "fence_board" ? 0.45f : 0.6f, 0.16f, model == "fence_board" ? 11 : 7);
             }
         }
 
@@ -522,10 +568,25 @@ namespace Friendvale.EditorTools
                         var p = Side(t, side, mid, StreetMesher.WalkHeight);
                         if (NearGate(p, 5.6f)) continue;
                         if (UnderDeck(p)) continue;
+                        for (int i = 0; i < 6; i++)
+                        {
+                            float turn = i * 1.05f + t, out1 = 0.24f + Roll((int)(p.x * 5f + p.z * 9f) + i, 76) * 0.22f;
+                            Tuft(p.x + Mathf.Cos(turn) * out1, p.z + Mathf.Sin(turn) * out1, p.y - Ground(p.x, p.z), 6);
+                        }
                         if ((k + (side > 0f ? 0 : 1)) % 3 == 0) Piece("lamp", p, 0f, Street);
                         else Grow(Street3[Hash(road.id, 3) % Street3.Length], p, 0.82f + Roll((int)(p.x * 7f + p.z * 13f), 19) * 0.22f, (int)(p.x * 31f + p.z * 17f));
                     }
                 }
+                // The strip between kerb and pavement: tufts lean over both its edges and stand round the trees and lamps.
+                foreach (float side in new[] { -1f, 1f })
+                    for (float s = e.trimFrom + 2f; s < e.Length - e.trimTo - 2f; s += 0.7f)
+                    {
+                        float roll = Roll((int)(s * 77f) + road.id * 91, side > 0f ? 74 : 75);
+                        if (roll > 0.72f) continue;
+                        bool inner = roll < 0.36f;
+                        var p = Side(s + roll, side, inner ? StreetMesher.KerbTop + 0.05f : StreetMesher.VergeEnd - 0.05f, StreetMesher.WalkHeight - (inner ? 0.02f : 0f));
+                        if (!NearGate(p, 3.4f)) Tuft(p.x, p.z, p.y - Ground(p.x, p.z), 1);
+                    }
                 // A speed sign and a bench now and then on the pavement.
                 if (b - a > 40f)
                 {

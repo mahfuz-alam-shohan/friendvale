@@ -19,6 +19,7 @@ namespace Friendvale.EditorTools
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith(SkyRoot)) { SkyTexture(); return; }
+            if (assetPath == BuildingRoot + "wear.png") { Wear(); return; }
             if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 5, 8192, assetPath.Contains("albedo")); return; }
             if (assetPath == NatureRoot + "land.jpg") { Sheet(2, 2, 2048, true); return; }
             if (assetPath.StartsWith(NatureRoot)) { CutOut(assetPath.EndsWith("fartrees.png") ? 1024 : 2048); return; }
@@ -51,6 +52,31 @@ namespace Friendvale.EditorTools
                 overridden = true,
                 maxTextureSize = 1024,
                 format = format,
+                compressionQuality = (int)TextureCompressionQuality.Normal,
+            });
+        }
+
+        /// <summary>The town's wear: four plain numbers in one picture (tools/art/wear.py), no colours.</summary>
+        void Wear()
+        {
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = false;
+            importer.mipmapEnabled = true;
+            importer.streamingMipmaps = false;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 2;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "Android",
+                overridden = true,
+                maxTextureSize = 1024,
+                format = TextureImporterFormat.ASTC_6x6,
                 compressionQuality = (int)TextureCompressionQuality.Normal,
             });
         }

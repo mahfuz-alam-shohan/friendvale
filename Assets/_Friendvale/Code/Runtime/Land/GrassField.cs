@@ -19,9 +19,11 @@ namespace Friendvale
         // Low, Medium, High: range in metres, share of the clumps kept.
         static readonly float[] Range = { 20f, 28f, 38f };
         static readonly float[] Share = { 0.8f, 0.92f, 1f };
+        // Uncut grass at fences and walls is low, so it is only there close by.
+        const float EdgeRange = 18f;
         static readonly int RangeId = Shader.PropertyToID("_FvGrassRange");
 
-        sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; }
+        sealed class Patch { public int tx, tz; public LandCell land; public Mesh mesh; public GameObject go; public bool edges; }
 
         struct Vertex { public Vector3 pos; public Color32 col; public Vector2 uv, corner; }
 
@@ -91,7 +93,11 @@ namespace Friendvale
 
             gone.Clear();
             foreach (var pair in live)
-                if (DistanceTo(pair.Value.tx, pair.Value.tz, eye) > range + 6f) gone.Add(pair.Key);
+            {
+                float d = DistanceTo(pair.Value.tx, pair.Value.tz, eye);
+                if (d > range + 6f) gone.Add(pair.Key);
+                else if (pair.Value.edges && pair.Value.go.activeSelf != d < EdgeRange) pair.Value.go.SetActive(d < EdgeRange);
+            }
             foreach (long k in gone) { var p = live[k]; live.Remove(k); p.go.SetActive(false); spare.Push(p); }
 
             int tx0 = Mathf.FloorToInt((eye.x - range) / Tile), tx1 = Mathf.FloorToInt((eye.x + range) / Tile);
@@ -160,6 +166,15 @@ namespace Friendvale
                     Clump(kind - 1, gx + ((h >> 8) & 255) / 255f, gz + ((h >> 16) & 255) / 255f, h, ox, oz, ref nv, ref nt, ref low, ref high);
                 }
             }
+            p.edges = nt == 0;      // nothing wild here: the tile only shows when its low tufts can be seen
+            if (land != null && land.tufts != null)
+                foreach (uint t in land.tufts)
+                {
+                    float x = cx * cell + (t & 4095) / 32f, z = cz * cell + (t >> 12 & 4095) / 32f;
+                    if (x < ox || z < oz || x >= ox + Tile || z >= oz + Tile || nv + 4 > verts.Length) continue;
+                    Edge(x, z, (t >> 24 & 15) / 50f, (t >> 28) / 15f, ox, oz, ref nv, ref nt, ref low, ref high);
+                }
+            p.edges &= nt > 0;
             var m = p.mesh;
             m.Clear();
             p.go.SetActive(nt > 0);
@@ -193,6 +208,24 @@ namespace Friendvale
                 else { cell = (int)(b * 3.99f); size = 0.20f + 0.24f * a * a + 0.08f * drift; wide = 2.3f; }
                 // How far away it still stands, as a part of the range.
                 float far = q == 0 ? 0.45f + 0.55f * d : q == 1 ? 0.15f + 0.60f * c : q == 2 ? 0.44f * c : 0.28f * c;
+                Card(cell, rx, y, rz, size, wide, far, k, drift, ox, oz, ref nv, ref nt, ref low, ref high);
+            }
+        }
+
+        /// <summary>One tuft where the mower doesn't reach.</summary>
+        void Edge(float x, float z, float up, float tall, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
+        {
+            uint k = Hash((int)(x * 32f), (int)(z * 32f));
+            float a = (k & 255) / 255f, b = ((k >> 8) & 255) / 255f, c = ((k >> 16) & 127) / 127f;
+            bool high1 = b < tall * 0.7f;
+            int cell = high1 ? 4 + (int)(c * 2.99f) : (int)(c * 3.99f);
+            float size = high1 ? 0.30f + 0.26f * a * tall : 0.13f + 0.15f * a + 0.08f * tall, far = Mathf.Min(1f, (8f + 9f * ((k >> 23 & 127) / 127f)) / Range[level]);
+            Card(cell, x, MapLayout.HeightAt(x, z) + up - 0.012f, z, size, high1 ? 0.8f : 1.9f, far, k, Mathf.PerlinNoise(x * 0.045f, z * 0.045f), ox, oz, ref nv, ref nt, ref low, ref high);
+        }
+
+        void Card(int cell, float rx, float y, float rz, float size, float wide, float far, uint k, float drift, float ox, float oz, ref int nv, ref int nt, ref float low, ref float high)
+        {
+            {
                 low = Mathf.Min(low, y); high = Mathf.Max(high, y + 1.1f);
                 float foot = Cut[cell * 3], head = Cut[cell * 3 + 1], tall = Cut[cell * 3 + 2];
                 float u = (cell % 4 + 0.5f) / 4f, v0 = 1f - (cell / 4 + 1) / 4f + 0.002f, v1 = v0 + 0.248f * tall, side = (k >> 30 & 1) == 1 ? -0.125f : 0.125f;

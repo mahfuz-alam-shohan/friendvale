@@ -133,7 +133,8 @@ namespace Friendvale.EditorTools
                 foreach (var c in cars) c.Main = false;
                 for (int i = 0; i < 6; i++)
                 {
-                    var eye = middle + new Vector3(0.6f + i * 0.02f, 0f, -far + i * 0.05f);
+                    // Less than a pixel a step, like the world's own walk: a thin line that slides a whole pixel is movement, not flicker.
+                    var eye = middle + new Vector3(0.6f + i * Mathf.Min(0.02f, far * 0.0012f), 0f, -far + i * Mathf.Min(0.05f, far * 0.003f));
                     eye.y = middle.y + 1.7f;
                     cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(5f, 0f, 0f));
                     if (town != null) town.LookAll(eye);
@@ -146,11 +147,21 @@ namespace Friendvale.EditorTools
                 {
                     var squares = new int[80 * 45];
                     int n = 0;
+                    var where = (Color32[])shots[i].Clone();
                     for (int k = 0; k < 640 * 360; k++)
                     {
                         if (Apart(shots[i - 1][k], shots[i][k]) < 40 || Apart(shots[i][k], shots[i + 1][k]) < 40 || Apart(shots[i - 1][k], shots[i + 1][k]) > 16) continue;
                         n++;
+                        where[k] = new Color32(255, 0, 255, 255);
                         squares[k / 640 / 8 * 80 + k % 640 / 8]++;
+                    }
+                    // Too much: a picture that shows where, in pink, so the cause is quickly found.
+                    if (n * 100f / (640 * 360) > Mathf.Max(most, 0.15f))
+                    {
+                        var seen = new Texture2D(640, 360, TextureFormat.RGBA32, false);
+                        seen.SetPixels32(where);
+                        File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"flash-cars-{far:0}.png"), seen.EncodeToPNG());
+                        Object.DestroyImmediate(seen);
                     }
                     most = Mathf.Max(most, n * 100f / (640 * 360));
                     foreach (int q in squares) worst = Mathf.Max(worst, q);

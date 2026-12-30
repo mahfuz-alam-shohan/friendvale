@@ -37,7 +37,7 @@ The test phone draws 1604 x 720, 1.15 million pixels, and works out most of them
 | Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
 |---|---|---|---|
 | Ground | 3, or 4 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
-| Houses and streets | 2 | 1 (High: 9, soft) | 1.3 |
+| Houses and streets | 3 (colour, bump, wear) | 1 (High: 9, soft) | 1.3 |
 | Leaves and bark | 1 | 1 | 2.5 inside a crown (`tools/art/overdraw.py`; it was 2.9 to 3.7) |
 | Grass and flowers | 1 | 0 (once a corner, not at every pixel) | 2 |
 | Far trees, far land, sky | 1 | 0 | 1.3 |
@@ -152,3 +152,7 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
 | Smooth edges 2x instead of 4x | everywhere | 1 ms | would show, so only with before and after pictures |
 | Ground texture sharpness at flat angles 3 to 2 | open land | 0.5 ms | would show a little, so only with before and after pictures |
+
+Flicker checks on people and cars (Dec 29): each step of the camera is now less than a pixel, as in the world's walk. Before, near things slid 1 to 2 pixels
+a step, so every thin line (a zip, a grille bar) counted as a flash and the result followed the light's contrast. The limits are unchanged. When a view comes close
+to its limit, `docs/pictures/flash-*.png` shows in pink which pixels flashed.

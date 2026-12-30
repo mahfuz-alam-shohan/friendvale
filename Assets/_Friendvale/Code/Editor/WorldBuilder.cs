@@ -281,6 +281,25 @@ namespace Friendvale.EditorTools
         }
 
         /// <summary>Every kind of tree from close by: the one that stands freest of its kind. The oak also from under it and from far.</summary>
+        static IEnumerable<View> SunViews()
+        {
+            View V(string name, float x, float y, float z, float tx, float ty, float tz, bool all = false) =>
+                new View { name = name, eye = new Vector3(x, y, z), target = new Vector3(tx, ty, tz), allTimes = all };
+            yield return V("homes", 890f, 1.7f, 1155f, 1000f, 2f, 1166f, true);
+            yield return V("shops", 965f, 1.8f, 975f, 948f, 2.5f, 1030f, true);
+            yield return V("street", 1000f, 1.7f, 1080f, 930f, 2.2f, 1092f, true);
+            yield return V("house", 907f, 1.7f, 1163.5f, 915f, 2.2f, 1179f, true);
+            yield return V("house-grey", 912f, 1.7f, 1151f, 903f, 2.2f, 1137f);
+            yield return V("shop-wall", 951f, 1.7f, 997f, 941f, 2f, 1012f);
+            yield return V("square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);
+            yield return V("junction", 1010f, 9f, 950f, 1040f, 0f, 985f, true);
+            yield return V("grass-close", 893f, 0.75f, 1152.6f, 899.5f, 0.1f, 1157.5f, true);
+            yield return V("flyover", 975f, 9.5f, 858f, 1034f, 3.2f, 893f);
+            yield return V("under-the-flyover", 1027f, 1.7f, 846f, 1022f, 4f, 905f);
+            yield return V("above", 1130f, 120f, 770f, 1010f, 0f, 1000f);
+            yield return V("meadow", 1150f, 1.7f, 735f, 1110f, 1.2f, 795f, true);
+        }
+
         static IEnumerable<View> TreeViews(Friendvale.PlantSet set)
         {
             foreach (string kind in new[] { "oak", "maple", "linden", "birch", "apple", "poplar", "spruce", "wildbush" })
@@ -357,6 +376,19 @@ namespace Friendvale.EditorTools
                     Cost(cam, v.name, still, grass.transform);
                     Object.DestroyImmediate(still);
                 }
+                SunPictures.Begin(cam, trees, grass, farTown);
+                foreach (var v in SunViews())
+                {
+                    cam.transform.position = v.eye + Vector3.up * MapLayout.HeightAt(v.eye.x, v.eye.z);
+                    cam.transform.LookAt(v.target + Vector3.up * MapLayout.HeightAt(v.target.x, v.target.z));
+                    foreach (Friendvale.World.TimeOfDay tod in System.Enum.GetValues(typeof(Friendvale.World.TimeOfDay)))
+                    {
+                        if (!v.allTimes && tod != Friendvale.World.TimeOfDay.Noon) continue;
+                        mood.SetTime(tod, instant: true);
+                        SunPictures.Take($"{v.name}-{tod.ToString().ToLowerInvariant()}");
+                    }
+                }
+                SunPictures.End();
                 Qualities(cam, mood, trees, grass, farTown);
                 QualitySettings.SetQualityLevel(level, true);
                 Motion(cam, mood, trees, grass, farTown, level);
