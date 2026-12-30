@@ -18,7 +18,7 @@ static class Program
         var town = new TownBuilder(map, lib);
         town.Build();
         using var w = new BinaryWriter(File.Create(outFile));
-        w.Write(town.blocks.Count * 3 + town.plots.Count);
+        w.Write(town.blocks.Count * 3 + town.plots.Count + 1);
         int near = 0, far = 0;
         void Put(MeshBatch b, UnityEngine.Vector3 o, string name)
         {
@@ -33,6 +33,16 @@ static class Program
         MeshBatch Far(MeshBatch far, MeshBatch usual) { if (thin <= 0f) return usual; var m = new MeshBatch(); m.AddWithout(far, default, thin); return m; }
         foreach (var b in town.blocks.Values) { Put(b.streets, b.origin, "streets"); Put(Far(b.far, b.near), b.origin, "near"); Put(b.loose, b.origin, "loose"); near += (b.streets.tri.Count + b.near.tri.Count) / 3; far += (b.streets.tri.Count + b.far.tri.Count) / 3; }
         foreach (var p in town.plots) { Put(Far(p.far, p.near), p.origin, "plot" + p.data.id); near += p.near.tri.Count / 3; far += p.far.tri.Count / 3; }
+        var hung = new MeshBatch();
+        foreach (var l in town.wires)
+            for (int i = 0; i < 10; i++)
+            {
+                UnityEngine.Vector3 At(float t) => UnityEngine.Vector3.Lerp(l.a, l.b, t) + UnityEngine.Vector3.up * (-4f * l.sag * t * (1f - t));
+                UnityEngine.Vector3 p = At(i / 10f), q = At((i + 1) / 10f), up = UnityEngine.Vector3.up * 0.014f, x = UnityEngine.Vector3.Cross(q - p, UnityEngine.Vector3.up).normalized * 0.014f;
+                var dark = new UnityEngine.Color32(40, 40, 44, 255);
+                hung.Quad(p - up, q - up, q + up, p + up, x, Surface.Metal, dark); hung.Quad(p - x, q - x, q + x, p + x, UnityEngine.Vector3.up, Surface.Metal, dark);
+            }
+        Put(hung, default, "wires");
         foreach (float least in new[] { 0f, 0.2f, 0.5f, 1f, 2f, 4f })
         {
             int left = 0; foreach (var p in town.plots) { var m = new MeshBatch(); m.AddWithout(p.far, default, least); left += m.tri.Count / 3; }

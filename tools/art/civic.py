@@ -179,6 +179,26 @@ def tall_lamp():
     return m
 
 
+def power_pole():
+    """An old wooden power pole: a tarred foot, a cross-arm with insulators, a transformer and the box that a man reads."""
+    m = Model("power_pole"); k = 6 if m.detail else 9
+    m.lathe(V(0, 0, 0), [(0.155, -0.1), (0.15, 0.5), (0.14, 1.6), (0.105, 7.6), (0.02, 7.68)], k, "planks", WALL)
+    m.box(V(0, 6.8, 0.10), (2.0, 0.12, 0.10), "planks", WALL)
+    if m.detail: return m
+    for x in (-0.55, 0.55):
+        m.beam(V(x, 6.75, 0.12), V(0, 6.2, 0.10), 0.05, 0.03, "metal", NONE)
+    for x in (-0.85, 0.32, 0.85):
+        m.lathe(V(x, 6.86, 0.10), [(0.03, 0), (0.055, 0.03), (0.035, 0.07), (0.055, 0.10), (0.03, 0.16), (0.0, 0.19)], 6, "paint", NONE)
+    m.tube(V(0.0, 5.0, -0.32), V(0.0, 5.85, -0.32), 0.21, 0.21, 9, "metal", NONE, cap=True)
+    m.lathe(V(0.0, 5.85, -0.32), [(0.22, 0), (0.20, 0.04), (0.0, 0.07)], 9, "metal", NONE)
+    for y in (5.15, 5.7):
+        m.box(V(0, y, -0.12), (0.10, 0.06, 0.20), "metal", ACCENT)
+    m.box(V(0.0, 1.45, 0.19), (0.24, 0.36, 0.13), "metal", NONE)
+    m.tube(V(0.09, 1.6, 0.15), V(0.07, 6.2, 0.11), 0.018, 0.018, 4, "metal", ACCENT)
+    m.poly([V(-0.09, 2.15, 0.152), V(0.09, 2.15, 0.152), V(0.09, 2.35, 0.148), V(-0.09, 2.35, 0.148)], V(0, 0, 1), "paint", NONE)
+    return m
+
+
 def bench():
     m = Model("bench")
     for i in range(1 if m.detail else 4):
@@ -473,7 +493,7 @@ def hedge_low():
     return m
 
 
-PROPS = [lamp, tall_lamp, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
+PROPS = [lamp, tall_lamp, power_pole, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
          fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
          lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
         [(lambda i: lambda: street_name(i))(i) for i in range(1, 12)]

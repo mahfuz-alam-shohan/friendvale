@@ -109,6 +109,7 @@ namespace Friendvale.EditorTools
             farTown.blocks = distant.ToArray();
             farTown.half = TownBuilder.BlockSize * 0.5f;
             Glows(town, dir, place);
+            Wires(town, dir, place);
         }
 
         /// <summary>A block's loose things: one more mesh, shown near and far, whose pieces come out of it when they are hit.</summary>
@@ -162,6 +163,50 @@ namespace Friendvale.EditorTools
                 }
                 var mesh = new Mesh { name = $"LampLight_{pair.Key.Item1:00}_{pair.Key.Item2:00}" };
                 mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0);
+                mesh.RecalculateBounds();
+                MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
+                var go = new GameObject(mesh.name);
+                go.transform.position = origin;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                LandBuilder.Quiet(go.AddComponent<MeshRenderer>(), mat);
+                place(go);
+            }
+        }
+
+        /// <summary>The power lines, one mesh per cell: strips that their shader turns to the viewer.</summary>
+        static void Wires(TownBuilder town, string dir, Action<GameObject> place)
+        {
+            if (town.wires.Count == 0) return;
+            var mat = new Material(LandBuilder.Find("Friendvale/Wire")) { name = "Wire" };
+            AssetDatabase.CreateAsset(mat, dir + "/Wire.mat");
+            var byCell = new Dictionary<(int, int), List<TownBuilder.Wire>>();
+            foreach (var w in town.wires)
+            {
+                var middle = (w.a + w.b) * 0.5f;
+                MapLayout.CellOf(middle.x, middle.z, out int cx, out int cz);
+                if (!byCell.TryGetValue((cx, cz), out var list)) byCell[(cx, cz)] = list = new List<TownBuilder.Wire>();
+                list.Add(w);
+            }
+            foreach (var pair in byCell)
+            {
+                var origin = new Vector3((pair.Key.Item1 + 0.5f) * MapLayout.CellSize, 0f, (pair.Key.Item2 + 0.5f) * MapLayout.CellSize);
+                var pos = new List<Vector3>(); var way = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+                foreach (var w in pair.Value)
+                {
+                    int n = Mathf.Clamp(Mathf.CeilToInt((w.b - w.a).magnitude / 3f), 4, 14);
+                    for (int i = 0; i <= n; i++)
+                    {
+                        float t = i / (float)n;
+                        var p = Vector3.Lerp(w.a, w.b, t) + Vector3.down * (4f * w.sag * t * (1f - t));
+                        var d = (w.b - w.a + Vector3.down * (4f * w.sag * (1f - 2f * t))).normalized;
+                        for (int e = -1; e <= 1; e += 2) { pos.Add(p - origin); way.Add(d); uv.Add(new Vector2(e, 0f)); }
+                        if (i == 0) continue;
+                        int k = pos.Count - 4;
+                        tris.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+                    }
+                }
+                var mesh = new Mesh { name = $"Wires_{pair.Key.Item1:00}_{pair.Key.Item2:00}" };
+                mesh.SetVertices(pos); mesh.SetNormals(way); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0);
                 mesh.RecalculateBounds();
                 MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", false);
                 var go = new GameObject(mesh.name);

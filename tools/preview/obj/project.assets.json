@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/home/claude/friendvale/tools/preview/Preview.csproj",
+      "projectUniqueName": "/home/claude/street/tools/preview/Preview.csproj",
       "projectName": "Preview",
-      "projectPath": "/home/claude/friendvale/tools/preview/Preview.csproj",
+      "projectPath": "/home/claude/street/tools/preview/Preview.csproj",
       "packagesPath": "/root/.nuget/packages/",
-      "outputPath": "/home/claude/friendvale/tools/preview/obj/",
+      "outputPath": "/home/claude/street/tools/preview/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "/root/.nuget/NuGet/NuGet.Config"

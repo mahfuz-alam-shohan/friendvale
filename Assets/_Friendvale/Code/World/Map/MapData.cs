@@ -105,6 +105,7 @@ namespace Friendvale.World.Map
         public bool built;           // the world builder makes only what is marked built
         public SquareData square;    // the park in the middle, between its four streets
         public PlotData[] plots;     // every house, shop and garden, one entry each
+        public int[] lived;          // roads (by id) whose street and homes show years of living: LivedIn.cs
         public LooseData[] loose;    // cones, balls and the like that lie about and move when hit
     }
 

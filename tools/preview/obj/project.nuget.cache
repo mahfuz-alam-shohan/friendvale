@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "0MaJ+VoHundTDKrUqrXl/A+DcczacPQhUWauQmfKgblcO4QFDT4zX4eVVXqohZfy3Fb1cRZSbs5LJFlQhQYVfQ==",
+  "dgSpecHash": "pYDlSpA1KCelydMcppJg/Yit018NbSCM6yVH7jIji9HsUyl52wPHKemfh+emID2/NnDSEd/hdfNcMvCzwKOEww==",
   "success": true,
-  "projectFilePath": "/home/claude/friendvale/tools/preview/Preview.csproj",
+  "projectFilePath": "/home/claude/street/tools/preview/Preview.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

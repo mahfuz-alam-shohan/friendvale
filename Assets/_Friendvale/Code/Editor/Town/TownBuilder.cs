@@ -12,7 +12,7 @@ namespace Friendvale.EditorTools
     /// Small choices (which tree, where the bench) come from a hash of the plot's id, so a rebuild gives the
     /// same town. This class only makes faces and lists; TownAssembler puts them into the scenes.
     /// </summary>
-    public sealed class TownBuilder
+    public sealed partial class TownBuilder
     {
         public const float BlockSize = 64f;
 
@@ -77,6 +77,7 @@ namespace Friendvale.EditorTools
                 if (v.built) foreach (var p in VillagePlanner.Plots(map, v)) BuildPlot(p);
             if (map.town.square != null) Square(map.town.square);
             foreach (var e in net.edges) AlongStreet(e);
+            foreach (var e in net.edges) if (e.Street && !e.Flyover && Lived(e.road)) LiveOn(e);
             foreach (var n in net.nodes) if (n.Junction) JunctionSigns(n);
             if (map.town.loose != null)
                 foreach (var l in map.town.loose) Loosen(l.kind, new Vector3(l.x, Standing(l.x, l.z), l.z), l.yaw, LoosePaints(l));
@@ -349,6 +350,8 @@ namespace Friendvale.EditorTools
             Uncut(d, new Vector2(x1, z0), new Vector2(x1, z1), 0.5f, 0.14f, 6);
             Uncut(d, new Vector2(x0, z1), new Vector2(x1, z1), 0.5f, 0.14f, 8);
 
+            if (Lived(d)) Tread(d, door, x0, x1, z0, z1, driveSide, (driveSide != 0f ? -driveSide : 1f) * hw * 0.35f);
+
             // Garden: shrubs along the front wall, a letterbox, trees, something to sit on behind.
             Put(p, "mailbox", door + 1.25f, 0.45f, 0f, paints, false);
             for (int i = 0; i < 6; i++)
@@ -535,7 +538,16 @@ namespace Friendvale.EditorTools
                 var q = a + dir * (len * i / n);
                 var mid = a + dir * (len * (i + 0.5f) / n);
                 if (AtGate(World(p.data, mid.x, mid.y))) continue;
-                Put(p, model, q.x, q.y, yaw, paints);
+                if (Lived(p.data) && model != "hedge_low")
+                {
+                    // Put back by hand once or twice: no panel quite in line with the next, each with its own weather.
+                    int k = p.data.id * 97 + i * 7 + (int)(a.x * 3f + b.y * 5f);
+                    var worn = paints; worn.wall = Faded(paints.wall, k, 87); float grey = 0.80f + 0.20f * Roll(k, 88);
+                    worn.wall = new Color32((byte)(worn.wall.r * grey), (byte)(worn.wall.g * grey), (byte)(worn.wall.b * grey), 255);
+                    Put(p, model, q.x, q.y, yaw + (Roll(k, 89) - 0.5f) * 2.6f, worn, true, false, -0.05f * Roll(k, 90));
+                }
+                else Put(p, model, q.x, q.y, yaw, paints);
+                if (Lived(p.data) && model == "hedge_low") Shoots(p.data, mid, i + (int)(a.x + b.y * 3f));
                 Uncut(p.data, q, q + dir * (len / n), model == "fence_board" ? 0.45f : 0.6f, 0.16f, model == "fence_board" ? 11 : 7);
             }
         }
