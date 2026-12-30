@@ -4,11 +4,13 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
-- **Cars, second round** (branch `cars`), see `docs/cars.md`: driving worked out anew (tyre grip, weight, springs, kerbs, slopes, crashes), softer steering, pedals
-  and camera; matt, satin and plain paint with dust and water on top; bins, signs, cones and balls that can be knocked over; the makers' own dark insides with
-  screens that show a picture and doors whose handles move along; health with a slim bar (`docs/screens.md`). Test drives: `Tests/PlayMode/CarMotionTests.cs`;
-  the same sums without Unity: `tools/cars/drive`.
-
+- **App 0.1.98** (run 52697260905, 07:10 UTC): the cars' second round and health, see `docs/cars.md` and `docs/screens.md`. Driving worked out anew (tyre grip, weight,
+  springs, kerbs, slopes, crashes), softer steering, pedals and camera; matt, satin and plain paint in deep colours with dust and water on top; signs, bins, cones and
+  balls that fly when hit; the makers' own dark insides, all six with seat patterns and screens that show a picture; a slim health bar. 210 of 213 editor tests passed,
+  3 were skipped because that run took no new pictures (they passed in run 52691310015), 16 of 16 play tests passed; merged into main. Not tried on a phone yet.
+  Test drives: `Tests/PlayMode/CarMotionTests.cs`; the same sums without Unity: `tools/cars/drive`.
+- **For the garage step:** the inner mirror is a flat dark shape, the steering wheel's rim has corners up close and the gear lever is simple. Small bright dots under
+  the shut front doors were changed in `Car.shader` (a shut door is no longer turned by zero); look at them in the next run's `car-front-noon`.
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
