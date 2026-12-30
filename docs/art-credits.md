@@ -36,6 +36,14 @@ Models are our own (tools/art/*.py). Their surfaces come from these CC0 photos a
 | Rocks | Poly Haven: rock_moss_set_01 |
 | Letters on signs | Crimson Pro and Inter (SIL Open Font License, in tools/art/fonts) |
 
+## Garage, car wash and petrol station
+
+| Used for | Source |
+|---|---|
+| Lift, engine hoist, tyre changer, wheel balancer, compressor, petrol pump, charger, wash bridge with brushes | "Two-Post Car Lift", "Engine Hoist", "Tyre Changer", "Wheel Balancer", "Air Compressor", "Fuel Pump", "Electric Car Charger", "Automatic Car Wash", each by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, changed: made much lighter, painted for the town's own sheet (`tools/art/machines.py`). Credit lines stand in the app |
+| Yards and garage floor, block walls | Poly Haven: clean_asphalt, painted_worn_brick (CC0) |
+| Houses, shelves, tool wall, pressure washer, cans, hoses | Our own, `tools/art/service.py` and `places.py` |
+
 ## Cars
 
 Ready-made cars, CC BY 4.0: credit is required. The lines to show are in Assets/_Friendvale/Art/Cars/LICENCES.md.

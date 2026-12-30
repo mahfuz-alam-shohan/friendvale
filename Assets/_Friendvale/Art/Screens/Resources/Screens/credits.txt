@@ -34,10 +34,12 @@ from NSF EIA-0196217.
 morning" and "Quiet night", with the songbird and the
 porch chimes: made for Friendvale with ElevenLabs.
 
-# Cars
+# Cars and machines
 "Executive Sedan", "Sport Sedan", "Hot Hatchback",
-"Luxury SUV", "Electric Fastback" and "Grand Tourer",
-each by vinish.dev (vinish.dev/free-3d-models),
+"Luxury SUV", "Electric Fastback", "Grand Tourer",
+"Two-Post Car Lift", "Engine Hoist", "Tyre Changer",
+"Wheel Balancer", "Air Compressor", "Fuel Pump",
+"Electric Car Charger" and "Automatic Car Wash", each by vinish.dev (vinish.dev/free-3d-models),
 CC BY 4.0 (creativecommons.org/licenses/by/4.0),
 each changed by us.
 
