@@ -210,6 +210,7 @@ namespace Friendvale.EditorTools
         /// <summary>One lawn in three was last mown weeks ago: the grass stands up in clumps all over it. The others keep a few by the fence.</summary>
         void Unmown(PlotData d)
         {
+            DriveEdges(d);
             bool long_ = Roll(d.id, 96) < 0.34f;
             float hw = d.width * 0.5f;
             for (int k = 0; k < (long_ ? 44 : 9); k++)
@@ -260,6 +261,19 @@ namespace Friendvale.EditorTools
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Grass leans over the edge of a drive nobody trims, here and there and never on the wheels' way.</summary>
+        void DriveEdges(PlotData d)
+        {
+            if (!DriveOf(d, out float along, out float half)) return;
+            for (int k = 0; k < 64; k++)
+            {
+                if (Roll(d.id * 149 + k, 77) > 0.46f) continue;
+                float side = k % 2 == 0 ? -1f : 1f, back = 0.6f + k * 0.5f * (d.setback + 1f) / 32f;
+                MapLayout.PlotPoint(d, along + side * (half + 0.06f + 0.1f * Roll(d.id * 151 + k, 76)), back, out float x, out float z);
+                if (!Bare(x, z, 0f)) Tuft(x, z, 0f, 1 + Hash(d.id * 157 + k, 75) % 3);
+            }
         }
 
         /// <summary>Young shoots that stand out of a clipped hedge, so it is no green box.</summary>
