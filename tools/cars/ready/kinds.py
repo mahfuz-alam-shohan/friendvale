@@ -11,12 +11,12 @@ from trim import Rays
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars")
 #        id, name in the game, file, top speed m/s, pull m/s2, colours
-KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#1A2D4E", "#44494E", "#131416", "#54101B", "#E6E4DD", "#1B3A2D"]),
-         ("sport", "Corvane", "sport-sedan", 46, 5.0, ["#44494E", "#131416", "#1A2D4E", "#54101B", "#E6E4DD"]),
-         ("hatch", "Pippin", "hot-hatchback", 42, 4.2, ["#141517", "#54101B", "#E6E4DD", "#1A2D4E", "#6A6F74"]),
-         ("suv", "Halvard", "luxury-suv", 38, 3.4, ["#E6E4DD", "#131416", "#1B3A2D", "#3A2A22", "#8D939A"]),
-         ("electric", "Lumen", "electric-fastback", 42, 4.8, ["#17402F", "#E6E4DD", "#44494E", "#1A2D4E", "#131416"]),
-         ("coupe", "Ravelle", "grand-tourer", 48, 5.4, ["#5E0F1D", "#17402F", "#A9AEB3", "#131416", "#1A2D4E"])]
+KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#27467A", "#6E747A", "#25272A", "#7E1A2A", "#EBECEB", "#2C6249"]),
+         ("sport", "Corvane", "sport-sedan", 46, 5.0, ["#6E747A", "#25272A", "#27467A", "#7E1A2A", "#EBECEB"]),
+         ("hatch", "Pippin", "hot-hatchback", 42, 4.2, ["#25272A", "#7E1A2A", "#EBECEB", "#27467A", "#8C9298"]),
+         ("suv", "Halvard", "luxury-suv", 38, 3.4, ["#EBECEB", "#25272A", "#2C6249", "#5E4334", "#8C9298"]),
+         ("electric", "Lumen", "electric-fastback", 42, 4.8, ["#2A6348", "#EBECEB", "#6E747A", "#27467A", "#25272A"]),
+         ("coupe", "Ravelle", "grand-tourer", 48, 5.4, ["#8A1A2C", "#2A6348", "#B4B9BD", "#25272A", "#27467A"])]
 
 
 # Kinds of paint, 0 to 1: how smooth, how much metal in the paint. Dust is each car's own (CarLook.cs) and lies on any of them.
