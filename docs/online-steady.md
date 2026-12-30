@@ -42,5 +42,9 @@ corrected about twice a second; friends' cars make no engine sound.
 
 - `dotnet test server/game-check/tests` 126, `npm test` 53, and pretend phones on a bad network with drops and a server stop: 8 of 8 see each other, each
   in its own seat, all cars the same on every phone.
-- Not yet: Unity's own check of this branch, two real phones, frame rate on a phone with friends' cars.
-- Next: one Unity check with pictures ("car-friends"), then the owner's yes for the server, a store build and main.
+- Unity's pictures (run 52800815076) showed every passenger drawn in the driver's seat, in the driver's pose. The pose list was on the material, and
+  Unity hands that over once for neighbours it draws in one go (SRP batcher). It is on each renderer now (`Person.cs`), and run 52810512642 shows four people
+  in four seats: `car-friends`, `car-two-front`, `car-two-side`, `car-passenger-sees`. Any two people close together could have met this, on foot too (a guess).
+- Run 52810512642: 243 of 243 editor tests, 17 of 18 play tests. The one that failed got to its end; it only tripped over its own line in the log. Mended.
+- Not yet: two real phones, frame rate on a phone with friends' cars.
+- Next: the owner's yes for the server, a store build and main.

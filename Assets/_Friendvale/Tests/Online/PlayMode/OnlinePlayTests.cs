@@ -220,6 +220,7 @@ namespace Friendvale.Tests
                     last = car.transform.position;
                 }
                 float gone = Vector3.Distance(home, car.transform.position);
+                LogAssert.Expect(LogType.Log, new System.Text.RegularExpressions.Regex("A friend's car went"));     // this test takes no other lines
                 Debug.Log($"[Friendvale] A friend's car went {gone:0.0} m, at most {most:0.0} m a second.");
                 Assert.That(gone, Is.InRange(14f, 22f));
                 Assert.Less(most, 15f, "The car jumped");
