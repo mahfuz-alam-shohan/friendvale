@@ -37,11 +37,11 @@ motion,town-street,0.036,6,0.349,43
 motion,town-homes,0.023,5,0.000,0
 motion,town-flyover,0.007,5,0.000,0
 motion,village-2,0.007,6,0.152,32
-motion,land-1,0.040,6,0.000,0
+motion,land-1,0.041,6,0.000,0
 motion,tree-oak-far,0.007,3,0.000,0
-motion,people-3,0.008,3,0,0
+motion,people-3,0.007,6,0,0
 motion,people-7,0.003,3,0,0
-motion,people-18,0.010,5,0,0
+motion,people-18,0.008,5,0,0
 motion,cars-5,0.033,4,0,0
 motion,cars-14,0.009,3,0,0
 motion,cars-34,0.025,8,0,0
