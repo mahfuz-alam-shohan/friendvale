@@ -1,6 +1,14 @@
-# Friendvale: where things stand (Dec 29, 2026, 18:50 UTC)
+# Friendvale: where things stand (Dec 30, 2026, 00:40 UTC)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
+
+## Newest first
+
+- In main since Dec 30: a warmer town with worn houses and streets, uncut grass at fences and kerbs, richer green lawns and meadow, a dark grey road,
+  calmer light at noon (all checks passed). No app has it yet; the owner has seen pictures of it.
+- The owner, Dec 29: "everything feels like made new", "real life not that organized and clean". Next world job, after the entry screen: ONE street and its homes
+  as a full sample with uneven edges, trodden paths, leaning posts, things people leave about and homes in different states; before and after pictures; then the rest.
+- River, lake and sea: sketches and a map were sent on Dec 29. Not built. They wait until the owner has seen the street.
 
 ## Branches
 
