@@ -12,7 +12,7 @@ namespace Friendvale.Sound
     sealed class Spots
     {
         const float BirdFrom = 9f, BirdTo = 30f, BirdHeard = 55f, ChimesHeard = 32f, Near = 4f;
-        const float BirdLoud = 0.3f, ChimesLoud = 0.34f;
+        const float BirdLoud = 0.3f, ChimesLoud = 0.7f;
 
         readonly AudioSource bird, chimes;
         readonly AudioClip[] calls, rings;

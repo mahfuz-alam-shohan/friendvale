@@ -44,7 +44,8 @@ namespace Friendvale.Sound
             float evening = time == TimeOfDay.Evening ? 1f : 0f, night = time == TimeOfDay.Night ? 1f : 0f;
             // Birds and wind come and go over a minute or so, so the loops don't show.
             float t = SoundStage.Now, stir = 0.5f + 0.5f * Mathf.PerlinNoise(t * 0.05f, 3.7f), call = 0.45f + 0.75f * Mathf.PerlinNoise(t * 0.035f, 9.1f);
-            float outside = 1f - 0.72f * inCar, green = 1f - 0.45f * inTown;
+            float outside = playing ? 1f - 0.72f * inCar : 0.3f,       // far behind the song in the menu
+                 green = 1f - 0.45f * inTown;
 
             spots.Step(playing, time, eye != null ? eye.transform : null, trees != null ? trees.plants : null, outside, dt);
             To(0, birds, 0.34f * day * call * green * outside * (1f - 0.5f * spots.Singing), dt);
