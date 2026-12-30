@@ -325,14 +325,13 @@ def solid(m, c, size, at=(0, 0, 0), yaw=0.0):
 
 
 def sill(m, xa, xb, za, zb, y, down, way):
-    """The floor inside a doorway, a metal strip in its middle, and the step down on its lower side (+x, or -z for a way out to the front)."""
-    m.poly([V(xa, y, za), V(xb, y, za), V(xb, y, zb), V(xa, y, zb)], UP, "concrete", (0.62, 0.60, 0.57))
+    """The floor inside a doorway, and the step down on its lower side (+x, or -z for a way out to the front)."""
+    xs, zs = [xa] + [xa + (xb - xa) * k for k in (0.12, 0.5, 0.88)] + [xb], [za] + [za + (zb - za) * k for k in (0.12, 0.5, 0.88)] + [zb]      # corners away from the walls, where light comes
+    m.grid(V(0, y, 0), V(1, 0, 0), V(0, 0, 1), xs, zs, UP, "concrete", (0.62, 0.60, 0.57))
     if way == "x":
         m.poly([V(xb, down, za), V(xb, down, zb), V(xb, y, zb), V(xb, y, za)], V(1, 0, 0), "concrete", (0.5, 0.48, 0.46))
-        m.box(V((xa + xb) / 2, y + 0.004, (za + zb) / 2), (0.07, 0.012, zb - za), "metal", NONE, skip="yzZ")
     else:
         m.poly([V(xa, down, za), V(xb, down, za), V(xb, y, za), V(xa, y, za)], V(0, 0, -1), "concrete", (0.5, 0.48, 0.46))
-        m.box(V((xa + xb) / 2, y + 0.004, (za + zb) / 2), (xb - xa, 0.012, 0.07), "metal", NONE, skip="yxX")
 
 
 def garage_in():
