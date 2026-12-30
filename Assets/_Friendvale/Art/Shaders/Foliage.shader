@@ -27,7 +27,7 @@ Shader "Friendvale/Foliage"
         {
             float4 positionOS : POSITION;
             float3 normalOS : NORMAL;
-            half4 color : COLOR;       // shade, kind (0 wood, 0.5 tuft pointing outward, 1 upright tuft), corner of the tuft (2)
+            half4 color : COLOR;       // shade, kind (0 wood, 0.5 tuft pointing outward, 1 upright tuft), corner of the tuft or tint of the wood (2)
             float2 uv : TEXCOORD0;
             half4 kind : TEXCOORD1;    // how much the wind moves it, its own rhythm
             UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -105,7 +105,8 @@ Shader "Friendvale/Foliage"
                 half shade = v.color.r, leaf = v.color.g > 0.25h ? 1.0h : 0.0h;
                 // Its own green for the tree, and a little of its own for every tuft.
                 half3 own = FvOwnGreen(TransformObjectToWorld(float3(0, 0, 0)).xz) * half3(0.90h + 0.20h * v.kind.y, 0.96h + 0.08h * v.kind.y, 0.94h + 0.06h * v.kind.y);
-                own = lerp(half3(1, 1, 1), own, leaf);
+                // Wood has no corners to spread, so its two numbers tint it instead: earth and moss at a trunk's foot.
+                own = lerp(half3(v.color.b, 0.502h, v.color.a) * 1.992h, own, leaf);
                 half3 view = normalize(_WorldSpaceCameraPos - w);
                 half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves

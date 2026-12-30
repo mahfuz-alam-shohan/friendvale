@@ -99,6 +99,13 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>One corner on its own, for shapes that share theirs. Gives its number.</summary>
+        internal int Corner(Vector3 p, Vector3 n, Surface s, Color32 paint, float spare, float shade)
+        {
+            Add(p, n, s, paint, spare, shade);
+            return pos.Count - 1;
+        }
+
         void Add(Vector3 p, Vector3 n, Surface s, Color32 paint, float spare, float shade)
         {
             pos.Add(p);

@@ -36,8 +36,8 @@ The test phone draws 1604 x 720, 1.15 million pixels, and works out most of them
 
 | Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
 |---|---|---|---|
-| Ground | 3, or 4 where two grounds meet | 1 (High: 9, soft) | 1, drawn after everything that stands on it |
-| Houses and streets | 3 (colour, bump, wear) | 1 (High: 9, soft) | 1.3 |
+| Ground | 3, or 4 where two grounds meet | 1 (High: 4, soft) | 1, drawn after everything that stands on it |
+| Houses and streets | 3 (colour, bump, wear) | 1 (High: 4, soft) | 1.3 |
 | Leaves and bark | 1 | 1 | 2.5 inside a crown (`tools/art/overdraw.py`; it was 2.9 to 3.7) |
 | Grass and flowers | 1 | 0 (once a corner, not at every pixel) | 2 |
 | Far trees, far land, sky | 1 | 0 | 1.3 |
@@ -122,6 +122,8 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 | 0.1.56, Dec 29 | Flyover, evening | 23.1, 22.6, 21.8 ms | | |
 | 0.1.56, Dec 29 | Oak wood, morning | 33.1, 25.9, 23.7 ms | 15.1 ms | High parts: shadows 0.1, grass 1.7, trees 7.4, town 1.1 |
 | 0.1.56, Dec 29 | Village, noon | 25.5, 22.5, 21.9 ms | | |
+| 0.1.69, Dec 30 | Oak wood, morning: High, Medium, Low | 34.1, 31.3, 27.5 ms | 16.1 ms | speed test, no cap; High parts: shadows 5.9, grass 4.8, trees 9.2, ground 5.5, smooth edges 8.5 |
+| 0.1.69, Dec 30 | Village, noon | 35.7, 29.9, 26.9 ms | 15.3 ms | |
 | 0.1.56, Dec 29 | Open meadow, morning, High | 43 to 49 ms | 12 ms | from Mahfuz's video, not the speed test |
 
 ### What the parts don't explain
@@ -150,6 +152,10 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Low and Medium: enlarge the smaller picture in the screen hardware, without the last copy | Low, Medium | 1 to 2 ms | needs sharp menus first |
 | Ground: the widest pattern worked out at the mesh's corners, one texture read less per pixel | open land, streets | 0.3 ms | done |
 | Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
+| High's soft shadows with 4 smoothed reads in place of Unity's 9, just as wide a blur (`FvSunSeen` in `FriendvaleLook.hlsl`) | ground, streets, houses, people, cars | 2 to 4 ms on High | done, seen only on the phone |
+| Trees drawn from near to far, so leaves behind others are skipped (`TreeField.Turn`) | woods, streets with trees | 1 to 2 ms | done, seen only on the phone |
+| Leaves nearest the sun first in the shadow map (`MeshPacker.Plant`, sunny) | everywhere with trees | 1 ms | done, seen only on the phone |
+| Ground: a narrower strip where two grounds are both read | open land, woods | 0.3 to 0.5 ms | done |
 | Smooth edges 2x instead of 4x | everywhere | 1 ms | would show, so only with before and after pictures |
 | Ground texture sharpness at flat angles 3 to 2 | open land | 0.5 ms | would show a little, so only with before and after pictures |
 

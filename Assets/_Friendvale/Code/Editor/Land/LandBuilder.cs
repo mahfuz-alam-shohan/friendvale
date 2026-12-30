@@ -158,9 +158,11 @@ namespace Friendvale.EditorTools
                 s.dry = Mathf.Max(s.dry, TallGrass(wx, wz, s));
                 paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, 0.5f + 0.5f * s.dry * (1f - dim) - 0.5f * dim);
             }
-            var map = new Texture2D(N, N, TextureFormat.RGBA32, false, true) { name = $"LandMap_{cx:00}_{cz:00}", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            map.SetPixels32(paint);
-            map.Apply(false, false);
+            var marked = town.feet.Stamp(paint, N, cx, cz, out int across);
+            var map = new Texture2D(across, across, TextureFormat.RGBA32, across > N, true) { name = $"LandMap_{cx:00}_{cz:00}", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            map.SetPixels32(marked);
+            map.Apply(across > N, false);
+            if (across > N) EditorUtility.CompressTexture(map, TextureFormat.ASTC_4x4, TextureCompressionQuality.Normal);
             Forget(map);
             AssetDatabase.CreateAsset(map, $"{dir}/{map.name}.asset");
             var mat = new Material(landShader) { name = $"Land_{cx:00}_{cz:00}" };

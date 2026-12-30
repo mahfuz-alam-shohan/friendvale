@@ -294,6 +294,18 @@ namespace Friendvale.EditorTools
             yield return V("square", 1024f, 1.7f, 982f, 1024f, 4f, 1040f, true);
             yield return V("junction", 1010f, 9f, 950f, 1040f, 0f, 985f, true);
             yield return V("grass-close", 893f, 0.75f, 1152.6f, 899.5f, 0.1f, 1157.5f, true);
+            // How things meet the ground: a street tree, a garden tree, a house corner, a planter before a shop, a fence, the wood.
+            yield return V("feet-street", 901.2f, 1.3f, 1160.2f, 903.6f, 0.15f, 1162.6f);
+            yield return V("feet-garden", 899.5f, 1.65f, 1165f, 904.2f, 0.5f, 1170.5f);
+            yield return V("feet-house", 921f, 1.6f, 1171f, 914f, 0.6f, 1178f);
+            yield return V("feet-shop", 954.6f, 1.65f, 1017f, 951.2f, 0.2f, 1014.5f);
+            yield return V("feet-fence", 902.6f, 1.6f, 1188.5f, 899.8f, 0.3f, 1192f);
+            foreach (var w in MapLayout.Current.lands)
+                if (w.kind == "oakwood")
+                {
+                    yield return V("feet-wood", w.x, 1.7f, w.z, w.x + 6f, 0.6f, w.z + 7f);
+                    break;
+                }
             yield return V("flyover", 975f, 9.5f, 858f, 1034f, 3.2f, 893f);
             yield return V("under-the-flyover", 1027f, 1.7f, 846f, 1022f, 4f, 905f);
             yield return V("above", 1130f, 120f, 770f, 1010f, 0f, 1000f);

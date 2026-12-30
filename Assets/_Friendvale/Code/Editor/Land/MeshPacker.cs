@@ -52,8 +52,11 @@ namespace Friendvale.EditorTools
             return Make(name, v, t);
         }
 
-        /// <summary>Trees and bushes: how much the wind moves a corner, and its rhythm.</summary>
-        public static Mesh Plant(ModelLibrary.Model m, string name, int sides = 1)
+        /// <summary>
+        /// Trees and bushes: how much the wind moves a corner, and its rhythm. sides: how many orders of its leaves, one for
+        /// each side one looks from. sunny: besides its usual order, one for each side the sun looks from, high up, for its shadow.
+        /// </summary>
+        public static Mesh Plant(ModelLibrary.Model m, string name, int sides = 1, bool sunny = false)
         {
             var v = new List<Corner>(m.pos.Length);
             for (int i = 0; i < m.pos.Length; i++)
@@ -70,12 +73,13 @@ namespace Friendvale.EditorTools
             // behind others are then never worked out (about a third less work per tree, same picture).
             if (sides > 1)
             {
-                mesh.subMeshCount = sides;
+                int first = sunny ? 1 : 0;
+                mesh.subMeshCount = first + sides;
                 int n = m.tri.Length / 3;
                 for (int s = 0; s < sides; s++)
                 {
                     float a = s * Mathf.PI * 2f / sides;
-                    var to = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    var to = new Vector3(Mathf.Sin(a), sunny ? 0.65f : 0f, Mathf.Cos(a));
                     var key = new float[n]; var order = new int[n];
                     for (int i = 0; i < n; i++)
                     {
@@ -87,7 +91,7 @@ namespace Friendvale.EditorTools
                     System.Array.Sort(key, order);
                     var t = new int[n * 3];
                     for (int i = 0; i < n; i++) for (int j = 0; j < 3; j++) t[i * 3 + j] = m.tri[order[i] * 3 + j];
-                    mesh.SetTriangles(t, s, false);
+                    mesh.SetTriangles(t, first + s, false);
                 }
             }
             for (int s = 0; s < mesh.subMeshCount; s++)

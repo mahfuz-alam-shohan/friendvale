@@ -22,6 +22,8 @@ namespace Friendvale.EditorTools
             "shrub0", "shrub1", "rosebush", "wildbush", "lavender", "fern", "rock0", "rock1", "rock2", "rock3",
         };
         const int FirstSmall = 19, FirstRock = 25;
+        /// <summary>Half a trunk's width in metres, by shape (tools/art/nature.py).</summary>
+        static readonly float[] Girth = { .34f, .34f, .34f, .24f, .24f, .24f, .27f, .27f, .27f, .15f, .15f, .15f, .15f, .15f, .24f, .24f, .19f, .19f, .19f };
 
         struct Entry { public Vector3 at; public int shape; public float yaw, size; }
         static readonly List<Entry>[] cells = new List<Entry>[MapLayout.CellsPerSide * MapLayout.CellsPerSide];
@@ -56,6 +58,7 @@ namespace Friendvale.EditorTools
             foreach (var p in town.plants) Add(p.kind, p.at, p.yaw, p.size, p.seed);
             Wild(town);
             Rocks(town);
+            Feet(town);
 
             var set = ScriptableObject.CreateInstance<Friendvale.PlantSet>();
             set.name = "Plants";
@@ -66,7 +69,7 @@ namespace Friendvale.EditorTools
             for (int i = 0; i < Shapes.Length; i++)
             {
                 set.near[i] = MeshPacker.Plant(lib.Get(Shapes[i]), "Tree " + Shapes[i], TreeField.Sides);
-                set.far[i] = MeshPacker.Plant(lib.Get(Shapes[i], true), "Tree " + Shapes[i] + " far");
+                set.far[i] = MeshPacker.Plant(lib.Get(Shapes[i], true), "Tree " + Shapes[i] + " far", TreeField.Sides, true);
                 MeshPacker.Save(set.near[i], $"{dir}/{set.near[i].name}.asset", false);
                 MeshPacker.Save(set.far[i], $"{dir}/{set.far[i].name}.asset", false);
                 set.height[i] = lib.Get(Shapes[i]).max.y + (i < FirstRock ? 0.3f : 0f);
@@ -128,6 +131,33 @@ namespace Friendvale.EditorTools
             }
             for (int i = 0; i < open.Length; i++) open[i] = Mathf.Min(0.75f, 1f - open[i]);
             return open;
+        }
+
+        /// <summary>Bare earth and old leaves round every trunk, dark soil under bushes, and grass that the mower or the deer left there.</summary>
+        static void Feet(TownBuilder town)
+        {
+            foreach (var cell in cells)
+                foreach (var e in cell)
+                {
+                    var m = lib.Get(Shapes[e.shape]);
+                    float x = e.at.x, z = e.at.z;
+                    if (e.shape >= FirstRock) town.feet.Rock(x, z, Mathf.Min(m.max.x, m.max.z) * e.size);
+                    else if (e.shape >= FirstSmall)
+                    {
+                        bool low = Shapes[e.shape] == "lavender" || Shapes[e.shape] == "fern";
+                        town.feet.Bush(x, z, (low ? 0.22f : m.max.x * 0.62f) * e.size, low);
+                        continue;
+                    }
+                    else town.feet.Tree(x, z, Girth[e.shape] * e.size);
+                    if (town.Bare(x, z, 0.3f)) continue;
+                    int seed = LandBuilder.Hash((int)(x * 10f), (int)(z * 10f), 83);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = (seed % 628) * 0.01f + i * 1.7f, foot = e.shape >= FirstRock ? Mathf.Min(m.max.x, m.max.z) * e.size * 0.9f : Girth[e.shape] * e.size * 1.7f;
+                        foot += 0.06f + 0.14f * ((seed >> (i * 3)) & 7) / 7f;
+                        town.Tuft(x + Mathf.Cos(a) * foot, z + Mathf.Sin(a) * foot, 0f, 4 + ((seed >> i) & 3));
+                    }
+                }
         }
 
         /// <summary>Wild trees over the whole map, as each land kind asks: one chance per 16 m², from the place itself.</summary>

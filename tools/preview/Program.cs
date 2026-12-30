@@ -52,6 +52,25 @@ static class Program
             foreach (var b in town.blocks) Row($"block {b.Key.Item1} {b.Key.Item2}", b.Value.origin, b.Value.streets, b.Value.near, b.Value.far);
             foreach (var p in town.plots) Row("plot " + p.data.id + " " + p.data.building, p.origin, p.near, p.far);
         }
+        // The ground's own maps as the town's lawns would have them, with the marks of all that stands there.
+        foreach (var p in town.plants)
+        {
+            bool low = p.kind == "flowers" || p.kind == "fern", bush = low || p.kind == "shrub" || p.kind == "bush";
+            if (bush) town.feet.Bush(p.at.x, p.at.z, (low ? 0.22f : 0.45f) * p.size, low);
+            else town.feet.Tree(p.at.x, p.at.z, (p.kind == "oak" ? 0.34f : p.kind == "birch" || p.kind == "apple" ? 0.15f : 0.25f) * p.size);
+        }
+        if (args.Length > 4)
+        {
+            using var g = new BinaryWriter(File.Create(args[4]));
+            int side = (int)MapLayout.CellSize; var lawn = new UnityEngine.Color32[side * side];
+            for (int i = 0; i < lawn.Length; i++) lawn[i] = new UnityEngine.Color32(255, 0, 0, 128);
+            for (int z = 6; z < 11; z++) for (int x = 5; x < 10; x++)
+            {
+                var m = town.feet.Stamp(lawn, side, x, z, out int across);
+                g.Write(x); g.Write(z); g.Write(across);
+                foreach (var c in m) { g.Write(c.r); g.Write(c.g); g.Write(c.b); g.Write(c.a); }
+            }
+        }
         w.Write(town.plants.Count);
         foreach (var p in town.plants) { w.Write(p.kind); w.Write(p.at.x); w.Write(p.at.y); w.Write(p.at.z); w.Write(p.yaw); w.Write(p.size); }
         Console.WriteLine($"{town.blocks.Count} blocks, {town.plots.Count} plots, {town.plants.Count} plants; triangles: all near {near}, all far {far}");
