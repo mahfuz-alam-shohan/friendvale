@@ -124,5 +124,10 @@
   },
   "limit": 11,
   "half": true
+ },
+ {
+  "name": "Power lines",
+  "shader": "Assets/_Friendvale/Art/Shaders/Wire.shader",
+  "limit": 1
  }
 ]
