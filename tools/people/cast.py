@@ -9,7 +9,7 @@ HEADS = {
     "f": {"f01": "Female_Adult_17", "f02": "Female_Adult_05", "f03": "Female_Adult_07", "f04": "Business_Female_01"},
 }
 TOPS = {
-    "m": {"denim_jacket": "Male_Adult_12", "check_shirt": "Delivery_Male_01", "blue_shirt": "Male_Adult_08", "track_jacket": "Male_Adult_17",
+    "m": {"denim_jacket": "Male_Adult_12", "cream_sweater": "Male_Adult_02", "blue_shirt": "Male_Adult_08", "track_jacket": "Male_Adult_17",
           "red_henley": "Male_Adult_06", "hoodie": "Male_Adult_20", "blazer": "Male_Adult_07", "striped_polo": "Male_Adult_01"},
     "f": {"green_tee": "Female_Adult_17", "pink_blazer": "Female_Adult_05", "leather_jacket": "Female_Adult_04", "black_blazer": "Business_Female_01",
           "pink_shirt": "Female_Adult_01", "grey_tee": "Female_Adult_08", "wrap_cardigan": "Female_Adult_14", "zip_hoodie": "Female_Adult_12"},
