@@ -180,6 +180,7 @@ namespace Friendvale.Places
             // Driving off, or full: the hose goes back.
             if (Mine != car || !Stands(car) || car.Gas > 0.3f || look.fuel >= 1f) { HangUp(); return; }
             Fill(car, dt * (car.Car.Kind.electric ? 0.07f : 0.11f));
+            Noises.Make(Noise.Motor, outlet, car.Car.Kind.electric ? 0.3f : 0.8f);
             Hose();
         }
 

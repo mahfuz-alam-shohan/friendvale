@@ -15,7 +15,7 @@ repositories. Nothing comes from Banganime, and there is no generated speech.
 
 Made by us from nothing, in `tools/sound/make.py`: the engine, the electric car, tyres, horn, door_open, wind, leaves, taps, and the heel, grit,
 grass and plank parts of the steps.
-In `tools/sound/knocks.py`, from nothing too: crash_* and knock_*.
+In `tools/sound/knocks.py`, from nothing too: crash_* and knock_*. In `tools/sound/places.py`, from nothing as well: place_*, knock_glass and knock_wrench.
 Changes to the recordings: cut into loops, hiss and far-off beeps taken down, split into high (birds) and low (town), louder.
 
 ## Music, songbird, porch chimes, stream and sea waves

@@ -147,6 +147,7 @@ namespace Friendvale.Cars
                 var at = i == 0 ? new Vector3(0f, y, 0.9f) : i == 1 ? new Vector3(0f, y, -1.3f) : new Vector3((i & 1) == 0 ? -box.extents.x * 0.85f : box.extents.x * 0.85f, y, i < 4 ? 0.2f : -0.75f);
                 Puffs.Burst(Puff.Glass, transform.TransformPoint(at), body.Rigid.linearVelocity * 0.6f + transform.TransformDirection(new Vector3(Mathf.Sign(at.x) * 1.2f, 0.4f, 0f)), 0.32f, 2.2f, 26);
             }
+            if (fell != 0) Noises.Say("knock_glass", transform.position + Vector3.up, 0.9f);
             Broke?.Invoke(this, fell);
         }
 
@@ -221,6 +222,7 @@ namespace Friendvale.Cars
             Burning += dt;
             float strong = Mathf.Clamp01(Burning / 5f) * Mathf.Clamp01((Burns - Burning) / 8f);
             Hurt.burnt = Mathf.Clamp01((Burning - 3f) / 20f);
+            Noises.Make(Noise.Fire, transform.position + Vector3.up, strong);
             car.Burnt = Hurt.burnt;
             burnTell -= dt;
             if (burnTell <= 0f)

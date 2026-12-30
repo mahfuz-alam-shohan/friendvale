@@ -135,6 +135,9 @@ namespace Friendvale.Places
             Set();
             var mid = Home.TransformPoint(new Vector3(at, 1.2f, 0f));
             var across = Home.forward;
+            if (over > 0f && way != 1 && way < 3) Noises.Make(Noise.Water, mid, 1f);
+            if (brushes) Noises.Make(Noise.Brush, mid, 1f);
+            Noises.Make(Noise.Motor, mid, way == 3 ? 0.9f : 0.35f);
             if (over > 0f)
             {
                 float wide = Side + 0.45f;
@@ -215,6 +218,7 @@ namespace Friendvale.Places
             lance.rotation = Quaternion.LookRotation(way);
             var mouth = hand + lance.rotation * new Vector3(0f, 0.07f, 0.84f);
             rope.Hang(washer.TransformPoint(new Vector3(0f, 2.98f, -1.1f)), Vector3.down, hand, Vector3.down * 0.6f - way * 0.4f, 0.25f, washer.position.y);
+            Noises.Make(Noise.Water, mouth, 0.7f);
             Puffs.Water(mouth, way * 13f, 0.022f, 95f, 1.1f);
             splash -= dt;
             if (!Physics.Raycast(mouth, way, out var hit, 9f, ~(1 << LooseThings.Layer), QueryTriggerInteraction.Ignore)) return;

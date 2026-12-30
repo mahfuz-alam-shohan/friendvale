@@ -118,6 +118,7 @@ namespace Friendvale.Places
         protected override void Step(float dt)
         {
             if (!open) return;
+            if (height != wants) Noises.Make(Noise.Motor, Home.position, 0.9f);
             if (height != wants) { height = Mathf.MoveTowards(height, wants, dt * 0.30f); Rise(); }
             Repairing(dt);
         }
@@ -181,7 +182,7 @@ namespace Friendvale.Places
         public float Hurt(int part) => car == null ? 0f : car.Damage.Hurt.Part(part);
 
         float work = 1f;
-        int doing, todo;
+        int doing, todo, bolts;
 
         public float Work => work;
 
@@ -207,6 +208,7 @@ namespace Friendvale.Places
             if (spark <= 0f)
             {
                 spark = 0.12f;
+                if ((bolts = (bolts + 1) % 11) == 0) Noises.Say("knock_wrench", Home.position, 0.55f);
                 var side = car.transform.TransformPoint(new Vector3(Random.Range(-0.8f, 0.8f), Random.Range(0.4f, 0.8f), Random.Range(1.4f, 2.2f)));
                 Puffs.Burst(Puff.Spark, side, Vector3.up * 0.8f, 0.03f, 2.2f, 5);
             }
