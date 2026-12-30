@@ -35,14 +35,14 @@ The owner chose: age 13 and over, Softora of Bangladesh as the maker, answers wi
 
 ## Fix first, in the game and on the server
 
-Found while comparing Google's rules with the code. The first four come before the closed test.
+Found while comparing Google's rules with the code. The first four had to come before the closed test.
 
-1. **Link to the privacy policy inside the game.** Google asks for it. Settings has only Credits now. Add Privacy and Terms.
-2. **Player names that others see count as content made by players**, as I read Google's policy. It asks that players accept the terms before they use a name with others, and that they can report and block someone inside the game. Now only the town's maker can remove someone, and nobody can report.
-3. **A town's record is never deleted** (`world` and `removed:` in `server/src/cloudflare/worldRoom.ts`). Delete a town nobody has used for a set time, 30 days for example, and add a way to delete one by its code. Without that, the page "Delete your data" makes a promise we can't keep. Then shorten the "How long" lines in `pages/2-privacy.md` and `pages/4-delete-account.md`.
-4. **Target Android 16 (API level 36).** Google has asked this of new apps since 31 August 2026. The project says "automatic" (`AndroidTargetSdkVersion: 0`), so set 36 and read it back from the build. Google Play also takes an app bundle (.aab), not an APK.
+1. **Done:** Settings has Privacy and Terms, which open the pages on softora.cc.
+2. **Done:** the terms are named where playing with friends begins, and a tap on a friend offers Report and Block (and Remove for the town's maker). A report opens the support page with a ready-made message.
+3. **Done, one choice left:** the maker can delete a town from the Friends sheet, and support can by its code (`server/README.md`). Towns nobody uses are still kept until then. Deleting them by themselves, after 30 days for example, is Mahfuz's choice.
+4. **Done:** Android 16 (API level 36), as an app bundle.
 5. **Unity's own hardware statistics:** `submitAnalytics` is 1 in the project settings. Unity's Analytics, ads and crash reports are off. Check on a phone that the finished game sends nothing to Unity. If it does, turn it off, or change the privacy policy and the Data safety answers.
-6. **The maker of a town has no "Leave this town" button**, and after a restart the game doesn't show the old code. A list of own towns with a delete button would settle this and point 3 together.
+6. **After a restart the game doesn't show a maker's old code.** They come back, and can delete the town, by typing it under Join a friend. A list of own towns would be easier.
 7. **Android's backup** can copy the player name and the secret key to the player's Google account. Turn it off for the key, or keep the sentence about it in the privacy policy.
 8. The game uses the **test server's** address. The public release needs its own live server.
 

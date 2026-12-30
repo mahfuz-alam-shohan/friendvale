@@ -14,7 +14,8 @@ room.Leave();
 ```
 
 - **For the screens:** `room.State`, `room.WhyNot` (why the server said no), `room.Code`, `room.Friends`, `room.IsOwner`,
-  and for the owner `room.SetLocked(true)` and `room.Remove(friend)`.
+  for the owner `room.SetLocked(true)`, `room.Remove(friend)` and `room.Delete()`, and `OnlinePlay.Block(friend, true)`,
+  which hides a player in every world and is kept on the phone.
 - **In a car:** set `OnlinePlay.Me` to the car and `OnlinePlay.Action` to 1, and back to null and 0 on foot.
 - **Characters:** set `OnlinePlay.MakeLook` to a function that makes a `FriendLook`. Until then a friend is a copy of the
   player's own shape.
