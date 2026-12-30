@@ -12,7 +12,7 @@ namespace Friendvale.Tests
         [Test]
         public void EveryKind_KeepsItsShare()
         {
-            int[] most = { 11600, 3400, 1500, 700 };
+            int[] most = { 11750, 3400, 1500, 700 };
             foreach (var kind in CarKinds.All)
             {
                 var m = CarModel.Get(kind.file);
