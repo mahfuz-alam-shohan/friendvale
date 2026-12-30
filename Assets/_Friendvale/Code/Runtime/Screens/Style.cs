@@ -7,7 +7,7 @@ namespace Friendvale
     {
         public static readonly Color32 White = new Color32(255, 255, 255, 255), Paper = new Color32(251, 252, 250, 255), Mist = new Color32(232, 238, 233, 255),
             Ink = new Color32(16, 36, 29, 255), Sun = new Color32(255, 208, 58, 255), Green = new Color32(27, 107, 74, 255), Grey = new Color32(93, 111, 103, 255),
-            Line = new Color32(201, 212, 206, 255), Friend = new Color32(29, 127, 92, 255);
+            Line = new Color32(201, 212, 206, 255), Friend = new Color32(29, 127, 92, 255), Hurt = new Color32(232, 74, 58, 255);
 
         /// <summary>
         /// A dark see-through colour. Phones mix colours by light, in which half a cover still looks bright, so covers are

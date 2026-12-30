@@ -23,6 +23,9 @@ namespace Friendvale.EditorTools
             public readonly MeshBatch streets = new MeshBatch();
             public readonly MeshBatch near = new MeshBatch();
             public readonly MeshBatch far = new MeshBatch();
+            /// <summary>Bins, signs, cones: what moves when it is hit. In one mesh too, but each piece can be taken out of it.</summary>
+            public readonly MeshBatch loose = new MeshBatch();
+            public readonly List<LooseThings.Item> items = new List<LooseThings.Item>();
         }
 
         /// <summary>One plot: everything on it in one near mesh and one far mesh.</summary>
@@ -75,6 +78,8 @@ namespace Friendvale.EditorTools
             if (map.town.square != null) Square(map.town.square);
             foreach (var e in net.edges) AlongStreet(e);
             foreach (var n in net.nodes) if (n.Junction) JunctionSigns(n);
+            if (map.town.loose != null)
+                foreach (var l in map.town.loose) Loosen(l.kind, new Vector3(l.x, Standing(l.x, l.z), l.z), l.yaw, LoosePaints(l));
             foreach (var b in blocks.Values) Rebase(b);
         }
 
@@ -90,8 +95,9 @@ namespace Friendvale.EditorTools
 
         static void Rebase(Block b)
         {
-            foreach (var m in new[] { b.streets, b.near, b.far })
+            foreach (var m in new[] { b.streets, b.near, b.far, b.loose })
                 for (int i = 0; i < m.pos.Count; i++) m.pos[i] -= b.origin;
+            for (int i = 0; i < b.items.Count; i++) { var t = b.items[i]; t.at -= b.origin; b.items[i] = t; }
         }
 
         static float Ground(float x, float z) => MapLayout.HeightAt(x, z);
@@ -116,9 +122,38 @@ namespace Friendvale.EditorTools
 
         static float Roll(int a, int salt) => Hash(a, salt) % 10000 / 10000f;
 
+        /// <summary>A piece that moves when it is hit, asleep where it stands.</summary>
+        void Loosen(string model, Vector3 at, float yaw, Paints paints)
+        {
+            var b = BlockAt(at);
+            int corner = b.loose.pos.Count, index = b.loose.tri.Count;
+            lib.Append(b.loose, model, at, yaw, paints);
+            b.items.Add(new LooseThings.Item { kind = model, at = at, yaw = yaw, corner = corner, corners = b.loose.pos.Count - corner, index = index, indices = b.loose.tri.Count - index });
+        }
+
+        /// <summary>The height something stands at: on a street, its pavement, or the ground.</summary>
+        float Standing(float x, float z)
+        {
+            float h = Ground(x, z);
+            foreach (var r in map.roads)
+            {
+                if (!r.built || r.kind != "street") continue;
+                float half = r.width * 0.5f, d = MapLayout.NearestOnRoad(r, x, z, half + StreetMesher.WalkEnd, out _, out _);
+                if (d < half) return h + RoadNet.Lift;
+                if (d < half + StreetMesher.WalkEnd) h = Mathf.Max(h, Ground(x, z) + RoadNet.Lift + StreetMesher.WalkHeight);
+            }
+            return h;
+        }
+
+        static readonly string[] BallPaints = { "#24282C", "#B23A2E", "#2B5C94", "#2F6B45" };
+        static Paints LoosePaints(LooseData l) => l.kind == "cone"
+            ? new Paints { wall = ModelLibrary.Hex("#D9541E"), roof = MeshBatch.White, accent = Iron }
+            : new Paints { wall = MeshBatch.White, roof = MeshBatch.White, accent = ModelLibrary.Hex(BallPaints[Hash((int)(l.x * 10f), 5) % BallPaints.Length]) };
+
         /// <summary>A street piece, near and far, in the block it stands in.</summary>
         void Piece(string model, Vector3 at, float yaw, Paints paints, bool farToo = true, float scale = 1f)
         {
+            if (LooseKinds.Find(model) != null) { Loosen(model, at, yaw, paints); return; }
             var b = BlockAt(at);
             if (model == "lamp") glows.Add(new Glow { at = at, radius = 9f });
             if (model == "tall_lamp")
@@ -176,6 +211,7 @@ namespace Friendvale.EditorTools
         void Put(Plot p, string model, float along, float back, float yaw, Paints paints, bool farToo = true, bool mirror = false, float up = 0f)
         {
             var at = Local(p.data, along, back, up);
+            if (LooseKinds.Find(model) != null) { Loosen(model, p.origin + at, p.data.yaw + yaw, paints); return; }
             lib.Append(p.near, model, at, p.data.yaw + yaw, paints, false, mirror);
             if (farToo) lib.Append(p.far, model, at, p.data.yaw + yaw, paints, true, mirror);
             Foot(p, model, along, back, yaw, up, mirror);

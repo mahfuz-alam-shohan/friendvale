@@ -46,10 +46,15 @@ namespace Friendvale.EditorTools
             foreach (var pair in town.blocks)
             {
                 var b = pair.Value;
-                if (b.streets.pos.Count + b.near.pos.Count == 0) continue;
+                if (b.streets.pos.Count + b.near.pos.Count == 0)
+                {
+                    if (b.items.Count > 0) throw new Exception($"Loose things stand in block {pair.Key}, where there is no street or path");
+                    continue;
+                }
                 var root = Root(pair.Key);
                 string name = $"Street_{pair.Key.Item1:00}_{pair.Key.Item2:00}";
                 var go = Pair(name, b.origin, MeshPacker.Building(name, b.origin, b.streets, b.near), MeshPacker.Building(name + "_far", b.origin, b.streets, b.far), dir, 70f, 340f);
+                if (b.items.Count > 0) Loose(go, name, b, dir);
                 go.transform.SetParent(root.go.transform, true);
                 var move = b.origin - root.go.transform.position;
                 root.far.AddWithout(b.streets, move, 0f);
@@ -104,6 +109,28 @@ namespace Friendvale.EditorTools
             farTown.blocks = distant.ToArray();
             farTown.half = TownBuilder.BlockSize * 0.5f;
             Glows(town, dir, place);
+        }
+
+        /// <summary>A block's loose things: one more mesh, shown near and far, whose pieces come out of it when they are hit.</summary>
+        static void Loose(GameObject street, string name, TownBuilder.Block b, string dir)
+        {
+            var mesh = MeshPacker.Building(name + "_loose", b.origin, false, b.loose);
+            MeshPacker.Save(mesh, $"{dir}/{mesh.name}.asset", true);
+            var go = new GameObject("Loose");
+            go.transform.SetParent(street.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            LandBuilder.Quiet(r, Material);
+            r.shadowCastingMode = ShadowCastingMode.On;
+            go.AddComponent<LooseThings>().items = b.items.ToArray();
+            var group = street.GetComponent<LODGroup>();
+            var lods = group.GetLODs();
+            for (int i = 0; i < lods.Length; i++)
+            {
+                var with = new List<Renderer>(lods[i].renderers) { r };
+                lods[i].renderers = with.ToArray();
+            }
+            group.SetLODs(lods);
         }
 
         /// <summary>The pools of light under the lamps, one mesh per cell.</summary>

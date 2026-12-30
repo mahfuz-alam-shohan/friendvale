@@ -21,6 +21,10 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
   `PlayerController` reads thumbs from it. Buttons can't leave the screen, touch each other, or lie under the camera hole, the map or the menu
   buttons. Moving the stick or the steering to the right half makes the left half the one that looks around.
 - **Two fingers** (`Grip`): on the big map and for the camera distance. It knows fingers by name, so a finger that lifts or lands never makes a jump.
+- **Health:** a heart and a slim bar under the little map, above everything the player can move. It is quiet while the player is well, comes forward when
+  something hurts (what was lost stays yellow for a moment) and turns red when little is left. The numbers are in `Data/Health/Resources/Health/health.json`,
+  the sums in `People/Health.cs`; `PlayerHealth` listens to crashes (`CarBody.Hit`) and landings, and wakes the player beside a road near by when nothing
+  is left. Whatever else hurts calls `PlayerHealth.Current.Take(share)`.
 - **Clothes** (`Closet`): what goes with the face that is worn, and each thing's own picture. The pictures of the screens use the same one.
 - **Driving:** `Wheel` is where the car code and the driving buttons meet. The car sets `Driving`, `CanGetIn`, `CanGetOut`, `Speed`; the screens set
   `Steer`, `Gas`, `Brake`, `Horn` and the door. The horn's button shows once `HasHorn` is set, so when there is a sound for it.

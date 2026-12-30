@@ -1,0 +1,13 @@
+{
+  "about": "What moves when it is hit. shape: round (a drum of radius low to high), cone, ball, sign (a post with a plate). Metres and kilograms. grip: friction, bounce: 0 to 1, rolls: how quickly it stops rolling (higher is sooner).",
+  "kinds": [
+    { "id": "bin", "shape": "round", "weight": 16, "radius": 0.24, "top": 0.29, "height": 0.97, "grip": 0.55, "bounce": 0.15, "rolls": 0.9, "sound": "knock_metal" },
+    { "id": "bollard", "shape": "round", "weight": 22, "radius": 0.10, "top": 0.11, "height": 0.95, "grip": 0.6, "bounce": 0.1, "rolls": 1.2, "sound": "knock_metal" },
+    { "id": "mailbox", "shape": "sign", "weight": 9, "radius": 0.06, "top": 0.13, "height": 1.12, "grip": 0.6, "bounce": 0.1, "rolls": 1.5, "sound": "knock_wood" },
+    { "id": "cone", "shape": "cone", "weight": 3.2, "radius": 0.19, "top": 0.03, "height": 0.72, "grip": 0.7, "bounce": 0.3, "rolls": 1.4, "sound": "knock_soft" },
+    { "id": "ball", "shape": "ball", "weight": 0.45, "radius": 0.11, "top": 0.11, "height": 0.22, "grip": 0.5, "bounce": 0.62, "rolls": 0.35, "sound": "knock_ball" },
+    { "id": "sign_stop", "shape": "sign", "weight": 14, "radius": 0.05, "top": 0.35, "height": 2.2, "grip": 0.5, "bounce": 0.12, "rolls": 1.5, "sound": "knock_metal" },
+    { "id": "sign_limit", "shape": "sign", "weight": 13, "radius": 0.05, "top": 0.30, "height": 2.2, "grip": 0.5, "bounce": 0.12, "rolls": 1.5, "sound": "knock_metal" },
+    { "id": "sign_crossing", "shape": "sign", "weight": 13, "radius": 0.05, "top": 0.30, "height": 2.2, "grip": 0.5, "bounce": 0.12, "rolls": 1.5, "sound": "knock_metal" }
+  ]
+}

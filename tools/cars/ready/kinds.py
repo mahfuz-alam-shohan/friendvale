@@ -11,12 +11,27 @@ from trim import Rays
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars")
 #        id, name in the game, file, top speed m/s, pull m/s2, colours
-KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#1B3F78", "#B9BEC4", "#1A1C1F", "#7A1420", "#E9EAE6", "#3F4B45"]),
-         ("sport", "Corvane", "sport-sedan", 46, 5.0, ["#8E9399", "#17181B", "#24427C", "#9B1B1E", "#E9EAE6"]),
-         ("hatch", "Pippin", "hot-hatchback", 42, 4.2, ["#B3201F", "#E9EAE6", "#1F5C8C", "#D8A020", "#2B2D30"]),
-         ("suv", "Halvard", "luxury-suv", 38, 3.4, ["#E4E2DA", "#20231F", "#3B4A3C", "#5A2A22", "#8D939A"]),
-         ("electric", "Lumen", "electric-fastback", 42, 4.8, ["#1F6E72", "#E9EAE6", "#4A4E55", "#7D8FA6", "#16181B"]),
-         ("coupe", "Ravelle", "grand-tourer", 48, 5.4, ["#6E1424", "#0F2E22", "#B9BEC4", "#1A1C1F", "#C9B58A"])]
+KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#1A2D4E", "#44494E", "#131416", "#54101B", "#E6E4DD", "#1B3A2D"]),
+         ("sport", "Corvane", "sport-sedan", 46, 5.0, ["#44494E", "#131416", "#1A2D4E", "#54101B", "#E6E4DD"]),
+         ("hatch", "Pippin", "hot-hatchback", 42, 4.2, ["#141517", "#54101B", "#E6E4DD", "#1A2D4E", "#6A6F74"]),
+         ("suv", "Halvard", "luxury-suv", 38, 3.4, ["#E6E4DD", "#131416", "#1B3A2D", "#3A2A22", "#8D939A"]),
+         ("electric", "Lumen", "electric-fastback", 42, 4.8, ["#17402F", "#E6E4DD", "#44494E", "#1A2D4E", "#131416"]),
+         ("coupe", "Ravelle", "grand-tourer", 48, 5.4, ["#5E0F1D", "#17402F", "#A9AEB3", "#131416", "#1A2D4E"])]
+
+
+# Kinds of paint, 0 to 1: how smooth, how much metal in the paint. Dust is each car's own (CarLook.cs) and lies on any of them.
+FINISHES = [dict(id="matt", smooth=.36, flakes=0), dict(id="satin", smooth=.5, flakes=.3), dict(id="plain", smooth=.74, flakes=0)]
+FINISH = "matt"
+DUSTING = dict(road=14000, earth=2500, grass=1300)      # metres until a clean car is as dusty as it gets
+
+
+# How each drives (CarSetup in Code/Runtime/Cars/CarDrive.cs says what the numbers mean); tools/cars/drive measures it.
+DRIVE = {"sedan": dict(weight=1650, middle=0.5, springs=1.35, roll=0.25, front=0.5, rearGrip=1.1, grip=1.04, lockAngle=35, steerTime=0.13),
+         "sport": dict(weight=1620, middle=0.47, springs=1.6, roll=0.4, front=0.35, rearGrip=1.09, grip=1.1, lockAngle=34, steerTime=0.115),
+         "hatch": dict(weight=1350, middle=0.5, springs=1.5, roll=0.35, front=0.8, rearGrip=1.12, grip=1.05, lockAngle=36, steerTime=0.115),
+         "suv": dict(weight=2150, middle=0.64, springs=1.25, roll=0.45, front=0.5, rearGrip=1.12, grip=0.98, lockAngle=35, steerTime=0.15),
+         "electric": dict(weight=1950, middle=0.43, springs=1.45, roll=0.3, front=0.45, rearGrip=1.1, grip=1.06, lockAngle=35, steerTime=0.12),
+         "coupe": dict(weight=1580, middle=0.45, springs=1.6, roll=0.4, front=0.3, rearGrip=1.09, grip=1.12, lockAngle=34, steerTime=0.11)}
 
 
 def seats(car):
@@ -51,10 +66,10 @@ if __name__ == "__main__":
     kinds, rows = [], ""
     for i, name, f, top, pull, colours in KINDS:
         c = Car(f"{sys.argv[1]}/{f}.glb")
-        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), topSpeed=top, pull=pull, brake=9, colours=colours, **seats(c)))
+        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), finish=FINISH, topSpeed=top, pull=pull, brake=10, drive=DRIVE[i], colours=colours, **seats(c)))
         rows += f"| {i} | {c.credit}, changed |\n"
         print(name, [(*s.values(), a, b) for s, a, b in zip(*(kinds[-1][k] for k in ("seats", "leans", "roofs")))])
-    json.dump(dict(kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)
+    json.dump(dict(finishes=FINISHES, dusting=DUSTING, kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)
     s = open(ART + "/LICENCES.md").read()
     a, b = s.index("|---|---|\n") + 10, s.index("\nChanges made")
     open(ART + "/LICENCES.md", "w").write(s[:a] + rows + s[b:])

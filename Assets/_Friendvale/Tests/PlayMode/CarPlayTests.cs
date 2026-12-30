@@ -148,6 +148,23 @@ namespace Friendvale.Tests
             for (int i = 0; i < 100; i++) { near.Gas = 0.7f; yield return new WaitForFixedUpdate(); }
             Assert.Greater(Vector3.Distance(from, near.transform.position), 2f, "The car should have moved");
             Assert.Less(Vector3.Distance(start.player.transform.position, near.transform.position), 3f, "The player goes along");
+            // The camera at 30 pictures a second, through a bend: it turns evenly and never nods with the springs.
+            Time.captureFramerate = 30;
+            var eye = Camera.main.transform;
+            float jerk = 0f, nod = 0f, was = 0f; var last = eye.rotation;
+            for (int i = 0; i < 90; i++)
+            {
+                near.Gas = near.Speed < 9f ? 0.6f : 0.1f; near.Wheel = i < 30 ? 0f : i < 60 ? 0.35f : 0f;
+                yield return null;
+                float turned = Mathf.DeltaAngle(last.eulerAngles.y, eye.eulerAngles.y);
+                if (i > 3) { jerk = Mathf.Max(jerk, Mathf.Abs(turned - was)); nod = Mathf.Max(nod, Mathf.Abs(Mathf.DeltaAngle(last.eulerAngles.x, eye.eulerAngles.x))); }
+                was = turned; last = eye.rotation;
+            }
+            Time.captureFramerate = 0;
+            near.Wheel = 0f;
+            Debug.Log($"[Friendvale] Driving camera at 30 a second: its turning changes by {jerk:0.00} degrees a picture at most, nods {nod:0.00}.");
+            Assert.Less(jerk, 0.9f, "The camera swings without a jerk");
+            Assert.Less(nod, 0.5f, "The camera keeps bumps out of the picture");
             near.Gas = 0f;
             for (int i = 0; i < 150; i++) { near.Brake = near.Speed > 0.4f ? 1f : 0f; yield return new WaitForFixedUpdate(); }
             ride.Led = false;
