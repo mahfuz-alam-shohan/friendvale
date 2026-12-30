@@ -300,7 +300,7 @@ def canopy():
         if not m.detail:
             m.box(V(x, 0.55, 0), (0.42, 1.1, 0.38), "paint", ACCENT, skip="y")
             m.box(V(x, 0.07, 0), (0.9, 0.14, 0.8), "concrete", NONE, skip="y")
-    m.poly([V(-X, y, -Z), V(X, y, -Z), V(X, y, Z), V(-X, y, Z)], -UP, "metal", NONE)
+    m.poly([V(-X, y, -Z), V(X, y, -Z), V(X, y, Z), V(-X, y, Z)], -UP, "paint", NONE)          # white, or the lamps have nothing to light
     m.poly([V(-X, y + 0.8, -Z), V(X, y + 0.8, -Z), V(X, y + 0.8, Z), V(-X, y + 0.8, Z)], UP, "metal", ROOF)
     for n, w_, p in ((V(0, 0, -1), 2 * X, V(0, 0, -Z)), (V(0, 0, 1), 2 * X, V(0, 0, Z)), (V(1, 0, 0), 2 * Z, V(X, 0, 0)), (V(-1, 0, 0), 2 * Z, V(-X, 0, 0))):
         u = across(n)
