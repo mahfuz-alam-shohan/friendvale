@@ -183,6 +183,19 @@ namespace Friendvale.EditorTools
             Trod(d, new Vector2(by, z0 - 0.5f), new Vector2(hx, d.setback * 0.45f), 0.32f);
         }
 
+        static readonly string[] Cloth = { "#7D94A8", "#B7604F", "#C9A25B", "#6F8A6A", "#9A7C93", "#4F6E8C" };
+
+        /// <summary>Washing out to dry behind the house.</summary>
+        void Washing(Plot p, float x0, float x1, float behind)
+        {
+            var d = p.data;
+            if (!lib.Has("washing") || d.depth - behind < 6f || Roll(d.id, 91) > 0.62f) return;
+            float along = Mathf.Lerp(x0, x1, 0.3f + 0.4f * Roll(d.id, 92)), back = behind + 3f;
+            var paints = new Paints { wall = new Color32(214, 196, 176, 255), roof = ModelLibrary.Hex(Cloth[Hash(d.id, 93) % Cloth.Length]), accent = ModelLibrary.Hex(Cloth[Hash(d.id, 94) % Cloth.Length]) };
+            Put(p, "washing", along, back, (Roll(d.id, 95) - 0.5f) * 24f, paints);
+            Trod(d, new Vector2(along, behind + 0.4f), new Vector2(along + 0.6f, back), 0.4f);
+        }
+
         /// <summary>Young shoots that stand out of a clipped hedge, so it is no green box.</summary>
         void Shoots(PlotData d, Vector2 at, int k)
         {

@@ -300,6 +300,11 @@ namespace Friendvale.EditorTools
             yield return V("feet-house", 921f, 1.6f, 1171f, 914f, 0.6f, 1178f);
             yield return V("feet-shop", 954.6f, 1.65f, 1017f, 951.2f, 0.2f, 1014.5f);
             yield return V("feet-fence", 902.6f, 1.6f, 1188.5f, 899.8f, 0.3f, 1192f);
+            // Orchard Lane, the street that shows years of living.
+            yield return V("lived-street", 938f, 1.65f, 1155.2f, 905f, 1.8f, 1161f, true);
+            yield return V("lived-road", 960f, 1.65f, 1157f, 930f, 0.2f, 1158.5f);
+            yield return V("lived-washing", 1005f, 1.7f, 1124.5f, 999.5f, 1.2f, 1133f);
+            yield return V("lived-garden", 921f, 1.65f, 1163.5f, 908f, 0.6f, 1180f);
             foreach (var w in MapLayout.Current.lands)
                 if (w.kind == "oakwood")
                 {

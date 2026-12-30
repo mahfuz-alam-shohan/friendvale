@@ -240,6 +240,7 @@ namespace Friendvale.EditorTools
                 case "fence_wall": soil = 0.85f; reach = 0.28f; shade = 0.6f; fall = 0.4f; break;
                 case "fence_picket": case "fence_iron": hz = 0.04f; soil = 0.7f; reach = 0.24f; shade = 0.32f; fall = 0.24f; break;
                 case "hedge_low": soil = 0.9f; reach = 0.30f; shade = 0.72f; fall = 0.42f; break;
+                case "washing": hx = 2.4f; hz = 0.3f; soil = 0.5f; reach = 0.7f; shade = 0f; fall = 0f; break;
                 case "shed": case "gazebo": soil = 0.85f; reach = 0.32f; shade = 0.66f; fall = 0.6f; break;
                 default: soil = 0.95f; reach = 0.52f; shade = 0.72f; fall = 0.7f; break;   // houses: the strip under the eaves
             }
@@ -350,6 +351,7 @@ namespace Friendvale.EditorTools
             Uncut(d, new Vector2(x1, z0), new Vector2(x1, z1), 0.5f, 0.14f, 6);
             Uncut(d, new Vector2(x0, z1), new Vector2(x1, z1), 0.5f, 0.14f, 8);
 
+            if (Lived(d)) Washing(p, x0, x1, z1);
             if (Lived(d)) Tread(d, door, x0, x1, z0, z1, driveSide, (driveSide != 0f ? -driveSide : 1f) * hw * 0.35f);
 
             // Garden: shrubs along the front wall, a letterbox, trees, something to sit on behind.

@@ -199,6 +199,35 @@ def power_pole():
     return m
 
 
+def washing():
+    """A washing line between two posts, with sheets, towels, shirts and trousers on it."""
+    m = Model("washing")
+    for x in (-2.7, 2.7):
+        m.beam(V(x, -0.1, 0), V(x, 2.05, 0), 0.08, 0.08, "planks", WALL)
+        m.beam(V(x, 2.0, -0.55), V(x, 2.0, 0.55), 0.07, 0.07, "planks", WALL)
+    line = lambda x, z: V(x, 2.0 - 0.16 * (1 - (x / 2.7) ** 2), z)
+    if not m.detail:
+        for z in (-0.45, 0.45):
+            for i in range(6):
+                m.beam(line(-2.7 + 0.9 * i, z), line(-1.8 + 0.9 * i, z), 0.022, 0.022, "paint", NONE)
+    def cloth(x, w, h, z, tint, shape="sheet"):
+        """Both sides, a little blown out at the bottom. tint: which of the piece's three paints, or none for white."""
+        a, c = line(x - w / 2, z), line(x + w / 2, z); lean = V(0, 0, 0.10 + 0.05 * math.sin(x * 5))
+        d = V(0, -1, 0) * h + lean
+        if shape == "shirt":
+            u = unit(c - a); s = 0.20 * w; arm = 0.42 * h
+            parts = [[a, a + d, c + d, c], [a, a - u * s + d * 0.38 + V(0, 0.02, 0), a + d * 0.40, a + d * 0.12], [c, c + d * 0.12, c + d * 0.40, c + u * s + d * 0.38]]
+        elif shape == "trousers":
+            k = (a + c) / 2; parts = [[a, a + d, a + (k - a) * 0.86 + d, k + d * 0.3, k], [k, k + d * 0.3, c + (k - c) * 0.86 + d, c + d, c]]
+        else: parts = [[a, a + d, c + d, c]]
+        for p in parts:
+            n = unit(np.cross(p[1] - p[0], p[-1] - p[0]))
+            m.poly([q + n * 0.004 for q in p], n, "plaster", tint); m.poly([q - n * 0.004 for q in p], -n, "plaster", tint)
+    cloth(-1.7, 1.5, 1.35, -0.45, NONE); cloth(0.1, 1.3, 1.25, -0.45, ROOF); cloth(1.35, 0.6, 0.95, -0.45, WALL)
+    cloth(-1.95, 0.55, 0.70, 0.45, ACCENT, "shirt"); cloth(-1.05, 0.52, 0.68, 0.45, NONE, "shirt"); cloth(-0.25, 0.42, 0.98, 0.45, ACCENT, "trousers"); cloth(0.75, 0.55, 0.72, 0.45, ROOF, "shirt"); cloth(1.75, 0.7, 0.55, 0.45, NONE)
+    return m
+
+
 def bench():
     m = Model("bench")
     for i in range(1 if m.detail else 4):
@@ -493,7 +522,7 @@ def hedge_low():
     return m
 
 
-PROPS = [lamp, tall_lamp, power_pole, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
+PROPS = [lamp, tall_lamp, power_pole, washing, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
          fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
          lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
         [(lambda i: lambda: street_name(i))(i) for i in range(1, 12)]
