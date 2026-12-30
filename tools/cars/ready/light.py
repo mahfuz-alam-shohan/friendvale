@@ -110,13 +110,23 @@ def inside(car, triangles, head):
         h, *_ = R.hit(c[i], d[i] / l[i, None], 9)
         _, far, *_ = R.hit(c[i], d[i] / l[i, None], 9)
         keep[i[(h < 0) | (far > l[i])]] = True
+    # And from outside through the windows: round the car, and from where the player's camera follows it.
+    i, *_ = Rays(v, t).hit(V[T].mean(1) + fn * .004, -fn, .02)
+    glass = np.isin(np.where(i >= 0, m[i], "-"), ["Glass", "Glass_Dark"])
+    G = Rays(V, T[~glass])
+    a = np.radians(np.arange(0, 360, 20))
+    for q in np.concatenate([np.stack([np.sin(a) * d, np.full(len(a), y), np.cos(a) * d - .3], 1) for d, y in ((4.2, 1.5), (5.5, 2.4))] + [[(0, 2.2, -6.5), (.8, 1.9, -5), (-.8, 1.9, -5), (0, 1.5, -4)]]):
+        d = q - c
+        l = np.linalg.norm(d, axis=1)
+        j = np.flatnonzero(~keep & ~glass & ((fn * d).sum(1) > 0))
+        h, far, *_ = G.hit(c[j], d[j] / l[j, None], 9)
+        keep[j[(h < 0) | (far > l[j])]] = True
     # With a door open, floor and the seats' sides show too.
     low = V[T].mean(1)
     keep |= (fn[:, 1] > .4) & (low[:, 1] < head[1] - .55)
     keep |= (np.abs(fn[:, 0]) > .4) & (np.abs(low[:, 0]) < .74) & (low[:, 1] < head[1] - .3) & (low[:, 2] > head[2] - .55)
     # The panes themselves are drawn from outside.
-    i, *_ = Rays(v, t).hit(V[T].mean(1) + fn * .004, -fn, .02)
-    keep = grow(T, keep, len(V), 1) & ~np.isin(np.where(i >= 0, m[i], "-"), ["Glass", "Glass_Dark"])
+    keep = grow(T, keep, len(V), 1) & ~glass
     V, T, _ = pack(V, drop_crumbs(V, T[keep], .002))
     N = real_normals(V, T, v, n, t, Rays(v, t), .9)
     o, e = lighten(V, T, N, triangles, error=.08, weight=.012, prune=True, even=False)

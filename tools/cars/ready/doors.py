@@ -105,7 +105,8 @@ def edges(poly, outer, inner, side, dash):
     f, _ = face(V, T)
     wrong = (f * M[T].mean(1)).sum(1) < 0
     T[wrong] = T[wrong][:, ::-1]
-    return V, T, M
+    # Round the window it is the rubber seal, below it paint.
+    return V, T, M, np.repeat(p[:, 1] > np.percentile(p[:, 1], 45), 4)
 
 
 def spot(m, T, colour, paint):
@@ -138,11 +139,14 @@ def open_up(car, name, m, colour):
     def plain(n, uv):
         t = np.cross(n, [0, 1., .01])
         t /= np.maximum(1e-9, np.linalg.norm(t, axis=1))[:, None]
-        return np.concatenate([n, np.tile(uv, (len(n), 1)), t, np.ones((len(n), 1)), np.zeros((len(n), 4))], 1)
+        return np.concatenate([n, np.broadcast_to(uv, (len(n), 2)), t, np.ones((len(n), 1)), np.zeros((len(n), 4))], 1)
     for side, part in ((1, 6), (-1, 7)):
         mine = V[T].mean(1)[:, 0] * side > 0
         o, i = (kind == 1) & mine, (kind == 2) & mine
         rays = Rays(V, T[o]), Rays(V, T[i])
+        # The outside mirror stands before the skin; the door's edge must not reach for it.
+        c = V[T[o]].mean(1) * [side, 1, 1]
+        bare = Rays(V, T[o][~((np.linalg.norm(c - glass_mid, axis=1) < .34) & (c[:, 0] > np.interp(c[:, 1], [.9, 1.2], [.92, .80])))])
         for sel, shape, inner in ((o, whole, False), (i, behind, True)):
             v, t, a, g, d = cut(V, T[sel], A, G[sel], shape, side, inner)
             if not inner:
@@ -162,9 +166,10 @@ def open_up(car, name, m, colour):
                 stay = drop_crumbs(v, one.ravel()[t[k]], .03, whole=True)
                 d[k[~stay]] = False
             groups.append((v, t, a, g, np.where(d, part, 0)))
-        ev, et, en = edges(poly, *rays, side, dash)
-        extra.append((ev, et, plain(en, painted), np.zeros(len(et), bool), np.full(len(et), part)))
-        extra.append((ev, et[:, ::-1], plain(-en, painted), np.zeros(len(et), bool), np.zeros(len(et), int)))
+        ev, et, en, seal = edges(poly, bare, rays[1], side, dash)
+        uv = np.where(seal[:, None], black, painted)
+        extra.append((ev, et, plain(en, uv), np.zeros(len(et), bool), np.full(len(et), part)))
+        extra.append((ev, et[:, ::-1], plain(-en, uv), np.zeros(len(et), bool), np.zeros(len(et), int)))
     Vs, Ts, As, Gs, Ps, k = [], [], [], [], [], 0
     for v, t, a, g, p in groups + extra:
         # A point belongs to one part only.

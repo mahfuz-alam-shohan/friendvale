@@ -76,6 +76,14 @@ namespace Friendvale.EditorTools
                 Shot("car-rear", new Vector3(-3.4f, 1.6f, -5.2f), new Vector3(0f, 0.65f, -0.1f), 36f, TimeOfDay.Noon);
                 Shot("car-side", new Vector3(-6.6f, 1.2f, 0.2f), new Vector3(0f, 0.7f, 0f), 42f, TimeOfDay.Noon);
                 Shot("car-close", new Vector3(-1.9f, 1.1f, 3.7f), new Vector3(-0.35f, 0.6f, 1.6f), 34f, TimeOfDay.Noon);
+                // Dust after a long drive, the same with the doors washed by shallow water, and wet all over.
+                var own = car.Look;
+                var dusty = new CarLook("matt", kind.Colour(3), 1f);
+                var view = (eye: new Vector3(-3.3f, 1.4f, 5.0f), at: new Vector3(0f, 0.65f, 0.1f));
+                car.Wear(dusty); Shot("car-dusty", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Water(0.55f, 1f); Shot("car-washed-low", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Water(3f, 1f); Shot("car-wet", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Wear(own);
                 car.LeftDoor = 1f;
                 Shot("car-door", new Vector3(-3.6f, 1.6f, -2.6f), new Vector3(-0.5f, 0.75f, 0.2f), 40f, TimeOfDay.Noon);
                 // Somebody at the wheel and a friend beside them.
@@ -97,7 +105,7 @@ namespace Friendvale.EditorTools
                 {
                     var c = new GameObject("Car " + i) { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Car>();
                     row.Add(c);
-                    c.Show(CarKinds.All[i], CarKinds.All[i].Colour(0));
+                    c.Show(CarKinds.All[i], CarKinds.All[i].Colour(0), i == 4 ? "satin" : i == 2 ? "plain" : null);
                     c.Main = true;
                     c.transform.SetPositionAndRotation(On((i - 2.5f) * 3.1f, 14f), Quaternion.Euler(0f, 205f, 0f));
                     c.Refresh();

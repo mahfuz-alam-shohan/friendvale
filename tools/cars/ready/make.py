@@ -14,11 +14,12 @@ from PIL import Image
 import light
 import pack
 import paint
+import tidy
 from source import Car
 from trim import Rays
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
-JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1700, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
+OUT = os.environ.get("CAR_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
+JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1900, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
         "cap": light.cap, "steer": lambda c: light.direct(c, "Steering_Wheel", None, 260), "wiper": lambda c: light.direct(c, "Body", {"Wiper"}, 40, .0002, .1)}
 SCALE = dict(ext=1, away=.3, int=.5, wheel=1.1, tyre=.7, rim=.9, cap=.6, steer=.8, wiper=.4)
 
@@ -57,6 +58,11 @@ def finish(path, name):
     """The last step alone, from what main kept in /tmp/car: quick to repeat."""
     car = Car(path)
     parts, colour, surface, clear = pickle.load(open(f"/tmp/car/{name}.parts.pkl", "rb"))
+    # The cabin: lighter, nothing in the air, clean colours.
+    V, T, N, U = parts["int"]
+    T = T[~tidy.in_the_air(car, V, T)]
+    parts["int"] = V, T, N, U
+    colour, surface, blots = tidy.cabin(parts["int"], colour, surface)
     levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
     os.makedirs(OUT, exist_ok=True)
@@ -69,7 +75,7 @@ def finish(path, name):
     q[..., :2] = np.where(np.abs(q[..., :2] - .5) < .004, 128 / 255, q[..., :2])
     Image.fromarray(np.round(np.concatenate([paint.srgb(colour[..., :3]), colour[..., 3:]], 2).clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_color.png", optimize=True)
     Image.fromarray(np.round(q.clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_surface.png", optimize=True)
-    pickle.dump((levels, colour, surface), open(f"/tmp/car/{name}.game.pkl", "wb"))
+    pickle.dump((levels, colour, surface), open(f"{os.environ.get('CAR_OUT', '/tmp/car')}/{name}.game.pkl", "wb"))
     print("credit:", car.credit)
 
 

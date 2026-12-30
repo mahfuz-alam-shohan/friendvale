@@ -31,14 +31,37 @@ the player.
 
 - The front doors are cut out along the maker's own gap (`tools/cars/ready/doors.py`), in the finest version only; an open door always shows it.
 
+## Paint, dust and water
+
+- `CarLook` is what is one car's own: finish, colour, dust, water, fuel. Plain data, saved on the phone by the car's number in `parked.json`,
+  eight bytes for friends (`Pack`). Change it with `car.Wear(look)`; it shows at once. Fuel is only kept, nothing uses it yet.
+- Finishes are data in `kinds.json`: matt (the usual one), satin, plain. Matt reads the fewest pictures, so it is also the cheapest.
+- Dust has two amounts, wheels and doors, and hood, glass and roof. It grows with the metres driven: slowly on streets, soon on earth and grass
+  (`dusting` in `kinds.json`: metres until a clean car is as dusty as it gets).
+- **Anything with water calls `car.Water(high, much)`**: `high` is how many metres up from the ground the water reaches (a ford 0.4, rain or a car
+  wash 3), `much` from 0 to 1 how much of the dust it takes along. A hose calls it every step with a little, a car wash ends with 1. A wet car
+  looks darker and shinier and dries by itself in about two minutes, faster while it drives.
+
 ## Driving
 
-- Four rays feel the road; springs, dampers and tyres push back, so kerbs, slopes, the flyover and meadows work without special cases. Where the
-  ground isn't loaded yet, the map's own height carries the car.
-- Steering gets calmer with speed and never asks more than the tyres hold. 0 to 100 km/h in about 9 s, stops from 100 in 43 m, 1 g in a bend.
-- Parked cars are asleep and cost no physics. A car somebody leaves goes back to sleep by itself.
-- `Ride.Changed` tells when the player gets in or out; `CarKind.seats`, `CarPark.Door` and the steering column (`CarModel.Column`) are the places
-  for a sitting person and their hands.
+- `CarDrive` is the car as sums: springs, bars, tyres, engine, brakes, and the driver's hands. It knows nothing of Unity, so `tools/cars/drive`
+  measures it in seconds: `cd tools/cars/drive && dotnet build && dotnet /tmp/drive/bin/drive.dll [tests] [cars]` (standing on slopes, stopping,
+  corners, left and right at speed, kerbs, flyover, drops). Do that after every change of numbers; `CarMotionTests` does the same in Unity.
+- What each car is like is data: `drive` in `kinds.json` (weight, height of the weight, grip, springs, steering time), explained in `CarSetup`.
+- Tyres hold a patch of road: a standing car keeps its place on a slope to a hundredth of a millimetre, and grip fades softly instead of
+  letting go. Hands ease in and out, get calmer with speed, and turn into a slide by themselves.
+- `CarBody` finds the ground (two rays a wheel, the second a little ahead, so a wheel rolls up a kerb), hands the forces to Unity and lets it do
+  the bumping. Land is grass (less grip, it drags), country roads on it are earth. A parked car costs nothing until the player's car comes near.
+- `Ride` has the pedals' travel and the camera: it swings softly, keeps bumps out of the picture, falls back a little when the car pulls away.
+  On the phone a thumb that slides down a pedal eases it.
+
+## Things that move when hit
+
+- Bins, bollards, mailboxes, traffic signs, cones and balls. Which kinds, how heavy and how they roll: `Data/Loose/Resources/Loose/loose.json`.
+  Where cones and balls lie: `town.loose` in `map.json`. A kind that is named in `loose.json` becomes loose wherever the town builder places it.
+- They stand in one mesh for each 64 m block, so untouched they cost one draw a block. Within 60 m each has a sleeping body; when it is really
+  moved its triangles leave the block's mesh and go with it. When the player is over 110 m away everything stands where it belongs.
+- They have a layer of their own (`LooseThings.Layer`): wheels don't climb them and cameras look past them. `LooseBody.Knocked` tells the sound.
 
 ## For scenes
 

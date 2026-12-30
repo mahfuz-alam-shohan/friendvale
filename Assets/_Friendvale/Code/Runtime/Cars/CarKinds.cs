@@ -31,21 +31,26 @@ namespace Friendvale.Cars
     public sealed class CarFinish
     {
         public string id;
-        /// <summary>All 0 to 1: how smooth, how much metal in the paint, how much dust lies on the car.</summary>
-        public float smooth = 0.36f, flakes, dust;
-        public Vector4 ForShader => new Vector4(smooth, flakes, dust, 0f);
+        /// <summary>0 to 1: how smooth, and how much metal is in the paint.</summary>
+        public float smooth = 0.36f, flakes;
     }
+
+    /// <summary>How many metres make a clean car as dusty as it gets, by what it drives on.</summary>
+    [Serializable]
+    public sealed class CarDusting { public float road = 14000f, earth = 2500f, grass = 1300f; }
 
     [Serializable]
     public sealed class CarKinds
     {
         public CarKind[] kinds;
         public CarFinish[] finishes;
+        public CarDusting dusting;
         static CarKinds all;
 
         static CarKinds File => all ??= JsonUtility.FromJson<CarKinds>(Resources.Load<TextAsset>("Cars/kinds").text);
         public static CarKind[] All => File.kinds;
         public static CarFinish[] Finishes => File.finishes;
+        public static CarDusting Dusting => File.dusting ??= new CarDusting();
 
         /// <summary>A kind of paint by name; the first one when there is none of that name.</summary>
         public static CarFinish Finish(string id)

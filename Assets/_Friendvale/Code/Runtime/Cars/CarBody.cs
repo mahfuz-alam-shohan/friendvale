@@ -33,6 +33,9 @@ namespace Friendvale.Cars
         /// <summary>Metres a second forwards; below 0 backwards.</summary>
         public float Speed => Rigid == null || Rigid.isKinematic ? 0f : Motion.Speed;
         public bool Driven { get; private set; }
+        /// <summary>The car's own number in the town (parked.json), 0 for none; and whether anybody drove it since it was put there.</summary>
+        public int Number;
+        public bool Used { get; private set; }
         /// <summary>How many wheels touch something.</summary>
         public int Touching => Motion.Touching;
         /// <summary>Told when the car runs into something: where, and how fast (metres a second, straight into it).</summary>
@@ -99,6 +102,7 @@ namespace Friendvale.Cars
             Gas = Brake = Wheel = 0f;
             Car.Braking = false;
             if (on && Rigid.isKinematic) Wake();
+            if (on) Used = true;
             if (on) moving = this; else if (moving == this) moving = null;
             Motion.Parked = !on;
         }
@@ -139,6 +143,7 @@ namespace Friendvale.Cars
             }
             if (Rigid.isKinematic) { if (!near) return; Wake(); }
             float dt = Time.fixedDeltaTime;
+            Gather(dt);
             var rot = Rigid.rotation;
             var pos = Rigid.position;
             var speed = Rigid.linearVelocity;
@@ -158,6 +163,23 @@ namespace Friendvale.Cars
 
             // Left alone and standing still: parked again, at no cost.
             if (!Driven && !near && fast < 0.04f && Motion.Touching >= 3 && Rigid.angularVelocity.sqrMagnitude < 0.0004f) Rigid.isKinematic = true;
+        }
+
+        float dusty;
+
+        /// <summary>Dust settles as the car goes: slowly on streets, soon on earth and grass.</summary>
+        void Gather(float dt)
+        {
+            if (Motion.Touching == 0) return;
+            var on = CarKinds.Dusting;
+            float drag = under[2].Hit ? under[2].Drag : 0f;       // a rear wheel's ground
+            dusty += Mathf.Abs(Motion.Speed) * dt / Mathf.Max(1f, drag > 0.05f ? on.grass : drag > 0f ? on.earth : on.road);
+            if (dusty < 0.004f) return;                              // one step of the byte it is sent in
+            var look = Car.Look;
+            look.dust = Mathf.Min(1f, look.dust + dusty * 1.4f);          // the wheels throw it at the doors first
+            look.dustTop = Mathf.Min(1f, look.dustTop + dusty);
+            dusty = 0f;
+            Car.Wear(look);
         }
 
         /// <summary>What is under each wheel. A second look a little ahead lets a round wheel roll up a kerb and down again, instead of jumping.</summary>

@@ -141,7 +141,10 @@ namespace Friendvale
             if (thumb >= 0)
             {
                 if (hand.Fingers[thumb].Began) steerFrom = hand.Fingers[thumb].At.x;
-                slide = Mathf.Clamp((hand.Fingers[thumb].At.x - steerFrom) / (184f * s.Size), -1f, 1f);
+                // Past the end the middle comes along, so the wheel answers at once when the thumb turns back.
+                float reach = 184f * s.Size, x = hand.Fingers[thumb].At.x;
+                steerFrom = Mathf.Clamp(steerFrom, x - reach * 1.08f, x + reach * 1.08f);
+                slide = Mathf.Clamp((x - steerFrom) / reach, -1f, 1f);
             }
             Wheel.Steer = (slide < 0f ? -1f : 1f) * Mathf.Pow(Mathf.Abs(slide), 1.35f);     // fine near the middle
             pen.Round(s.X - s.HalfWide, s.Y - s.HalfTall, 2f * s.HalfWide, 2f * s.HalfTall, s.Corner, Style.Dark(0.46f));

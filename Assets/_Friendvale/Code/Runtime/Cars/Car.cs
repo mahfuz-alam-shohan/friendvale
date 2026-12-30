@@ -11,7 +11,7 @@ namespace Friendvale.Cars
     public sealed class Car : MonoBehaviour
     {
         static readonly int PaintId = Shader.PropertyToID("_Paint"), AxlesId = Shader.PropertyToID("_Axles"), TurnId = Shader.PropertyToID("_Turn"), DropId = Shader.PropertyToID("_Drop"),
-            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), FinishId = Shader.PropertyToID("_Finish"), DustId = Shader.PropertyToID("_Dust"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
+            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), FinishId = Shader.PropertyToID("_Finish"), FilmId = Shader.PropertyToID("_Film"), DustId = Shader.PropertyToID("_Dust"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
             SrcId = Shader.PropertyToID("_Src"), DstId = Shader.PropertyToID("_Dst"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>The one the camera follows: always the finest version.</summary>
@@ -55,17 +55,52 @@ namespace Friendvale.Cars
                 m.SetVector(AxlesId, Model.Axles);
                 m.SetVector(ColumnId, Model.Column);
             }
-            Paint(paint, CarKinds.Finish(finish ?? kind.finish));
+            Wear(new CarLook(finish ?? kind.finish, paint));
             level = -1;
             Refresh();
         }
 
-        public void Paint(Color paint, CarFinish finish)
+        public void Show(CarKind kind, in CarLook look)
         {
-            body.SetVector(FinishId, finish.ForShader);
-            glass.SetVector(FinishId, finish.ForShader);
-            body.SetColor(PaintId, paint);
-            glass.SetColor(PaintId, paint);
+            Show(kind, look.Colour, look.finish);
+            Wear(look);
+        }
+
+        /// <summary>Water reaches the car (river, rain, hose, car wash): see CarLook.Water. Call it as often as water comes.</summary>
+        public void Water(float high, float much)
+        {
+            var look = Look;
+            look.Water(high, much);
+            Wear(look);
+        }
+
+        float drying;
+        Vector3 stood;
+
+        void Update()
+        {
+            if (Look.wet <= 0f && Look.wetTop <= 0f) return;
+            drying += Time.deltaTime;
+            if (drying < 0.25f) return;
+            var look = Look;
+            look.Dry(drying, Vector3.Distance(transform.position, stood) / drying);
+            stood = transform.position;
+            drying = 0f;
+            Wear(look);
+        }
+
+        /// <summary>What is this car's own: paint, dust, water, fuel. Change it with Wear.</summary>
+        public CarLook Look { get; private set; }
+
+        /// <summary>New paint, more dust, a wash: shown at once, costs nothing worth counting.</summary>
+        public void Wear(in CarLook look)
+        {
+            Look = look;
+            var finish = CarKinds.Finish(look.finish);
+            var how = new Vector4(finish.smooth, finish.flakes, 0f, 0f);
+            var film = new Vector4(look.dust, look.dustTop, look.wet, look.wetTop);
+            var paint = look.Colour;
+            foreach (var m in new[] { body, glass }) { m.SetVector(FinishId, how); m.SetVector(FilmId, film); m.SetColor(PaintId, paint); }
         }
 
         void Begin()

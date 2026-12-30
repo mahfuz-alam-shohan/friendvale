@@ -3,40 +3,30 @@
     {
       "id": "matt",
       "smooth": 0.36,
-      "flakes": 0,
-      "dust": 0
+      "flakes": 0
     },
     {
       "id": "satin",
       "smooth": 0.5,
-      "flakes": 0.3,
-      "dust": 0
+      "flakes": 0.3
     },
     {
-      "id": "solid",
+      "id": "plain",
       "smooth": 0.74,
-      "flakes": 0,
-      "dust": 0
-    },
-    {
-      "id": "used",
-      "smooth": 0.46,
-      "flakes": 0,
-      "dust": 1.0
-    },
-    {
-      "id": "lacquer",
-      "smooth": 0.97,
-      "flakes": 1.0,
-      "dust": 0
+      "flakes": 0
     }
   ],
+  "dusting": {
+    "road": 14000,
+    "earth": 2500,
+    "grass": 1300
+  },
   "kinds": [
     {
       "id": "sedan",
       "name": "Aldren",
       "file": "executive_sedan",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 40,
       "pull": 3.8,
       "brake": 10,
@@ -98,7 +88,7 @@
       "id": "sport",
       "name": "Corvane",
       "file": "sport_sedan",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 46,
       "pull": 5.0,
       "brake": 10,
@@ -159,7 +149,7 @@
       "id": "hatch",
       "name": "Pippin",
       "file": "hot_hatchback",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 42,
       "pull": 4.2,
       "brake": 10,
@@ -220,7 +210,7 @@
       "id": "suv",
       "name": "Halvard",
       "file": "luxury_suv",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 38,
       "pull": 3.4,
       "brake": 10,
@@ -281,7 +271,7 @@
       "id": "electric",
       "name": "Lumen",
       "file": "electric_fastback",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 42,
       "pull": 4.8,
       "brake": 10,
@@ -342,7 +332,7 @@
       "id": "coupe",
       "name": "Ravelle",
       "file": "grand_tourer",
-      "finish": "lacquer",
+      "finish": "matt",
       "topSpeed": 48,
       "pull": 5.4,
       "brake": 10,

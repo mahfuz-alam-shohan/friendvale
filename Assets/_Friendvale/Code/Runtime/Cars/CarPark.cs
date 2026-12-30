@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Friendvale.Cars
 {
     [Serializable]
-    public sealed class ParkedCar { public string kind; public int colour; public float x, z, turn; }
+    public sealed class ParkedCar { public int id; public string kind, finish; public int colour; public float x, z, turn, dust; }
 
     [Serializable]
     sealed class ParkedCars { public ParkedCar[] cars; }
@@ -34,7 +34,15 @@ namespace Friendvale.Cars
             made = new CarBody[all.Length];
         }
 
-        void OnDestroy() { if (Current == this) Current = null; }
+        void OnDestroy() { Keep(); if (Current == this) Current = null; }
+        void OnApplicationPause(bool away) { if (away) Keep(); }
+
+        /// <summary>Saves what is new about the cars that were driven.</summary>
+        public void Keep()
+        {
+            foreach (var c in Cars) if (c != null && c.Used) CarLooks.Set(c.Number, c.Car.Look);
+            CarLooks.Save();
+        }
 
         public void Begin(Transform who) => player = who;
 
@@ -55,6 +63,7 @@ namespace Friendvale.Cars
                 p.x = body.transform.position.x; p.z = body.transform.position.z; p.turn = body.transform.eulerAngles.y;
                 x = p.x - player.position.x; z = p.z - player.position.z;
                 if (x * x + z * z < Far * Far) return;
+                if (body.Used) CarLooks.Set(body.Number, body.Car.Look);
                 Cars.Remove(body);
                 Destroy(body.gameObject);
                 made[next] = null;
@@ -66,8 +75,9 @@ namespace Friendvale.Cars
             var kind = CarKinds.Find(p.kind);
             var car = new GameObject(kind.name).AddComponent<Car>();
             car.transform.SetParent(transform, false);
-            car.Show(kind, kind.Colour(p.colour));
+            car.Show(kind, CarLooks.Find(p.id, out var own) ? own : new CarLook(string.IsNullOrEmpty(p.finish) ? kind.finish : p.finish, kind.Colour(p.colour), p.dust));
             var body = CarBody.Make(car);
+            body.Number = p.id;
             var at = new Vector3(p.x, MapLayout.HeightAt(p.x, p.z), p.z);
             if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 6f, CarBody.Ground, QueryTriggerInteraction.Ignore)) at.y = Mathf.Max(at.y, hit.point.y);
             body.Stand(at, p.turn);

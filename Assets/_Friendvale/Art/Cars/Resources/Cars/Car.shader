@@ -12,7 +12,8 @@ Shader "Friendvale/Car"
         [NoScaleOffset] _Street ("What paint mirrors at eye height", 2D) = "black" {}
         [NoScaleOffset] _Dust ("Dust: how it lies", 2D) = "grey" {}
         _Paint ("Paint", Color) = (0.05, 0.15, 0.36, 1)
-        _Finish ("Paint: smooth, flakes, dust, -", Vector) = (0.36, 0, 0, 0)
+        _Finish ("Paint: smooth, flakes", Vector) = (0.36, 0, 0, 0)
+        _Film ("Dust low and high, water low and high", Vector) = (0, 0, 0, 0)
         _Axles ("Half track, axle height, front z, rear z", Vector) = (0.8, 0.345, 1.49, -1.49)
         _Turn ("Steer, front roll, rear roll, steering wheel (radians)", Vector) = (0, 0, 0, 0)
         _Drop ("How far each wheel hangs below its usual place", Vector) = (0, 0, 0, 0)
@@ -35,7 +36,7 @@ Shader "Friendvale/Car"
         TEXTURE2D(_Street); SAMPLER(sampler_Street);
         TEXTURE2D(_Dust); SAMPLER(sampler_Dust);
         CBUFFER_START(UnityPerMaterial)
-            half4 _Paint, _Finish;
+            half4 _Paint, _Finish, _Film;
             float4 _Axles, _Turn, _Drop, _Column, _Doors;
             half4 _Lamps;
             half _Src, _Dst, _Under;
@@ -160,18 +161,24 @@ Shader "Friendvale/Car"
                 half3 base = c.rgb + paint * (pm * (0.88h - 0.16h * _Finish.y));
                 half clean = c.a < 0.55h ? 1.0h : saturate(pm * 1.3h);
                 half gleam = lerp(s.a, min(s.a, _Finish.x), pm);
-                UNITY_BRANCH if (_Finish.z > 0.01h)
+                // Dust and water, each with an amount for wheels and doors and one for hood, glass and roof.
+                half above = saturate((half)i.onCar.z * 2.2h - 0.9h);
+                half dusty = lerp(_Film.x, _Film.y, above), wet = lerp(_Film.z, _Film.w, above);
+                UNITY_BRANCH if (dusty > 0.01h)
                 {
                     // Dust: thick low down, where the wheels throw it, thin on top, patchy.
                     half lies = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, i.onCar.xy).r;
                     half low = saturate(1.0h - (half)i.onCar.z * 1.35h);
-                    half dust = _Finish.z * (1.0h - lamp * 0.7h) * saturate((low * low * 0.55h + saturate(n.y) * 0.13h + 0.05h) * (0.3h + 1.4h * lies));
+                    half dust = dusty * (1.0h - lamp * 0.7h) * saturate((low * low * 0.55h + saturate(n.y) * 0.13h + 0.05h) * (0.3h + 1.4h * lies));
                     base = lerp(base, half3(0.27h, 0.235h, 0.185h), dust);
                     metal *= 1.0h - dust;
                     gleam *= 1.0h - 0.85h * dust;
                     flakes *= 1.0h - dust;
                     open *= 1.0h - 0.55h * dust;
                 }
+                // Water: whatever is under it looks deeper, and the film itself is smooth.
+                base *= 1.0h - 0.28h * wet * (1.0h - open);
+                gleam = max(gleam, 0.80h * wet * (1.0h - 0.3h * saturate(dot(turn, turn) * 1.5h)));
 
                 Light sun = GetMainLight();
                 half ns = dot(n, sun.direction);

@@ -19,9 +19,10 @@ KINDS = [("sedan", "Aldren", "executive-sedan", 40, 3.8, ["#1B3F78", "#B9BEC4", 
          ("coupe", "Ravelle", "grand-tourer", 48, 5.4, ["#6E1424", "#0F2E22", "#B9BEC4", "#1A1C1F", "#C9B58A"])]
 
 
-# Kinds of paint, all 0 to 1: how smooth, how much metal in the paint, how much dust.
-FINISHES = [dict(id=i, smooth=s, flakes=f, dust=d) for i, s, f, d in (("matt", .36, 0, 0), ("satin", .5, .3, 0), ("solid", .74, 0, 0), ("used", .46, 0, 1.), ("lacquer", .97, 1., 0))]
-FINISH = "lacquer"
+# Kinds of paint, 0 to 1: how smooth, how much metal in the paint. Dust is each car's own (CarLook.cs) and lies on any of them.
+FINISHES = [dict(id="matt", smooth=.36, flakes=0), dict(id="satin", smooth=.5, flakes=.3), dict(id="plain", smooth=.74, flakes=0)]
+FINISH = "matt"
+DUSTING = dict(road=14000, earth=2500, grass=1300)      # metres until a clean car is as dusty as it gets
 
 
 # How each drives (CarSetup in Code/Runtime/Cars/CarDrive.cs says what the numbers mean); tools/cars/drive measures it.
@@ -68,7 +69,7 @@ if __name__ == "__main__":
         kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), finish=FINISH, topSpeed=top, pull=pull, brake=10, drive=DRIVE[i], colours=colours, **seats(c)))
         rows += f"| {i} | {c.credit}, changed |\n"
         print(name, [(*s.values(), a, b) for s, a, b in zip(*(kinds[-1][k] for k in ("seats", "leans", "roofs")))])
-    json.dump(dict(finishes=FINISHES, kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)
+    json.dump(dict(finishes=FINISHES, dusting=DUSTING, kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)
     s = open(ART + "/LICENCES.md").read()
     a, b = s.index("|---|---|\n") + 10, s.index("\nChanges made")
     open(ART + "/LICENCES.md", "w").write(s[:a] + rows + s[b:])
