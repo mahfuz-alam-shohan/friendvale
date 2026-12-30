@@ -76,7 +76,8 @@ Shader "Friendvale/Car"
                 bool left = part < 6.5;
                 float2 hinge = float2(left ? -_Doors.z : _Doors.z, _Doors.w);
                 float open = left ? -_Doors.x : _Doors.y;
-                p.xz = Spin(p.xz - hinge, open) + hinge; n.xz = Spin(n.xz, open); t.xz = Spin(t.xz, open);
+                // A shut door stays exactly where the body is: the smallest rounding would let bright dots through its gap.
+                if (abs(open) > 0.0005) { p.xz = Spin(p.xz - hinge, open) + hinge; n.xz = Spin(n.xz, open); t.xz = Spin(t.xz, open); }
             }
             else if (part > 4.5 && part < 5.5)
             {
