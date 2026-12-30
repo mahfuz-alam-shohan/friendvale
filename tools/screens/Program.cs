@@ -95,7 +95,7 @@ static class Program
         string mapFile = Path.GetTempFileName(); using (var s = new BinaryWriter(File.Create(mapFile))) { s.Write(4096); s.Write(4096); s.Write(painted); }
         var inks = new Dictionary<Ink, Picture> { [Ink.Map] = Picture.Raw(mapFile, 3), [Ink.Start] = Picture.Raw(raw + "/start.raw", 3), [Ink.Clothes] = Picture.Raw(raw + "/clothes.raw", 4) };
         var clothes = JsonDocument.Parse(File.ReadAllText(art + "clothes.json")).RootElement; var spots = clothes.GetProperty("pictures").EnumerateArray().ToDictionary(e => e.GetProperty("id").GetString(), e => new[] { e.GetProperty("u0").GetSingle(), e.GetProperty("v0").GetSingle(), e.GetProperty("u1").GetSingle(), e.GetProperty("v1").GetSingle() });
-        var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m panjabi_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m white_salwar_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
+        var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m check_shirt_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m brown_trousers_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
         var credits = File.ReadAllLines(art + "credits.txt");
         var only = a.Skip(3).ToHashSet();
         void Shot(string name, string under, Action<Show, Hand> set, int W = 1604, int H = 720)     // the test phone (NIC-LX2)

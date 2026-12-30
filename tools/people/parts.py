@@ -120,7 +120,7 @@ def shared(g):
     if g in _shared: return _shared[g]
     f = f"{cast.WORK}/shared_{g}.npz"
     if os.path.exists(f): _shared[g] = dict(np.load(f)); return _shared[g]
-    names = [n for n in list(cast.HEADS[g].values()) + list(cast.TOPS[g].values()) if n != "Female_Adult_06"]
+    names = cast.RING_FROM[g]
     R = []; an = np.linspace(-np.pi, np.pi, 33)
     for n in dict.fromkeys(names):
         q, m, mats, V = person(n); skin = main_skin(m, np.where(mats == "head")[0])
@@ -182,6 +182,18 @@ def fill_out(rgb, known):
     far += (rgb[known > 0].mean(0) if (known > 0).any() else 128) * (1 - done)[..., None]
     soft = np.clip(cv2.GaussianBlur((known > 0).astype(np.float32), (0, 0), 2) * 2 - 1, 0, 1)[..., None]
     return np.clip(rgb * soft + cv2.resize(far, (h, h), interpolation=cv2.INTER_CUBIC) * (1 - soft), 0, 255).astype(np.uint8)
+def plain(rgb):
+    """Skin with no necklace and no collar shadow painted on it; the pores stay."""
+    k = rgb.shape[0] // 20 | 1; soft = np.dstack([cv2.medianBlur(rgb[..., i].copy(), k) for i in range(3)]); fine = rgb.astype(np.float32) - cv2.GaussianBlur(rgb.astype(np.float32), (0, 0), 3)
+    return np.clip(cv2.GaussianBlur(soft, (0, 0), k / 6) + np.where(np.abs(fine).max(-1, keepdims=True) < 5, fine, 0), 0, 255)
+def meet(rgb, base, edge):
+    """Shifts the colours of base so that they meet those of rgb at the edge; the shift dies out with the distance."""
+    h = rgb.shape[0]; n = 512; e = cv2.resize(edge.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA); d = cv2.resize((rgb.astype(np.float32) - base.astype(np.float32)) * edge[..., None], (n, n), interpolation=cv2.INTER_AREA)
+    out = np.zeros_like(d); done = np.zeros((n, n), np.float32)
+    for s in (2, 5, 12, 30, 75):
+        c, w = cv2.GaussianBlur(d, (0, 0), s), cv2.GaussianBlur(e, (0, 0), s); t = np.clip(w * 25, 0, 1) * (1 - done); out += c / np.maximum(w, 1e-6)[..., None] * t[..., None]; done += t
+    out *= np.exp(-cv2.distanceTransform((e < .5).astype(np.uint8), cv2.DIST_L2, 5) / (n * .09))[..., None]
+    return np.clip(base + cv2.resize(cv2.GaussianBlur(out, (0, 0), 2), (h, h), interpolation=cv2.INTER_CUBIC), 0, 255)
 def surface(q, kind):
     """Bump in red and green, shine in blue."""
     n = tex(q, kind, "normal"); s = tex(q, kind, "specular")
@@ -246,6 +258,24 @@ def chest_uv(g):
         q, m, mats, V = person(n); c = cut(m, main_skin(m, np.where(mats == "head")[0]), RING[g], False); a.append(c.UV[c.T])
     a = np.concatenate(a); np.save(f, a); return a
 
+def reach(m, g):
+    """Some people's own neck ends a few millimetres above the cut at the back. That open edge is drawn down to it."""
+    w = np.unique(np.round(m.P, 4), axis=0, return_inverse=True)[1].reshape(-1); T = w[m.T]; e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); u, k = np.unique(e, axis=0, return_counts=True)
+    i = np.isin(w, u[k == 1]) & (m.P[:, 1] < RING[g] + .013); m.P[i, 1] = RING[g]
+def mirrored(n, own, centre):
+    """Paints the lent piece at the back of the neck with the person's own skin beside the hole, seen as in a mirror, so nothing shows where it starts."""
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    turn = lambda P: np.arctan2(P[:, 0], -(P[:, 2] - centre)); out = []; side = n.P[n.T].mean(1)[:, 0] > 0
+    for k in (1, -1):
+        if not (side == (k > 0)).any(): continue
+        p = n.take(np.where(side == (k > 0))[0]); o = turn(own.P) * k; near = (o > -.05) & (o < 1.7) & (own.P[:, 1] < p.P[:, 1].max() + .05); O = np.c_[o[near] * .06, own.P[near, 1]]; V = np.c_[own.UV[near], own.x["ao"][near]]
+        a = np.maximum(turn(p.P) * k, 0); edge = np.array([o[near][np.abs(own.P[near, 1] - y) < .012].min(initial=1.2) for y in p.P[:, 1]]); edge = np.where(edge > 1.1, np.median(edge), edge); edge = np.array([edge[np.abs(p.P[:, 1] - y) < .03].max() for y in p.P[:, 1]]); edge = np.array([edge[np.abs(p.P[:, 1] - y) < .03].mean() for y in p.P[:, 1]])
+        at_ = np.c_[np.where(a < edge, 2 * edge - a, a) * .06, p.P[:, 1]]; v = LinearNDInterpolator(O, V)(at_); miss = np.isnan(v[:, 0]); v[miss] = NearestNDInterpolator(O, V)(at_[miss]) if miss.any() else v[miss]
+        p.UV = v[:, :2]; p.x["ao"] = v[:, 2]; out.append(p)
+    return Mesh.join(out)
+def even_light(m, g):
+    """Heads and tops come from different people: at the ring between them both get the same soft shade."""
+    t = 1 - ramp(np.abs(m.P[:, 1] - RING[g]), .004, .06); m.x["ao"] = m.x["ao"] * (1 - t) + .9 * t
 def make_head(args):
     g, hid, name, out = args; q, m, mats, V = person(name); tri = np.where(mats == "head")[0]; S = 2 * SIZE
     skin = main_skin(m, tri); lab = islands(m, tri); own = set(skin.tolist()); wrapped = name == "Female_Adult_06"
@@ -261,19 +291,20 @@ def make_head(args):
         (moved if not wrapped and not eye and (cover(U, S) & chest).any() else rest_tri).append(t)
     parts = []; up = skin if wrapped else None
     if wrapped: s = m.take(skin)
-    else: s = cut(m, skin, RING[g], True); ring_fit(s, g, True)
+    else: s = cut(m, skin, RING[g], True); reach(s, g); ring_fit(s, g, True)
     same_weights(s, g, np.zeros(len(s.P)) if wrapped else 1 - ramp(np.abs(s.P[:, 1] - RING[g]), .01, .05)); s.x["slice"] = np.zeros(len(s.P)); parts.append(s)
     if not wrapped:
+        even_light(s, g)
         # heads that came with a high collar have no skin low at the back: lend them some, just under the surface
         rq, rm, rmats, _ = person(NECK[g]); n = cut(rm, main_skin(rm, np.where(rmats == "head")[0]), RING[g], True); ring_fit(n, g, True)
         a = lambda P: np.arctan2(P[:, 0], P[:, 2] - CENTRE[g]); on = np.abs(cut(m, skin, RING[g], True).P[:, 1] - RING[g]) < 1e-6; mine = np.sort(a(cut(m, skin, RING[g], True).P[on]))
-        cen = a(n.P[n.T].mean(1)); own_t = m.P[m.T[skin]]; ot_a = a(own_t.reshape(-1, 3)).reshape(-1, 3); bins = np.full(48, 9.)
-        for f in range(3): np.minimum.at(bins, ((ot_a[:, f] + np.pi) / (2 * np.pi) * 48).astype(int) % 48, own_t[:, f, 1])
+        cen = a(n.P[n.T].mean(1)); own_t = m.P[m.T[skin]]; w = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)]) / 6.; own_t = np.einsum('kc,tcd->tkd', w, own_t); ot_a = a(own_t.reshape(-1, 3)).reshape(own_t.shape[:2]); bins = np.full(48, 9.)
+        for f in range(own_t.shape[1]): np.minimum.at(bins, ((ot_a[:, f] + np.pi) / (2 * np.pi) * 48).astype(int) % 48, own_t[:, f, 1])
         bins = np.maximum(bins, np.maximum(np.roll(bins, 1), np.roll(bins, -1))); start = bins[((cen + np.pi) / (2 * np.pi) * 48).astype(int) % 48]
-        miss = start > RING[g]; low = n.P[n.T][..., 1].max(1) < np.minimum(start + .006, RING[g] + .09)
-        if np.max(np.diff(np.r_[mine, mine[0] + 2 * np.pi])) > .9 and (miss & low).any():
+        miss = start > RING[g]; hole = (miss & (n.P[n.T][..., 1].max(1) < np.minimum(start + .006, RING[g] + .09))).sum() > 20; wide = np.max([np.roll(bins, k) for k in (-2, -1, 0, 1, 2)], 0); start = wide[((cen + np.pi) / (2 * np.pi) * 48).astype(int) % 48]; miss = start > RING[g]; low = n.P[n.T][..., 1].max(1) < np.minimum(start + .006, RING[g] + .09)
+        if np.max(np.diff(np.r_[mine, mine[0] + 2 * np.pi])) > .9 and hole:
             n = n.take(np.where(low & miss)[0]); n.P -= n.N * (.0025 * ramp(n.P[:, 1], RING[g], RING[g] + .01))[:, None]
-            same_weights(n, g, np.ones(len(n.P))); n.x["slice"] = np.zeros(len(n.P)); n.UV = np.c_[.5 + (n.UV[:, 0] - .5) * .24, .475 + (n.UV[:, 1] - .46) * .2]; parts.append(n); print("  neck lent to", name, len(n.T))
+            same_weights(n, g, np.ones(len(n.P))); n.x["slice"] = np.zeros(len(n.P)); n = mirrored(n, cut(m, skin, RING[g], True), CENTRE[g]); even_light(n, g); parts.append(n); print("  neck lent to", name, len(n.T))
     if rest_tri:
         r = m.take(np.concatenate(rest_tri)); r.x["slice"] = np.zeros(len(r.P)); e = (r.UV[:, 0] > .15) & (r.UV[:, 0] < .38) & (r.UV[:, 1] < .17); r.x["ao"] = np.where(e, r.x["ao"] * .62, r.x["ao"]); parts.append(r)
     # skin tone of the neck, and a chest for heads whose own sheet has none
@@ -283,7 +314,7 @@ def make_head(args):
         for t in rest_tri: z &= cover(m.UV[m.T[t]], S, 4) == 0
         col = np.where(z[..., None], f, col)
         # hair painted low on the back of the neck would show as stains under another top
-        tn = np.median(at(col, s.UV[(s.P[:, 1] < RING[g] + .02) & (s.P[:, 2] > CENTRE[g] + .035)]), 0); r0, r1 = int(S * .515), int(S * .72); ok = skin_mask(col, tn); band = np.zeros((S, S), bool); band[r0:r1] = True
+        tn = np.median(at(col, s.UV[(s.P[:, 1] < RING[g] + .02) & (s.P[:, 2] > CENTRE[g] + .035)]), 0); r0, r1 = int(S * .515), int(S * .72); ok = skin_mask(col, tn); side = np.abs(np.arange(S) / S - .5) > .24; ok = np.where(side[None] & (cv2.GaussianBlur(col, (0, 0), 6).mean(-1) < .8 * tn.mean()), 0, ok); band = np.zeros((S, S), bool); band[r0:r1] = True
         for t in rest_tri: band &= cover(m.UV[m.T[t]], S, 4) == 0
         good = (ok > .6) & band; f = fill_out(col, good.astype(np.uint8)); mx = (cv2.GaussianBlur((band & (ok < .6)).astype(np.float32), (0, 0), 5) * np.clip((np.arange(S) - r0) / 60, 0, 1)[:, None] * 1.6).clip(0, 1)[..., None].astype(np.float32); mx *= band[..., None]; col = (col * (1 - mx) + f * mx).astype(np.uint8)
     own_cover = cover(m.UV[m.T[np.concatenate([skin] + rest_tri)]], S, 3); sk_uv = s.UV[(s.P[:, 1] < RING[g] + .03) & (s.P[:, 1] > RING[g] - .01)]
@@ -293,6 +324,10 @@ def make_head(args):
         full = {"m": "Sports_Male_01", "f": "Female_Adult_17"}[g]; fq = source.load(full); _, fm, fmats, _ = person(full); ft = main_skin(fm, np.where(fmats == "head")[0]); fc = tex(fq, "head", "color"); fcov = cover(fm.UV[fm.T[ft]], S, 2)
         fb = cut(fm, ft, RING[g], False); band = fb.UV[fb.P[:, 1] > RING[g] - .02]; ref = np.median(at(fc, band), 0)
         k = (neck_tone(name) / np.maximum(neck_tone(full), 1e-4)) ** (1 / 2.2); base = np.clip(fill_out(fc, fcov) * k, 0, 255).astype(np.uint8)
+        # below the neck a person's own skin carries the shade of the collar they were pictured in
+        if name != full:
+            under = cut(m, skin, RING[g] - .02, False); over = cover(m.UV[m.T[np.concatenate([own_t2 for own_t2 in rest_tri])]], S, 3) if rest_tri else np.zeros((S, S), np.uint8)
+            gone = (cover(under.UV[under.T], S, 3) > 0) & (over == 0); own_cover = np.where(gone, 0, own_cover).astype(np.uint8)
         # soft edge between the person's own skin and the added chest
         lower = np.zeros((S, S), np.uint8); lower[int(S * (1 - (.47 if g == "m" else .45))):] = 255
         mask = cv2.GaussianBlur(cv2.erode(own_cover, np.ones((3, 3), np.uint8), iterations=8).astype(np.float32) / 255, (0, 0), 7)
@@ -301,6 +336,10 @@ def make_head(args):
         blk = np.zeros((S, S), bool); blk[int(S * .6):, :int(S * .40)] = True
         inside = blk & (chest == 0); mix[inside] = 1
         for t in rest_tri: mix[cover(m.UV[m.T[t]], S, 4) > 0] = 1
+        # the added chest starts in the very colour the person's own skin ends in, and comes to its own colour bit by bit
+        own_edge = (mix[..., 0] > .97) & (own_cover > 0) & ~blk; own_edge[:int(S * .44)] = False; own_edge &= skin_mask(col, tone) > .5
+        for t in rest_tri: own_edge &= cover(m.UV[m.T[t]], S, 4) == 0
+        base = meet(col, plain(base), own_edge)
         col = np.clip(col * mix + base * (1 - mix), 0, 255).astype(np.uint8)
         flat = small((mix[..., 0] * 255).astype(np.uint8))[..., None] / 255.; srf = np.clip(srf * flat + np.array([128, 128, 45]) * (1 - flat), 0, 255).astype(np.uint8)
     # hair cards: one side only, and pieces of the head sheet that lay where the chest goes
@@ -339,7 +378,7 @@ def make_head(args):
         # colour runs on under the clear parts, so strands have no dark rims
         rgb = fill_out(hair[..., :3], (hair[..., 3] > 100).astype(np.uint8)); keep = hair[..., 3:] > 100; rgb = np.where(keep, hair[..., :3], rgb); im = np.dstack([rgb, hair[..., 3]]); save(small(im), f"{out}/Sheets/{hid}_hair.png")
     print(hid, name, [(len(l[0].T), round(l[1] * 1000, 1)) for l in lods], "hair" if has_hair else "")
-    return dict(id=hid, sex=g, source=name, hair=bool(has_hair), tone=neck_tone(name).round(4).tolist(), errors=[round(l[1], 4) for l in lods], triangles=[len(l[0].T) for l in lods], goesWith=["long_kurta"] if wrapped else [])
+    return dict(id=hid, sex=g, source=name, hair=bool(has_hair), tone=neck_tone(name).round(4).tolist(), errors=[round(l[1], 4) for l in lods], triangles=[len(l[0].T) for l in lods], goesWith=[])
 def q_piece(im, x, y, w, h):
     p = cv2.copyMakeBorder(im, 32, 32, 32, 32, cv2.BORDER_REPLICATE); return p[y + 32:y + 32 + h, x + 32:x + 32 + w]
 
@@ -459,7 +498,7 @@ def make_body(args):
         if not long: same_weights(t, g, np.where(torso, 1 - ramp(y, .98, 1.08), 0))
         parts = [t]
         if name != "Female_Adult_06":
-            n = cut(m, main_skin(m, np.where(mats == "head")[0]), RING[g], False); ring_fit(n, g, False); same_weights(n, g, 1 - ramp(np.abs(n.P[:, 1] - RING[g]), .01, .05)); n.x["slice"] = np.zeros(len(n.P)); n.x["skin"] = np.ones(len(n.P)); parts.append(n)
+            n = cut(m, main_skin(m, np.where(mats == "head")[0]), RING[g], False); ring_fit(n, g, False); same_weights(n, g, 1 - ramp(np.abs(n.P[:, 1] - RING[g]), .01, .05)); n.x["slice"] = np.zeros(len(n.P)); n.x["skin"] = np.ones(len(n.P)); even_light(n, g); parts.append(n)
         top = Mesh.join(parts)
         if tid in cast.FILL_BACK: b = (top.x["slice"] == 0) & (top.P[:, 2] < -.04); top.x["ao"][b] = np.maximum(top.x["ao"][b], .8)
         hem, room = tuck(t)
@@ -476,7 +515,7 @@ def make_body(args):
 
 def main(repo):
     out = repo + "/Assets/_Friendvale/Art/People/Resources/People"; os.makedirs(out + "/Models", exist_ok=True); os.makedirs(cast.WORK, exist_ok=True)
-    everyone = sorted({n for g in "mf" for d in (cast.HEADS, cast.TOPS, cast.BOTTOMS) for n in d[g].values()} | {"Sports_Male_01"})
+    everyone = sorted({n for g in "mf" for d in (cast.HEADS, cast.TOPS, cast.BOTTOMS) for n in d[g].values()} | {"Sports_Male_01"} | {n for g in "mf" for n in cast.RING_FROM[g]})
     with Pool(4) as p:
         p.map(person_only, everyone)
         p.map(shared, "mf"); p.map(chest_uv, "mf")

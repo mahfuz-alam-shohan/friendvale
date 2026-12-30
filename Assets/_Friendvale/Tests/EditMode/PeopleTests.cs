@@ -50,8 +50,11 @@ namespace Friendvale.Tests
         {
             var c = Wardrobe.Catalog;
             var odd = c.Fit(new Look("f", "f03", "green_tee", "no such thing"));
-            Assert.AreEqual("long_kurta", odd.Top);
-            Assert.AreEqual("olive_trousers", odd.Bottom);
+            Assert.AreEqual("green_tee", odd.Top);
+            Assert.AreEqual("sky_jeans", odd.Bottom);
+            // A look saved before some clothes were swapped still becomes whole.
+            var old = c.Fit(new Look("m", "m02", "panjabi", "white_salwar"));
+            Assert.AreEqual(new Look("m", "m02", "denim_jacket", "light_jeans"), old);
             Assert.AreEqual(odd, Look.Read(odd.ToString()));
             var seen = new HashSet<Look>();
             for (int i = 1; i <= 8; i++) seen.Add(c.FromNumber(i));
