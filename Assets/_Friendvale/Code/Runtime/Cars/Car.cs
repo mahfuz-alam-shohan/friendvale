@@ -103,7 +103,7 @@ namespace Friendvale.Cars
             float night = Shader.GetGlobalVector(NightId).x;
             bool on = LampsOn ?? night > 0.25f;
             float blink = Mathf.Repeat(Time.time * 1.5f, 1f) < 0.5f ? 2.2f : 0f;
-            var lamps = new Vector4(on ? 1.3f : 0.55f, Braking ? 2.2f : on ? 0.8f : 0.12f, LeftIndicator || RightIndicator ? blink : 0f, on ? 1.6f : 0f);
+            var lamps = new Vector4(on ? 1.3f : 0.55f, Braking ? 2.6f : on ? 1.2f : 0.12f, LeftIndicator || RightIndicator ? blink : 0f, on ? 1.6f : 0f);
             var turn = new Vector4(Steer * Mathf.Deg2Rad, Mathf.Repeat(FrontRoll, 2f * Mathf.PI), Mathf.Repeat(RearRoll, 2f * Mathf.PI), Steer * Mathf.Deg2Rad * 9f);
             Set(body, turn, lamps);
             if (level >= 2) return;

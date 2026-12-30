@@ -12,8 +12,8 @@ namespace Friendvale
     /// </summary>
     public sealed class EveningDrive
     {
-        public const float Lens = 42f, Usual = 2412f / 1080f, Speed = 8.5f, FromX = 1015f;
-        const float Lane = 1.8f, Corner = 12f, Step = 4f, InCorners = 5.6f;
+        public const float Lens = 42f, Usual = 2412f / 1080f, Speed = 8.5f, FromX = 1017f;
+        const float Lane = 1.8f, Corner = 7.5f, Step = 4f, InCorners = 4.5f;
 
         /// <summary>The middle of the roads of the lap, anticlockwise from the flyover's western foot.</summary>
         static readonly Vector2[] Roads =
@@ -124,6 +124,19 @@ namespace Friendvale
             metres = Mathf.Repeat(metres + speed * dt, Lap);
         }
 
+        /// <summary>1 in a tight bend, falling softly to 0 fourteen metres before and after it.</summary>
+        float InBend(float metres)
+        {
+            float most = 0f;
+            foreach (var bend in bends)
+            {
+                float half = (bend.y - bend.x) * 0.5f, off = Mathf.Abs(Mathf.Repeat(metres - bend.x - half + Lap * 0.5f, Lap) - Lap * 0.5f) - half;
+                float t = Mathf.Clamp01(1f - off / 14f);
+                most = Mathf.Max(most, t * t * (3f - 2f * t));
+            }
+            return most;
+        }
+
         /// <summary>
         /// The lens for a screen of this shape. Long screens show the start picture cut at the top and bottom, so the film is
         /// taken just as tight and fits under it.
@@ -140,8 +153,10 @@ namespace Friendvale
             lens = LensFor(aspect);
             float back = Mathf.Lerp(11.5f, 6.4f + 0.9f * Mathf.Sin(seconds * 0.11f) * sway, near), side = Mathf.Lerp(3.2f, 2.7f + 0.25f * Mathf.Sin(seconds * 0.17f) * sway, near);
             float up = Mathf.Lerp(1.9f, 1.05f + 0.14f * Mathf.Sin(seconds * 0.13f) * sway, near);
-            // Behind the car on the lane itself, so that it swings after it through the bends and never leaves the road.
+            // Behind the car on the lane itself, so that it swings after it through the bends and never leaves the road: in the
+            // tight ones, where street signs stand at the inner corner, it stays right behind.
             float behind = metres - car.Model.Axles.w - back;
+            side *= 1f - 0.75f * InBend(behind);
             Vector3 a = Along(behind - 2.5f), b = Along(behind + 2.5f), p = Along(behind), way = b - a;
             way.y = 0f;
             way.Normalize();

@@ -228,6 +228,7 @@ namespace Friendvale
                     way.Go(ref metres, ref speed, seconds, dt);
                 }
                 ride.Set(metres, dt, dt > 0f ? (speed - before) / dt : 0f);
+                car.Braking |= speed < 0.05f;     // held with the brake until it pulls away
                 Sit();
             }
             else if (showing == View.Clothes && model != null)

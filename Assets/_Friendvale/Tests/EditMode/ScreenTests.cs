@@ -148,7 +148,7 @@ namespace Friendvale.Tests
                 Assert.Less(Mathf.Abs(speed - last), 0.12f);
                 last = speed;
                 if (i < 200) continue;
-                Assert.Greater(speed, 4.5f);
+                Assert.Greater(speed, 4f);
                 Vector3 a = way.Along(at - 3f), b = way.Along(at), c = way.Along(at + 3f);
                 float turn = Vector2.Angle(new Vector2(b.x - a.x, b.z - a.z), new Vector2(c.x - b.x, c.z - b.z)) * Mathf.Deg2Rad / 3f;
                 Assert.Less(speed * speed * turn, 3.6f, "too fast in the bend at " + b);

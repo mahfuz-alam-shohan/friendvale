@@ -12,7 +12,7 @@ import light
 from trim import Rays, ball
 
 # Lines a few pixels wide: with the maker's own bumps in them they glitter as the car goes by, so gaps lie flat and thin chrome nearly so.
-CALM = {"Gap": 0., "Seal": 0., "Frit": 0., "Chrome": .35}
+CALM = {"Gap": 0., "Seal": 0., "Frit": 0., "Chrome": .35, "Carbon": .3, "Plastic": .3, "Grille_Frame": .3}
 GLOW = {"LED": 1., "LED_Red": 1., "Lamp_Amber": 1., "Projector": .5, "LED_White": 1., "LED_Amber": 1.}
 
 

@@ -8,8 +8,13 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
   and does what was asked. In batch mode it stays away unless a test sets `Screens.Always`.
 - **`Easel`** puts the drawing on the phone: one canvas, one mesh for each picture used. All letters, icons and plain areas come from one sheet that
   holds distances to edges, so they are sharp at any size. Nothing is sent to the graphics chip while nothing moves.
-- **`MenuStage`** is the living picture behind the menu: the player and three friends walk up Garden Street, filmed with `SceneStage`. The clothes
-  screen films the player on the square. A coloured band covers each change until everything behind it is loaded, so nothing pops up in view.
+- **Start screen and menu** are one film, "Evening drive", picked by Mahfuz on Dec 30, 2026: two friends in the red coupe drive round the town in evening
+  sun. `EveningDrive` holds the lap (1.2 km over the flyover, the hill's lane, Orchard Lane and Willow Lane), the speed and the camera as plain sums.
+  **`MenuStage`** plays it in the game with `SceneStage`, at Evening whatever the shared clock says; the clothes screen films the player on the square at noon.
+- **The start picture** (`start.jpg`) is the film's own first moment, taken by `EveningPictures.TakeStart` in every world build; it is only replaced when it
+  looks different. While it is shown the town loads and the film gets ready behind it. Then it fades over the same view, the car pulls away, the camera
+  glides closer, the logo goes to the corner and the menu's words come up. Changes between other views go dark for a moment until everything is loaded.
+- **A clip of it:** `EveningPictures.Film` saves single pictures with sun shadows, `tools/screens` (`glide`) lays the words over them.
 - **Sizes** are in design units: 1080 high on every phone, at least 1800 wide. Nothing to press lies within 176 units of the sides (camera hole, round
   corners), and nothing to press is smaller than 132 units.
 - **The player's own buttons** (`Controls`): where each is, its size and how see-through they are, kept on the phone. The screens draw from it and

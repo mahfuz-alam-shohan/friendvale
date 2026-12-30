@@ -64,6 +64,7 @@ namespace Friendvale.EditorTools
             cam.fieldOfView = lens;
             car.Hold(driver, 0);
             car.Hold(friend, 1);
+            car.Braking |= speed < 0.05f;
             car.Refresh();
         }
 
