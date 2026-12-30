@@ -4,8 +4,9 @@ namespace Friendvale
 {
     /// <summary>
     /// How the walking camera keeps up with the player, in plain numbers so it can be tried without a phone.
-    /// Walls bring it in at once, it must never look through one. A trunk or a post that only passes by doesn't move it; one that stays
-    /// in the way brings it in softly. Kerbs and steps lift the player in a single frame; the view rises over a few.
+    /// A wall that comes near the view brings it in softly, so that little is left when it is reached; then at once, the view must never be
+    /// behind one. A post that only passes by doesn't move it; one that stays in the way brings it in softly. Trees never do, they thin out
+    /// (Foliage.shader, Thin). Kerbs and steps lift the player in a single frame; the view rises over a few.
     /// </summary>
     public struct Follow
     {
@@ -19,12 +20,17 @@ namespace Friendvale
 
         public Follow(float reach) { Reach = reach; blocked = height = below = 0f; begun = false; }
 
-        /// <summary>`wall` and `thin`: how far the view is free of each, no more than the camera wants.</summary>
-        public float Back(float wall, float thin, float dt)
+        /// <summary>How far to stay when a wall is this near beside the view. `inner`, `outer`: how far it is free some 15 and 25 degrees to that side.</summary>
+        public static float Beside(float want, float inner, float outer) =>
+            Math.Min(want + (Math.Min(inner, want) - want) * 0.9f, want + (Math.Min(outer, want) - want) * 0.4f);
+
+        /// <summary>`wall` and `thin`: how far the view is free of each, no more than the camera wants. `beside`: where a wall next to it would have it.</summary>
+        public float Back(float wall, float thin, float beside, float dt)
         {
             blocked = thin < wall && thin < Reach + 0.01f ? blocked + dt : 0f;
             float to = blocked > Patience ? thin : blocked > 0f ? Math.Min(Reach, wall) : wall;
-            if (to < Reach) Reach = to + (Reach - to) * (float)Math.Exp(-9f * dt);
+            to = Math.Min(to, beside);
+            if (to < Reach) Reach = to + (Reach - to) * (float)Math.Exp(-14f * dt);
             else Reach = Math.Min(to, Reach + 7f * dt);
             return Reach = Math.Min(Reach, wall);
         }

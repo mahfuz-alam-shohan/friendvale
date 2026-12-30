@@ -12,9 +12,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *People:* m02 and f03 are new people with everyday clothes; the long shirts and the scarf are gone. Necks and chests are one skin, hands and arms take the face's colour, cloth
     of a skin-like colour is no longer tinted (`tools/people/parts.py`: `hand_tone`, `chest`, "bare" in `make_body`). `tools/people/check.py` finds clothes that poke
     through when sitting: worst is the wrap cardigan, about 3 cm, as before. Still weak: faces stare a little, the stance is stiff.
-  - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m in one frame,
-    so the whole world jumped forward. Now one that only passes doesn't move it, one that stays (0.18 s) brings it in softly; walls still at once. Kerbs and steps lifted the
-    view in one frame; now it rises with the body. Leaves within two metres of the camera close up instead of covering the picture (`Foliage.shader`, Spread).
+  - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look` and `Beside`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m
+    in one frame, so the whole world jumped forward. Trees don't move it any more: what stands between view and player thins out (`Foliage.shader`, `Thin`, given by the global
+    `_FvWatch`; through MSAA, no see-through layer; 2.8 cycles a dot as before, 20.3 a corner, was 18.9). A post that stays 0.18 s brings the view in softly. Walls are felt up to
+    30 degrees ahead and met softly, 0.9 to 2.3 m a frame at worst where it was 4.5; the view is never behind one. Kerbs lift it with the body. Leaves within two metres of the
+    camera close up. In a car, trees still bring the camera in, softly (`Ride`).
   - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
     puts the game away (it did nothing).
   - Unity's tests have not run on this branch yet.
