@@ -343,7 +343,7 @@ def garage_in():
         m.poly([V(b - DOOR_W / 2, 0.02, GZ0 - 0.02), V(b + DOOR_W / 2, 0.02, GZ0 - 0.02), V(b + DOOR_W / 2, 0.02, z0), V(b - DOOR_W / 2, 0.02, z0)], UP, "concrete", FLOOR)
     W, S = CREAM, (1.4, "wornbrick", SAGE)
     H = lambda bx: (bx - DOOR_W / 2 - x0, 0.0, bx + DOOR_W / 2 - x0, DOOR_H)
-    inner(m, (x1, z0), (x0, z0), h, "wornbrick", W, [(x1 - b - DOOR_W / 2, 0.0, x1 - b + DOOR_W / 2, DOOR_H) for b in BAYS], band=S, edge=0.02)
+    inner(m, (x1, z0), (x0, z0), h, "wornbrick", W, [(x1 - b - DOOR_W / 2, 0.0, x1 - b + DOOR_W / 2, DOOR_H) for b in BAYS], band=S, edge=0.11)
     inner(m, (x1, z1), (x1, z0), h, "wornbrick", W, band=S)
     inner(m, (x0, z1), (x1, z1), h, "wornbrick", W, band=S)
     inner(m, (x0, z0), (x0, z1), h, "wornbrick", W, [(3.2, 0.0, 4.2, 2.1)], band=S, edge=0.16)
@@ -390,7 +390,7 @@ def garage_in():
     # the office
     a0, a1, b0, b1, k = GX0 + 0.2, GO - 0.06, GZ0 + 1.2, GZ1 - 1.8, 2.85
     floor_grid(m, a0, a1, b0, b1, 0.12, "planks", (0.94, 0.80, 0.64), 0.42)
-    inner(m, (a1, b0), (a0, b0), k, "plaster", CREAM, [(a1 - (GX0 + 3.95), 0.0, a1 - (GX0 + 2.95), 2.35), (a1 - (GX0 + 2.35), 0.63, a1 - (GX0 + 0.35), 2.38)], y=0.12, edge=0.16)
+    inner(m, (a1, b0), (a0, b0), k, "plaster", CREAM, [(a1 - (GX0 + 3.95), 0.0, a1 - (GX0 + 2.95), 2.35), (a1 - (GX0 + 2.35), 0.63, a1 - (GX0 + 0.35), 2.38)], y=0.12, edge=0.06)
     inner(m, (a0, b0), (a0, b1), k, "plaster", CREAM, y=0.12)
     inner(m, (a0, b1), (a1, b1), k, "plaster", CREAM, y=0.12)
     inner(m, (a1, b1), (a1, b0), k, "plaster", CREAM, [(b1 - (z0 + 4.2), 0.0, b1 - (z0 + 3.2), 1.98)], y=0.12, edge=0.15)
@@ -431,10 +431,10 @@ def carwash_in():
     band = (1.05, "tiles", (0.22, 0.52, 0.62))
     d = WDOOR[0] / 2
     big = [(u - t - 1.15, 0.95, u - t + 1.15, 3.1) for u in (1.75, 4.85, 8.35, 11.45)]
-    inner(m, (x1, z0), (x0, z0), h, "tiles", T, [(x1 - x0 - b, y0, x1 - x0 - a, y1) for a, y0, b, y1 in big], band=(0.90, "tiles", (0.22, 0.52, 0.62)), edge=0.10)
+    inner(m, (x1, z0), (x0, z0), h, "tiles", T, [(x1 - x0 - b, y0, x1 - x0 - a, y1) for a, y0, b, y1 in big], band=(0.90, "tiles", (0.22, 0.52, 0.62)), edge=0.08)
     inner(m, (x0, z1), (x1, z1), h, "tiles", T, band=band)
-    inner(m, (x0, z0), (x0, z1), h, "tiles", T, [(-z0 - d, 0.0, -z0 + d, WDOOR[1])], band=band, edge=0.14)
-    inner(m, (x1, z1), (x1, z0), h, "tiles", T, [(z1 - d, 0.0, z1 + d, WDOOR[1])], band=band, edge=0.14)
+    inner(m, (x0, z0), (x0, z1), h, "tiles", T, [(-z0 - d, 0.0, -z0 + d, WDOOR[1])], band=band, edge=0.08)
+    inner(m, (x1, z1), (x1, z0), h, "tiles", T, [(z1 - d, 0.0, z1 + d, WDOOR[1])], band=band, edge=0.08)
     floor_grid(m, x0, x1, z0, z1, h, "paint", (0.90, 0.92, 0.92), 1.3, up=False)
     for x in (-4.6, -1.5, 1.6, 4.7):
         for z in (-1.7, 1.7):
@@ -507,7 +507,7 @@ def petrol_in():
     y = 0.10
     floor_grid(m, x0, x1, z0, z1, y, "tiles", (0.80, 0.78, 0.74), 0.36)
     front = [(2.35, 0.45, 3.7, 2.15), (5.6, 0.0, 1.7, 2.6), (8.85, 0.45, 3.7, 2.15)]
-    inner(m, (x1, z0), (x0, z0), h, "plaster", CREAM, [(2 * PX - u - w / 2 - t, b, 2 * PX - u + w / 2 - t, b + g) for u, b, w, g in front], y=y, edge=0.12)
+    inner(m, (x1, z0), (x0, z0), h, "plaster", CREAM, [(2 * PX - u - w / 2 - t, b, 2 * PX - u + w / 2 - t, b + g) for u, b, w, g in front], y=y, edge=0.06)
     inner(m, (x0, z0), (x0, z1), h, "plaster", CREAM, y=y)
     inner(m, (x0, z1), (x1, z1), h, "plaster", CREAM, y=y)
     m.box(V(0, y + 2.55, z1 - 0.02), (x1 - x0, 0.42, 0.04), "paint", RED, skip="xXZ")
