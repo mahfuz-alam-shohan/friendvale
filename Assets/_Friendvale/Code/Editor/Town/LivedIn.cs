@@ -196,6 +196,20 @@ namespace Friendvale.EditorTools
             Trod(d, new Vector2(along, behind + 0.4f), new Vector2(along + 0.6f, back), 0.4f);
         }
 
+        /// <summary>One lawn in three was last mown weeks ago: long tufts all over it. The others keep a few by the fence.</summary>
+        void Unmown(PlotData d)
+        {
+            bool long_ = Roll(d.id, 96) < 0.34f;
+            float hw = d.width * 0.5f;
+            for (int i = 0; i < (long_ ? 170 : 26); i++)
+            {
+                float along = (Roll(d.id * 113 + i, 97) * 2f - 1f) * (hw - 0.6f), back = 0.7f + Roll(d.id * 127 + i, 98) * (d.depth - 1.4f);
+                if (!long_ && Mathf.Abs(along) < hw - 3f) continue;
+                MapLayout.PlotPoint(d, along, back, out float x, out float z);
+                if (!Bare(x, z, 0.15f)) Tuft(x, z, 0f, 2 + Hash(d.id * 131 + i, 99) % (long_ ? 7 : 4));
+            }
+        }
+
         /// <summary>Young shoots that stand out of a clipped hedge, so it is no green box.</summary>
         void Shoots(PlotData d, Vector2 at, int k)
         {

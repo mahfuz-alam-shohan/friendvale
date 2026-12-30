@@ -78,6 +78,7 @@ namespace Friendvale.EditorTools
             if (map.town.square != null) Square(map.town.square);
             foreach (var e in net.edges) AlongStreet(e);
             foreach (var e in net.edges) if (e.Street && !e.Flyover && Lived(e.road)) LiveOn(e);
+            foreach (var p in map.town.plots) if (Lived(p) && p.building != "playground") Unmown(p);
             foreach (var n in net.nodes) if (n.Junction) JunctionSigns(n);
             if (map.town.loose != null)
                 foreach (var l in map.town.loose) Loosen(l.kind, new Vector3(l.x, Standing(l.x, l.z), l.z), l.yaw, LoosePaints(l));
