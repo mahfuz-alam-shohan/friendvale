@@ -33,6 +33,7 @@ namespace Friendvale.Places
 
         void OnDestroy()
         {
+            Shader.SetGlobalVector(LampLight, Vector4.zero);
             foreach (var p in All) p.Close();
             if (ground != null) Destroy(ground.gameObject);
             if (room != null) Destroy(room);
@@ -107,6 +108,7 @@ namespace Friendvale.Places
 
         internal void End()
         {
+            Shader.SetGlobalVector(LampLight, Vector4.zero);
             foreach (var p in All) p.Close();
             DestroyImmediate(ground.gameObject);
             DestroyImmediate(gameObject);
@@ -176,8 +178,25 @@ namespace Friendvale.Places
             shade?.Hide();
         }
 
+        static readonly int LampAt = Shader.PropertyToID("_FvLampAt"), LampLight = Shader.PropertyToID("_FvLampLight"), NightId = Shader.PropertyToID("_FvNight");
+
+        /// <summary>At night the lamps of the nearest place light cars and people there as well.</summary>
+        internal void Light(Vector3 eye)
+        {
+            float night = Shader.GetGlobalVector(NightId).x, best = 60f;
+            Place near = null;
+            if (night > 0.02f) foreach (var p in All) { float far = Flat(eye, p.Home.position); if (far < best) { best = far; near = p; } }
+            if (near == null) { Shader.SetGlobalVector(LampLight, Vector4.zero); return; }
+            var at = near.Lamps;
+            Shader.SetGlobalVector(LampAt, new Vector4(at.x, at.y, at.z, 1f / at.w));
+            Shader.SetGlobalVector(LampLight, new Vector4(1.05f, 0.92f, 0.70f, 0f) * night);
+        }
+
+        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
         void LateUpdate()
         {
+            if (known != null) Light(transform.position);
             var body = PlayerBody.Current;
             if (body != null && !body.Sitting && !body.Away && known != null) Shade(player.transform.position, player.transform.eulerAngles.y); else shade?.Hide();
             if (carried == null) return;

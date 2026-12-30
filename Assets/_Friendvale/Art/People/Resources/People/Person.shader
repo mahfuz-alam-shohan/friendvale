@@ -67,7 +67,7 @@ Shader "Friendvale/Person"
                 half3 tangent : TEXCOORD3;
                 half3 across : TEXCOORD6;      // the bumps' second direction
                 half4 paint : TEXCOORD4;       // tint, skin
-                half shade : TEXCOORD7;
+                half2 shade : TEXCOORD7;       // baked; lamplight from above
                 float4 shadow : TEXCOORD5;     // place in the shadow map; how far the sun's shadows have faded
             };
 
@@ -85,7 +85,7 @@ Shader "Friendvale/Person"
                 float3 t = normalize(TransformObjectToWorldDir(float3(dot(x.xyz, v.tangentOS.xyz), dot(y.xyz, v.tangentOS.xyz), dot(z.xyz, v.tangentOS.xyz))));
                 o.normal = g; o.tangent = t; o.across = cross(g, t) * v.tangentOS.w;
                 o.paint = half4(v.tint.rgb * 2.5h, v.kind.y);
-                o.shade = v.kind.z;
+                o.shade = half2(v.kind.z, FvLampNear(w, g.y));
                 o.shadow = float4(FvShadowCoord(w + g * 0.01).xyz, FvShadowFade(w));
                 return o;
             }
@@ -122,13 +122,13 @@ Shader "Friendvale/Person"
                 half spark = exp2((nh - 1.0h) * 1.4427h * exp2(3.0h + gloss * 5.0h)) * direct;
                 spark *= 0.03h + gloss * gloss * 0.6h + (0.014h + gloss * (0.30h - 0.6h * gloss)) * skin;
                 half rim = 1.0h - saturate(nv);
-                rim *= rim; rim *= rim * ((0.05h + gloss * 0.22h) * i.shade);
+                rim *= rim; rim *= rim * ((0.05h + gloss * 0.22h) * i.shade.x);
 
                 // Light creeps a little way round skin, red the furthest.
                 half3 soft = saturate(ns * half3(0.7246h, 0.8621h, 0.9091h) + half3(0.2754h, 0.1379h, 0.0909h));
-                half round_ = min(1.0h, i.shade * 1.5h);
+                half round_ = min(1.0h, i.shade.x * 1.5h);
                 half3 lit = soft * (soft * 0.35h + 0.65h) * (skin * round_ * shadow) + direct * (1.0h - skin) * round_;
-                half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + FvAmbientUp(up) * i.shade);
+                half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + (FvAmbientUp(up) + _FvLampLight.rgb * i.shade.y) * i.shade.x);
                 c += _MainLightColor.rgb * spark + FvAmbientUp(back) * rim;
                 return half4(FvFinish(c, i.view.w), cover);
             }

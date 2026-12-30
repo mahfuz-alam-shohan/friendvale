@@ -76,7 +76,11 @@ namespace Friendvale.EditorTools
                 places.Shade(me.transform.position, me.transform.eulerAngles.y);
                 Shot("place-shop", petrol.Home, new Vector3(-3.4f, 1.6f, -2.4f), new Vector3(1.8f, 1.1f, 1.0f), 66f);
                 mood.SetTime(TimeOfDay.Night, instant: true);
+                places.Light(petrol.Yard.position);
                 Shot("place-petrol-night", petrol.Yard, new Vector3(-13.5f, 1.9f, -10.5f), new Vector3(0.5f, 1.9f, 2f), 56f);
+                Shot("place-shop-night", petrol.Home, new Vector3(-3.4f, 1.6f, -2.4f), new Vector3(1.8f, 1.1f, 1.0f), 66f);
+                places.Light(garage.Home.position);
+                Shot("place-garage-night", garage.Home, new Vector3(-9f, 1.9f, -17f), new Vector3(0.5f, 1.6f, 0f), 50f);
                 petrol.HangUp();
                 Debug.Log("[Friendvale] Pictures of the places taken.");
             }

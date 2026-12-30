@@ -128,7 +128,7 @@ Shader "Friendvale/Car"
                 half3 across : TEXCOORD8;      // the bumps' second direction
                 half4 lamps : TEXCOORD4;       // light of the strips, of the red glass all over, of the main beam; how much lamp this is (on the shade: its strength)
                 float4 shadow : TEXCOORD5;     // place in the shadow map; how far the sun's shadows have faded
-                float3 onCar : TEXCOORD6;      // where dust is looked up, height over the ground
+                float4 onCar : TEXCOORD6;      // where dust is looked up, height over the ground; lamplight from above
             #if defined(_HURT)
                 half3 hurt : TEXCOORD7;        // how bare; place in the cracks
             #endif
@@ -149,7 +149,7 @@ Shader "Friendvale/Car"
                 o.normal = g; o.tangent = side; o.across = cross(g, side) * v.tangentOS.w;
                 o.lamps = half4(dot(v.marks.yzw, _Lamps.xyz), v.marks.z * _Lamps.y * 0.9h, v.marks.y * _Lamps.w, saturate(v.marks.y + v.marks.z + v.marks.w));
                 o.shadow = float4(FvShadowCoord(w).xyz, FvShadowFade(w));
-                o.onCar = float3(float2(v.positionOS.z + v.positionOS.x, v.positionOS.y + 0.5 * (v.positionOS.z - v.positionOS.x)) * 0.8, v.positionOS.y);
+                o.onCar = float4(float2(v.positionOS.z + v.positionOS.x, v.positionOS.y + 0.5 * (v.positionOS.z - v.positionOS.x)) * 0.8, v.positionOS.y, FvLampNear(w, g.y));
             #if defined(_HURT)
                 o.hurt = half3(v.normalOS.w, v.tangentOS.xy);
             #endif
@@ -286,7 +286,7 @@ Shader "Friendvale/Car"
                 colour += _MainLightColor.rgb * (direct * n4 * n4 * n4 * 1.4h) * coat;
                 seen += coat * (nv * 0.62h);
             #endif
-                colour += FvAmbientUp(r.y) * seen + (_MainLightColor.rgb * direct + FvAmbientUp(up)) * flat;
+                colour += FvAmbientUp(r.y) * seen + (_MainLightColor.rgb * direct + FvAmbientUp(up) + _FvLampLight.rgb * i.onCar.w) * flat;
                 // Last, when little else has to be kept in mind.
                 UNITY_BRANCH if (clear > 0.0h) colour += Mirror(r, gleam) * back3 * (clear * clean);
             #if !defined(_GLASS)

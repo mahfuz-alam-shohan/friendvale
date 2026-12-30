@@ -9,6 +9,7 @@
   two texture reads and no light. The town's own sheets are used, so an inside is one or two draws.
 - **At night** the lamps under the canopy and what falls out of windows and doors lies on yard, columns and walls as pools known beforehand (`TownBuilder.Gleam`, `ServicePlots`: Pool,
   Spill, Lit), one draw for each cell of the town like the pools under street lamps. Whoever stands inside gets a soft shade at the feet (`SoftShade`), since no sun throws one there.
+  Cars and people under those lamps are lit too: `Places.Light` tells the shaders which yard is near (`FvLampNear`), worked out at the corners.
 - **New or changed inside:** `tools/art/service.py` (houses), `places.py` (rooms), `machines.py` (ready-made machines); `python3 tools/art/make_places.py`, and
   `make_library.py` when a house changed. Boxes nobody walks through are in the same file.
 - **What one can do** goes through `Deed`: a place offers one thing (icon, words, how far it is), the screen shows one button and says when it is pressed.

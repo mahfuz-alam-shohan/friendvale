@@ -88,6 +88,9 @@ namespace Friendvale.Places
             return Mathf.Abs(p.x) < Room.x && Mathf.Abs(p.z) < Room.z && p.y > -0.5f && p.y < 3f;
         }
 
+        /// <summary>The middle of what its lamps light at night, and how far they reach.</summary>
+        public virtual Vector4 Lamps { get { var p = Home.TransformPoint(0f, 1.2f, -1f); return new Vector4(p.x, p.y, p.z, Room.x + 2.5f); } }
+
         /// <summary>Something goes on here that must not be cleared away.</summary>
         protected virtual bool Used => false;
 

@@ -28,6 +28,16 @@ half3 FvAmbientUp(half up)
 {
     return _FvHorizon.rgb + _FvUp.rgb * max(up, 0.0h) + _FvDown.rgb * max(-up, 0.0h);
 }
+// Lamplight of the one lit yard or room near the player (petrol station, garage, shop) on whoever moves about in it: worked out at the corners. Places.cs
+// sets it: middle and 1 / reach; its light, none by day.
+float4 _FvLampAt;
+half4 _FvLampLight;
+half FvLampNear(float3 positionWS, half up)
+{
+    float3 d = (positionWS - _FvLampAt.xyz) * _FvLampAt.w;
+    return saturate(1.0 - dot(d, d)) * (0.7h + 0.3h * up);
+}
+
 half3 FvAmbient(half3 n) { return FvAmbientUp(n.y); }
 
 // Filmic curve: deep but open shadows, bright parts roll off softly instead of burning out.

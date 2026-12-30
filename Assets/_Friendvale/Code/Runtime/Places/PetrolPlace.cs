@@ -24,6 +24,7 @@ namespace Friendvale.Places
         protected override ServicePlaces.Spot House => ServicePlaces.Shop;
         protected override ServicePlaces.Spot Outside => ServicePlaces.Canopy;
         protected override string InsideFile => "petrol";
+        public override Vector4 Lamps { get { var p = (Home.position + Yard.position) * 0.5f; return new Vector4(p.x, p.y + 1.2f, p.z, 14f); } }
         protected override Vector3 Room => new Vector3(5.6f, 0.10f, 3.6f);
         protected override string OutsideFile => "petrol_out";
         protected override bool Used => car != null || carrying;
