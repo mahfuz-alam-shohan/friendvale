@@ -109,14 +109,14 @@ def edges(poly, outer, inner, side, dash):
     return V, T, M, np.repeat(p[:, 1] > np.percentile(p[:, 1], 45), 4)
 
 
-def spot(m, T, colour, paint):
+def spot(m, T, colour, paint, tone=.012):
     """A place on the sheet with nothing but paint, or nothing but black trim."""
     size = len(colour)
     q = np.unique(T)
     U = m["U"][q]
     y, x = ((1 - U[:, 1]) * size).astype(int).clip(4, size - 5), (U[:, 0] * size).astype(int).clip(4, size - 5)
     a = np.stack([colour[y + i, x + j] for i in (-4, 0, 4) for j in (-4, 0, 4)])
-    good = a[..., 3].min(0) if paint else -np.abs(a[..., 3] - .5).max(0) - np.abs(a[..., :3] - .012).max((0, 2)) * 4
+    good = a[..., 3].min(0) if paint else -np.abs(a[..., 3] - .5).max(0) - np.abs(a[..., :3] - tone).max((0, 2)) * 4
     return U[np.argmax(good)]
 
 
@@ -138,6 +138,7 @@ def open_up(car, name, m, colour):
     belt = pane[np.array([whole.contains(shapely.Point(q[2], q[1])) for q in c]) & (np.abs(c[:, 0]) > .5)][..., 1].min() - .015
     behind = behind.intersection(shapely.box(-9, -9, 9, belt))
     painted, black = spot(m, T[kind == 1], colour, True), spot(m, T[kind == 2], colour, False)
+    trim = spot(m, T[kind == 2], colour, False, .085)
     groups = [(V, T[kind == 0], A, G[kind == 0], np.zeros((kind == 0).sum(), int))]
     extra = []
 
@@ -160,8 +161,8 @@ def open_up(car, name, m, colour):
                 t2 = t2[d2]
                 n2 = a2[:, :3]
                 push = np.array([side, 0, 0])
-                extra.append((v2 - push * .05, t2, plain(n2, black), np.zeros(len(t2), bool), np.zeros(len(t2), int)))
-                extra.append((v2 - push * .035, t2[:, ::-1], plain(-n2, black), np.zeros(len(t2), bool), np.full(len(t2), part)))
+                extra.append((v2 - push * .05, t2, plain(n2, trim), np.zeros(len(t2), bool), np.zeros(len(t2), int)))
+                extra.append((v2 - push * .035, t2[:, ::-1], plain(-n2, trim), np.zeros(len(t2), bool), np.full(len(t2), part)))
                 # The outside mirror hangs on the door.
                 c = v[t].mean(1) * [side, 1, 1]
                 body = np.interp(c[:, 1], [.9, 1.2], [.90, .80])

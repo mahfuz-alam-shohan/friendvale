@@ -96,7 +96,7 @@ def outside(car, triangles, far=400):
 def inside(car, triangles, head):
     """The cabin as one skin, full width; `head` is a point in the free air of the cabin."""
     v, n, _, t, m = car.soup("Body")
-    lo, hi = np.array([-1., .12, -2.0]), np.array([1., 1.5, 1.15])
+    lo, hi = np.array([-1., .12, -2.0]), np.array([1., max(1.5, v[:, 1].max() + .02), 1.15])       # a tall car's roof is higher
     V, T = skin(v, t, lo, hi, h=.008, r=.014, seed=head, fine=.004, extra=backed(v, n, t[~np.isin(m, ["Glass", "Glass_Dark"])], .024, .008))
     R = Rays(V, T)
     fn, _ = face(V, T)

@@ -64,7 +64,9 @@ def cabin(part, colour, surface):
         C[..., k] = np.where(blot, s, C[..., k])
     c = C[y - y0, x - x0]
     # Black plastic is dark grey in life, and a cabin has light of its own.
-    c = np.where(glow[:, None], c, np.sqrt(c ** 2 + (TRIM * 1.15) ** 2))
+    l = c.mean(1, keepdims=True)
+    k = np.sqrt(l ** 2 + (TRIM.mean() * 1.15) ** 2)
+    c = np.where(glow[:, None], c, c * np.minimum(k / np.maximum(l, 1e-4), 1.6) + TRIM / TRIM.mean() * np.maximum(0, k - 1.6 * l))
     # Windows let less light in here than in life, so dark cloth and plastic are drawn a good step lighter, light leather hardly.
     c = np.where(glow[:, None], c, c * (1 + .6 * np.exp(-c.mean(1, keepdims=True) / .12)))
     colour, surface = colour.copy(), surface.copy()
