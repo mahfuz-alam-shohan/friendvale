@@ -4,6 +4,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Speed** (branch `fast`): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
+  the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
+  has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
+  was made anew: seven minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
 - **App 0.1.100** (run 52706583881, 08:20 UTC): everything stands in the ground now. Trunks widen into roots, bushes grow from the soil, bare earth and shade lie at
   the foot of trees, walls, fences and benches (`Editor/Town/Footings.cs`: marks worked into each cell's own map; `tools/art/nature.py`); the barn house's roof meets
   its walls. Faster on High with the same look: soft shadows with 4 reads in place of 9, trees drawn from near to far, the leaves nearest the sun first in the
