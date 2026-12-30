@@ -7,7 +7,7 @@ import light
 from paint import pixels
 
 TRIM = np.array([.050, .049, .047])         # what a cabin shows where the maker let bare paint or nothing be seen
-ROOF = np.array([.27, .26, .24])            # cloth under the roof
+ROOF = np.array([.46, .445, .42])            # cloth under the roof
 
 
 def in_the_air(car, V, T, reach=.03):
@@ -39,6 +39,10 @@ def cabin(part, colour, surface):
     # Under the roof: one soft cloth.
     top = np.percentile(P[:, 1], 99.5)
     under = (n[:, 1] < -.45) & (P[:, 1] > top - .22) & (np.abs(P[:, 0]) < .62) & ~glow
+    lamp = (n[:, 1] < -.45) & (P[:, 1] > top - .22) & (np.abs(P[:, 0]) < .62) & glow       # reading lamps and their frames: cloth too
+    c[lamp] = c[under].mean(0) if under.any() else ROOF
+    glow &= ~lamp
+    under |= lamp
     c[under] = ROOF * (.55 + .45 * np.minimum(1, c[under].mean(1, keepdims=True) / max(1e-6, np.median(c[under].mean(1)) * 1.4 if under.any() else 1)))
     # Blots: dark spots in something light, where the maker's part lay a little deeper than the skin.
     lum = np.zeros((size, size)); lum[y, x] = c.mean(1)
@@ -60,10 +64,17 @@ def cabin(part, colour, surface):
         C[..., k] = np.where(blot, s, C[..., k])
     c = C[y - y0, x - x0]
     # Black plastic is dark grey in life, and a cabin has light of its own.
-    c = np.where(glow[:, None], c, np.sqrt(c ** 2 + (TRIM * .75) ** 2))
+    c = np.where(glow[:, None], c, np.sqrt(c ** 2 + (TRIM * 1.15) ** 2))
+    # Windows let less light in here than in life, so dark cloth and plastic are drawn a good step lighter, light leather hardly.
+    c = np.where(glow[:, None], c, c * (1 + .6 * np.exp(-c.mean(1, keepdims=True) / .12)))
     colour, surface = colour.copy(), surface.copy()
     colour[y, x, :3] = c
     colour[y, x, 3] = .5
     b = blot[y - y0, x - x0]
     surface[y[b], x[b], :2] = 0
+    surface[y[lamp], x[lamp]] = 0, 0, 0, .08
+    lining = (P[:, 1] > top - .16) & (n[:, 1] < -.2)
+    surface[y[lining], x[lining], 3] = np.minimum(surface[y[lining], x[lining], 3], .08)
+    # Satin, not mirrors: a screen or a bright strip that shows the sky whole reads as a hole in the cabin.
+    surface[y, x, 3] = np.minimum(surface[y, x, 3], np.where(surface[y, x, 2] > .3, .5, .32))
     return colour, surface, int(b.sum())
