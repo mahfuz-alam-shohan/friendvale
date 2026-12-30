@@ -4,8 +4,8 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import light
-from paint import Maker, pixels
-from trim import face
+from paint import Maker, corners, pixels
+from trim import Rays, face
 
 TRIM = np.array([.014, .014, .015])         # what a cabin shows where a look from the skin met the bodywork behind the trim
 
@@ -62,8 +62,27 @@ def cabin(car, part, colour, surface):
     colour[y, x, 3] = .5
     b = blot[y - y0, x - x0]
     screen = np.zeros((size, size), bool)
-    # The screens, straight from the maker's: the skin lies a little before or behind them.
     flat = face(V, T)[0][i]
+    # The dashboard, looked at straight from the seats: along the skin's own turning normals, vents and chrome edges came out smeared.
+    h = light.head(car)
+    k = np.flatnonzero((np.abs(P[:, 0]) < .84) & (P[:, 1] < h[1] + .12) & (P[:, 1] > h[1] - .6) & (P[:, 2] > h[2] + .55) & (flat[:, 2] < -.25))
+    if len(k):
+        whole, ahead = Maker(car, "Body", drop=light.PLATES | light.CLEAR), np.array([0, 0, 1.])
+        solid = Rays(whole.v, whole.t)
+        rng, col, met, smo, cnt = np.random.default_rng(5), 0., 0., 0., 0.
+        for _ in range(12):
+            m = whole.look(P[k] + np.concatenate([rng.uniform(-.0014, .0014, (len(k), 2)), np.full((len(k), 1), -.05)], 1), np.tile(ahead, (len(k), 1)), .12)
+            ok = m["depth"] < 8
+            col, met, smo, cnt = col + m["col"] * ok[:, None], met + m["metal"] * ok, smo + m["smooth"] * ok, cnt + ok
+            if _ == 0:
+                hit = P[k] + ahead * (np.minimum(m["depth"], .12) - .05)[:, None]
+                open_ = corners(solid, hit, np.tile(-ahead, (len(k), 1)), 40, .06) * .92 + .08
+        good = cnt > 8
+        k, cnt, open_ = k[good], cnt[good], open_[good]
+        colour[y[k], x[k], :3] = col[good] / cnt[:, None] * open_[:, None]
+        surface[y[k], x[k]] = np.stack([0 * cnt, 0 * cnt, met[good] / cnt * .5 * np.minimum(1, open_ * 1.25), np.minimum(smo[good] / cnt, .5)], 1)
+        b[k] = False
+    # The screens, straight from the maker's: the skin lies a little before or behind them.
     maker = Maker(car, "Body", keep={"Screens"})
     lo, hi = maker.v[maker.t].min((0, 1)) - (.004, .004, .06), maker.v[maker.t].max((0, 1)) + (.004, .004, .06)
     d = -np.median(maker.n[np.unique(maker.t)], axis=0); d /= np.linalg.norm(d)
