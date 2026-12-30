@@ -88,8 +88,7 @@ Shader "Friendvale/Foliage"
                 float2 uv : TEXCOORD0;
                 half4 light : TEXCOORD1;       // everything but the sun, fog
                 half3 sunlight : TEXCOORD2;    // the sun's part
-                float3 positionWS : TEXCOORD3;
-                float4 shadow : TEXCOORD4;
+                float4 shadow : TEXCOORD3;     // place in the shadow map; past the shadows' reach (1)
             };
 
             Varyings vert(Attributes v)
@@ -100,7 +99,6 @@ Shader "Friendvale/Foliage"
                 float3 w = Spread(v, 0, n);
                 o.positionCS = TransformWorldToHClip(w);
                 o.uv = v.uv;
-                o.positionWS = w;
                 Light sun = GetMainLight();
                 half shade = v.color.r, leaf = v.color.g > 0.25h ? 1.0h : 0.0h;
                 // Its own green for the tree, and a little of its own for every tuft.
@@ -112,7 +110,8 @@ Shader "Friendvale/Foliage"
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
                 o.sunlight = sun.color * own * ((wrap + through) * saturate(shade * 1.25h));
                 o.light = half4(FvAmbient(n) * own * (0.36h + 0.74h * shade), FvFogAmount(w));
-                o.shadow = FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf));
+                // Leaves are small: how far the shadows still reach is the same all over one.
+                o.shadow = float4(FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf)).xyz, FvShadowFade(w));
                 return o;
             }
 
@@ -121,8 +120,8 @@ Shader "Friendvale/Foliage"
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
                 clip(a - 0.15h);
-                half shadow = FvShadow(i.shadow, i.positionWS);
-                half3 c = t.rgb * (i.light.rgb + i.sunlight.rgb * lerp(0.25h, 1.0h, shadow));
+                half shadow = FvShadowFaded(i.shadow.xyz, i.shadow.w);
+                half3 c = t.rgb * (i.light.rgb + i.sunlight.rgb * (0.25h + 0.75h * shadow));
                 return half4(FvFinish(c, i.light.a), a);
             }
             ENDHLSL
