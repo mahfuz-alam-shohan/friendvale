@@ -51,35 +51,39 @@ Shader "Friendvale/Foliage"
             return leaf || (grow > 0.99 && shrink < 0.5) ? w : foot;
         }
         // What stands between the view and the player thins out as it comes near that line, and fills in again as it goes: 1 whole, 0 gone.
-        // A trunk goes by its distance over the ground, so that all of its height does the same. xyz: the player, w: 1 while somebody walks.
+        // A tuft goes by its middle and how far it reaches, all of it alike; a trunk by its distance over the ground, so that all of its height does the same.
+        // xyz: the player, w: 1 while somebody walks.
         float4 _FvWatch;
-        half Thin(float3 w, bool leaf)
+        half Thin(float4 tuft, bool leaf)
         {
-            float3 q = w - _WorldSpaceCameraPos, to = _FvWatch.xyz - _WorldSpaceCameraPos;
+            float3 q = tuft.xyz - _WorldSpaceCameraPos, to = _FvWatch.xyz - _WorldSpaceCameraPos;
             if (!leaf) q.y = to.y = 0;
             float reach = max(length(to), 0.1), along = dot(q, to) / reach;
             float off = length(q - to * (along / reach));
-            float over = _FvWatch.w * saturate((1.3 - off) * 1.25) * saturate((reach - along - 0.4) * 2.0) * saturate(along + 1.0);
+            float over = _FvWatch.w * saturate((1.3 + tuft.w - off) * 1.25) * saturate((reach - along - 0.4) * 2.0) * saturate(along + 1.0);
             return 1.0 - over * lerp(1.0, 0.72, saturate(along - 0.6));
         }
         // Puts a corner in its place, facing `way` (0: the viewer); `n` bends outward from the tuft's middle so light rolls over it.
-        float3 Spread(Attributes v, float3 way, out half3 n)
+        float3 Spread(Attributes v, float3 way, out half3 n, out float4 tuft)
         {
             float3 w = TransformObjectToWorld(v.positionOS.xyz);
             n = TransformObjectToWorldNormal(v.normalOS);
             bool leaf = v.color.g > 0.25h;
             float size = length(TransformObjectToWorldDir(float3(0, 1, 0), false)), full = size;
             w = Swap(w, leaf, size);
+            tuft = float4(w, 0);
             if (leaf)
             {
-                // Leaves right in front of the camera would cover the whole picture: they close up as it comes within two metres. Not for the shadow (way).
-                if (dot(way, way) < 0.5) size *= saturate((distance(w, _WorldSpaceCameraPos) - 0.8) * 0.8);
+                // Leaves close to the camera would cover the picture, large and blurry: they close up within two metres. Counted straight ahead, not
+                // as the distance: a tuft stands square to the view, so one beside the camera is as large in the picture as one right before it. Not for the shadow (way).
+                if (dot(way, way) < 0.5) size *= saturate((dot(_WorldSpaceCameraPos - w, UNITY_MATRIX_V[2].xyz) - 0.8) * 0.8);
                 float2 o = (float2(v.color.ba) - 0.502) * (3.2 * size);
                 float3 f = dot(way, way) > 0.5 ? way : UNITY_MATRIX_V[2].xyz;   // as the view is turned, not to the camera's place: leaves keep still when one walks past
                 float3 up = v.color.g > 0.75h ? float3(0, 1, 0) : float3(n.x, n.y * 0.3 - 0.25, n.z);
                 float3 right = normalize(cross(up, f) + float3(1e-5, 0, 0));
                 float3 off = right * o.x + cross(f, right) * o.y;
                 w += off;
+                tuft.w = length(off) * 0.6;
                 n = normalize(n + half3(off * (0.75 / full)));
             }
             return Sway(w, v.kind.x, v.kind.y);
@@ -110,7 +114,8 @@ Shader "Friendvale/Foliage"
                 UNITY_SETUP_INSTANCE_ID(v);
                 Varyings o;
                 half3 n;
-                float3 w = Spread(v, 0, n);
+                float4 tuft;
+                float3 w = Spread(v, 0, n, tuft);
                 o.positionCS = TransformWorldToHClip(w);
                 o.uv = v.uv;
                 Light sun = GetMainLight();
@@ -122,7 +127,7 @@ Shader "Friendvale/Foliage"
                 half3 view = normalize(_WorldSpaceCameraPos - w);
                 half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
-                o.sunlight = half4(sun.color * own * ((wrap + through) * saturate(shade * 1.25h)), Thin(w, leaf > 0.5h));
+                o.sunlight = half4(sun.color * own * ((wrap + through) * saturate(shade * 1.25h)), Thin(tuft, leaf > 0.5h));
                 o.light = half4(FvAmbient(n) * own * (0.36h + 0.74h * shade), FvFogAmount(w));
                 // Leaves are small: how far the shadows still reach is the same all over one.
                 o.shadow = float4(FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf)).xyz, FvShadowFade(w));
@@ -157,7 +162,8 @@ Shader "Friendvale/Foliage"
                 UNITY_SETUP_INSTANCE_ID(v);
                 Varyings o;
                 half3 n;
-                float3 w = Spread(v, _LightDirection, n);
+                float4 tuft;
+                float3 w = Spread(v, _LightDirection, n, tuft);
                 o.positionCS = FvShadowClip(w, n);
                 o.uv = v.uv;
                 return o;

@@ -16,7 +16,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     in one frame, so the whole world jumped forward. Trees don't move it any more: what stands between view and player thins out (`Foliage.shader`, `Thin`, given by the global
     `_FvWatch`; through MSAA, no see-through layer; 2.8 cycles a dot as before, 20.3 a corner, was 18.9). A post that stays 0.18 s brings the view in softly. Walls are felt up to
     30 degrees ahead and met softly, 0.9 to 2.3 m a frame at worst where it was 4.5; the view is never behind one. Kerbs lift it with the body. Leaves within two metres of the
-    camera close up. In a car, trees still bring the camera in, softly (`Ride`).
+    camera close up, counted straight ahead (counted as a distance, a pine's boughs beside the camera filled the picture, blurred: `land-3`), and a tuft thins by its middle and reach. In a car, trees still bring the camera in, softly (`Ride`).
   - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
     puts the game away (it did nothing).
   - Run 52800753430 (Dec 30, 17:39 UTC, with main as of 0.1.124 in it): 227 of 227 editor and 16 of 16 play tests passed; the pictures in `docs/pictures` are from it. Not tried on a phone.

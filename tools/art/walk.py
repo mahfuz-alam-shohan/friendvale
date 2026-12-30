@@ -37,7 +37,7 @@ def leaves(m, at, yaw, size, eye, ahead, now, swap):
     if not (grow > .99 and shrink < .5): w = np.where(leaf[:, None], w, at)
     f = np.broadcast_to(-ahead, w.shape) if now else unit(eye - w)
     up = np.where(co[:, 1:2] > .75, [0., 1, 0], n * [1, .3, 1] - [0, .25, 0]); r = unit(np.cross(up, f) + [1e-5, 0, 0]); g = min(grow, 1 - shrink); q = (co[:, 2:4] - .502) * 3.2 * size * g
-    if now: q = q * np.clip((np.linalg.norm(w - eye, axis=1, keepdims=True) - .8) * .8, 0, 1)      # closes up right in front of the camera
+    if now: q = q * np.clip((((w - eye) @ ahead)[:, None] - .8) * .8, 0, 1)      # closes up as its flat side comes near the camera
     off = np.where(leaf[:, None], r * q[:, :1] + np.cross(f, r) * q[:, 1:], 0)
     return w + off, np.where(leaf[:, None], unit(n + off * .75 / size), n), np.full(len(w), min(grow, 1 - shrink))
 
