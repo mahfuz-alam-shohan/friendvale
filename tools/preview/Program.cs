@@ -76,6 +76,11 @@ static class Program
             for (int i = 0; i < lawn.Length; i++) lawn[i] = new UnityEngine.Color32(255, 0, 0, 128);
             for (int z = 6; z < 11; z++) for (int x = 5; x < 10; x++)
             {
+                for (int i = 0; i < lawn.Length; i++)
+                {
+                    bool worn = town.Worn(x * side + i % side + 0.5f, z * side + i / side + 0.5f, out float rough, out float dry);
+                    lawn[i] = new UnityEngine.Color32((byte)(255 * (1f - rough)), 0, 0, (byte)(128 + 127 * dry));
+                }
                 var m = town.feet.Stamp(lawn, side, x, z, out int across);
                 g.Write(x); g.Write(z); g.Write(across);
                 foreach (var c in m) { g.Write(c.r); g.Write(c.g); g.Write(c.b); g.Write(c.a); }

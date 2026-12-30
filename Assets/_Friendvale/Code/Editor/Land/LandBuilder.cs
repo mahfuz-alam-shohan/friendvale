@@ -156,6 +156,7 @@ namespace Friendvale.EditorTools
                 float dim = shade[z * N + x];
                 growth[z * N + x] = Growth(wx, wz, s);
                 s.dry = Mathf.Max(s.dry, TallGrass(wx, wz, s));
+                if (s.lawn > 0.99f && town.Worn(wx, wz, out float rough, out float dry)) { s.lawn = 1f - rough; s.dry = dry; }
                 paint[z * N + x] = new Color(s.lawn, s.forest, s.stone, 0.5f + 0.5f * s.dry * (1f - dim) - 0.5f * dim);
             }
             var marked = town.feet.Stamp(paint, N, cx, cz, out int across);

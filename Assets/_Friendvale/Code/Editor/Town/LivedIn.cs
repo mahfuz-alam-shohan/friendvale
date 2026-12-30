@@ -210,6 +210,40 @@ namespace Friendvale.EditorTools
             }
         }
 
+        /// <summary>A soft random number that changes over `size` metres.</summary>
+        static float Patchy(float x, float z, float size, int salt)
+        {
+            x /= size; z /= size;
+            int xi = Mathf.FloorToInt(x), zi = Mathf.FloorToInt(z);
+            float u = x - xi, v = z - zi;
+            u = u * u * (3f - 2f * u); v = v * v * (3f - 2f * v);
+            float At(int a, int b) => Roll(a * 7919 + b * 104729, salt);
+            return Mathf.Lerp(Mathf.Lerp(At(xi, zi), At(xi + 1, zi), u), Mathf.Lerp(At(xi, zi + 1), At(xi + 1, zi + 1), u), v);
+        }
+
+        /// <summary>
+        /// How a lived-in home's lawn has fared here. rough: coarser grass that came up in it; dry: yellowed by the sun.
+        /// Every home keeps its lawn in its own way, and the one not mown lately has most of both.
+        /// </summary>
+        public bool Worn(float x, float z, out float rough, out float dry)
+        {
+            rough = dry = 0f;
+            foreach (var d in map.town.plots)
+            {
+                float reach = d.width + d.depth;
+                if (Mathf.Abs(x - d.x) > reach || Mathf.Abs(z - d.z) > reach || d.building == "playground" || !Lived(d)) continue;
+                float a = d.yaw * Mathf.PI / 180f, dx = x - d.x, dz = z - d.z;
+                float along = dx * Mathf.Cos(a) - dz * Mathf.Sin(a), back = dx * Mathf.Sin(a) + dz * Mathf.Cos(a);
+                if (Mathf.Abs(along) > d.width * 0.5f || Mathf.Abs(back) > d.depth) continue;
+                float care = Roll(d.id, 96) < 0.34f ? 1f : 0.35f + 0.4f * Roll(d.id, 86);
+                float small = 0.65f * Patchy(x, z, 2.6f, 87) + 0.35f * Patchy(x, z, 1.1f, 88), big = 0.7f * Patchy(x, z, 7f, 89) + 0.3f * Patchy(x, z, 2.1f, 90);
+                rough = 0.49f * Mathf.Clamp01((small - 0.78f + 0.46f * care) * 4f);
+                dry = 0.95f * care * Mathf.Clamp01((big - 0.44f) * 5f);
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Young shoots that stand out of a clipped hedge, so it is no green box.</summary>
         void Shoots(PlotData d, Vector2 at, int k)
         {
