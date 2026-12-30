@@ -79,8 +79,8 @@ namespace Friendvale.Cars
 
         static float Soft(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
 
-        /// <summary>Folded sheet: straight up and straight down again, with sharp edges, -1 to 1.</summary>
-        static float Fold(float u) => Mathf.Abs((u - Mathf.Floor(u)) * 4f - 2f) - 1f;
+        /// <summary>Folded sheet: up and down again, -1 to 1. Steel bends round a little at the fold; dead straight it looked like folded paper.</summary>
+        static float Fold(float u) { float f = Mathf.Abs((u - Mathf.Floor(u)) * 4f - 2f) - 1f; return f * (1.35f - 0.35f * f * f); }
 
         static float Noise(Vector3 p, float f, float k)
         {
@@ -220,6 +220,8 @@ namespace Friendvale.Cars
                     var w = (m.X[a] + m.X[b]) * 0.5f; w.w = m.X[a].w; m.X[at] = w;
                     m.C[at] = new Color32(m.C[a].r, (byte)((m.C[a].g + m.C[b].g) / 2), (byte)((m.C[a].b + m.C[b].b) / 2), (byte)((m.C[a].a + m.C[b].a) / 2));
                     m.H[at] = m.H[a] && m.H[b];
+                    // Between two sheets the new corner goes to either one, so a tear between them runs unevenly.
+                    if (m.K[a] != m.K[b] && Noise(m.V[at], 23f, 1f) > 0f) m.K[at] = m.K[b];
                     return mids[key] = at;
                 }
                 void Tri(int a, int b, int c) { made.Add(a); made.Add(b); made.Add(c); }
@@ -257,12 +259,14 @@ namespace Friendvale.Cars
             if (hurt.Whole) return m;
             var dents = hurt.dents ?? Array.Empty<Dent>();
             bool fine = version == 0;
-            Drop(m, hurt);
+            bool cuts = dents.Length > 0 && version < 2;
+            Drop(m, hurt, cuts);
             if (version < 2 && (hurt.Lost(Sheet.Hood) || hurt.Lost(Sheet.Front))) { Clear(m, cage); Add(m, bay); }
             Panes(m, hurt, fine);
             if (dents.Length > 0)
             {
                 if (fine) Finer(m, dents, 0.080f, 4000); else if (version == 1) Finer(m, dents, 0.17f, 700);
+                if (cuts) Drop(m, hurt, false);      // now the torn edge is as fine as the folds
                 int count = m.Count;
                 var old = new Vector3[count];
                 Array.Copy(m.V, old, count);
@@ -277,14 +281,14 @@ namespace Friendvale.Cars
                 }
                 Jump(m, old, dents);
                 if (fine) Crumbs(m);
-                Creases(m, 0.8f);
+                Creases(m, 0.62f);
                 Scrape(m, hurt.newLamps);
             }
             return m;
         }
 
-        /// <summary>Takes away what fell off.</summary>
-        static void Drop(Parts m, CarHurt hurt)
+        /// <summary>Takes away what fell off. whole: only what lies wholly in a lost sheet, the edge is torn later.</summary>
+        static void Drop(Parts m, CarHurt hurt, bool whole)
         {
             if (hurt.gone == 0 && (hurt.wheels >> 4) == 0) return;
             m.Solid = Keep(m.Solid); m.Glass = Keep(m.Glass);
@@ -304,6 +308,7 @@ namespace Friendvale.Cars
             bool Hangs(int a, int b, int c)
             {
                 int lost = Gone(a) + Gone(b) + Gone(c);
+                if (whole) return lost == 3;
                 return lost > 1 || lost == 1 && (m.K[a] == (byte)Sheet.Hood || m.K[b] == (byte)Sheet.Hood || m.K[c] == (byte)Sheet.Hood);
             }
             int Gone(int i) => m.K[i] != 0 && (hurt.gone >> m.K[i] & 1) != 0 ? 1 : 0;

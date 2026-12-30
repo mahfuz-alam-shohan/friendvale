@@ -51,7 +51,7 @@ void main(){
   vec3 base=c.rgb+paint*pm*(.88-.16*finish.y);
   float dark=c.a<.55?1.:clamp(pm*1.3,0.,1.);
   if(finish.z>.01){
-    float lies=texture(dustT,vec2(P.z-P.x,P.y+.5*(P.z+P.x))*.8).r, low=clamp(1.-P.y*1.35,0.,1.);
+    float lies=texture(dustT,vec2(abs(P.z)-abs(P.x)+.3*(P.z-P.x),P.y-.6*abs(P.x)-.1*abs(P.z))*.8).r, low=clamp(1.-P.y*1.35,0.,1.);
     float dust=finish.z*(1.-lamp*.7)*clamp((low*low*.55+clamp(n.y,0.,1.)*.13+.05)*(.3+1.4*lies),0.,1.);
     base=mix(base,vec3(.27,.235,.185),dust); metal*=1.-dust; gleam*=1.-.85*dust; flakes*=1.-dust; open_*=1.-.55*dust; }
   float ns=dot(n,sun), sh=ns>0.?lit(P+g*.012):0.; float nl=max(ns,0.)*sh;

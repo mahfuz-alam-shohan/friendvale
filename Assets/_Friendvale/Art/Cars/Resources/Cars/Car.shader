@@ -149,7 +149,11 @@ Shader "Friendvale/Car"
                 o.normal = g; o.tangent = side; o.across = cross(g, side) * v.tangentOS.w;
                 o.lamps = half4(dot(v.marks.yzw, _Lamps.xyz), v.marks.z * _Lamps.y * 0.9h, v.marks.y * _Lamps.w, saturate(v.marks.y + v.marks.z + v.marks.w));
                 o.shadow = float4(FvShadowCoord(w).xyz, FvShadowFade(w));
-                o.onCar = float4(float2(v.positionOS.z + v.positionOS.x, v.positionOS.y + 0.5 * (v.positionOS.z - v.positionOS.x)) * 0.8, v.positionOS.y, FvLampNear(w, g.y));
+                // Looked up along a line that points out, up and away from the middle of the car at every corner. No outside panel lies
+                // along such a line; with plain x and z one shoulder did, and its rust and scratches ran into long streaks.
+                // The bits of plain x and z keep the four corners from being each other's mirror picture.
+                float2 away = abs(v.positionOS.xz);
+                o.onCar = float4(float2(away.y - away.x + 0.3 * (v.positionOS.x + v.positionOS.z), v.positionOS.y - 0.6 * away.x - 0.1 * away.y) * 0.8, v.positionOS.y, FvLampNear(w, g.y));
             #if defined(_HURT)
                 o.hurt = half3(v.normalOS.w, v.tangentOS.xy);
             #endif

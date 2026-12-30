@@ -23,7 +23,7 @@
 #define UNITY_SETUP_INSTANCE_ID(v)
 #define UNITY_TRANSFER_INSTANCE_ID(a,b)
 #define UNITY_LIGHTMODEL_AMBIENT half4(0,0,0,0)
-cbuffer Frame { float4x4 _M; float4x4 _VP; float4x4 _S; float4 _Time; float3 _WorldSpaceCameraPos; float4 _MainLightPosition; half4 _MainLightColor; float4 _MainLightShadowParams; float4 _MainLightShadowmapSize; float4 _ScreenParams; float4x4 UNITY_MATRIX_P; float4x4 UNITY_MATRIX_V; float4x4 _V; };
+cbuffer Frame { float4x4 _M; float4x4 _VP; float4x4 _S; float4 _Time; float3 _WorldSpaceCameraPos; float4 unity_OrthoParams; float4 _MainLightPosition; half4 _MainLightColor; float4 _MainLightShadowParams; float4 _MainLightShadowmapSize; float4 _ScreenParams; float4x4 UNITY_MATRIX_P; float4x4 UNITY_MATRIX_V; float4x4 _V; };
 Texture2D _MainLightShadowmapTexture; SamplerComparisonState sampler_LinearClampCompare;
 float3 TransformObjectToWorld(float3 p) { return mul(_M, float4(p,1)).xyz; }
 float3 TransformObjectToWorldNormal(float3 n) { return normalize(mul((float3x3)_M, n)); }

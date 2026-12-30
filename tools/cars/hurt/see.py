@@ -19,7 +19,7 @@ void main(){ vec3 q=p; if(c.x>.5 && c.x<4.5){ float f=c.x<1.5?flat_.x:c.x<2.5?fl
   P=q; HH=h;""").replace("M*vec4(p,1.)", "M*vec4(q,1.)")
 W.CAR = W.CAR.replace("flat in float B; out vec4 o;", "flat in float B; in float HH; out vec4 o; uniform sampler2D webT; uniform float burnt;")
 W.CAR = W.CAR.replace("normalize(N)", "(gl_FrontFacing?1.:-1.)*normalize(N)")
-W.CAR = W.CAR.replace("  float dark=c.a", """  vec2 oc=vec2(P.z-P.x,P.y+.5*(P.z+P.x))*.8; float bad=clamp(HH,0.,1.), crk=0.;
+W.CAR = W.CAR.replace("  float dark=c.a", """  vec2 oc=vec2(abs(P.z)-abs(P.x)+.3*(P.z-P.x),P.y-.6*abs(P.x)-.1*abs(P.z))*.8; float bad=clamp(HH,0.,1.), crk=0.;
   if(B<15.5){
     float g1=texture(dustT,oc*1.9).r, g2=texture(dustT,oc.yx*.83+.37).r, mk=g1*.5+g2*.5+bad*bad*.24;
     float prim=pm*smoothstep(.61,.67,mk)*step(.03,bad), steel=pm*smoothstep(.67,.73,mk)*step(.03,bad);
