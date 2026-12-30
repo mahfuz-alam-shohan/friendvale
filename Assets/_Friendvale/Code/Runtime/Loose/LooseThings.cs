@@ -223,6 +223,20 @@ namespace Friendvale
         {
             float fast = c.relativeVelocity.magnitude;
             if (fast > 0.7f) Knocked?.Invoke(Kind, transform.position, fast);
+            if (fast > 4f && Time.time > nextFling && c.rigidbody != null && c.rigidbody.mass > 300f) Fling(c.rigidbody.GetPointVelocity(c.GetContact(0).point));
+        }
+
+        float nextFling;
+
+        /// <summary>A real bumper is round and gives: it takes a light thing along and lifts it a little, where a box would only tip it over and drive across.</summary>
+        void Fling(Vector3 car)
+        {
+            nextFling = Time.time + 0.4f;
+            car.y = 0f;
+            float share = Mathf.Lerp(0.85f, 0.45f, Rigid.mass / 22f), fast = car.magnitude;
+            var way = car / Mathf.Max(0.01f, fast);
+            float more = fast * share - Vector3.Dot(Rigid.linearVelocity, way);
+            if (more > 0f) Rigid.AddForce(way * more + Vector3.up * Mathf.Min(2.4f, more * 0.16f), ForceMode.VelocityChange);
         }
 
         /// <summary>Somebody on foot walks into it: light things roll and tip, heavy ones only sway. For a CharacterController's own report.</summary>

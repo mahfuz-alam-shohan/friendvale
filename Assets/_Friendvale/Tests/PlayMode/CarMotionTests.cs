@@ -253,7 +253,7 @@ namespace Friendvale.Tests
             float flew = Vector3.Distance(cone.transform.position, stood);
             Debug.Log($"[Friendvale] A cone hit at 40 km/h: lies {flew:0.0} m away, asleep {cone.Rigid.IsSleeping()}, the car went on at {after * 3.6f:0} km/h.");
             Assert.IsTrue(cone.Moved);
-            Assert.Greater(flew, 0.5f);
+            Assert.Greater(flew, 2f, "thrown, not driven over"); Assert.Less(flew, 25f);
             Assert.Greater(after, 8f, "A cone hardly slows a car");
             Assert.IsTrue(cone.Rigid.IsSleeping(), "It comes to rest");
             Assert.Greater(cone.transform.position.y, stood.y - 0.2f, "It lies on the street, not in it");

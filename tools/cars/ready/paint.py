@@ -17,10 +17,16 @@ GLOW = {"LED": 1., "LED_Red": 1., "Lamp_Amber": 1., "Projector": .5, "LED_White"
 
 
 def lay_out(groups, size):
-    """groups: name -> (V, T, N, scale). Gives every group its points again with a place on the sheet."""
-    a = xatlas.Atlas()
-    for V, T, N, k in groups.values():
-        a.add_mesh((V * k).astype("f4"), T.astype("u4"), N.astype("f4"))
+    """groups: name -> (V, T, N, scale). Gives every group its points again with a place on the sheet. A scale may be one number, or one of a
+    few for each triangle: what one looks at gets more of the sheet."""
+    a, pieces = xatlas.Atlas(), []
+    for name, (V, T, N, k) in groups.items():
+        k = np.broadcast_to(k, len(T))
+        for one in np.unique(k):
+            t = T[k == one]
+            u, t = np.unique(t, return_inverse=True)
+            a.add_mesh((V[u] * one).astype("f4"), t.reshape(-1, 3).astype("u4"), N[u].astype("f4"))
+            pieces.append((name, u))
     c, p = xatlas.ChartOptions(), xatlas.PackOptions()
     c.max_cost, c.max_iterations, c.normal_deviation_weight, c.normal_seam_weight, c.straightness_weight, c.roundness_weight = 12., 4, 1.1, .6, 3., .01
     p.resolution, p.padding, p.bruteForce, p.create_image = size, 6, False, False
@@ -36,9 +42,13 @@ def lay_out(groups, size):
     a.generate(c, p)
     print("sheet", a.width, a.height, "charts", a.chart_count, "per metre", round(best), "used", round(a.utilization, 2))
     out = {}
-    for i, (name, (V, T, N, k)) in enumerate(groups.items()):
+    for i, (name, u) in enumerate(pieces):
+        V, _, N, _ = groups[name]
         m, f, uv = a[i]
-        out[name] = (V[m], f.astype(int), N[m], uv * [a.width, a.height] / size)
+        m = u[m]
+        new = V[m], f.astype(int), N[m], uv * [a.width, a.height] / size
+        old = out.get(name)
+        out[name] = new if old is None else tuple(np.concatenate([o, n + len(old[0]) if q == 1 else n]) for q, (o, n) in enumerate(zip(old, new)))
     return out
 
 

@@ -16,7 +16,7 @@ import pack
 import paint
 import tidy
 from source import Car
-from trim import Rays
+from trim import Rays, face
 
 OUT = os.environ.get("CAR_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
 JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1900, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
@@ -30,13 +30,26 @@ def job(a):
     return a[1], r
 
 
+def looked_at(part, head):
+    """How much of the sheet each triangle of the cabin gets: dashboard, console, wheel side and seats most, floor, roof and corners little."""
+    V, T = part[:2]
+    c, n = V[T].mean(1), face(V, T)[0]
+    y, z = c[:, 1] - np.max(np.array(head)[..., 1]), c[:, 2] - np.max(np.array(head)[..., 2])
+    k = np.full(len(T), .5)
+    k[(np.abs(c[:, 0]) < .62) & (y < .05) & (y > -.62) & (n[:, 2] < -.1) & (z > .2)] = 1.1                # dashboard
+    k[(np.abs(c[:, 0]) < .22) & (y < -.2) & (y > -.75) & (n[:, 1] > .2)] = .8                           # console
+    k[(y > .12) | (y < -.78) | (np.abs(c[:, 0]) > .62) & (n[:, 1] < -.2)] = .28                         # roof, floor
+    k[(z < -.9) & (k == .5)] = .36                                                                     # far back
+    return k
+
+
 def main(path, name, size=2048):
     car = Car(path)
     with ProcessPoolExecutor(3) as ex:
         r = dict(ex.map(job, [(path, k) for k in JOBS]))
     r["ext"], r["away"] = r["ext"][:4], r["ext"][4]
     r["tyre"], r["rim"] = r["tyre"]
-    parts = paint.lay_out({k: (*r[k][:3], SCALE[k]) for k in SCALE if k in r}, size)
+    parts = paint.lay_out({k: (*r[k][:3], looked_at(r[k], light.head(car)) if k == "int" else SCALE[k]) for k in SCALE if k in r}, size)
     v, _, _, t, m = car.soup("Body")
     solid = Rays(v, t[~np.isin(m, list(light.CLEAR | light.PLATES))])
     wv, _, _, wt, wm = car.soup("Wheel_FL")
