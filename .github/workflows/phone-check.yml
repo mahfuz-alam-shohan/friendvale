@@ -10,7 +10,7 @@ on:
         type: string
         default: ""
       ways:
-        description: "How to draw on the pretend phone: a list of [emulator's graphics, words for Unity]"
+        description: "How to draw on the pretend phone: a list of [emulator's graphics, words for Unity, Android version]"
         type: string
         default: '[["-gpu swiftshader_indirect", "-force-vulkan"]]'
   push:
@@ -64,7 +64,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; bin="$sdk/cmdline-tools/latest/bin"
           # The game is ARM code only. Of Google's pretend phones for PCs, Android 15's runs it; 11 and 12 stop on it, 13 can't install it.
-          image="system-images;android-35;google_apis_playstore;x86_64"
+          image="system-images;${{ matrix.way[2] || 'android-35;google_apis_playstore' }};x86_64"
           "$bin/sdkmanager" --install emulator platform-tools "$image" < /dev/null > /tmp/sdk.log; tr "\r" "\n" < /tmp/sdk.log | tail -1
           "$bin/avdmanager" create avd -n phone -k "$image" -d pixel_5 < /dev/null | tail -1
           echo "disk.dataPartition.size=6G" >> "$(find "$HOME" -maxdepth 6 -path "*phone.avd/config.ini" | head -1)"
