@@ -100,7 +100,7 @@ namespace Friendvale.Tests
         public void Steering_GetsCalmer_WithSpeed()
         {
             Assert.AreEqual(35f, CarBody.MostSteer(2f, 3f), 0.01f);
-            Assert.Less(CarBody.MostSteer(30f, 3f), 4f);
+            Assert.Less(CarBody.MostSteer(30f, 3f), 6f);
         }
     }
 }

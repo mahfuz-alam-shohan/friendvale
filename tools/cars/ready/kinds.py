@@ -24,6 +24,15 @@ FINISHES = [dict(id=i, smooth=s, flakes=f, dust=d) for i, s, f, d in (("matt", .
 FINISH = "lacquer"
 
 
+# How each drives (CarSetup in Code/Runtime/Cars/CarDrive.cs says what the numbers mean); tools/cars/drive measures it.
+DRIVE = {"sedan": dict(weight=1650, middle=0.5, springs=1.35, roll=0.25, front=0.5, rearGrip=1.1, grip=1.04, lockAngle=35, steerTime=0.13),
+         "sport": dict(weight=1620, middle=0.47, springs=1.6, roll=0.4, front=0.35, rearGrip=1.09, grip=1.1, lockAngle=34, steerTime=0.115),
+         "hatch": dict(weight=1350, middle=0.5, springs=1.5, roll=0.35, front=0.8, rearGrip=1.12, grip=1.05, lockAngle=36, steerTime=0.115),
+         "suv": dict(weight=2150, middle=0.64, springs=1.25, roll=0.45, front=0.5, rearGrip=1.12, grip=0.98, lockAngle=35, steerTime=0.15),
+         "electric": dict(weight=1950, middle=0.43, springs=1.45, roll=0.3, front=0.45, rearGrip=1.1, grip=1.06, lockAngle=35, steerTime=0.12),
+         "coupe": dict(weight=1580, middle=0.45, springs=1.6, roll=0.4, front=0.3, rearGrip=1.09, grip=1.12, lockAngle=34, steerTime=0.11)}
+
+
 def seats(car):
     """The driver first: where the hips are, how far the backrest leans (radians) and how low the roof is."""
     v, _, _, t, m = car.soup("Body")
@@ -56,7 +65,7 @@ if __name__ == "__main__":
     kinds, rows = [], ""
     for i, name, f, top, pull, colours in KINDS:
         c = Car(f"{sys.argv[1]}/{f}.glb")
-        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), finish=FINISH, topSpeed=top, pull=pull, brake=9, colours=colours, **seats(c)))
+        kinds.append(dict(id=i, name=name, file=f.replace("-", "_"), finish=FINISH, topSpeed=top, pull=pull, brake=10, drive=DRIVE[i], colours=colours, **seats(c)))
         rows += f"| {i} | {c.credit}, changed |\n"
         print(name, [(*s.values(), a, b) for s, a, b in zip(*(kinds[-1][k] for k in ("seats", "leans", "roofs")))])
     json.dump(dict(finishes=FINISHES, kinds=kinds), open(ART + "/Resources/Cars/kinds.json", "w"), indent=2)

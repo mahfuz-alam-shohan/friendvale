@@ -89,7 +89,7 @@ namespace Friendvale.Cars
         float Height(Vector3 p)
         {
             float land = bridge ? p.y : MapLayout.HeightAt(p.x, p.z);
-            return Physics.Raycast(new Vector3(p.x, land + 1.2f, p.z), Vector3.down, out var hit, 2.5f, ~(1 << CarBody.Layer), QueryTriggerInteraction.Ignore) ? hit.point.y : land;
+            return Physics.Raycast(new Vector3(p.x, land + 1.2f, p.z), Vector3.down, out var hit, 2.5f, CarBody.Ground, QueryTriggerInteraction.Ignore) ? hit.point.y : land;
         }
 
         /// <summary>The whole drive as a coroutine.</summary>

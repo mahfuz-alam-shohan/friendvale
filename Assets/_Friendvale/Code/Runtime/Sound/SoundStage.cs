@@ -16,6 +16,7 @@ namespace Friendvale.Sound
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         Steps steps;
         CarSound car;
+        Knocks knocks;
         Around around;
         AudioSource taps;
         AudioClip[] tapClips;
@@ -48,6 +49,7 @@ namespace Friendvale.Sound
             if (FindFirstObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
             steps = new Steps(this);
             car = new CarSound(this);
+            knocks = new Knocks(this);
             around = new Around(this);
             taps = Voice(null, false);
             tapClips = new[] { Clip("tap_1"), Clip("tap_2") };
@@ -60,7 +62,11 @@ namespace Friendvale.Sound
         /// <summary>Unity itself stops all sound while the app is out of sight; back again, the music comes softly.</summary>
         void OnApplicationPause(bool away) { if (!away) deck?.Return(); }
 
-        void OnDestroy() => Wheel.HasHorn = false;
+        void OnDestroy()
+        {
+            Wheel.HasHorn = false;
+            knocks?.Close();
+        }
 
         void Update()
         {
@@ -80,6 +86,7 @@ namespace Friendvale.Sound
             }
             steps.Step();
             car.Step(dt);
+            knocks.Step();
             around.Step(dt, car.Inside, !menu);
             call.Step(dt);
             deck.Held = call.Now;

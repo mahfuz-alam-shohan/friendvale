@@ -63,11 +63,10 @@ namespace Friendvale.Sound
             tyres.pitch = 0.75f + 0.45f * fast;
             SoundStage.Set(tyres, on * 0.42f * Mathf.Pow(fast, 0.8f) * touching);
 
-            // Sliding sideways, or wheels that brake hard on a fast car.
-            var v = car.Rigid.isKinematic ? Vector3.zero : car.Rigid.linearVelocity;
-            float across = Mathf.Abs(Vector3.Dot(v, car.transform.right));
-            float slide = Mathf.Clamp01((across - 2.4f) / 4f);
-            if (car.Speed > 9f && car.Brake > 0.92f) slide = Mathf.Max(slide, 0.3f);
+            // What the tyres themselves say: they sing just before they let go, and squeal when they do.
+            var slips = car.Motion.Slip;
+            float asked = Mathf.Max(Mathf.Max(slips[0], slips[1]), Mathf.Max(slips[2], slips[3]));
+            float slide = Mathf.Clamp01((asked - 1.25f) / 1.6f) * Mathf.Clamp01((speed - 2f) / 5f);
             sliding = Mathf.MoveTowards(sliding, slide * touching, dt * (slide > sliding ? 5f : 3.5f));
             skid.pitch = 0.88f + 0.12f * Mathf.Clamp01(speed / 20f);
             SoundStage.Set(skid, on * 0.3f * sliding);

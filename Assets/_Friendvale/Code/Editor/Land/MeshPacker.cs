@@ -35,7 +35,10 @@ namespace Friendvale.EditorTools
         /// Buildings and streets: surface number, spare number and the height over the ground (for damp wall feet, up to 8 m)
         /// go into the last four bytes. `at` is where the mesh will stand.
         /// </summary>
-        public static Mesh Building(string name, Vector3 at, params MeshBatch[] parts)
+        public static Mesh Building(string name, Vector3 at, params MeshBatch[] parts) => Building(name, at, true, parts);
+
+        /// <summary>reorder false: corners and triangles keep the order they were added in, for meshes whose pieces are taken out again.</summary>
+        public static Mesh Building(string name, Vector3 at, bool reorder, params MeshBatch[] parts)
         {
             var v = new List<Corner>(); var t = new List<int>();
             foreach (var b in parts)
@@ -49,7 +52,7 @@ namespace Friendvale.EditorTools
                     });
                 foreach (int i in b.tri) t.Add(k + i);
             }
-            return Make(name, v, t);
+            return Make(name, v, t, reorder);
         }
 
         /// <summary>Trees and bushes: how much the wind moves a corner, and its rhythm.</summary>

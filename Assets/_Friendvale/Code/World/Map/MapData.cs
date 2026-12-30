@@ -105,6 +105,7 @@ namespace Friendvale.World.Map
         public bool built;           // the world builder makes only what is marked built
         public SquareData square;    // the park in the middle, between its four streets
         public PlotData[] plots;     // every house, shop and garden, one entry each
+        public LooseData[] loose;    // cones, balls and the like that lie about and move when hit
     }
 
     /// <summary>The town square: a lawn with paths, a fountain, trees and the town hall.</summary>
@@ -121,6 +122,15 @@ namespace Friendvale.World.Map
     /// One plot of land on a street: a house (or shop, or park piece) with its garden. The plot's front
     /// edge is its street side; yaw turns the plot so that its front faces the street.
     /// </summary>
+    [Serializable]
+    public sealed class LooseData
+    {
+        public string kind;          // a kind in Resources/Loose/loose.json
+        public float x;
+        public float z;
+        public float yaw;
+    }
+
     [Serializable]
     public sealed class PlotData
     {

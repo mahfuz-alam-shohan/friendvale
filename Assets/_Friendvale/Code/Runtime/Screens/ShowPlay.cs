@@ -167,11 +167,18 @@ namespace Friendvale
 
         const int KeyLookAround = 208;
         readonly Grip grip = new Grip();
+        readonly float[] pedalFrom = new float[4];      // gas, brake, (steering), horn
 
         float Pedal(int key, string icon, in Controls.Spot s, float size, bool mine)
         {
             Face(icon, s, size, hand.Down(key));
-            return mine && hand.Hold(key, s.X - s.HalfWide - 14f, s.Y - s.HalfTall - 14f, 2f * s.HalfWide + 28f, 2f * s.HalfTall + 40f) >= 0 ? 1f : 0f;
+            int thumb = mine ? hand.Hold(key, s.X - s.HalfWide - 14f, s.Y - s.HalfTall - 14f, 2f * s.HalfWide + 28f, 2f * s.HalfTall + 40f) : -1;
+            if (thumb < 0) return 0f;
+            // All the way down where the thumb lands; sliding it back towards the hand eases off, as an ankle would.
+            var finger = hand.Fingers[thumb];
+            ref float from = ref pedalFrom[key - KeyGas];
+            if (finger.Began || finger.At.y < from) from = finger.At.y;
+            return Mathf.Clamp(1.12f - (finger.At.y - from) / 190f, 0.25f, 1f);
         }
     }
 }

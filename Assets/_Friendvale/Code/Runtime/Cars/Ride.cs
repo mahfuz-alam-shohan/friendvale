@@ -76,6 +76,9 @@ namespace Friendvale.Cars
             if (eye != null) { from = eye.position; fromLook = eye.rotation; }
             coming = 0f;
             yaw = car.transform.eulerAngles.y;
+            yawSpeed = highSpeed = quick = push = shake = 0f;
+            high = car.transform.position.y;
+            car.Hit += Knock;
             looked = 0f; lookTurn = 0f; lookUp = 0f;
             var here = transform.position;
             var facing = transform.rotation;
@@ -116,6 +119,7 @@ namespace Friendvale.Cars
             Moving = true;
             var car = In;
             car.Drive(false);
+            car.Hit -= Knock;
             int side = Free(CarPark.Door(car, -1)) || !Free(CarPark.Door(car, 1)) ? -1 : 1;
             var place = CarPark.Door(car, side);
             if (!Free(place)) place = car.transform.position + Vector3.up * (car.Car.Model.Box.max.y + 0.1f);
@@ -214,9 +218,9 @@ namespace Friendvale.Cars
             float turn = 0f, go = 0f, stop = 0f;
             if (Wheel.Shown) Listen(ref turn, ref go, ref stop); else Read(ref turn, ref go, ref stop);
             wheel = turn;
-            // Pedals have travel: they go down in a fifth of a second.
-            gas = Mathf.MoveTowards(gas, go, 5f * Time.deltaTime);
-            brake = Mathf.MoveTowards(brake, stop, 6f * Time.deltaTime);
+            // Pedals have travel: half of it at once, the rest a little slower, and up again quickly. A short tap is a gentle push.
+            gas = Mathf.MoveTowards(gas, go, (go < gas ? 9f : gas < 0.5f ? 5.5f : 2.6f) * Time.deltaTime);
+            brake = Mathf.MoveTowards(brake, stop, (stop < brake ? 10f : brake < 0.5f ? 6f : 3.2f) * Time.deltaTime);
             In.Wheel = turn;
             In.Gas = gas;
             In.Brake = brake;
@@ -292,7 +296,10 @@ namespace Friendvale.Cars
         const float usual = 58f;
         Vector3 from;
         Quaternion fromLook;
-        float coming = 1f, yaw, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f;
+        float coming = 1f, yaw, yawSpeed, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f, high, highSpeed, quick, push, shake;
+
+        /// <summary>A knock goes through the picture, small and short.</summary>
+        void Knock(Vector3 at, float fast) => shake = Mathf.Max(shake, Mathf.Clamp(fast * 0.16f, 0f, 1.6f));
 
         void Look(Vector2 d)
         {
@@ -308,24 +315,37 @@ namespace Friendvale.Cars
             if (In == null || eye == null || SceneStage.Active) return;
             float dt = Time.deltaTime, speed = In.Speed;
             var car = In.transform;
-            // The camera swings round behind the way the car goes, a little late, as somebody who holds it would.
-            float turn = car.eulerAngles.y;
-            yaw = Mathf.LerpAngle(yaw, turn, 1f - Mathf.Exp(-(2.2f + Mathf.Abs(speed) * 0.12f) * dt));
+            var body = In.Rigid;
+            var going = body.isKinematic ? Vector3.zero : body.linearVelocity;
+            // The camera swings round behind the car, a little late and without a jerk at either end, as somebody who holds it would. At speed it
+            // looks where the car goes rather than where it points, and a touch into the bend.
+            float share = Mathf.Clamp01(Mathf.Abs(speed) / 35f), turn = car.eulerAngles.y;
+            if (speed > 4f)
+            {
+                float way0 = Mathf.Atan2(going.x, going.z) * Mathf.Rad2Deg, on = Mathf.Clamp01((speed - 4f) / 8f);
+                turn += Mathf.Clamp(Mathf.DeltaAngle(turn, way0), -20f, 20f) * 0.5f * on + In.Motion.Steer * 0.3f * on;
+            }
+            yaw = Mathf.SmoothDampAngle(yaw, turn, ref yawSpeed, Mathf.Lerp(0.36f, 0.22f, share), 400f, dt);
             looked -= dt;
             if (looked < 0f && Mathf.Abs(speed) > 2f) { lookTurn = Mathf.LerpAngle(lookTurn, 0f, 1f - Mathf.Exp(-2.5f * dt)); lookUp = Mathf.Lerp(lookUp, 0f, 1f - Mathf.Exp(-2.5f * dt)); }
             // Uphill it sinks, downhill it rises, half as much as the road does.
             float slope = Mathf.Asin(Mathf.Clamp(car.forward.y, -0.6f, 0.6f)) * Mathf.Rad2Deg;
             rise = Mathf.Lerp(rise, -slope * 0.5f, 1f - Mathf.Exp(-3f * dt));
             var box = In.Car.Model.Box;
-            var middle = car.position + Vector3.up * (box.max.y * 0.82f);
+            // Bumps stay in the springs: the camera's height follows softly.
+            high = Mathf.Abs(high - car.position.y) > 1.2f ? car.position.y : Mathf.SmoothDamp(high, car.position.y, ref highSpeed, 0.12f, 60f, dt);
+            var middle = new Vector3(car.position.x, high, car.position.z) + Vector3.up * (box.max.y * 0.82f);
             var look = Quaternion.Euler(11f + rise + lookUp, yaw + lookTurn, 0f);
-            float share = Mathf.Clamp01(Mathf.Abs(speed) / 35f);
             // The player's own choice, the same as on foot; a program at the wheel (speed test, tests) always has the usual one.
             float wish = Led || player.Led ? 1f : Mathf.Max(0.6f, Choices.CameraMetres / Choices.UsualCamera);
             chosen = Mathf.Lerp(chosen, wish, 1f - Mathf.Exp(-14f * dt));
             float want = box.size.z * 0.5f + 3.9f * chosen + share * 0.9f;
+            // Pulling away it falls back a little, braking it comes nearer.
+            if (dt > 0f) push = Mathf.Lerp(push, Mathf.Clamp((speed - quick) / dt, -10f, 6f), 1f - Mathf.Exp(-5f * dt));
+            quick = speed;
+            want += push * 0.045f;
             var way = -(look * Vector3.forward);
-            float free = Physics.SphereCast(middle, 0.25f, way, out var hit, want, ~(1 << CarBody.Layer), QueryTriggerInteraction.Ignore) ? Mathf.Max(1.2f, hit.distance) : want;
+            float free = Physics.SphereCast(middle, 0.25f, way, out var hit, want, CarBody.Ground, QueryTriggerInteraction.Ignore) ? Mathf.Max(1.2f, hit.distance) : want;
             reach = free < reach ? Mathf.MoveTowards(reach, free, Mathf.Max(20f * dt, (reach - free) * 0.35f)) : Mathf.MoveTowards(reach, free, 5f * dt);
             var place = middle + way * reach;
             if (coming < 1f)
@@ -335,6 +355,12 @@ namespace Friendvale.Cars
                 eye.SetPositionAndRotation(Vector3.Lerp(from, place, s), Quaternion.Slerp(fromLook, look, s));
             }
             else eye.SetPositionAndRotation(place, look);
+            if (shake > 0.001f)
+            {
+                shake *= Mathf.Exp(-9f * dt);
+                float t = Time.time * 34f;
+                eye.rotation *= Quaternion.Euler(shake * Mathf.Sin(t), shake * 0.7f * Mathf.Sin(t * 0.83f + 1f), shake * 0.5f * Mathf.Sin(t * 1.21f + 2f));
+            }
             if (cam != null) cam.fieldOfView = Mathf.Lerp(usual, 66f, share * share * (3f - 2f * share));
         }
 

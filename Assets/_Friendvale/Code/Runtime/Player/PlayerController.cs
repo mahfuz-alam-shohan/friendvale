@@ -199,6 +199,8 @@ namespace Friendvale
             }
         }
 
+        void OnControllerColliderHit(ControllerColliderHit hit) => LooseBody.Push(hit, new Vector3(going.x, 0f, going.y));
+
         void LateUpdate()
         {
             if (cameraTransform == null || !HasCamera) return;
@@ -210,7 +212,7 @@ namespace Friendvale
             var arm = -(orbit * Vector3.forward) * away + Vector3.up * (cameraHeight - 1.6f);
             float want = arm.magnitude;
             var way = arm / want;
-            float free = Physics.SphereCast(focus, 0.28f, way, out var hit, want, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0.6f, hit.distance) : want;
+            float free = Physics.SphereCast(focus, 0.28f, way, out var hit, want, ~(1 << LooseThings.Layer), QueryTriggerInteraction.Ignore) ? Mathf.Max(0.6f, hit.distance) : want;
             // In at once, so it never looks through a wall; back out gently.
             reach = free < reach ? free : Mathf.MoveTowards(reach, free, 7f * Time.deltaTime);
             cameraTransform.position = focus + way * reach;

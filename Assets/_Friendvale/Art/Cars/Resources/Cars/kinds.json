@@ -39,7 +39,18 @@
       "finish": "lacquer",
       "topSpeed": 40,
       "pull": 3.8,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1650,
+        "middle": 0.5,
+        "springs": 1.35,
+        "roll": 0.25,
+        "front": 0.5,
+        "rearGrip": 1.1,
+        "grip": 1.04,
+        "lockAngle": 35,
+        "steerTime": 0.13
+      },
       "colours": [
         "#1B3F78",
         "#B9BEC4",
@@ -90,7 +101,18 @@
       "finish": "lacquer",
       "topSpeed": 46,
       "pull": 5.0,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1620,
+        "middle": 0.47,
+        "springs": 1.6,
+        "roll": 0.4,
+        "front": 0.35,
+        "rearGrip": 1.09,
+        "grip": 1.1,
+        "lockAngle": 34,
+        "steerTime": 0.115
+      },
       "colours": [
         "#8E9399",
         "#17181B",
@@ -140,7 +162,18 @@
       "finish": "lacquer",
       "topSpeed": 42,
       "pull": 4.2,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1350,
+        "middle": 0.5,
+        "springs": 1.5,
+        "roll": 0.35,
+        "front": 0.8,
+        "rearGrip": 1.12,
+        "grip": 1.05,
+        "lockAngle": 36,
+        "steerTime": 0.115
+      },
       "colours": [
         "#B3201F",
         "#E9EAE6",
@@ -190,7 +223,18 @@
       "finish": "lacquer",
       "topSpeed": 38,
       "pull": 3.4,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 2150,
+        "middle": 0.64,
+        "springs": 1.25,
+        "roll": 0.45,
+        "front": 0.5,
+        "rearGrip": 1.12,
+        "grip": 0.98,
+        "lockAngle": 35,
+        "steerTime": 0.15
+      },
       "colours": [
         "#E4E2DA",
         "#20231F",
@@ -240,7 +284,18 @@
       "finish": "lacquer",
       "topSpeed": 42,
       "pull": 4.8,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1950,
+        "middle": 0.43,
+        "springs": 1.45,
+        "roll": 0.3,
+        "front": 0.45,
+        "rearGrip": 1.1,
+        "grip": 1.06,
+        "lockAngle": 35,
+        "steerTime": 0.12
+      },
       "colours": [
         "#1F6E72",
         "#E9EAE6",
@@ -290,7 +345,18 @@
       "finish": "lacquer",
       "topSpeed": 48,
       "pull": 5.4,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1580,
+        "middle": 0.45,
+        "springs": 1.6,
+        "roll": 0.4,
+        "front": 0.3,
+        "rearGrip": 1.09,
+        "grip": 1.12,
+        "lockAngle": 34,
+        "steerTime": 0.11
+      },
       "colours": [
         "#6E1424",
         "#0F2E22",
