@@ -187,10 +187,8 @@ Shader "Friendvale/Car"
                 half fine = saturate(dot(turn, turn) * 1.5h);
                 s.a *= 1.0h - 0.8h * fine;
                 half4 c = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, i.uv.xy);
-            #if !defined(_GLASS)
-                half pm = saturate(c.a * 2.0h - 1.0h);
-            #else
-                const half pm = 0.0h;       // no paint on a window
+                half pm = saturate(c.a * 2.0h - 1.0h);      // a window has a little of it too, where its picture reaches into the frame
+            #if defined(_GLASS)
                 half open = (1.0h - saturate(c.a * 2.0h)) * i.uv.z;
             #endif
                 half lamp = i.lamps.w;

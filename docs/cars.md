@@ -27,7 +27,7 @@ the player.
 | Shadow | 1 draw, 1,300 | same | 550 | 550 |
 
 - Two texture reads and one sun shadow a pixel (colour, surface), a third only where it is dusty, and one where something mirrors: a cube picture worked out ahead from a row
-  of trees and houses (`tools/cars/mirror.py`), one for every time of day. No reflection probe, no second pass, no extra light. What a pixel costs: `docs/speed-budget.md`.
+  of trees and houses (`tools/cars/mirror.py`), one for every time of day. No reflection probe, no second pass, no extra light. What a pixel costs: `docs/speed-budget.md`; what a change does to the look: `python3 tools/cars/before_after.py`.
 - Wheels, steering wheel, front doors, springs and lamps move in the vertex stage from a few numbers, so nothing is uploaded per frame but those.
 - The change to a lighter version stays under half a pixel. Gaps and grilles are painted with smaller versions for far away, so thin lines can't
   flicker; `CarPictures` measures it with a moving camera on every world build.

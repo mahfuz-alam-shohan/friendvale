@@ -173,7 +173,8 @@
   "limit": 12,
   "defines": [
    "_GLASS"
-  ]
+  ],
+  "half": true
  },
  {
   "name": "Car, satin paint",
