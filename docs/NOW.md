@@ -4,6 +4,22 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Branch `fixes`** (from the owner's first try of the Play version, Dec 30: "why do all things moves with me", "Check characters"). Not in main; merging and a new store
+  file wait for the owner's yes. Online play is another job on another branch: nothing in `Code/Online` or `server/` is touched here.
+  - *Leaves and grass stood in a different place at every step.* They turned toward the player's place, so all of them moved as one walked: 4.2 cm a metre for leaves, 1.9 cm
+    for grass turning, 2.8 to 6.6 cm for grass growing. Now 0 (`tools/art/walk.py` measures it and draws it). Measured on a computer; that this is all the owner saw is a guess.
+    Still true: tufts are flat cards that turn when the camera turns; far trees face the camera; trees change model at 17 to 20 m on Low.
+  - *People:* m02 and f03 are new people with everyday clothes; the long shirts and the scarf are gone. Necks and chests are one skin, hands and arms take the face's colour, cloth
+    of a skin-like colour is no longer tinted (`tools/people/parts.py`: `hand_tone`, `chest`, "bare" in `make_body`). `tools/people/check.py` finds clothes that poke
+    through when sitting: worst is the wrap cardigan, about 3 cm, as before. Still weak: faces stare a little, the stance is stiff.
+  - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look` and `Beside`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m
+    in one frame, so the whole world jumped forward. Trees don't move it any more: what stands between view and player thins out (`Foliage.shader`, `Thin`, given by the global
+    `_FvWatch`; through MSAA, no see-through layer; 2.8 cycles a dot as before, 20.3 a corner, was 18.9). A post that stays 0.18 s brings the view in softly. Walls are felt up to
+    30 degrees ahead and met softly, 0.9 to 2.3 m a frame at worst where it was 4.5; the view is never behind one. Kerbs lift it with the body. Leaves within two metres of the
+    camera close up, counted straight ahead (counted as a distance, a pine's boughs beside the camera filled the picture, blurred: `land-3`), and a tuft thins by its middle and reach. In a car, trees still bring the camera in, softly (`Ride`).
+  - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
+    puts the game away (it did nothing).
+  - Run 52805494422 (Dec 30, 18:24 UTC, with main as of 0.1.124 in it): 227 of 227 editor and 16 of 16 play tests passed; the pictures in `docs/pictures` are from it. Not tried on a phone.
 - **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
@@ -112,7 +128,7 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 7. **The town is too whitish, not vibrant, and the houses look "built today":** warmer, deeper daylight in `SkyMood`, warmer pavements, trims and fences, then
    ageing (rain marks, darker wall bottoms, worn paint, moss, leaves, grass over edges). World work, before water.
 
-**Look faults seen in the pictures, not fixed:** the woman's scarf has a jagged grey edge over her dress (she no longer walks behind the menu); window trim and panel edges of
+**Look faults seen in the pictures, not fixed:** window trim and panel edges of
 the blue car are jagged close up (`car-driver.png`); the open door in `car-door.png` has a torn outline; `car-front-morning.png` was drawn with wrong
 colours (first drawing on the build server, as with people); tall meadow grass stands in clumps that look too alike.
 **Clothes screen:** the mixed-up small pictures in `screen-clothes.png` came from the picture tool's made-up game. The game itself was right. Both now use
@@ -120,7 +136,7 @@ colours (first drawing on the build server, as with people); tall meadow grass s
 
 ## Next, in this order
 
-1. Play Store fixes, one street with real-life mess as a sample, then the cars' inside, camera button and the scarf, in the order the owner says.
+1. Play Store fixes, one street with real-life mess as a sample, then the cars' inside and the camera button, in the order the owner says.
 2. Run `all` (world and build_apk on), look at `screen-*.png`, merge into main when it passes, hand over the APK. Each build signs with a new random key,
    so the old app must be removed first. The owner keeps a test key outside this repo that solves this. Never commit it.
 3. Ask for a photo of the Speed test's last screen and a short video of the meadow, a drive, and two phones in one world.

@@ -107,11 +107,25 @@ namespace Friendvale
 
         // ---------------------------------------------------------------- every frame
 
+        /// <summary>Back on the menu puts the game away, as in any other app; it stays open where it was.</summary>
+        static void BehindOtherApps()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            using (var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = unity.GetStatic<AndroidJavaObject>("currentActivity"))
+                activity?.Call<bool>("moveTaskToBack", true);
+#endif
+        }
+
         void Update()
         {
             TakeThumbs();
             var keys = Keyboard.current;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame) show.Back();   // Android's back
+            if (keys != null && keys.escapeKey.wasPressedThisFrame)   // Android's back
+            {
+                if (show.On == Show.Page.Menu && show.Open == Show.Paper.None && !show.Busy) BehindOtherApps();
+                else show.Back();
+            }
             if (keyboard == null) return;
             if (keyboard.status == TouchScreenKeyboard.Status.Visible) return;
             if (keyboard.status == TouchScreenKeyboard.Status.Done) Rename(keyboard.text);
