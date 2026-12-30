@@ -53,7 +53,8 @@ namespace Friendvale.EditorTools
                 overridden = true,
                 maxTextureSize = 4096,
                 // The distances in the sheet stay exact, or letters get rough edges.
-                format = sheet ? TextureImporterFormat.R8 : map ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6,
+                // The start picture melts into the living film, so it must look the same, and it leaves memory right after.
+                format = sheet ? TextureImporterFormat.R8 : file == "start" ? TextureImporterFormat.ASTC_4x4 : map ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6,
                 compressionQuality = (int)TextureCompressionQuality.Normal,
             });
         }

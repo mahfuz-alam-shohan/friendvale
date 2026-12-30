@@ -123,12 +123,12 @@ namespace Friendvale
 
         public void Box(float x, float y, float w, float h, Color32 c) => Area(x, y, x + w, y, x + w, y + h, x, y + h, c);
 
-        /// <summary>A box whose colour runs from left to right.</summary>
-        public void Run(float x, float y, float w, float h, Color32 left, Color32 right)
+        /// <summary>A box with a colour of its own at every corner, clockwise from the upper left.</summary>
+        public void Shade(float x, float y, float w, float h, Color32 one, Color32 two, Color32 three, Color32 four)
         {
             if (!Room(4)) return;
             Use(Ink.Shapes, 4, 6);
-            int a = Corner(x, y, full, left), b = Corner(x + w, y, full, right), d = Corner(x + w, y + h, full, right), e = Corner(x, y + h, full, left);
+            int a = Corner(x, y, full, one), b = Corner(x + w, y, full, two), d = Corner(x + w, y + h, full, three), e = Corner(x, y + h, full, four);
             Triangle(a, b, d);
             Triangle(a, d, e);
         }
@@ -153,13 +153,6 @@ namespace Friendvale
             int a = Corner(x0, y0, full, c), b = Corner(x0 + dx, y0 + dy, full, none), d = Corner(x1 + dx, y1 + dy, full, none), e = Corner(x1, y1, full, c);
             Triangle(a, b, d);
             Triangle(a, d, e);
-        }
-
-        /// <summary>An area between two lines cut along the V, for the wipe from one screen to the next.</summary>
-        public void Band(float leftAtBottom, float rightAtBottom, Color32 c)
-        {
-            float lean = Tall * Slope;
-            Area(leftAtBottom + lean, 0f, rightAtBottom + lean, 0f, rightAtBottom, Tall, leftAtBottom, Tall, c);
         }
 
         // ---------------------------------------------------------------- round things
@@ -189,6 +182,32 @@ namespace Friendvale
                     Triangle(p, p + 1, p + 5);
                     Triangle(p, p + 5, p + 4);
                 }
+        }
+
+        /// <summary>The sign for "start": a triangle with round corners that points right, `r` from its middle to its tips.</summary>
+        public void Start(float x, float y, float r, Color32 c)
+        {
+            const int steps = 5, n = 3 * (steps + 1);
+            if (!Room(n * 2 + 1)) return;
+            Use(Ink.Shapes, n * 2 + 1, n * 9);
+            float round = r * 0.2f, soft = 0.55f / Scale;
+            var none = Clear(c);
+            int middle = Corner(x, y, full, c), first = Corners;
+            for (int k = 0; k < 3; k++)
+                for (int s = 0; s <= steps; s++)
+                {
+                    float tip = k * (2f * Mathf.PI / 3f), a = tip + (s / (float)steps * 2f - 1f) * (Mathf.PI / 3f);
+                    float cx = x + Mathf.Cos(tip) * (r - round), cy = y + Mathf.Sin(tip) * (r - round);
+                    Corner(cx + Mathf.Cos(a) * (round - soft), cy + Mathf.Sin(a) * (round - soft), full, c);
+                    Corner(cx + Mathf.Cos(a) * (round + soft), cy + Mathf.Sin(a) * (round + soft), full, none);
+                }
+            for (int i = 0; i < n; i++)
+            {
+                int p = first + i * 2, q = first + (i + 1) % n * 2;
+                Triangle(middle, p, q);
+                Triangle(p, p + 1, q + 1);
+                Triangle(p, q + 1, q);
+            }
         }
 
         /// <summary>A box with round corners in one colour.</summary>

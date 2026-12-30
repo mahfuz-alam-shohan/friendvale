@@ -38,13 +38,18 @@ namespace Friendvale.EditorTools
         public static void Take(string name)
         {
             float aspect = cam.aspect;
-            try { Draw("sun-" + name, 1280, 720, cam.transform.position); }
+            try
+            {
+                var tex = Draw(1280, 720, cam.transform.position);
+                File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, "sun-" + name + ".png"), tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
             catch (Exception e) { Debug.LogError($"[Friendvale] Sun picture {name} failed: {e}"); }
             finally { cam.aspect = aspect; }
         }
 
-        /// <summary>One picture at twice its size, made smaller at the end.</summary>
-        static void Draw(string name, int w, int h, Vector3 focus)
+        /// <summary>One picture, drawn at twice its size and made smaller at the end. The caller destroys it. Changes the camera's aspect.</summary>
+        public static Texture2D Draw(int w, int h, Vector3 focus)
         {
             int W = w * 2, H = h * 2;
             var sun = RenderSettings.sun;
@@ -130,9 +135,9 @@ namespace Friendvale.EditorTools
                 }
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             tex.SetPixels32(small);
-            File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, name + ".png"), tex.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(tex);
-            Debug.Log($"[Friendvale] {name}: {dark * 100f / (W * H):0} % in shadow");
+            tex.Apply(false);
+            Debug.Log($"[Friendvale] Sun picture: {dark * 100f / (W * H):0} % in shadow");
+            return tex;
         }
 
         static Color32[] Colour(int w, int h)

@@ -1,5 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
+using Friendvale.Cars;
 using Friendvale.People;
+using Friendvale.World;
 using Friendvale.World.Map;
 using UnityEngine;
 
@@ -30,31 +33,30 @@ namespace Friendvale
     }
 
     /// <summary>
-    /// The living picture behind the menu: four friends walk up Garden Street towards the camera, which goes back in front of them.
-    /// For the clothes screen the player stands on the square. Uses the world as it is, at the world's own time of day.
+    /// The living picture behind the start screen and the menu: two friends drive round the town in evening sun (EveningDrive).
+    /// For the clothes screen the player stands on the square at noon. Uses the world as it is; the shared clock runs on.
     /// </summary>
     sealed class MenuStage : MonoBehaviour
     {
         WorldStart start;
         SceneStage stage;
         Camera cam;
-        readonly Person[] walkers = new Person[4];
-        Person model;
+        EveningDrive way;
+        Car car;
+        CarScene ride;
+        Person driver, friend, model;
+        readonly List<Renderer> hidden = new List<Renderer>();
         View showing = View.Play;
         bool moves, wasOn;
-        float way, room;
+        float metres, speed, seconds, room;
 
         public bool Ready { get; private set; }
 
-        // Garden Street runs along x. The camera looks back along it, a little across, from the height of somebody's eyes.
-        const float From = 1022f, To = 1128f, Lane = 1080f, Eye = 1.7f, Heading = -80.27f, Lens = 47.6f, Pace = 1.38f;
-        // How far in front of the camera each one walks, how far to its right, and how they turn from straight ahead.
-        static readonly Vector3[] Spots = { new Vector3(3.15f, 0.55f, -4f), new Vector3(3.5f, 1.45f, 4f), new Vector3(5.0f, 0.15f, 3f), new Vector3(4.7f, 2.5f, 10f) };
-        static readonly Look[] Friends =
-        {
-            new Look("f", "f03", "long_kurta", "olive_trousers"), new Look("m", "m01", "denim_jacket", "light_jeans"), new Look("f", "f02", "pink_shirt", "sky_jeans"),
-            new Look("m", "m04", "striped_polo", "chinos")
-        };
+        /// <summary>False while the start picture still covers the film: the car waits at its first place.</summary>
+        public bool Rolls;
+
+        const float Eye = 1.7f;
+        static readonly Look[] Friends = { new Look("f", "f04", "green_tee", "sky_jeans"), new Look("m", "m01", "denim_jacket", "light_jeans") };
 
         public void Begin(WorldStart world)
         {
@@ -69,7 +71,7 @@ namespace Friendvale
         {
             StopAllCoroutines();
             Ready = false;
-            StartCoroutine(view == View.Menu ? Street() : view == View.Clothes ? Square() : Play());
+            StartCoroutine(view == View.Menu ? Road() : view == View.Clothes ? Square() : Play());
         }
 
         void Leave()
@@ -80,39 +82,52 @@ namespace Friendvale
             start.player.enabled = false;
         }
 
-        IEnumerator Street()
+        IEnumerator Road()
         {
             while (!start.Ready) yield return null;
             Leave();
-            var eye = On(From, Lane) + Vector3.up * Eye;
-            yield return stage.Prepare(eye);
+            way ??= new EveningDrive(MapLayout.Current);
+            // The first time the film begins where the start picture was taken. Later it goes on where it was.
+            if (!Rolls) { metres = way.From; seconds = 0f; speed = 0f; }
+            yield return stage.Prepare(way.Along(metres));
             showing = View.Menu;
-            way = 0f;
             Bare(ref model);
-            var mine = Mine;
-            for (int i = 0; i < walkers.Length; i++)
+            if (car == null)
             {
-                if (walkers[i] == null) walkers[i] = Somebody(i < 2);
-                // Nobody walks beside their own double.
-                var look = i == 0 ? mine : Friends[i - 1].Head == mine.Head ? Friends[3] : Friends[i - 1];
-                walkers[i].Wear(look);
+                car = new GameObject("Car in the menu").AddComponent<Car>();
+                car.Main = true;
+                car.Show(EveningDrive.Kind, EveningDrive.Kind.Colour(0));
+                car.LampsOn = true;
+                ride = way.Drive(car);
+                driver = Somebody();
+                friend = Somebody();
             }
-            stage.CutTo(eye, Quaternion.Euler(0f, Heading, 0f), Lens);
-            while (!Dressed()) yield return null;
+            driver.Wear(Mine);
+            friend.Wear(Friends[Mine.Sex == "f" ? 1 : 0]);      // never beside their own double
+            stage.HoldTime(TimeOfDay.Evening, true);
+            Clear();
+            Physics.SyncTransforms();
+            ride.Set(metres);
+            Sit();
+            Follow();
+            stage.CutTo(cam.transform.position, cam.transform.rotation, cam.fieldOfView);
+            while (!driver.Dressed || !friend.Dressed) yield return null;
             moves = true;
-            for (int i = 0; i < 12; i++) yield return null;     // so they are in step when seen
+            for (int i = 0; i < 6; i++) yield return null;      // grass, trees and shadows settle before it is seen
             Ready = true;
         }
 
         IEnumerator Square()
         {
             Leave();
+            moves = false;
             var eye = On(ClothesShot.Eye.x, ClothesShot.Eye.z) + Vector3.up * Eye;
             yield return stage.Prepare(eye);
             showing = View.Clothes;
-            for (int i = 0; i < walkers.Length; i++) Bare(ref walkers[i]);
-            if (model == null) model = Somebody(true);
+            End();
+            if (model == null) model = Somebody();
             model.Wear(Mine);
+            stage.HoldTime(TimeOfDay.Noon, true);
             Aim();
             stage.CutTo(eye, cam.transform.rotation, ClothesShot.Lens);
             while (!model.Dressed) yield return null;
@@ -123,8 +138,7 @@ namespace Friendvale
         IEnumerator Play()
         {
             showing = View.Play;
-            moves = false;
-            for (int i = 0; i < walkers.Length; i++) Bare(ref walkers[i]);
+            End();
             Bare(ref model);
             if (SceneStage.Active)
             {
@@ -144,10 +158,10 @@ namespace Friendvale
 
         public void MakeRoom(float share) => room = share;
 
-        static Person Somebody(bool near)
+        static Person Somebody()
         {
             var p = new GameObject("Somebody in the menu").AddComponent<Person>();
-            p.Main = near;
+            p.Main = true;
             return p;
         }
 
@@ -157,26 +171,64 @@ namespace Friendvale
             p = null;
         }
 
-        bool Dressed()
+        /// <summary>A car that a player left on the lane isn't drawn while the film would drive through it.</summary>
+        void Clear()
         {
-            foreach (var w in walkers) if (w == null || !w.Dressed) return false;
-            return true;
+            Back();
+            if (CarPark.Current == null) return;
+            foreach (var c in CarPark.Current.Cars)
+            {
+                if (c == null) continue;
+                var p = c.transform.position;
+                bool inTheWay = false;
+                foreach (var q in way.Points) if ((q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < 2.9f * 2.9f) { inTheWay = true; break; }
+                if (!inTheWay) continue;
+                foreach (var r in c.GetComponentsInChildren<Renderer>()) if (!r.forceRenderingOff) { r.forceRenderingOff = true; hidden.Add(r); }
+            }
+        }
+
+        void Back()
+        {
+            foreach (var r in hidden) if (r != null) r.forceRenderingOff = false;
+            hidden.Clear();
+        }
+
+        void End()
+        {
+            moves = false;
+            Back();
+            Bare(ref driver);
+            Bare(ref friend);
+            if (car != null) Destroy(car.gameObject);
+            car = null;
+            ride = null;
+        }
+
+        void Sit()
+        {
+            car.Hold(driver, 0);
+            car.Hold(friend, 1);
+        }
+
+        void Follow()
+        {
+            way.Camera(car, metres, Show.Near(seconds), room, seconds, Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height), out var eye, out var look, out float lens);
+            cam.transform.SetPositionAndRotation(eye, look);
+            cam.fieldOfView = lens;
         }
 
         void Update()
         {
             if (showing == View.Menu && moves)
             {
-                // At the end of the street they come to a stop and stay there.
-                float left = To - From - way, speed = Pace * Mathf.Clamp01(left / 1.2f);
-                way = Mathf.Min(way + speed * Time.deltaTime, To - From - 0.02f);
-                var look = Quaternion.Euler(0f, Heading, 0f);
-                Vector3 ahead = look * Vector3.forward, right = look * Vector3.right;
-                for (int i = 0; i < walkers.Length; i++)
+                float dt = Mathf.Min(Time.deltaTime, 0.1f), before = speed;
+                if (Rolls)
                 {
-                    var p = new Vector3(From + way, 0f, Lane) + ahead * Spots[i].x + right * Spots[i].y;
-                    walkers[i].Move(On(p.x, p.z), 90f + Spots[i].z * 0.4f, true, 0f, false);
+                    seconds += dt;
+                    way.Go(ref metres, ref speed, seconds, dt);
                 }
+                ride.Set(metres, dt, dt > 0f ? (speed - before) / dt : 0f);
+                Sit();
             }
             else if (showing == View.Clothes && model != null)
             {
@@ -189,24 +241,17 @@ namespace Friendvale
             if (!SceneStage.Active || cam == null) return;
             // The player waits where they stopped, and must not stand in the picture. PlayerBody shows them again.
             if (PlayerBody.Current != null && PlayerBody.Current.Person != null) PlayerBody.Current.Person.Hidden = true;
-            if (showing == View.Menu)
-            {
-                cam.transform.SetPositionAndRotation(On(From + way, Lane, true) + Vector3.up * Eye, Quaternion.Euler(0f, Heading - 9f * room, 0f));
-                cam.fieldOfView = Lens;
-            }
+            if (showing == View.Menu && moves) Follow();
             else if (showing == View.Clothes) Aim();
         }
 
         void Aim() => cam.transform.rotation = ClothesShot.Look(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
 
-        float lastHeight;
-
-        /// <summary>The ground or road under a place. The camera's height changes slowly.</summary>
-        Vector3 On(float x, float z, bool smooth = false)
+        /// <summary>The ground or road under a place.</summary>
+        static Vector3 On(float x, float z)
         {
             float y = MapLayout.HeightAt(x, z);
             if (Physics.Raycast(new Vector3(x, y + 1.4f, z), Vector3.down, out var hit, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) y = hit.point.y;
-            if (smooth) y = lastHeight = Mathf.Abs(lastHeight - y) > 1f ? y : Mathf.Lerp(lastHeight, y, 1f - Mathf.Exp(-3f * Time.deltaTime));
             return new Vector3(x, y, z);
         }
     }

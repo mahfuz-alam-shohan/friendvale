@@ -78,7 +78,7 @@ namespace Friendvale.Tests
         {
             show.Jump(Show.Page.Menu);
             Frame();
-            Tap(400f, 430f);
+            Tap(300f, 950f);
             Assert.AreEqual(Show.Page.Play, show.On);
             Assert.AreEqual(View.Play, game.Asked);
             Assert.IsTrue(show.Free);
@@ -86,6 +86,73 @@ namespace Friendvale.Tests
             for (int i = 0; i < 40; i++) Frame();
             Assert.AreEqual(Show.Page.Menu, show.On);
             Assert.AreEqual(View.Menu, game.Asked);
+        }
+
+        [Test]
+        public void TheStartPictureBecomesTheMenu()
+        {
+            game.Loaded = 0.5f;
+            for (int i = 0; i < 90; i++) Frame();
+            Assert.AreEqual(Show.Page.Start, show.On);
+            Assert.IsNull(game.Asked, "the film needs the world");
+            game.Loaded = 1f;
+            int n = 0;
+            while (show.On == Show.Page.Start && n++ < 200) Frame();
+            Assert.AreEqual(View.Menu, game.Asked);
+            Assert.AreEqual(Show.Page.Menu, show.On);
+            Assert.IsTrue(show.StartShown, "the picture fades over the film");
+            Assert.AreEqual(Ink.Start, pen.Parts[0].Ink);
+            for (int i = 0; i < 60; i++) Frame();
+            Assert.IsFalse(show.StartShown);
+            Assert.IsFalse(show.Busy);
+            foreach (var p in pen.Parts.Take(pen.PartCount)) Assert.AreNotEqual(Ink.Start, p.Ink);
+        }
+
+        [Test]
+        public void TheMenusWordsStandApartOnEveryScreen()
+        {
+            foreach (var size in Phones)
+            {
+                show.Jump(Show.Page.Menu);
+                Frame(size.x, size.y);
+                var at = show.Places;
+                Assert.AreEqual(4, at.Length);
+                for (int i = 0; i < at.Length; i++)
+                {
+                    Assert.Less(at[i].x, pen.Wide - 100f, size + " " + at[i].name);
+                    if (i > 0) Assert.Greater(at[i].x - at[i - 1].x, 170f, size + " " + at[i].name);
+                }
+            }
+        }
+
+        [Test]
+        public void TheEveningDriveGoesRoundOnTheRoad()
+        {
+            var way = new EveningDrive(MapLayout.Current);
+            Assert.AreEqual(EveningDrive.FromX, way.Along(way.From).x, 0.1f);
+            Assert.AreEqual(882.2f, way.Along(way.From).z, 0.05f);
+            Assert.Less((way.Along(way.Lap - 0.01f) - way.Along(0f)).magnitude, 0.1f, "the lap closes");
+            for (float s = 0f; s < way.Lap; s += 2f)
+            {
+                var p = way.Along(s);
+                float best = 99f;
+                foreach (var road in MapLayout.Current.roads) if (road.built) best = Mathf.Min(best, MapLayout.NearestOnRoad(road, p.x, p.z, 20f, out _, out _) - road.width * 0.5f + 3.5f);
+                Assert.Less(best, 2.4f, "off the road at " + p);
+                Assert.Less((way.Along(s + 1f) - p).magnitude, 1.15f);
+            }
+            // It never takes a bend faster than people would, nor stops.
+            float at = way.From, speed = 0f, last = 0f;
+            for (int i = 1; i < 30 * 200; i++)
+            {
+                way.Go(ref at, ref speed, i / 30f, 1f / 30f);
+                Assert.Less(Mathf.Abs(speed - last), 0.12f);
+                last = speed;
+                if (i < 200) continue;
+                Assert.Greater(speed, 4.5f);
+                Vector3 a = way.Along(at - 3f), b = way.Along(at), c = way.Along(at + 3f);
+                float turn = Vector2.Angle(new Vector2(b.x - a.x, b.z - a.z), new Vector2(c.x - b.x, c.z - b.z)) * Mathf.Deg2Rad / 3f;
+                Assert.Less(speed * speed * turn, 3.6f, "too fast in the bend at " + b);
+            }
         }
 
         [Test]

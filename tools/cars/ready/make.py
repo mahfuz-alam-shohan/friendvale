@@ -1,7 +1,7 @@
 """A ready-made car, made light for the game. python3 make.py car.glb name [finish]
 
 Writes name.bytes, name_color.png and name_surface.png into Art/Cars/Resources/Cars. Needs numpy, scipy, scikit-image, pillow,
-moderngl, trimesh, embreex, xatlas and meshoptimizer for node (see ../lighten.mjs). About two minutes a car."""
+moderngl, trimesh, embreex, shapely, xatlas and meshoptimizer for node (see ../lighten.mjs). About five minutes a car."""
 import os
 import pickle
 import sys

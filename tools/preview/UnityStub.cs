@@ -6,6 +6,8 @@ namespace UnityEngine
         public float x, y;
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public float magnitude => Mathf.Sqrt(x * x + y * y);
+        public Vector2 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
+        public static float Angle(Vector2 a, Vector2 b) => (float)System.Math.Acos(Mathf.Clamp(Dot(a.normalized, b.normalized), -1f, 1f)) * 57.29578f;
         public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
@@ -24,6 +26,8 @@ namespace UnityEngine
         public static Vector3 forward => new Vector3(0, 0, 1);
         public float sqrMagnitude => x * x + y * y + z * z;
         public float magnitude => Mathf.Sqrt(sqrMagnitude);
+        public void Normalize() => this = normalized;
+        public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
         public Vector3 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
         public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
         public static Vector3 Cross(Vector3 a, Vector3 b) => new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
@@ -59,6 +63,8 @@ namespace UnityEngine
         public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
         public static float Sqrt(float v) => (float)System.Math.Sqrt(v);
+        public static float Repeat(float v, float l) { float r = v - (float)System.Math.Floor(v / l) * l; return r < 0f ? 0f : r > l ? l : r; }
+        public static float Atan(float v) => (float)System.Math.Atan(v);
         public static float Sin(float v) => (float)System.Math.Sin(v);
         public static float Cos(float v) => (float)System.Math.Cos(v);
         public static float Tan(float v) => (float)System.Math.Tan(v);

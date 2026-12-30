@@ -125,12 +125,13 @@ namespace Friendvale
             show.SafeLeft = safe.xMin / pen.Scale;
             show.SafeRight = (Screen.width - safe.xMax) / pen.Scale;
             hand.Begin(Time.unscaledDeltaTime);
-            var before = show.On;
+            bool still = show.StartShown;
             var paper = show.Open;
             show.Draw(Time.unscaledDeltaTime);
+            stage.Rolls = show.On != Show.Page.Start;
             easel.Show(pen);
             if (Debug.isDebugBuild && !Application.isEditor) Tell();
-            if (before == Show.Page.Start && show.On != before) easel.Forget(Ink.Start);
+            if (still && !show.StartShown) easel.Forget(Ink.Start);
             if (paper == Show.Paper.Clothes && show.Open != paper) easel.Forget(Ink.Clothes);
         }
 

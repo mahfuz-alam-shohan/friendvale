@@ -11,6 +11,8 @@ from scipy import ndimage
 import light
 from trim import Rays, ball
 
+# Lines a few pixels wide: with the maker's own bumps in them they glitter as the car goes by, so gaps lie flat and thin chrome nearly so.
+CALM = {"Gap": 0., "Seal": 0., "Frit": 0., "Chrome": .35}
 GLOW = {"LED": 1., "LED_Red": 1., "Lamp_Amber": 1., "Projector": .5, "LED_White": 1., "LED_Amber": 1.}
 
 
@@ -57,8 +59,8 @@ def tangents(V, T, N, U):
     return X, np.where(side < 0, -1., 1.)
 
 
-def pixels(U, T, size):
-    """Which triangle, and where in it, for every pixel; row 0 is the top (v = 1)."""
+def pixels(U, T, size, off=(0., 0.)):
+    """Which triangle, and where in it, for every pixel (`off`: looked at that far beside its middle); row 0 is the top (v = 1)."""
     import moderngl
     c = moderngl.create_standalone_context(backend="egl")
     p = c.program(vertex_shader="#version 330\nin vec2 u; in vec3 b; in float i; out vec3 B; flat out float I; void main(){B=b; I=i; gl_Position=vec4(u*2.-1.,0,1);}",
@@ -66,7 +68,7 @@ def pixels(U, T, size):
     t = c.texture((size, size), 4, dtype="f4")
     f = c.framebuffer([t])
     f.use(); f.clear(-1, 0, 0, 0)
-    u = U[T].reshape(-1, 2)
+    u = U[T].reshape(-1, 2) - np.array(off) / size
     b = np.tile(np.eye(3), (len(T), 1))
     d = np.concatenate([u, b, np.repeat(np.arange(len(T)), 3)[:, None]], 1).astype("f4")
     c.vertex_array(p, [(c.buffer(d.tobytes()), "2f 3f 1f", "u", "b", "i")]).render()
@@ -92,6 +94,7 @@ class Maker:
         """Colour, paint, metal, smooth, normal, glow and depth of what a ray meets, through holes and lenses. glass: clear glass came first."""
         n = len(O)
         col, paint, metal, smooth, N, glow = np.zeros((n, 3)), np.zeros(n), np.zeros(n), np.full(n, .3), -D.copy(), np.zeros(n)
+        calm = np.ones(n)
         depth, lens, tint, pane = np.full(n, 9.), np.zeros(n, bool), np.ones((n, 4)), np.full(n, 9.)
         far = np.zeros(n)
         todo = np.arange(n)
@@ -137,6 +140,7 @@ class Maker:
                 metal[w] = 0 if is_paint else P.get("metallicFactor", 1.)
                 smooth[w] = .97 if is_paint else 1 - P.get("roughnessFactor", 1.)
                 glow[w] = GLOW.get(name, 0.)
+                calm[w] = CALM.get(name, 1.)
                 k2 = ~lens[w]
                 N[w[k2]] = q[j][k2]
                 depth[w] = dist[j]
@@ -152,7 +156,7 @@ class Maker:
         col[l] = col[l] * clear * dark * np.where(tint[l, :1] > tint[l, 1:2] * 3, np.maximum(tint[l, :3], .02) ** .5, 1.) + tint[l, :3] * (1 - clear) * np.where(tint[l, :1] > tint[l, 1:2] * 3, .8, .12)
         metal[l] *= .5
         smooth[l] = .97
-        return dict(col=col, paint=paint, metal=metal, smooth=smooth, N=N, glow=glow, depth=depth, pane=pane, lens=lens)
+        return dict(col=col, paint=paint, metal=metal, smooth=smooth, N=N, glow=glow, calm=np.where(lens, 1., calm), depth=depth, pane=pane, lens=lens)
 
 
 def corners(blockers, P, N, rays, reach, ground=0.):
@@ -175,63 +179,76 @@ def srgb(x):
     return np.where(x <= .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055)
 
 
-def paint(parts, makers, size, fine=2):
+def spread(n):
+    """n places round a pixel's middle, evenly spread, with how much each counts: a soft filter instead of a hard box, so that edges come out smooth."""
+    k = np.arange(1, n + 1)
+    p = np.stack([(k * .7548776662) % 1, (k * .5698402910) % 1], 1) * 1.7 - .85
+    return p, np.exp(-(p ** 2).sum(1) / (2 * .42 ** 2))
+
+
+def paint(parts, makers, size, looks=24):
     """parts: name -> (V, T, N, U); makers: name -> (Maker, start above the surface, reach, blockers for corners, corner reach)."""
-    big = size * fine
     colour, surface = np.zeros((size, size, 4), np.float32), np.zeros((size, size, 4), np.float32)
     whole = np.zeros((size, size), bool)
     clear = {}
     for name, (V, T, N, U) in parts.items():
         mk, up, reach, blockers, cr = makers[name]
-        r = pixels(U, T, big)
-        y, x = np.nonzero(r[..., 0] >= 0)
-        i, w1, w2 = r[y, x, 0].astype(int), r[y, x, 1], r[y, x, 2]
-        w = np.stack([1 - w1 - w2, w1, w2], 1)[..., None]
-        P, n = (V[T[i]] * w).sum(1), (N[T[i]] * w).sum(1)
-        n /= np.linalg.norm(n, axis=1)[:, None]
         X, side = tangents(V, T, N, U)
-        tx = (X[T[i]] * w).sum(1)
-        tx -= n * (tx * n).sum(1)[:, None]
-        tx /= np.maximum(1e-9, np.linalg.norm(tx, axis=1))[:, None]
-        ty = np.cross(n, tx) * side[T[i, 0]][:, None]
-        s = mk.look(P + n * up, -n, up + reach)
-        # Clear glass: a pane near the surface with nothing close behind.
-        pane = (np.abs(s["pane"] - up) < .03) & (s["depth"] > s["pane"] + .012)
-        d = np.maximum((s["N"] * n).sum(1), .25)
-        bump = np.stack([(s["N"] * tx).sum(1) / d, (s["N"] * ty).sum(1) / d], 1).clip(-1, 1)
-        bump[pane] = 0
-        a = np.where(pane, -1., s["paint"])
-        col = np.where(pane[:, None], (.0052, .008, .0103), s["col"])
-        smooth, metal = np.where(pane, .98, s["smooth"]), np.where(pane, 0, np.where(s["glow"] > 0, s["glow"], s["metal"] * .9))
-        if name in ("int", "steer"):      # inside, there is little to mirror
-            smooth, metal = np.minimum(smooth, .5), metal * .55
-        # Lamps say so with their own mark: only what shines keeps a high "mirror" there.
-        data = np.concatenate([col, a[:, None], bump, metal[:, None], smooth[:, None], s["lens"][:, None]], 1)
-        # Corners, on one pixel in four.
-        q = np.flatnonzero((y % (2 * fine) == 0) & (x % (2 * fine) == 0))
-        H = P[q] + n[q] * up - n[q] * np.minimum(s["depth"][q], up + .02)[:, None]
-        o = corners(blockers, H, n[q], 40, cr)
-        o[pane[q]] = 1
+        acc, cnt, o_at = np.zeros((size * size, 9)), np.zeros(size * size), None
+        for off, much in zip(*spread(looks)):
+            r = pixels(U, T, size, off)
+            y, x = np.nonzero(r[..., 0] >= 0)
+            i, w1, w2 = r[y, x, 0].astype(int), r[y, x, 1], r[y, x, 2]
+            w = np.stack([1 - w1 - w2, w1, w2], 1)[..., None]
+            P, n = (V[T[i]] * w).sum(1), (N[T[i]] * w).sum(1)
+            n /= np.linalg.norm(n, axis=1)[:, None]
+            tx = (X[T[i]] * w).sum(1)
+            tx -= n * (tx * n).sum(1)[:, None]
+            tx /= np.maximum(1e-9, np.linalg.norm(tx, axis=1))[:, None]
+            ty = np.cross(n, tx) * side[T[i, 0]][:, None]
+            s = mk.look(P + n * up, -n, up + reach)
+            # Clear glass: a pane near the surface with nothing close behind.
+            pane = (np.abs(s["pane"] - up) < .03) & (s["depth"] > s["pane"] + .012)
+            d = np.maximum((s["N"] * n).sum(1), .25)
+            bump = np.stack([(s["N"] * tx).sum(1) / d, (s["N"] * ty).sum(1) / d], 1).clip(-1, 1)
+            bump[pane] = 0
+            a = np.where(pane, -1., s["paint"])
+            col = np.where(pane[:, None], (.0052, .008, .0103), s["col"])
+            smooth, metal = np.where(pane, .98, s["smooth"]), np.where(pane, 0, np.where(s["glow"] > 0, s["glow"], s["metal"] * .9))
+            if name in ("int", "steer"):      # inside, there is little to mirror
+                smooth, metal = np.minimum(smooth, .5), metal * .55
+            if name in ("ext", "away"):
+                bump *= s["calm"][:, None]
+            # Lamps say so with their own mark: only what shines keeps a high "mirror" there.
+            at = y * size + x
+            data = np.concatenate([col, a[:, None], bump, metal[:, None], smooth[:, None], s["lens"][:, None]], 1)
+            for c in range(9):
+                acc[:, c] += np.bincount(at, data[:, c] * much, size * size)
+            cnt += np.bincount(at, minlength=size * size) * much
+            if o_at is not None:
+                continue
+            # Corners, on one pixel in four.
+            q = np.flatnonzero((y % 2 == 0) & (x % 2 == 0))
+            H = P[q] + n[q] * up - n[q] * np.minimum(s["depth"][q], up + .02)[:, None]
+            o = corners(blockers, H, n[q], 40, cr)
+            o[pane[q]] = 1
+            o_at = o, y[q] // 2, x[q] // 2
+        o, y, x = o_at
         small = size // 2
         ao, have = np.zeros((small, small)), np.zeros((small, small))
-        ao[y[q] // (2 * fine), x[q] // (2 * fine)] = o
-        have[y[q] // (2 * fine), x[q] // (2 * fine)] = 1
+        ao[y, x], have[y, x] = o, 1
         g = lambda z: ndimage.gaussian_filter(z, .8)
         ao = g(ao) / np.maximum(g(have), 1e-3)
         idx = ndimage.distance_transform_edt(g(have) < .02, return_distances=False, return_indices=True)
         ao = ao[tuple(idx)]
         ao = ndimage.zoom(ao, 2, order=1, grid_mode=True, mode="nearest")
-        acc, cnt = np.zeros((size, size, data.shape[1])), np.zeros((size, size))
-        np.add.at(cnt, (y // fine, x // fine), 1)
-        for c in range(data.shape[1]):
-            acc[..., c] = np.bincount(y // fine * size + x // fine, data[:, c], size * size).reshape(size, size)
-        k = cnt > 0
-        m = acc[k] / cnt[k][:, None]
+        k = (cnt > 0).reshape(size, size)
+        m = acc[k.ravel()] / cnt[k.ravel()][:, None]
         shade = (ao[k] * .92 + .08)[:, None]
         colour[k] = np.concatenate([m[:, :3] * shade, np.where(m[:, 3:4] > 0, m[:, 3:4] * shade, m[:, 3:4])], 1)
         surface[k] = m[:, 4:8] * np.concatenate([np.ones((k.sum(), 2)), np.clip(shade * 1.25, 0, 1), np.ones((k.sum(), 1))], 1)
         whole |= k
-        clear[name] = (acc[..., 3] / np.maximum(cnt, 1), k)
+        clear[name] = ((acc[:, 3] / np.maximum(cnt, 1e-9)).reshape(size, size), k)
     # Pull the colours out past the edges, so that smaller versions stay clean.
     colour[..., 3] = colour[..., 3] * .5 + .5
     idx = ndimage.distance_transform_edt(~whole, return_distances=False, return_indices=True)

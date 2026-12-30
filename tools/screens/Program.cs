@@ -116,7 +116,18 @@ static class Program
         Shot("settings", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Settings)); Shot("credits", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Credits));
         Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = false; Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;
         Wheel.CanGetIn = false; Shot("buttons-walking", "menu", (s, h) => s.Jump(Show.Page.Buttons)); Shot("buttons-driving", "menu", (s, h) => { s.Jump(Show.Page.Buttons); now.Begin(nowW, nowH); Step(s, .03f); Press(s, h, 760, 75); });
-        Shot("wipe", "menu", (s, h) => { s.Jump(Show.Page.Menu); h.Begin(.03f); Finger(h, 300, 420, true, false); Step(s, .03f); Finger(h, 300, 420, false, true); Step(s, .03f); h.Count = 0; for (int i = 0; i < 4; i++) Step(s, .03f); });
+        // The way from the start picture to the menu, over the film's single pictures (raw/film/0000.raw ... from EveningPictures.Film), 30 a second.
+        if (only.Contains("glide"))
+        {
+            var pen = now = new Pen(sheet); var hand = new Hand(); game.Loaded = 1f; var show = new Show(pen, hand, game) { CreditLines = credits }; Directory.CreateDirectory(outDir + "/glide");
+            var frames = Directory.GetFiles(raw + "/film", "*.raw").OrderBy(f => f).ToArray(); int k = 0, n = 0;
+            while (k < frames.Length)
+            {
+                var under = Picture.Raw(frames[k], 3); nowW = under.W; nowH = under.H; Step(show, 1f / 30f); if (show.On != Show.Page.Start) k++;
+                Print(pen, under, nowW, nowH, inks, $"{outDir}/glide/{n++:0000}.ppm");
+            }
+        }
+        Shot("wipe", "menu", (s, h) => { s.Jump(Show.Page.Menu); h.Begin(.03f); Finger(h, 300, 950, true, false); Step(s, .03f); Finger(h, 300, 950, false, true); Step(s, .03f); h.Count = 0; for (int i = 0; i < 4; i++) Step(s, .03f); });
     }
 }
 
