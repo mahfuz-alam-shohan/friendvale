@@ -51,14 +51,15 @@ Shader "Friendvale/Building"
                 float3 uv : TEXCOORD0;         // u, v, surface
                 float4 view : TEXCOORD1;       // to the viewer, not shortened; fog
                 float4 shadow : TEXCOORD2;     // place in the shadow map; how near the ground a wall is here (1 at its foot)
-                float4 wear : TEXCOORD3;       // where on the wear sheet; fallen leaves; bare earth
+                float2 wear : TEXCOORD3;       // where on the wear sheet
+                half2 lies : TEXCOORD11;       // fallen leaves (on glass, which has none: how far below the viewer it is); bare earth
                 half4 paint : TEXCOORD4;       // linear paint, shade
                 half4 sky : TEXCOORD5;         // light of the sky on the face, in its shade; how it changes over a bump
                 half4 sun : TEXCOORD6;         // sun against the face and its two bump directions; leaves' strength
-                float4 eye : TEXCOORD7;        // the way to the viewer against the same three, and against the sun
+                half4 eye : TEXCOORD7;         // the way to the viewer against the same three, and against the sun
                 half4 stain : TEXCOORD8;       // the stain: how it grows with the blotches (x, y); light and dark; cracks and rain marks
                 half4 tint : TEXCOORD9;        // the stain's colour; what it adds
-                half4 lit : TEXCOORD10;        // window that is lit at night, lamp, glass, rain or cracks
+                half4 lit : TEXCOORD10;        // window that is lit at night, lamp, glass (a lamp: a trace, so that one test finds both), rain or cracks
             };
 
             Varyings vert(Attributes v)
@@ -78,7 +79,7 @@ Shader "Friendvale/Building"
                 float3 b = lies ? float3(0, 0, 1) : cross(t, g);
                 Light sun = GetMainLight();
                 float3 d = sun.direction;
-                o.eye = float4(dot(g, to), dot(t, to) * _Bump, dot(b, to) * _Bump, dot(d, to));
+                o.eye = half4(dot(g, to), dot(t, to) * _Bump, dot(b, to) * _Bump, dot(d, to));
                 half3 sky = FvAmbient(g);
                 // Only b goes up or down, so the sky's light on a bump is a straight line in the second number of the bump sheet.
                 half3 rise = g.y > 0.1 ? _FvSky.rgb - _FvHorizon.rgb : g.y < -0.1 ? _FvHorizon.rgb - _FvGround.rgb : (_FvSky.rgb - _FvGround.rgb) * 0.5h;
@@ -92,9 +93,9 @@ Shader "Friendvale/Building"
                 wall = wall && (even || IS(1.0h) || IS(6.0h) || IS(14.0h));
                 float3 along = normalize(cross(g, float3(0, 1, 0)) + float3(1e-5, 0, 0));
                 // Leaves gather along the kerb, where the road is shaded a little; wheels keep its middle clear.
-                o.wear = float4((abs(g.y) > 0.6 ? w.xz : float2(dot(w, along), w.y)) * 0.125,
-                    road ? saturate((1.0h - shade) * 3.4h) : stones ? 1.0h : grass ? 0.8h : 0.0h, grass ? (0.80h - shade) * 3.4h + 0.4h : -9.0h);
-                o.sun = half4(dot(g, d), dot(t, d) * _Bump, dot(b, d) * _Bump, stones ? 0.58h : 1.0h);
+                o.wear = (abs(g.y) > 0.6 ? w.xz : float2(dot(w, along), w.y)) * 0.125;
+                o.lies = half2(IS(9.0h) ? to.y : road ? saturate((1.0h - shade) * 3.4h) : stones ? 1.0h : grass ? 0.8h : 0.0h, grass ? (0.80h - shade) * 3.4h + 0.4h : -9.0h);
+                o.sun = half4(dot(g, d), dot(t, d) * _Bump, dot(b, d) * _Bump, stones ? 0.58h : IS(9.0h) ? 0.0h : 1.0h);
                 o.shadow = float4(FvShadowCoord(w).xyz, wall ? 1.0 - 9.2 * v.kind.z : 1.0);
                 o.stain = half4(0, 0, 0.20h + (paved ? 0.22h : 0.0h) + (roof ? 0.30h : 0.0h), stones ? 0.35h : 0.0h);
                 o.tint = half4(0, 0, 0, 0);
@@ -106,56 +107,57 @@ Shader "Friendvale/Building"
                 // Rain marks under eaves and sills, thin cracks in what is paved.
                 half rain = wall ? (0.15h + (even ? 0.13h : 0.0h)) * saturate(1.35h - 0.55h * shade) * 0.92h : 0.0h;
                 bool glass = IS(9.0h);
-                o.lit = half4(_FvNight.x * (glass && frac(spare * 7.31h) > 0.26h ? 1.0h : 0.0h), _FvNight.x * (spare > 1.5h ? 1.0h : 0.0h), glass ? 0.55h + 0.45h * shade : 0.0h, wall ? rain : paved || line1 ? -0.42h : 0.0h);
+                o.lit = half4(_FvNight.x * (glass && frac(spare * 7.31h) > 0.26h ? 1.0h : 0.0h), _FvNight.x * (spare > 1.5h ? 1.0h : 0.0h), glass ? 0.55h + 0.45h * shade : spare > 1.5h ? 0.01h : 0.0h, wall ? rain : paved || line1 ? -0.42h : 0.0h);
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
-                half3 albedo = SAMPLE_TEXTURE2D_ARRAY(_Albedo, sampler_Albedo, i.uv.xy, i.uv.z).rgb * i.paint.rgb;
-                half3 surf = SAMPLE_TEXTURE2D_ARRAY(_Surface, sampler_fv_linear_repeat, i.uv.xy, i.uv.z).rgb;
+                // The sun's shadow comes first, while there is little else to keep in mind: with few numbers kept at once the chip works on
+                // twice as many dots (tools/mali/cycles.py says so: "half").
+                float far2 = dot(i.view.xyz, i.view.xyz);
+                half seen = FvShadowAt(i.shadow.xyz, far2);
 
+                half3 albedo = SAMPLE_TEXTURE2D_ARRAY(_Albedo, sampler_Albedo, i.uv.xy, i.uv.z).rgb * i.paint.rgb;
                 // Years of rain, sun and feet. One read of one small sheet, the same up close and far away.
-                half4 w = SAMPLE_TEXTURE2D(_Wear, sampler_Wear, i.wear.xy);
+                half4 w = SAMPLE_TEXTURE2D(_Wear, sampler_Wear, i.wear);
                 half foot = saturate(i.shadow.w);
                 half stain = saturate(w.r * i.stain.x + i.stain.y) * (foot * foot);
-                half marks = 1.0h + (w.r - 0.49h) * i.stain.z - (i.lit.w > 0.0h ? w.g : -w.b) * i.lit.w;
+                half marks = 1.0h + (w.r - 0.49h) * i.stain.z - (w.g * max(i.lit.w, 0.0h) + w.b * max(-i.lit.w, 0.0h));
                 albedo = albedo * (marks - stain * i.tint.rgb) + stain * i.tint.a;
                 // Where hardly any light reaches a verge, round a trunk or a lamp, the grass gives way to bare earth, blade by blade.
-                half bare = saturate(i.wear.w - albedo.g * 4.0h);
-                albedo = lerp(albedo, half3(0.105h, 0.080h, 0.036h) * (0.6h + albedo.g * 4.0h), bare);
-                half leaf = saturate((w.a + i.wear.z - 1.0h) * 3.0h) * i.sun.w;      // on pale stones they stay soft, or each one flashes as you walk
-                albedo = lerp(albedo, half3(0.316h, 0.17h + 0.12h * w.a, 0.066h) * (0.45h + 0.65h * w.a + i.stain.w), leaf);
+                half bare = saturate(i.lies.y - albedo.g * 4.0h);
+                albedo += (half3(0.105h, 0.080h, 0.036h) * (0.6h + albedo.g * 4.0h) - albedo) * bare;
+                half leaf = saturate((w.a + i.lies.x - 1.0h) * 3.0h) * i.sun.w;      // on pale stones they stay soft, or each one flashes as you walk
+                albedo += ((half3(0.316h, 0.17h, 0.066h) + half3(0.0h, 0.12h, 0.0h) * w.a) * (0.45h + 0.65h * w.a + i.stain.w) - albedo) * leaf;
 
+                half3 surf = SAMPLE_TEXTURE2D_ARRAY(_Surface, sampler_fv_linear_repeat, i.uv.xy, i.uv.z).rgb;
                 half2 k = surf.rg * 2.0h - 1.0h;
-                half flat = 1.0h - 0.5h * dot(k, k) * (1.0h - 0.35h * dot(k, k));      // what a bumped normal is shortened by
+                half flat = 1.0h - 0.5h * dot(k, k) * (1.0h - 0.35h * dot(k, k));
                 half facing = (i.sun.x + dot(k, i.sun.yz)) * flat;
-                float far2 = dot(i.view.xyz, i.view.xyz);
-                half direct = saturate(facing) * saturate(i.paint.a * 1.6h);
-                direct *= FvShadowAt(i.shadow.xyz, far2);
-                half3 c = albedo * i.sky.rgb * (1.0h + k.y * flat * i.sky.a);
-
-                // A soft gleam on tiles, paint and wet-looking stone.
                 half near = rsqrt(far2);
                 half3 eye = i.eye.xyw * near;
                 half toEye = (eye.x + k.x * eye.y + k.y * (i.eye.z * near)) * flat;
+                // A soft gleam on tiles, paint and wet-looking stone.
                 half gleam = saturate((facing + toEye) * rsqrt(2.0h + 2.0h * eye.z));
                 half shine = surf.b;
-                c += _MainLightColor.rgb * ((albedo + exp2((gleam - 1.0h) * 1.4427h * exp2(3.0h + shine * 6.0h)) * shine * 0.45h) * direct);
-
-                UNITY_BRANCH if (i.lit.z + i.lit.y > 0.0h)
+                half sunny = saturate(facing) * saturate(i.paint.a * 1.6h) * seen;
+                half gloss = exp2((gleam - 1.0h) * 1.4427h * exp2(3.0h + shine * 6.0h)) * shine * 0.45h * sunny;
+                half open = 1.0h + k.y * flat * i.sky.a;
+                half3 c = albedo * (i.sky.rgb * open + _MainLightColor.rgb * sunny) + _MainLightColor.rgb * gloss;
+                half3 glow = 0.0h;
+                UNITY_BRANCH if (i.lit.z > 0.0h)
                 {
                     // Glass mirrors the sky; in the evening some windows and every lamp light up.
-                    half still = i.lit.z > 0.0h ? 1.0h : 0.0h;
+                    half still = i.lit.z > 0.1h ? 1.0h : 0.0h;
                     half m = 1.0h - saturate(eye.x);
                     half fres = (0.06h + 0.60h * m * m * m * m) * still;
-                    half down = i.view.y * near, up = (0.25h - down) * rsqrt(1.0625h - 0.5h * down);     // which way a pane sends the look on, a little upwards
+                    half down = i.lies.x * near, up = (0.25h - down) * rsqrt(1.0625h - 0.5h * down);     // which way a pane sends the look on, a little upwards
                     c = lerp(c, FvAmbient(half3(0, up, 0)) * i.lit.z, fres);
-                    half3 glow = i.lit.x * (half3(1.0h, 0.56h, 0.20h) * (0.30h + albedo * 1.5h)) + i.lit.y * half3(1.0h, 0.80h, 0.50h);
-                    // Added after the grading, or the blue of the night would wash the warmth out.
-                    return half4(lerp(FvTone(c) + glow, _FvFogColor.rgb, i.view.w), 1);
+                    glow = i.lit.x * (half3(1.0h, 0.56h, 0.20h) * (0.30h + albedo * 1.5h)) + i.lit.y * half3(1.0h, 0.80h, 0.50h);
                 }
-                return half4(FvFinish(c, i.view.w), 1);
+                // The light of a window is added after the grading, or the blue of the night would wash the warmth out.
+                return half4(lerp(FvTone(c) + glow, _FvFogColor.rgb, i.view.w), 1);
             }
             ENDHLSL
         }
