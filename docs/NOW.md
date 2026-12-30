@@ -21,9 +21,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     the places' lamplight was a surface of its own. No app. Its pictures are in `docs/pictures`.
   - Run 52766775406 (14:29 UTC, 530a88b): all 221 editor and 17 play tests pass, `tree-birch` 95 draws, app 0.1.121 on `phone-build`. Seen in Unity and good: crashed cars
     (`bay.py`, `onCar` in `Car.shader`, `CarDents.cs`), the pool of light on the forecourt, the light before the garage's doors, clean walls inside.
-  - Changed since: the roof over the pumps is white paint below (`service.py`: canopy, `models.bytes` rebuilt); as dark metal its lamps had nothing to light.
-  - Next step: a run on `cars` with `world` and `build_apk` when the queue is free; look at `sun-place-petrol*`. Then merge into main, but only after the owner's
-    speed test is back, and send the app.
+  - Run 52778406148 (15:39 UTC, b6540c5): all 221 editor and 17 play tests pass, app 0.1.123 on `phone-build`. The roof over the pumps is white paint below
+    (`service.py`: canopy), so its lamps light it; `sun-place-petrol*` look right by day and night. Nothing is left open on this branch.
+  - Next step: merge `cars` into main, but only when the owner says so (his phone's speed test was to come first). Main may have moved on: bring it in here first and run the tests.
   - Still weak: car insides dark (the maker's own, the owner's choice), torn chrome a little jagged close up. Not tried on a real phone.
   - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
