@@ -85,7 +85,7 @@ namespace Friendvale.Sound
             // Leaves: how many crowns stand near, nearer ones more. Only the cells the circle touches.
             near = 0f;
             var plants = trees != null ? trees.plants : null;
-            if (plants == null || plants.cellStart == null) return;
+            if (plants is null || plants.cellStart == null) return;
             MapLayout.CellOf(at.x - LeavesWithin, at.z - LeavesWithin, out int x0, out int z0);
             MapLayout.CellOf(at.x + LeavesWithin, at.z + LeavesWithin, out int x1, out int z1);
             float sum = 0f;

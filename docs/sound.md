@@ -81,3 +81,6 @@ The cost on the phone, how it sounds on the phone's speaker, and the music resti
 | Sound | 0 | 0.3 ms from the reserve | 5 MB |
 
 At most about 12 voices sound at once; silent loops are paused. Nothing is allocated each frame.
+
+Seen while filming: right after the world builder has run, Unity calls the planted trees "destroyed" although their numbers are all there, so
+`Around` and `Spots` ask with `is null`. In the game the trees come from the scene and this never happens.

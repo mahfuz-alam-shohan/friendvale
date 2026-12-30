@@ -19,7 +19,7 @@ namespace Friendvale.EditorTools
                 var m = importer.defaultSampleSettings;
                 m.loadType = AudioClipLoadType.Streaming;
                 m.compressionFormat = AudioCompressionFormat.Vorbis;
-                m.quality = 0.4f;
+                m.quality = 0.6f;       // about 100 kbit a second
                 m.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
                 m.preloadAudioData = false;
                 importer.defaultSampleSettings = m;

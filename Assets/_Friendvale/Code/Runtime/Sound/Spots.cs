@@ -108,7 +108,7 @@ namespace Friendvale.Sound
         bool FindTree(Vector3 at, PlantSet plants)
         {
             crowns.Clear();
-            if (plants == null || plants.cellStart == null) return false;
+            if (plants is null || plants.cellStart == null) return false;
             MapLayout.CellOf(at.x - BirdTo, at.z - BirdTo, out int x0, out int z0);
             MapLayout.CellOf(at.x + BirdTo, at.z + BirdTo, out int x1, out int z1);
             for (int cz = z0; cz <= z1; cz++)
