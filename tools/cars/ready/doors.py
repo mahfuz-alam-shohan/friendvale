@@ -149,6 +149,7 @@ def open_up(car, name, m, colour):
         mine = V[T].mean(1)[:, 0] * side > 0
         o, i = (kind == 1) & mine, (kind == 2) & mine
         rays = Rays(V, T[o]), Rays(V, T[i])
+        skin = np.median(np.abs(V[T[o]].mean(1)[:, 0])[shapely.contains_xy(whole, *V[T[o]].mean(1)[:, [2, 1]].T) & (V[T[o]].mean(1)[:, 1] < belt)])
         # The outside mirror stands before the skin; the door's edge must not reach for it.
         c = V[T[o]].mean(1) * [side, 1, 1]
         bare = Rays(V, T[o][~((np.linalg.norm(c - glass_mid, axis=1) < .34) & (c[:, 0] > np.interp(c[:, 1], [.9, 1.2], [.92, .80])))])
@@ -164,12 +165,25 @@ def open_up(car, name, m, colour):
                 # The outside mirror hangs on the door.
                 c = v[t].mean(1) * [side, 1, 1]
                 body = np.interp(c[:, 1], [.9, 1.2], [.90, .80])
+                # Handles and strips face every way.
+                d |= shapely.contains_xy(whole.buffer(-.012), c[:, 2], c[:, 1]) & (c[:, 0] > np.interp(c[:, 1], [belt, 1.5], [skin - .1, skin - .42]))
                 d |= (np.linalg.norm(c - glass_mid, axis=1) < .30) & (c[:, 0] > body)
-            else:             # loose bits stay in the car
+            else:             # loose bits go: they would hang in the opening
+                # Handles, switches and the backs of the trim face every way and belong to the door too.
+                c = v[t].mean(1)
+                d |= shapely.contains_xy(behind.buffer(-.01), c[:, 2], c[:, 1]) & (np.abs(v[t][..., 0]).min(1) > skin - .2)
                 k = np.flatnonzero(d)
                 _, one = np.unique(np.round(v * 2e3).astype(np.int64), axis=0, return_inverse=True)
                 stay = drop_crumbs(v, one.ravel()[t[k]], .03, whole=True)
-                d[k[~stay]] = False
+                keep = np.ones(len(t), bool)
+                keep[k[~stay]] = False
+                # Crumbs of trim in the window's opening go too; whole pieces, like a pillar's cover, stay.
+                c = v[t].mean(1)
+                hole = whole.buffer(-.02).intersection(shapely.box(-9, belt, dash, 9))
+                up = np.flatnonzero(shapely.contains_xy(hole, c[:, 2], c[:, 1]) & (c[:, 0] * side > skin - .3) & ~d)
+                if len(up):
+                    keep[up] = drop_crumbs(v, one.ravel()[t[up]], .06, whole=True)
+                t, g, d = t[keep], g[keep], d[keep]
             groups.append((v, t, a, g, np.where(d, part, 0)))
         ev, et, en, seal = edges(poly, bare, rays[1], side, dash)
         uv = np.where(seal[:, None], black, painted)
