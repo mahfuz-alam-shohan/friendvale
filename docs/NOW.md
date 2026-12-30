@@ -1,9 +1,13 @@
-# Friendvale: where things stand (Dec 30, 2026, 00:40 UTC)
+# Friendvale: where things stand (Dec 30, 2026, 01:40 UTC)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 ## Newest first
 
+- **Entry screen "Evening drive"** (the owner's pick of Dec 30): built on `all`, see `docs/screens.md`. The start picture glides into a menu in which two
+  friends drive round the town. The four walkers behind the menu are gone. The red coupe's sheets were painted again with softer edges
+  (`tools/cars/ready/paint.py`); the other five cars still have the older, rougher painting and can be made again the same way, five minutes a car.
+- **App 0.1.69** (run 52590153990): button editor, camera distance, map and clothes fixes; passed everything and is with the owner. No word yet from their phone.
 - In main since Dec 30: a warmer town with worn houses and streets, uncut grass at fences and kerbs, richer green lawns and meadow, a dark grey road,
   calmer light at noon (all checks passed). No app has it yet; the owner has seen pictures of it.
 - The owner, Dec 29: "everything feels like made new", "real life not that organized and clean". Next world job, after the entry screen: ONE street and its homes
@@ -13,9 +17,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 ## Branches
 
 - `main`: everything that passed: world, people, menu, cars, new grass, sound, test server's address, store texts (c5a92e6, app 0.1.67).
-- `all`: main + what is being worked on (camera distance, moving the buttons, map and clothes screen fixes). Merge into main once its run passes.
-- `look`: only for choosing the entry screen: `FilmPictures.cs` films cars and people in low sun with worked-out sun shadows, and its own version of the
-  Unity check does nothing else. Pictures land on `look-pictures`. Never merge its workflow file.
+- `all`: main + what is being worked on (now the entry screen). Merge into main once its run passes.
+- `look`: `all` with its own version of the Unity check that only films (13 minutes): the start and menu as single pictures, one lap of the drive and the
+  screens. They land on `look-pictures`. Never merge its workflow file or its `WorldBuilder.cs`.
 - `land`, `cars`, `menu`, `sound`, `store-texts`: finished parts, all in main.
 - `phone-build`: the newest APK, in parts.
 
@@ -60,10 +64,10 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 
 ## Asked by the owner after 0.1.66 (18:23 to 18:43 UTC)
 
-1. **Entry screen more premium:** two directions as pictures, nothing built until the owner picks. In work (`look`).
-2. **Camera distance:** two fingers while walking or driving and a row in Settings (`Choices.CameraMetres`, 3 to 11 m). On `all`, not run in Unity yet.
-3. **Moving the buttons:** Settings, "Move the buttons" (`Controls.cs`, `ShowButtons.cs`). On `all`, not run in Unity yet.
-4. **Map zoom working well:** `Grip.cs` knows its fingers by name, so nothing jumps when one lifts. On `all`, not run in Unity yet.
+1. **Entry screen more premium:** done, "Evening drive", see the top.
+2. **Camera distance:** two fingers while walking or driving and a row in Settings (`Choices.CameraMetres`, 3 to 11 m). In app 0.1.69.
+3. **Moving the buttons:** Settings, "Move the buttons" (`Controls.cs`, `ShowButtons.cs`). In app 0.1.69.
+4. **Map zoom working well:** `Grip.cs` knows its fingers by name, so nothing jumps when one lifts. In app 0.1.69.
 5. **The inside of the car looks awkward** (`car-inside.png`): lighter cabin, no loose roof, mirror or pillar parts, clean dashboard and wheel, all six cars, inside the
    draw limits. The originals in the owner's files show how it should look. Before and after pictures first. Players can't choose an inside view yet;
    proposed: a small camera button (behind, further, inside) once the cabin looks good.
@@ -71,7 +75,7 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 7. **The town is too whitish, not vibrant, and the houses look "built today":** warmer, deeper daylight in `SkyMood`, warmer pavements, trims and fences, then
    ageing (rain marks, darker wall bottoms, worn paint, moss, leaves, grass over edges). World work, before water.
 
-**Look faults seen in the pictures, not fixed:** the woman's scarf has a jagged grey edge over her dress (menu, Settings, Join); window trim and panel edges of
+**Look faults seen in the pictures, not fixed:** the woman's scarf has a jagged grey edge over her dress (she no longer walks behind the menu); window trim and panel edges of
 the blue car are jagged close up (`car-driver.png`); the open door in `car-door.png` has a torn outline; `car-front-morning.png` was drawn with wrong
 colours (first drawing on the build server, as with people); tall meadow grass stands in clumps that look too alike.
 **Clothes screen:** the mixed-up small pictures in `screen-clothes.png` came from the picture tool's made-up game. The game itself was right. Both now use
@@ -79,7 +83,7 @@ colours (first drawing on the build server, as with people); tall meadow grass s
 
 ## Next, in this order
 
-1. The owner picks an entry screen. Then the world thread does colours and ageing. Then the cars' inside, camera button and the scarf.
+1. Play Store fixes, one street with real-life mess as a sample, then the cars' inside, camera button and the scarf, in the order the owner says.
 2. Run `all` (world and build_apk on), look at `screen-*.png`, merge into main when it passes, hand over the APK. Each build signs with a new random key,
    so the old app must be removed first. The owner keeps a test key outside this repo that solves this. Never commit it.
 3. Ask for a photo of the Speed test's last screen and a short video of the meadow, a drive, and two phones in one world.
