@@ -76,7 +76,7 @@ namespace Friendvale.Cars
             if (eye != null) { from = eye.position; fromLook = eye.rotation; }
             coming = 0f;
             yaw = car.transform.eulerAngles.y;
-            yawSpeed = highSpeed = quick = push = shake = 0f;
+            yawSpeed = highSpeed = push = shake = 0f;
             high = car.transform.position.y;
             car.Hit += Knock;
             looked = 0f; lookTurn = 0f; lookUp = 0f;
@@ -296,7 +296,7 @@ namespace Friendvale.Cars
         const float usual = 58f;
         Vector3 from;
         Quaternion fromLook;
-        float coming = 1f, yaw, yawSpeed, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f, high, highSpeed, quick, push, shake;
+        float coming = 1f, yaw, yawSpeed, lookTurn, lookUp, looked, reach = 6f, rise, chosen = 1f, high, highSpeed, push, shake;
 
         /// <summary>A knock goes through the picture, small and short.</summary>
         void Knock(Vector3 at, float fast) => shake = Mathf.Max(shake, Mathf.Clamp(fast * 0.16f, 0f, 1.6f));
@@ -341,8 +341,7 @@ namespace Friendvale.Cars
             chosen = Mathf.Lerp(chosen, wish, 1f - Mathf.Exp(-14f * dt));
             float want = box.size.z * 0.5f + 3.9f * chosen + share * 0.9f;
             // Pulling away it falls back a little, braking it comes nearer.
-            if (dt > 0f) push = Mathf.Lerp(push, Mathf.Clamp((speed - quick) / dt, -10f, 6f), 1f - Mathf.Exp(-5f * dt));
-            quick = speed;
+            push = Mathf.Lerp(push, Mathf.Clamp(In.Pull, -10f, 6f), 1f - Mathf.Exp(-6f * dt));
             want += push * 0.045f;
             var way = -(look * Vector3.forward);
             float free = Physics.SphereCast(middle, 0.25f, way, out var hit, want, CarBody.Ground, QueryTriggerInteraction.Ignore) ? Mathf.Max(1.2f, hit.distance) : want;

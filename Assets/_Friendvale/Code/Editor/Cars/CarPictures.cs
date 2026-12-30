@@ -113,6 +113,12 @@ namespace Friendvale.EditorTools
                 Shot("car-kinds", new Vector3(1.5f, 2.6f, 14f), new Vector3(0f, 0.4f, 0f), 50f, TimeOfDay.Noon);
                 Shot("car-kinds-evening", new Vector3(-6f, 1.7f, 11f), new Vector3(0f, 0.6f, 0f), 50f, TimeOfDay.Evening);
                 Motion(cam, town, row, On(0f, 14f));
+                // The road workers' cones on Garden Street, a car coming.
+                var at = new Vector3(1030f, 0f, 1080.2f); at.y = Ground(at) + 0.04f;
+                car.gameObject.SetActive(true);
+                car.LeftDoor = 0f;
+                car.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
+                Shot("car-cones", new Vector3(-7.5f, 1.7f, 12f), new Vector3(-1.5f, 0.5f, 5f), 46f, TimeOfDay.Noon);
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally

@@ -36,6 +36,8 @@ namespace Friendvale.Cars
         /// <summary>The car's own number in the town (parked.json), 0 for none; and whether anybody drove it since it was put there.</summary>
         public int Number;
         public bool Used { get; private set; }
+        /// <summary>How hard it pulls away (above 0) or brakes, m/s², softly followed. Worked out in the physics' own even steps, so it never trembles.</summary>
+        public float Pull { get; private set; }
         /// <summary>How many wheels touch something.</summary>
         public int Touching => Motion.Touching;
         /// <summary>Told when the car runs into something: where, and how fast (metres a second, straight into it).</summary>
@@ -43,7 +45,7 @@ namespace Friendvale.Cars
 
         readonly Footing[] under = new Footing[4];
         readonly float[] road = new float[4];
-        float onItsBack;
+        float onItsBack, before;
         static PhysicsMaterial metal;
         static readonly Dictionary<Collider, bool> soft = new Dictionary<Collider, bool>();
         static CarBody moving;          // the car somebody drives; those near it stand on real springs, so they give way when it hits them
@@ -125,6 +127,7 @@ namespace Friendvale.Cars
             Rigid.rotation = transform.rotation;
             if (!Rigid.isKinematic) { Rigid.linearVelocity = Vector3.zero; Rigid.angularVelocity = Vector3.zero; }
             Motion.Forget();
+            Pull = before = 0f;
             for (int i = 0; i < 4; i++) road[i] = float.NaN;
             Car.Drop = Vector4.zero;
         }
@@ -152,6 +155,8 @@ namespace Friendvale.Cars
             Motion.Step(dt, new Turn(rot.x, rot.y, rot.z, rot.w), Of(speed), Of(Rigid.angularVelocity), under, out var force, out var twist);
             Rigid.AddForce(To(force));
             Rigid.AddTorque(To(twist));
+            Pull = Mathf.Lerp(Pull, Mathf.Clamp((Motion.Speed - before) / dt, -12f, 8f), 1f - Mathf.Exp(-6f * dt));
+            before = Motion.Speed;
             Car.Braking = Motion.Braking;
             var s = Motion.Squeeze;
             Car.Drop = new Vector4(-s[0], -s[1], -s[2], -s[3]);
