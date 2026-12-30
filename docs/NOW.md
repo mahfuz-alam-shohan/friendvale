@@ -19,7 +19,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     camera close up. In a car, trees still bring the camera in, softly (`Ride`).
   - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
     puts the game away (it did nothing).
-  - Unity's tests have not run on this branch yet.
+  - Run 52800753430 (Dec 30, 17:39 UTC, with main as of 0.1.124 in it): 227 of 227 editor and 16 of 16 play tests passed; the pictures in `docs/pictures` are from it. Not tried on a phone.
 - **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
