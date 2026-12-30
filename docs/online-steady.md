@@ -23,3 +23,24 @@ Which of these he met on his phone is not known.
 
 `Trouble` numbers players may send in a picture: 1 the name wasn't found, 2 no address answered, 3 the secure part took too long, 4 not safe (date of the
 phone, or a Wi-Fi login page), 5 a strange answer, 6 too many tries, 7 connected but not let in.
+
+A fault of the new link itself, found by the pretend phones and fixed the same day: a message of exactly 127 bytes closed the connection, so one player
+came and went every second. `WebSocketLinkTests` now sends every length.
+
+## 2. Friends' cars and riding along
+
+- The server keeps for each car who sits on which of its four seats, and how it is (place, look, doors, lights, damage). First come, first served; one driver.
+- Messages 8, 9, 73 and 74 are new, the protocol number is still 1: the app that is out now works with the new server, and this app works with the server
+  that is live now (then cars are not shared, as before). See `server/protocol`.
+- In the game: `OnlineCars` (cars and server), `CarFollow` (a friend's car moves), `CarState` (a car in at most 100 bytes), `Ride` (seats, getting out).
+- If the driver leaves or loses the connection, the car stands still and the passengers can get out. A dropped player's seat may be taken by another.
+
+Known limits: rear passengers get in at the front door of their side; a friend's car pushes like a solid moving wall; a parked car that a friend pushes is
+corrected about twice a second; friends' cars make no engine sound.
+
+## 3. Checked, and not checked
+
+- `dotnet test server/game-check/tests` 126, `npm test` 53, and pretend phones on a bad network with drops and a server stop: 8 of 8 see each other, each
+  in its own seat, all cars the same on every phone.
+- Not yet: Unity's own check of this branch, two real phones, frame rate on a phone with friends' cars.
+- Next: one Unity check with pictures ("car-friends"), then the owner's yes for the server, a store build and main.
