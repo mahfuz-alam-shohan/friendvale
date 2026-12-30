@@ -83,7 +83,18 @@ namespace Friendvale.EditorTools
             }
             Debug.Log($"[Friendvale] {cells.Count} cells filled after {clock.Elapsed.TotalSeconds:0} s.");
 
-            if (takePictures) { TakePictures(cam); ScreensBuilder.TakePictures(cam); }
+            if (takePictures)
+            {
+                try
+                {
+                    UnityEngine.Object.FindFirstObjectByType<FarWorld>()?.Refresh();
+                    UnityEngine.Object.FindFirstObjectByType<TownFar>()?.Take(UnityEngine.Object.FindObjectsByType<TownBlock>(FindObjectsSortMode.None));
+                    CarPictures.Finishes(cam);
+                }
+                catch (System.Exception e) { Debug.LogError("[Friendvale] Pictures: " + e); }
+                EditorApplication.Exit(0);
+                return;
+            }
 
             var buildScenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(WorldScenePath, true) };
             foreach (var scene in cellScenes.Values)
