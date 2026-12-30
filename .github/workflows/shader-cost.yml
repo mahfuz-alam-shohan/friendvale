@@ -1,0 +1,23 @@
+name: Shader cost check
+
+# Counts what our shaders cost the test phone's graphics chip for each dot (tools/mali) and fails when a surface is over its limit.
+on:
+  push:
+    paths: ['**.shader', '**.hlsl', 'tools/mali/**', '.github/workflows/shader-cost.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MALI: /home/runner/friendvale-mali
+    steps:
+      - uses: actions/checkout@v4
+      - name: The chip's compiler
+        run: tools/mali/setup.sh
+      - name: Every surface against its limit
+        run: python3 tools/mali/cycles.py | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

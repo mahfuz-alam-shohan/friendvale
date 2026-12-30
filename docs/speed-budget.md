@@ -32,6 +32,28 @@ so under the 30 frames cap the number reads higher than the real need; the test 
 
 ## Work per pixel
 
+What a pixel costs is counted in **cycles of the phone's own graphics chip**, by its open-source compiler (`tools/mali/cycles.py`, set up once with
+`tools/mali/setup.sh`). Every surface has a limit in `tools/mali/limits.json`. The check runs on GitHub whenever a shader changes and fails over a limit.
+Run it before and after every change to a shader, and give every new shader its line there.
+
+| Surface, High | 0.1.69 | 0.1.100 | Now | Limit |
+|---|---|---|---|---|
+| Houses and streets | 10.5, half | 12.8, half | 6.8 | 7.2 |
+| Houses and streets, Medium and Low | 8.2, half | 12.7, half | 6.1 | 6.5 |
+| Windows and lamps | 12.3, half | 14.8, half | 8.7 | 9.2 |
+| Ground, one kind | 8.4, half | 6.2 | 5.0 | 5.4 |
+| Ground, two kinds meet | 10.1, half | 7.7 | 6.8 | 7.2 |
+| Leaves and bark | | 2.9 | 2.8 | 3.2 |
+| Grass and flowers | | 2.0 | 2.1 | 2.2 |
+| People | | 10.8, half | 10.8, half | 11 |
+
+- One cycle more on every pixel of the 1604 x 720 picture is about 0.6 ms, and more where surfaces lie over each other.
+- "Half": the shader keeps more than 32 values in mind at once, so the chip works on half as many pixels at a time. No new surface may.
+- This chip runs out of **arithmetic** long before it runs out of texture reads. Until 0.1.100 this page counted texture reads and draws only. So
+  0.1.100's wear on walls and streets looked free (one read) and cost 2.3 to 4.5 cycles; its test on the phone found what the page could not.
+- What keeps a shader cheap: read the sun's shadow first; work out at the corners whatever is even over a face; one formula with numbers from the
+  corner in place of a choice for each kind of surface; `half` everywhere but places and texture coordinates; no `lerp` or `? :` that mixes `half` with `float`.
+
 The test phone draws 1604 x 720, 1.15 million pixels, and works out most of them more than once, so one texture read more on every pixel costs more than thousands of triangles.
 
 | Surface | Texture reads | Sun shadow reads | Times one pixel may be worked out |
@@ -102,8 +124,13 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
   and on the second line the real CPU and GPU time per frame. Buttons step through the times of day, the quality levels
   and the places worth measuring.
 - **Speed test** (a button of test builds, `SpeedTest.cs`) walks through six places and all times of day on every quality
-  level by itself, with the frame cap off, and in three of them also leaves out shadows, grass, trees, town, ground, sky, people, smooth edges and half the
-  pixels in turn to show what each costs. Those runs carry extra work that shows nothing, so that the phone keeps its graphics chip at full speed. It ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
+  level by itself, about seven minutes, and ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
+  - The screen shows a picture only every 16.7 ms, and the phone lowers the chip's speed until a frame just fits. So a plain reading jumps in steps of up to
+    17 ms and a small change can look like ten. The test therefore puts heavy extra work on every reading, so the chip runs at full speed, measures that
+    work alone at every place, and takes it off: **what the picture needs at full speed**.
+  - In three places it leaves out each part (shadows, grass, trees, town, ground, and so on), there and back again, against the whole picture before and after.
+  - The first place comes again at the end, and the battery's warmth and the phone's heat level stand beside it: a hot phone runs slower.
+  - Next to them stands "played": High with the usual cap, as a player has it.
 - Players never see it.
 - Every world build writes what each of its pictures costs into `docs/pictures/costs.csv` (Medium, sun shadows not counted).
   `BudgetTests` fails the build when a view goes over the share of land or town.
@@ -124,6 +151,9 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
 | 0.1.56, Dec 29 | Village, noon | 25.5, 22.5, 21.9 ms | | |
 | 0.1.69, Dec 30 | Oak wood, morning: High, Medium, Low | 34.1, 31.3, 27.5 ms | 16.1 ms | speed test, no cap; High parts: shadows 5.9, grass 4.8, trees 9.2, ground 5.5, smooth edges 8.5 |
 | 0.1.69, Dec 30 | Village, noon | 35.7, 29.9, 26.9 ms | 15.3 ms | |
+| 0.1.100, Dec 30 | Square, noon: High, Medium, Low | 35.2, 32.6, 30.8 ms | 17.1 ms | old test, readings in steps (see above); 0.1.69 read 24.0, 21.3, 21.5 |
+| 0.1.100, Dec 30 | Oak wood, morning | 34.7, 33.1, 32.2 ms | 16.3 ms | old test |
+| 0.1.100, Dec 30 | Village, noon | 40.3, 34.0, 32.3 ms | 15.8 ms | old test; the one place above a step in both, so the fairest: 4.6 ms more than 0.1.69 on High |
 | 0.1.56, Dec 29 | Open meadow, morning, High | 43 to 49 ms | 12 ms | from Mahfuz's video, not the speed test |
 
 ### What the parts don't explain
@@ -154,7 +184,8 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
 | High's soft shadows with 4 smoothed reads in place of Unity's 9, just as wide a blur (`FvSunSeen` in `FriendvaleLook.hlsl`) | ground, streets, houses, people, cars | 2 to 4 ms on High | done, seen only on the phone |
 | Trees drawn from near to far, so leaves behind others are skipped (`TreeField.Turn`) | woods, streets with trees | 1 to 2 ms | done, seen only on the phone |
-| Leaves nearest the sun first in the shadow map (`MeshPacker.Plant`, sunny) | everywhere with trees | 1 ms | done, seen only on the phone |
+| Leaves nearest the sun first in the shadow map | everywhere with trees | 1 ms | taken back: four times the draws, and the processor's time in the Village rose by 1 to 2 ms |
+| Town, ground and leaves: half the arithmetic per pixel, twice as many pixels at once | everywhere | 5 to 10 ms in town | done, seen only on the phone |
 | Ground: a narrower strip where two grounds are both read | open land, woods | 0.3 to 0.5 ms | done |
 | Smooth edges 2x instead of 4x | everywhere | 1 ms | would show, so only with before and after pictures |
 | Ground texture sharpness at flat angles 3 to 2 | open land | 0.5 ms | would show a little, so only with before and after pictures |

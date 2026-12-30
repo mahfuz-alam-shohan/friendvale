@@ -69,7 +69,7 @@ namespace Friendvale.EditorTools
             for (int i = 0; i < Shapes.Length; i++)
             {
                 set.near[i] = MeshPacker.Plant(lib.Get(Shapes[i]), "Tree " + Shapes[i], TreeField.Sides);
-                set.far[i] = MeshPacker.Plant(lib.Get(Shapes[i], true), "Tree " + Shapes[i] + " far", TreeField.Sides, true);
+                set.far[i] = MeshPacker.Plant(lib.Get(Shapes[i], true), "Tree " + Shapes[i] + " far");
                 MeshPacker.Save(set.near[i], $"{dir}/{set.near[i].name}.asset", false);
                 MeshPacker.Save(set.far[i], $"{dir}/{set.far[i].name}.asset", false);
                 set.height[i] = lib.Get(Shapes[i]).max.y + (i < FirstRock ? 0.3f : 0f);
