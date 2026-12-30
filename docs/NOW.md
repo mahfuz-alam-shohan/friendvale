@@ -95,7 +95,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Online
 
-- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account, commit `eafad5d`. The app's address is in `Code/Online/ServerAddress.cs`.
+- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account. Last deploy Dec 30, 16:34 UTC, commit `272ea3b` (deleting a town, marks for blocking); games from before go on working. Its `SUPPORT_KEY` secret deletes a town on request, see `server/README.md`. The app's address is in `Code/Online/ServerAddress.cs`.
 - Tested with two simulated players live and eight locally, not with real phones. No accounts yet, so anyone with the address can make worlds.
 - Rate-limit ids are 7201 and 7202. Never go back to 1001 and 1002: other workers on that account use them.
 
