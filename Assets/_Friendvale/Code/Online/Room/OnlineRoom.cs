@@ -48,6 +48,7 @@ namespace Friendvale.Online
         readonly Random jitter = new Random();
         readonly MoveSender sender = new MoveSender();
         readonly List<Friend> friends = new List<Friend>();
+        readonly HashSet<ulong> blocked = new HashSet<ulong>();
         readonly byte[] inBytes = new byte[WebSocketLink.LargestReceived];
         readonly byte[] outBytes = new byte[Wire.LargestSent];
         readonly long[] askedAt = new long[256];
@@ -56,6 +57,7 @@ namespace Friendvale.Online
         string name = "";
         bool saidHello;
         bool everHere;
+        bool deleting;
         long helloAt;
         long now;       // the steady counter
         long worldNow;
@@ -125,6 +127,7 @@ namespace Friendvale.Online
             name = playerName ?? "";
             State = RoomState.Joining;
             WhyNot = Refusal.None;
+            deleting = false;
             retryMs = 0;
             retryAt = long.MinValue;
         }
@@ -153,6 +156,29 @@ namespace Friendvale.Online
         public void Remove(Friend friend)
         {
             if (State == RoomState.Here) SendOne(Wire.Remove, (byte)friend.Number);
+        }
+
+        /// <summary>Owner only: the world is deleted for good, for everyone. Afterwards this player is alone.</summary>
+        public void Delete()
+        {
+            if (State != RoomState.Here || !IsOwner) return;
+            deleting = true;
+            SendOne(Wire.Delete);
+        }
+
+        /// <summary>The marks of the players this phone doesn't want to see, in any world. Keep them for the next time.</summary>
+        public ICollection<ulong> Blocked => blocked;
+
+        public void Block(Friend friend)
+        {
+            friend.Blocked = true;
+            if (friend.Mark != 0) blocked.Add(friend.Mark);
+        }
+
+        public void Unblock(Friend friend)
+        {
+            friend.Blocked = false;
+            blocked.Remove(friend.Mark);
         }
 
         /// <summary>The app came back from the background: check the clock and the connection at once.</summary>
@@ -291,6 +317,9 @@ namespace Friendvale.Online
                 case Wire.World:
                     Locked = (message.Byte() & 1) != 0;
                     break;
+                case Wire.Marks:
+                    ReadMarks(ref message);
+                    break;
                 // Anything else is from a newer server and not for this game.
             }
             CountOthers();
@@ -339,6 +368,15 @@ namespace Friendvale.Online
             if (reason == Refusal.BadMessage || reason == Refusal.TooFast || reason == Refusal.TryLater)
             {
                 TryLater(SlowRetryMs);
+                return;
+            }
+            if (deleting && reason == Refusal.NoSuchWorld)
+            {
+                // As asked: the world is gone. Nothing went wrong, so the player is simply alone again.
+                DropLink();
+                WhyNot = Refusal.None;
+                State = RoomState.Off;
+                Leave();
                 return;
             }
             DropLink();
@@ -390,6 +428,18 @@ namespace Friendvale.Online
                 var friend = Find(message.Byte());
                 var move = message.Move(worldNow);
                 if (friend != null && !friend.Away) friend.Track.Add(move, worldNow);
+            }
+        }
+
+        void ReadMarks(ref MessageReader message)
+        {
+            while (message.Left >= 1 + Wire.MarkBytes)
+            {
+                var friend = Find(message.Byte());
+                ulong mark = message.Seed();
+                if (friend == null) continue;
+                friend.Mark = mark;
+                friend.Blocked = blocked.Contains(mark);
             }
         }
 

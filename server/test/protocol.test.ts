@@ -17,6 +17,7 @@ describe("the message format", () => {
       leave: hex(phone.leave),
       lock: hex(phone.lock(true)),
       remove: hex(phone.remove(7)),
+      delete: hex(phone.deleteWorld),
       welcome: hex(
         p.welcome({
           number: 3,
@@ -37,6 +38,7 @@ describe("the message format", () => {
       moves: hex(p.moves([{ number: 1, move: p.packMove(walk) }, { number: 250, move: p.packMove(drive) }])),
       time: hex(p.time(200, 1766930400123)),
       world: hex(p.world(false)),
+      marks: hex(p.marks([{ number: 3, mark: seed }, { number: 250, mark: seed }])),
     }).toEqual(known);
   });
 
@@ -63,7 +65,7 @@ describe("the message format", () => {
     expect(p.readPhoneMessage(phone.move({}).slice(0, 10))).toBeNull();
     for (let i = 0; i < 20000; i++) {
       const junk = crypto.getRandomValues(new Uint8Array(Math.floor(Math.random() * 140)));
-      if (junk.length > 0 && i % 2) junk[0] = 1 + (i % 7);
+      if (junk.length > 0 && i % 2) junk[0] = 1 + (i % 8);
       p.readPhoneMessage(junk);
     }
   });

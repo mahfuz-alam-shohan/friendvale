@@ -13,6 +13,8 @@ namespace Friendvale
                 Picture = "Picture", Low = "Low", Medium = "Medium", High = "High", Smoothness = "Smoothness", LookSpeed = "Look speed", Camera = "Camera distance", MoveButtons = "Move the buttons", Walking = "Walking", DrivingTab = "Driving",
                 Size = "Size", SeeThrough = "See-through", Reset = "Reset", Done = "Done", Sound = "Sound", Music = "Music", Kmh = "km/h",
                 CantReach = "The server can't be reached right now", TapAgain = "Can't reach the server. Tap to try again", TryAgain = "Try again",
+                Privacy = "Privacy", Terms = "Terms", Accept = "By playing with friends you accept the terms.", Report = "Report", Block = "Block", Remove = "Remove",
+                More = "More", Unblock = "Unblock", Delete = "Delete this town", DeleteSure = "Delete it for everyone? Tap again",
                 Invite = "Join me in Friendvale! My code: ";
         }
 
