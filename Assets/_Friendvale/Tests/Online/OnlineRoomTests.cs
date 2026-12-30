@@ -358,6 +358,60 @@ namespace Friendvale.Tests
             Assert.IsTrue(room.Locked);
         }
 
+        static byte[] Marks(params (int number, ulong mark)[] list)
+        {
+            var bytes = new List<byte> { Wire.Marks };
+            foreach (var (number, mark) in list)
+            {
+                bytes.Add((byte)number);
+                bytes.AddRange(BitConverter.GetBytes(mark));
+            }
+            return bytes.ToArray();
+        }
+
+        [Test]
+        public void ABlockedPlayer_IsNotSeen_HereNorInAnotherWorld()
+        {
+            Arrive(Player(1, "Rana", Wire.HasMove, 50f), Player(2, "Noor", Wire.HasMove, 60f));
+            Link.Say(Marks((1, 111), (2, 222), (99, 999)));
+            Pass(33);
+            Assert.IsTrue(room.Friends.All(f => f.Visible));
+            room.Block(room.Friends[0]);
+            Assert.AreEqual((false, true), (room.Friends[0].Visible, room.Friends[1].Visible));
+            CollectionAssert.AreEqual(new[] { 111UL }, room.Blocked);
+
+            // Another number and another name in another world, but the same player.
+            Arrive(Player(1, "Tuli", Wire.HasMove, 50f), Player(7, "Not Rana", Wire.HasMove, 60f));
+            Link.Say(Marks((1, 333), (7, 111)));
+            Pass(33);
+            Assert.AreEqual((true, false), (room.Friends[0].Visible, room.Friends[1].Visible));
+            room.Unblock(room.Friends[1]);
+            Pass(33);
+            Assert.IsTrue(room.Friends[1].Visible);
+            Assert.IsEmpty(room.Blocked);
+        }
+
+        [Test]
+        public void DeletingTheWorld_LeavesThePlayerAlone_WithoutAComplaint()
+        {
+            Arrive(Player(1, "Rana"));
+            room.Delete();
+            Assert.AreEqual(0, Link.Count(Wire.Delete), "only the owner can");
+            room.Make("Mitu");
+            Pass(33);
+            Link.State = LinkState.Open;
+            Pass(33);
+            Link.Say(Welcome(1, 2, Player(2, "Noor")));
+            Pass(33);
+            room.Delete();
+            Assert.AreEqual(1, Link.Count(Wire.Delete));
+            Link.Say(Wire.Refused, (byte)Refusal.NoSuchWorld, 1, 1, 0);
+            Link.State = LinkState.Closed;
+            int before = links.Count;
+            Pass(60000);
+            Assert.AreEqual((RoomState.Off, Refusal.None, "", 0, before), (room.State, room.WhyNot, room.Code, room.Friends.Count, links.Count));
+        }
+
         [Test]
         public void NonsenseFromTheServer_BreaksNothing()
         {

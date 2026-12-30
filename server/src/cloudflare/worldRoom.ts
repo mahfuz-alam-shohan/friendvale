@@ -30,7 +30,13 @@ export class WorldRoom extends DurableObject<Env> implements Host {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const newCode = new URL(request.url).searchParams.get("new");
+    const url = new URL(request.url);
+    if (url.pathname === "/support") {
+      const about = this.room.about();
+      if (about && request.method === "DELETE") this.room.deleteWorld();
+      return Response.json(about, { status: about ? 200 : 404 });
+    }
+    const newCode = url.searchParams.get("new");
     if (newCode !== null && this.room.taken) return new Response("taken", { status: 409 });
     if (newCode === null && !this.room.taken) return new Response("no such world", { status: 404 });
     const { 0: phone, 1: server } = new WebSocketPair();
@@ -114,6 +120,12 @@ export class WorldRoom extends DurableObject<Env> implements Host {
 
   saveRemoved(keyHash: string): void {
     this.ctx.storage.kv.put(`removed:${keyHash}`, 1);
+  }
+
+  deleteAll(): void {
+    this.wakeTime = undefined;
+    void this.ctx.storage.deleteAlarm();
+    void this.ctx.storage.deleteAll();
   }
 
   startTicking(): void {
