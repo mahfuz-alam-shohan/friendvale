@@ -64,8 +64,8 @@ def cabin(car, part, colour, surface):
     screen = np.zeros((size, size), bool)
     flat = face(V, T)[0][i]
     # The dashboard, looked at straight from the seats: along the skin's own turning normals, vents and chrome edges came out smeared.
-    h = light.head(car)
-    k = np.flatnonzero((np.abs(P[:, 0]) < .84) & (P[:, 1] < h[1] + .12) & (P[:, 1] > h[1] - .6) & (P[:, 2] > h[2] + .55) & (flat[:, 2] < -.25))
+    q = car.soup("Body", keep={"Screens"}); q = q[0][q[3]].reshape(-1, 3); lo, hi = q.min(0), q.max(0)
+    k = np.flatnonzero((np.abs(P[:, 0]) < .84) & (P[:, 1] < hi[1] + .04) & (P[:, 1] > lo[1] - .26) & (P[:, 2] > lo[2] - .22) & (flat[:, 2] < -.25))
     if len(k):
         whole, ahead = Maker(car, "Body", drop=light.PLATES | light.CLEAR), np.array([0, 0, 1.])
         solid = Rays(whole.v, whole.t)

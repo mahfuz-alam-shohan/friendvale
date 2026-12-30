@@ -158,7 +158,7 @@ def open_up(car, name, m, colour):
             v, t, a, g, d = cut(V, T[sel], A, G[sel], shape, side, inner)
             if not inner:
                 v2, t2, a2, g2, d2 = cut(v, t[d], a, g[d], before, side, False)
-                t2 = t2[d2]
+                t2 = t2[d2 & ~g2]           # no black copy of a pane that reaches past the dashboard
                 n2 = a2[:, :3]
                 push = np.array([side, 0, 0])
                 extra.append((v2 - push * .05, t2, plain(n2, trim), np.zeros(len(t2), bool), np.zeros(len(t2), int)))

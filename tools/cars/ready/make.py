@@ -30,13 +30,14 @@ def job(a):
     return a[1], r
 
 
-def looked_at(part, head):
+def looked_at(part, head, screens):
     """How much of the sheet each triangle of the cabin gets: dashboard, console, wheel side and seats most, floor, roof and corners little."""
     V, T = part[:2]
     c, n = V[T].mean(1), face(V, T)[0]
     y, z = c[:, 1] - np.max(np.array(head)[..., 1]), c[:, 2] - np.max(np.array(head)[..., 2])
     k = np.full(len(T), .5)
-    k[(np.abs(c[:, 0]) < .62) & (y < .05) & (y > -.62) & (n[:, 2] < -.1) & (z > .2)] = 1.1                # dashboard
+    lo, hi = screens.min(0), screens.max(0)
+    k[(np.abs(c[:, 0]) < .78) & (c[:, 1] < hi[1] + .04) & (c[:, 1] > lo[1] - .24) & (n[:, 2] < -.1) & (c[:, 2] > lo[2] - .2)] = 1.1       # dashboard
     k[(np.abs(c[:, 0]) < .22) & (y < -.2) & (y > -.75) & (n[:, 1] > .2)] = .8                           # console
     k[(y > .12) | (y < -.78) | (np.abs(c[:, 0]) > .62) & (n[:, 1] < -.2)] = .28                         # roof, floor
     k[(z < -.9) & (k == .5)] = .36                                                                     # far back
@@ -49,7 +50,9 @@ def main(path, name, size=2048):
         r = dict(ex.map(job, [(path, k) for k in JOBS]))
     r["ext"], r["away"] = r["ext"][:4], r["ext"][4]
     r["tyre"], r["rim"] = r["tyre"]
-    parts = paint.lay_out({k: (*r[k][:3], looked_at(r[k], light.head(car)) if k == "int" else SCALE[k]) for k in SCALE if k in r}, size)
+    q = car.soup("Body", keep={"Screens"})
+    screens = q[0][q[3]].reshape(-1, 3)
+    parts = paint.lay_out({k: (*r[k][:3], looked_at(r[k], light.head(car), screens) if k == "int" else SCALE[k]) for k in SCALE if k in r}, size)
     v, _, _, t, m = car.soup("Body")
     solid = Rays(v, t[~np.isin(m, list(light.CLEAR | light.PLATES))])
     wv, _, _, wt, wm = car.soup("Wheel_FL")

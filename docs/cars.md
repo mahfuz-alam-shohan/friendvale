@@ -12,6 +12,10 @@ the player.
   shape doesn't look like one well-known real car.
 - How the tool works: it lays one closed skin round all loose parts of the outside (left half, mirrored), another round the cabin's air, makes
   both light with meshoptimizer, and copies the maker's own detail (gaps, grilles, lamps, stitching, corners' shade) onto one sheet by rays.
+- The insides stay exactly as their maker made them, black where they are black (the owner's word, Dec 30). `tidy.py` only takes faults away (slivers in the
+  air, body paint shining through, blots) and copies dashboard and screens straight on from the maker's car. Dashboard, console and seats get more of the
+  sheet than roof and floor (`looked_at` in `make.py`). Screens and gauges light up with the front lamps. Compare with the original before calling it done.
+- `doors.py` cuts the front doors out; handles, armrests and trim on them turn along.
 - `Resources/Cars/kinds.json` (kinds, colours, speed, seats) and `parked.json` (which car stands where) are plain data.
 
 ## Drawing and its share (docs/speed-budget.md: 20,000 triangles, 15 draws, 2 ms)
