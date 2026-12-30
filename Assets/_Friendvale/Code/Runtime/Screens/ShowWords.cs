@@ -12,7 +12,7 @@ namespace Friendvale
                 NewFriends = "New friends can join", Leave = "Leave this town", Face = "Face", Top = "Top", Trousers = "Trousers",
                 Picture = "Picture", Low = "Low", Medium = "Medium", High = "High", Smoothness = "Smoothness", LookSpeed = "Look speed", Camera = "Camera distance", MoveButtons = "Move the buttons", Walking = "Walking", DrivingTab = "Driving",
                 Size = "Size", SeeThrough = "See-through", Reset = "Reset", Done = "Done", Sound = "Sound", Music = "Music", Kmh = "km/h",
-                CantReach = "The server can't be reached right now", TapAgain = "Can't reach the server. Tap to try again", TryAgain = "Try again",
+                CantReach = "The server can't be reached right now", TapAgain = "Can't reach the server. Tap to try again", TryAgain = "Try again", TapAfter = ". Tap to try again", FriendAway = "No internet right now",
                 Invite = "Join me in Friendvale! My code: ";
         }
 

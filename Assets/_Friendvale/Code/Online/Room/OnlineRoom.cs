@@ -25,26 +25,33 @@ namespace Friendvale.Online
     /// </summary>
     public sealed class OnlineRoom
     {
-        // With friends here the connection is checked often, so a drop is noticed within 15 seconds.
+        // With friends here the connection is checked often, so a dead one is noticed within about 7 seconds.
         // Alone, only often enough to keep it open. Neither wakes a sleeping room on the server.
-        const int CheckMs = 10000;
+        const int CheckMs = 4000;
         const int CheckAloneMs = 30000;
-        const int NoAnswerMs = 5000;
+        const int NoAnswerMs = 2500;
+        const int NoAnswerAwakeMs = 1200;
+        // A connection that says nothing is replaced behind the player's back. Only when that takes longer than this
+        // do they hear of it.
+        const int SilentMs = 9000;
 
         const int AskTimeMs = 30000;
         const int AskTimeAloneMs = 300000;
         const int FirstAsks = 4;
         const int FirstAskMs = 700;
 
-        const int WelcomeMs = 10000;
-        const int FirstRetryMs = 500;
-        const int LastRetryMs = 15000;
+        // How long one try may take. Short at first: on a phone a second try mostly works better than a long wait.
+        static readonly int[] PatienceMs = { 6000, 9000, 15000 };
+        const int WelcomeMs = 8000;
+        const int FirstRetryMs = 300;
+        const int LastRetryMs = 8000;
+        const int LastRetryWatchedMs = 3000; // while the player looks at "joining"
         const int SlowRetryMs = 5000;
 
         readonly Uri server;
         readonly byte[] key;
         readonly WorldClock clock;
-        readonly Func<Uri, ILink> connect;
+        readonly Func<Uri, byte[], int, ILink> connect;
         readonly Random jitter = new Random();
         readonly MoveSender sender = new MoveSender();
         readonly List<Friend> friends = new List<Friend>();
@@ -52,17 +59,19 @@ namespace Friendvale.Online
         readonly byte[] outBytes = new byte[Wire.LargestSent];
         readonly long[] askedAt = new long[256];
 
-        ILink link;
+        ILink link;     // the one in use
+        ILink next;     // the one being made, also while the one in use has gone silent
+        bool silent;    // the one in use doesn't answer
         string name = "";
-        bool saidHello;
         bool everHere;
-        long helloAt;
         long now;       // the steady counter
         long worldNow;
         long retryAt;
         int retryMs;
+        int tries;
         long pingAt;
         bool pinging;
+        int answerMs = NoAnswerMs;
         long nextAskAt;
         int asksLeft;
         byte ask;
@@ -71,8 +80,8 @@ namespace Friendvale.Online
         /// <param name="server">For example wss://play.example.com</param>
         /// <param name="key">This phone's secret, 16 random bytes, always the same. The server knows the player by it.</param>
         /// <param name="clock">The game's one shared clock.</param>
-        /// <param name="connect">Opens a connection to an address.</param>
-        public OnlineRoom(Uri server, byte[] key, WorldClock clock, Func<Uri, ILink> connect)
+        /// <param name="connect">Opens a connection: the address, the first message, and how many milliseconds it may take.</param>
+        public OnlineRoom(Uri server, byte[] key, WorldClock clock, Func<Uri, byte[], int, ILink> connect)
         {
             if (key == null || key.Length != Wire.KeyBytes) throw new ArgumentException("The key must be 16 bytes.", nameof(key));
             this.server = server;
@@ -83,6 +92,9 @@ namespace Friendvale.Online
 
         public RoomState State { get; private set; }
         public Refusal WhyNot { get; private set; }
+
+        /// <summary>Why the last try to connect failed. None again as soon as one worked.</summary>
+        public Trouble Trouble { get; private set; }
 
         /// <summary>The join code to give to friends. Empty until the world is made.</summary>
         public string Code { get; private set; } = "";
@@ -125,15 +137,16 @@ namespace Friendvale.Online
             name = playerName ?? "";
             State = RoomState.Joining;
             WhyNot = Refusal.None;
-            retryMs = 0;
-            retryAt = long.MinValue;
+            Trouble = Trouble.None;
+            TryNow();
         }
 
         /// <summary>Leave the world and play alone. The place is given up at once.</summary>
         public void Leave()
         {
-            if (State == RoomState.Here) SendOne(Wire.Leave);
+            if (link != null) SendOne(Wire.Leave);
             DropLink();
+            DropNext();
             ForgetFriends();
             State = RoomState.Off;
             everHere = false;
@@ -158,10 +171,32 @@ namespace Friendvale.Online
         /// <summary>The app came back from the background: check the clock and the connection at once.</summary>
         public void Woke()
         {
-            if (State != RoomState.Here) retryAt = long.MinValue;
+            TryNow();
             nextAskAt = long.MinValue;
             asksLeft = FirstAsks;
             pingAt = long.MinValue;
+            pinging = false;
+        }
+
+        /// <summary>
+        /// The phone went from Wi-Fi to mobile internet or back, or has internet again. What was open before is mostly dead
+        /// then, though nobody says so: make a new connection now, and use the old one until that is ready.
+        /// </summary>
+        public void InternetChanged()
+        {
+            DropNext();
+            TryNow();
+            if (link != null) silent = true;
+            pinging = true;
+            pingAt = now;
+            answerMs = int.MaxValue;
+        }
+
+        void TryNow()
+        {
+            tries = 0;
+            retryMs = 0;
+            retryAt = long.MinValue;
         }
 
         /// <summary>Call once per frame.</summary>
@@ -174,21 +209,8 @@ namespace Friendvale.Online
             worldNow = worldMs;
             if (State == RoomState.Off || State == RoomState.Refused) return;
 
-            if (link == null)
-            {
-                if (now >= retryAt) Connect();
-            }
-            else
-            {
-                var state = link.State; // before reading, so the last message is never missed
-                var reading = link;
-                while (link == reading && link.TryReceive(inBytes, out int length, out long at)) Read(length, at);
-                if (link == reading)
-                {
-                    if (state == LinkState.Closed) TryLater(0);
-                    else if (state == LinkState.Open) StayHere(me);
-                }
-            }
+            if (link != null) UseLink(me);
+            if (State != RoomState.Refused) MakeLink();
 
             for (int i = 0; i < friends.Count; i++)
             {
@@ -197,30 +219,20 @@ namespace Friendvale.Online
             }
         }
 
-        void Connect()
+        void UseLink(Movement me)
         {
-            saidHello = false;
-            pinging = false;
-            link = connect(new Uri(server, Code.Length == 0 ? "/v1/new" : "/v1/world/" + Code));
-        }
-
-        void StayHere(Movement me)
-        {
-            if (!saidHello)
+            var used = link;
+            var state = link.State; // before reading, so the last message is never missed
+            while (link == used && link.TryReceive(inBytes, out int length, out long at)) Read(length, at);
+            if (link != used) return;
+            if (state == LinkState.Closed)
             {
-                saidHello = true;
-                helloAt = now;
-                SendHello();
-                return;
-            }
-            if (State != RoomState.Here)
-            {
-                if (now - helloAt > WelcomeMs) TryLater(0);
+                LoseLink();
                 return;
             }
 
             if (now >= nextAskAt) AskTime();
-            if (!CheckConnection()) return;
+            CheckConnection();
 
             me.WhenMs = worldNow;
             if (sender.ShouldSend(ref me, othersHere > 0))
@@ -231,23 +243,61 @@ namespace Friendvale.Online
             }
         }
 
-        bool CheckConnection()
+        void CheckConnection()
         {
             long heard = link.HeardAt;
-            if (pinging && heard >= pingAt) pinging = false;
+            if (pinging && heard >= pingAt && answerMs != int.MaxValue)
+            {
+                pinging = false;
+                answerMs = NoAnswerMs;
+                silent = false;
+                if (State == RoomState.ComingBack) State = RoomState.Here;
+            }
             if (pinging)
             {
-                if (now - pingAt < NoAnswerMs) return true;
-                TryLater(0);
-                return false;
+                if (now - pingAt >= answerMs) silent = true;
+                if (silent && now - Math.Max(heard, pingAt) >= SilentMs) State = RoomState.ComingBack;
+                return;
             }
-            if (now - Math.Max(heard, pingAt) >= (othersHere > 0 ? CheckMs : CheckAloneMs) || pingAt == long.MinValue)
+            bool woke = pingAt == long.MinValue;
+            if (!woke && now - Math.Max(heard, pingAt) < (othersHere > 0 ? CheckMs : CheckAloneMs)) return;
+            answerMs = woke ? NoAnswerAwakeMs : NoAnswerMs;
+            pinging = true;
+            pingAt = now;
+            link.SendPing();
+        }
+
+        /// <summary>Makes a connection when there is none, or none that answers, and changes to it once the room says welcome.</summary>
+        void MakeLink()
+        {
+            if (next == null)
             {
-                pinging = true;
-                pingAt = now;
-                link.SendPing();
+                if ((link != null && !silent) || now < retryAt) return;
+                var hello = new byte[Wire.LargestSent];
+                Array.Resize(ref hello, WriteHello(hello, WorldData.Version, key, name));
+                int patience = PatienceMs[Math.Min(tries, PatienceMs.Length - 1)];
+                next = connect(new Uri(server, Code.Length == 0 ? "/v1/new" : "/v1/world/" + Code), hello, patience);
+                return;
             }
-            return true;
+            var state = next.State;
+            if (link != null && !silent && state == LinkState.Connecting)
+            {
+                // The old one answers after all.
+                DropNext();
+                TryNow();
+                return;
+            }
+            if (next.TryReceive(inBytes, out int length, out long at))
+            {
+                DropLink();
+                link = next;
+                next = null;
+                Trouble = Trouble.None;
+                Read(length, at);
+                return;
+            }
+            if (state == LinkState.Closed) TryLater(0, next.Trouble);
+            else if (state == LinkState.Open && now - next.HelloAt > WelcomeMs) TryLater(0, Trouble.NoWelcome);
         }
 
         void AskTime()
@@ -304,7 +354,7 @@ namespace Friendvale.Online
             int flags = message.Byte();
             string code = message.Text(Wire.CodeLetters);
             int others = message.Byte();
-            if (message.Broken || State == RoomState.Here) return;
+            if (message.Broken) return;
 
             Number = number;
             Seed = seed;
@@ -312,12 +362,15 @@ namespace Friendvale.Online
             IsOwner = (flags & 2) != 0;
             Code = code;
             State = RoomState.Here;
-            retryMs = 0;
-            SetClock(helloAt, time, at, !everHere);
+            TryNow();
+            SetClock(link.HelloAt, time, at, !everHere);
             everHere = true;
             asksLeft = FirstAsks;
             nextAskAt = now + FirstAskMs;
             pingAt = now;
+            pinging = false;
+            silent = false;
+            answerMs = NoAnswerMs;
             sender.SendAgain();
 
             foreach (var friend in friends) friend.StillHere = false;
@@ -335,13 +388,20 @@ namespace Friendvale.Online
 
         void ReadRefused(Refusal reason)
         {
+            if (reason == Refusal.Replaced && next != null)
+            {
+                LoseLink(); // by this phone's own new connection, whose welcome is on its way
+                return;
+            }
             WhyNot = reason;
             if (reason == Refusal.BadMessage || reason == Refusal.TooFast || reason == Refusal.TryLater)
             {
-                TryLater(SlowRetryMs);
+                LoseLink();
+                TryLater(SlowRetryMs, Trouble.Busy);
                 return;
             }
             DropLink();
+            DropNext();
             ForgetFriends();
             everHere = false;
             State = RoomState.Refused;
@@ -423,11 +483,20 @@ namespace Friendvale.Online
 
         // ---------------------------------------------------------------- small things
 
-        void TryLater(int atLeastMs)
+        void LoseLink()
         {
             DropLink();
             if (State == RoomState.Here) State = RoomState.ComingBack;
-            retryMs = Math.Max(atLeastMs, retryMs == 0 ? FirstRetryMs : Math.Min(LastRetryMs, retryMs * 2));
+            retryAt = Math.Max(retryAt, now + jitter.Next(400)); // not all phones at once when the server starts again
+        }
+
+        void TryLater(int atLeastMs, Trouble why)
+        {
+            DropNext();
+            Trouble = why;
+            tries++;
+            int most = State == RoomState.Joining ? LastRetryWatchedMs : LastRetryMs;
+            retryMs = Math.Max(atLeastMs, retryMs == 0 ? FirstRetryMs : Math.Min(most, retryMs * 2));
             // Not all phones at the same moment after the server stopped.
             retryAt = now + retryMs / 2 + jitter.Next(retryMs);
         }
@@ -436,6 +505,14 @@ namespace Friendvale.Online
         {
             link?.Dispose();
             link = null;
+            silent = false;
+            pinging = false;
+        }
+
+        void DropNext()
+        {
+            next?.Dispose();
+            next = null;
         }
 
         Friend Find(int number)
@@ -470,11 +547,6 @@ namespace Friendvale.Online
             outBytes[0] = type;
             outBytes[1] = value;
             link.Send(outBytes, 2);
-        }
-
-        void SendHello()
-        {
-            link.Send(outBytes, WriteHello(outBytes, WorldData.Version, key, name));
         }
 
         internal static int WriteHello(byte[] to, int worldData, byte[] key, string name)

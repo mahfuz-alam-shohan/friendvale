@@ -23,13 +23,25 @@ namespace Friendvale.Tests
             public bool Answers = true;
             public bool Ended;
 
-            public PretendLink(OnlineRoomTests test, Uri address)
+            public PretendLink(OnlineRoomTests test, Uri address, byte[] hello)
             {
                 Test = test;
                 Address = address;
+                Sent.Add(hello);
             }
 
-            public LinkState State { get; set; }
+            LinkState state;
+            public LinkState State
+            {
+                get => state;
+                set
+                {
+                    state = value;
+                    if (value == LinkState.Open) HelloAt = HeardAt = Test.tick;
+                }
+            }
+            public Trouble Trouble { get; set; }
+            public long HelloAt { get; private set; }
             public long HeardAt { get; private set; }
 
             public bool TryReceive(byte[] into, out int length, out long tickMs)
@@ -84,9 +96,9 @@ namespace Friendvale.Tests
             links = new List<PretendLink>();
             events = new List<string>();
             clock = new WorldClock(tick, ServerStart - 60000); // the phone's own clock is a minute wrong
-            room = new OnlineRoom(new Uri("ws://test"), Enumerable.Repeat((byte)7, 16).ToArray(), clock, address =>
+            room = new OnlineRoom(new Uri("ws://test"), Enumerable.Repeat((byte)7, 16).ToArray(), clock, (address, hello, patience) =>
             {
-                links.Add(new PretendLink(this, address));
+                links.Add(new PretendLink(this, address, hello));
                 return Link;
             });
             room.Arrived += () => events.Add("arrived");
@@ -265,23 +277,97 @@ namespace Friendvale.Tests
             for (int i = 0; i < 60000; i += 33)
             {
                 Pass(33);
-                if (links.Count > 0) Link.State = LinkState.Closed;
+                if (links.Count == 0) continue;
+                Link.Trouble = Trouble.NoName;
+                Link.State = LinkState.Closed;
             }
-            Assert.AreEqual(RoomState.Joining, room.State);
-            Assert.That(links.Count, Is.InRange(6, 12));
+            Assert.AreEqual((RoomState.Joining, Trouble.NoName), (room.State, room.Trouble));
+            Assert.That(links.Count, Is.InRange(15, 40), "the player looks at it, so try often");
+
+            Arrive();
+            int before = links.Count;
+            for (int i = 0; i < 60000; i += 33)
+            {
+                Link.State = LinkState.Closed;
+                Pass(33);
+            }
+            Assert.AreEqual(RoomState.ComingBack, room.State);
+            Assert.That(links.Count - before, Is.InRange(6, 16));
             Assert.IsTrue(links.Take(links.Count - 1).All(l => l.Ended));
         }
 
         [Test]
-        public void ASilentConnection_IsNoticed_AndReplaced()
+        public void ASilentConnection_IsReplaced_BeforeThePlayerNotices()
         {
             Arrive(Player(1, "Rana"));
             Pass(30000);
+            Assert.AreEqual(1, links.Count);
+            var old = Link;
+            old.Answers = false;
+            Pass(7000);
+            Assert.AreEqual((RoomState.Here, 2, false), (room.State, links.Count, old.Ended), "the old one stays until the new one is ready");
+            Link.State = LinkState.Open;
+            Pass(99);
+            Assert.IsFalse(old.Ended);
+            old.Say(Wire.Refused, (byte)Refusal.Replaced, 1, 1, 0);
+            old.State = LinkState.Closed;
+            Pass(33);
+            Link.Say(Welcome(3, 0, Player(1, "Rana")));
+            Pass(33);
+            Assert.AreEqual((RoomState.Here, 1, true), (room.State, room.Friends.Count, old.Ended));
+            Pass(60000);
+            Assert.AreEqual((RoomState.Here, 2), (room.State, links.Count));
+            Assert.AreEqual(1, events.Count(e => e == "came Rana"));
+        }
+
+        [Test]
+        public void ASilentConnection_ThatAnswersAfterAll_IsKept()
+        {
+            Arrive(Player(1, "Rana"));
+            var old = Link;
+            old.Answers = false;
+            Pass(7000);
+            Assert.AreEqual(2, links.Count);
+            var spare = Link;
+            old.Say(Wire.World, 0);
+            Pass(66);
+            Assert.AreEqual((RoomState.Here, false, true), (room.State, old.Ended, spare.Ended));
+        }
+
+        [Test]
+        public void WhenNothingGetsThrough_ThePlayerHearsOfIt()
+        {
+            Arrive(Player(1, "Rana"));
             Link.Answers = false;
             Pass(17000);
-            Assert.AreNotEqual(RoomState.Here, room.State);
-            Assert.AreEqual(2, links.Count);
-            Assert.IsTrue(links[0].Ended);
+            Assert.AreEqual((RoomState.ComingBack, 1), (room.State, room.Friends.Count));
+        }
+
+        [Test]
+        public void AnotherInternet_MakesANewConnectionAtOnce_AndKeepsTheOldOneSoLong()
+        {
+            Arrive(Player(1, "Rana"));
+            var old = Link;
+            room.InternetChanged();
+            Pass(33);
+            Assert.AreEqual((2, false, RoomState.Here), (links.Count, old.Ended, room.State));
+            old.Say(Wire.World, 0);
+            Pass(33);
+            Assert.IsFalse(Link.Ended, "the old way may still work for a moment, but not for long");
+            Link.State = LinkState.Open;
+            Link.Say(Welcome(3, 0, Player(1, "Rana")));
+            Pass(33);
+            Assert.AreEqual((RoomState.Here, true, 2), (room.State, old.Ended, links.Count));
+        }
+
+        [Test]
+        public void ARoomThatSaysNothing_IsTriedAgain()
+        {
+            room.Join("BCD234", "Mitu");
+            Pass(33);
+            Link.State = LinkState.Open;
+            Pass(10000);
+            Assert.AreEqual((2, Trouble.NoWelcome, RoomState.Joining), (links.Count, room.Trouble, room.State));
         }
 
         [Test]

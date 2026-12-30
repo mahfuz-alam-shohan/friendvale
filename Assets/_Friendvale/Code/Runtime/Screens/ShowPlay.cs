@@ -26,6 +26,7 @@ namespace Friendvale
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
                 {
+                    if (together.Away(i)) continue;
                     // Friends further away wait at the rim.
                     var at = together.HeadOf(i);
                     float fx = (at.x - me.x) / across * r, fy = (me.y - at.z) / across * r, far = Mathf.Sqrt(fx * fx + fy * fy);
@@ -41,8 +42,10 @@ namespace Friendvale
             // Names over friends' heads.
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
-                    if (game.OnScreen(together.HeadOf(i), out var head))
+                    if (!together.Away(i) && game.OnScreen(together.HeadOf(i), out var head))
                         pen.Outlined(together.NameOf(i), head.x / pen.Scale, pen.Tall - head.y / pen.Scale - 14f, 36f, Weight.Strong, Style.White, Style.Dark(0.62f), 0.5f);
+
+            News(together, x + 2f * Little + 70f, seen);
 
             bool free = Open == Paper.None && !Wheel.Busy;
             if (Round(KeyMenu, "menu", right - 54f, 116f, 54f, 62f) && free) ToMenu();
@@ -57,6 +60,23 @@ namespace Friendvale
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
+        }
+
+        string news = "";
+        float newsShare;
+
+        /// <summary>Who came or left, or that the internet dropped: one line beside the map that slides in and goes by itself.</summary>
+        void News(ITogether together, float x, float seen)
+        {
+            string say = together.Open ? together.News : "";
+            if (say.Length > 0 && (newsShare <= 0f || news == say)) news = say;
+            newsShare = Mathf.MoveTowards(newsShare, say.Length > 0 && news == say ? 1f : 0f, dt / 0.2f);
+            if (newsShare <= 0f) return;
+            pen.Fade = seen * newsShare;
+            float left = x - 30f * (1f - Style.Soft(newsShare));
+            pen.Slab(left, 64f, pen.Width(news, 40f, Weight.Strong) + 52f, 72f, Style.Sun);
+            pen.Text(news, left + 26f, 114f, 40f, Weight.Strong, Style.Ink);
+            pen.Fade = seen;
         }
 
         float healthSeen = -1f, healthLost, barSeen = 1f;

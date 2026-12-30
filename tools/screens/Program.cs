@@ -44,7 +44,7 @@ static class Program
         public float Health { get; set; } = 1f; public float SinceHurt { get; set; } = 1000f; public float Faint { get; set; }
         public MapData Map { get; set; } public Vector3 Player { get; set; } = new Vector3(1024, 987, 0);
         public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
-        public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why => "No town has this code"; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
+        public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why { get; set; } = ""; public string News { get; set; } = ""; public bool Away(int i) => i == Gone; public int Gone = -1; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
         public (string, Vector3, Vector2)[] Friends = { ("Amina", new Vector3(1025.7f, 1.8f, 990.2f), new Vector2(1460, 1080 - 480)), ("Daniel", new Vector3(1022.4f, 1.9f, 991.5f), new Vector2(1000, 1080 - 468)), ("Lucy", new Vector3(1025.3f, 1.8f, 994.5f), new Vector2(1328, 1080 - 493)), ("Omar", new Vector3(612, 1.8f, 712), new Vector2(-9, -9)) };
         public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public void Again() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { }
         public bool OnScreen(Vector3 p, out Vector2 at) { at = Friends.First(f => f.Item2.x == p.x).Item3; return at.x > 0; } public void Send(string t) { }
@@ -113,6 +113,15 @@ static class Program
         Shot("join-open", "join", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); });
         game.Open = false; Shot("join", "join", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); }); Shot("friends", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends));
         game.Open = true; game.State = Company.Here; Shot("friends-open", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
+        game.Open = true; game.Gone = 2;
+        foreach (var (name, news) in new[] { ("online-came", "Amina is here"), ("online-dropped", "The internet dropped. Coming back...") })
+        { game.News = news; Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }
+        game.News = ""; Shot("online-friend-away", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Gone = -1;
+        foreach (var (name, why) in new[] { ("online-no-internet", "Your phone has no internet"), ("online-slow", "Slow internet. Still trying...") })
+        {
+            Shot(name, "join", (s, h) => { game.State = Company.Alone; game.Why = why; s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9, 3, 12 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); game.State = why[0] == 'Y' ? Company.CantReach : Company.Joining; Step(s, .03f); });
+        }
+        game.Why = ""; game.State = Company.Alone; game.Open = false;
         Shot("clothes", "clothesbg", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Clothes)); Shot("faces", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 220, 250); }); Shot("trousers", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 620, 250); });
         Shot("settings", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Settings)); Shot("credits", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Credits));
         Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = false; Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;

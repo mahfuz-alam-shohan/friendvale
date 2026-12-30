@@ -45,7 +45,7 @@ sealed class Phone
         Clock = new WorldClock(Tick(), TrueNow() + (id - 3) * 20_000); // phones' own clocks are often wrong
         var key = new byte[Wire.KeyBytes];
         new Random(id + 1).NextBytes(key);
-        Room = new OnlineRoom(new Uri($"ws://127.0.0.1:{Network.Port}"), key, Clock, address => new WebSocketLink(address, Tick));
+        Room = new OnlineRoom(new Uri($"ws://127.0.0.1:{Network.Port}"), key, Clock, (address, hello, patience) => new WebSocketLink(address, hello, patience, Tick));
     }
 
     long Tick() => counterStart + counter.ElapsedMilliseconds;

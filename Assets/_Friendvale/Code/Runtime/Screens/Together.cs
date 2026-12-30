@@ -17,6 +17,8 @@ namespace Friendvale
             public bool Locked => false;
             public int Count => 0;
             public string NameOf(int friend) => "";
+            public bool Away(int friend) => false;
+            public string News => "";
             public Vector3 HeadOf(int friend) => Vector3.zero;
             public void Make() { }
             public bool Join(string code) => false;

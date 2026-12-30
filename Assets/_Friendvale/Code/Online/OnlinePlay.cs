@@ -18,8 +18,6 @@ namespace Friendvale.Online
     [AddComponentMenu("")]
     public sealed class OnlinePlay : MonoBehaviour
     {
-        const string KeyName = "online.key";
-
         static OnlinePlay instance;
 
         /// <summary>Null while online play is switched off.</summary>
@@ -64,11 +62,13 @@ namespace Friendvale.Online
         void Begin(Uri server)
         {
             seedAlone = WorldTime.Seed;
-            room = new OnlineRoom(server, LoadKey(), WorldTime.Clock, address => new WebSocketLink(address, () => WorldTime.Tick));
+            internet = Application.internetReachability;
+            room = new OnlineRoom(server, Remembered.Key(), WorldTime.Clock, (address, hello, patience) => new WebSocketLink(address, hello, patience, () => WorldTime.Tick));
             room.Arrived += () =>
             {
                 WorldTime.Seed = room.Seed;
                 usesWorldSeed = true;
+                Remembered.World(room.Code);
             };
             room.TimeJumped += WorldTime.NewFrame;
             room.FriendCame += friend => looks.Add(friend, MakeLook(friend));
@@ -92,6 +92,20 @@ namespace Friendvale.Online
         void OnApplicationPause(bool paused)
         {
             if (!paused) room?.Woke();
+            else if (room != null && (room.State == RoomState.Here || room.State == RoomState.ComingBack)) Remembered.World(room.Code);
+        }
+
+        NetworkReachability internet;
+        float nextLook;
+
+        /// <summary>Notices when the phone goes from Wi-Fi to mobile internet, back, or gets internet again.</summary>
+        void LookAtInternet()
+        {
+            if (Time.unscaledTime < nextLook) return;
+            nextLook = Time.unscaledTime + 0.5f;
+            var before = internet;
+            internet = Application.internetReachability;
+            if (internet != before && internet != NetworkReachability.NotReachable) room.InternetChanged();
         }
 
         void Update()
@@ -101,6 +115,7 @@ namespace Friendvale.Online
                 BackToOwnSeed();
                 return;
             }
+            LookAtInternet();
             var me = Me;
             if (me == null) me = FindPlayer();
             var movement = new Movement { Action = Action != 0 ? Action : PlayerDoing.Now() };
@@ -131,28 +146,6 @@ namespace Friendvale.Online
                 player = FindAnyObjectByType<PlayerController>();
             }
             return player == null ? null : player.transform;
-        }
-
-        /// <summary>
-        /// This phone's secret, made once. The server knows the player by it, so it is never shown or logged.
-        /// Accounts will take its place later.
-        /// </summary>
-        static byte[] LoadKey()
-        {
-            try
-            {
-                var saved = Convert.FromBase64String(PlayerPrefs.GetString(KeyName, ""));
-                if (saved.Length == Wire.KeyBytes) return saved;
-            }
-            catch (FormatException)
-            {
-                // broken: make a new one
-            }
-            var key = new byte[Wire.KeyBytes];
-            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(key);
-            PlayerPrefs.SetString(KeyName, Convert.ToBase64String(key));
-            PlayerPrefs.Save();
-            return key;
         }
     }
 }
