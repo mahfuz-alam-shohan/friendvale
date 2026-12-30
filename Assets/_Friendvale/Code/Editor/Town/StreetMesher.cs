@@ -223,6 +223,10 @@ namespace Friendvale.EditorTools
             for (int i = old > 0 ? 2 : 0; i < bands.Length; i++) Sweep(line, bands[i], batchAt);
             if (old <= 0) return;
             Stones(line, old);
+            // The dark ground in the joints between them.
+            var joint = new Color32(96, 88, 78, 255);
+            Sweep(line, new Band { d0 = 0.035f, y0 = -0.02f, d1 = 0.045f, y1 = KerbHeight - 0.045f, s = Surface.Paving, c = joint, a0 = 0.4f, a1 = 0.5f }, nearAt);
+            Sweep(line, new Band { d0 = 0.045f, y0 = KerbHeight - 0.045f, d1 = KerbTop + 0.05f, y1 = KerbHeight - 0.045f, s = Surface.Paving, c = joint, a0 = 0.5f, a1 = 0.5f }, nearAt);
             Sweep(line, bands[0], farAt); Sweep(line, bands[1], farAt);      // one straight kerb from afar
         }
 
@@ -280,7 +284,8 @@ namespace Friendvale.EditorTools
                         m.Face(fA, fB, eB, eA, road + Vector3.up * 0.3f, Surface.Paving, paint, 0f, 0.55f, 0.55f, 1f, 1f);
                         m.Face(eA, eB, bB, bA, Vector3.up, Surface.Paving, paint, 0f, 1f, 1f, 0.8f, 0.8f);
                     }
-                    // Its two ends, seen where the neighbour stands lower; dark, like the joint.
+                    // The two ends of one that has moved, seen where the neighbour stands lower; dark, like the joint.
+                    if (bad < 1f) continue;
                     m.Face(fA, eA, bA, bA - Vector3.up * 0.1f, -along, Surface.Paving, paint, 0f, 0.35f, 0.5f, 0.45f, 0.35f);
                     m.Face(fB, eB, bB, bB - Vector3.up * 0.1f, along, Surface.Paving, paint, 0f, 0.35f, 0.5f, 0.45f, 0.35f);
                 }
