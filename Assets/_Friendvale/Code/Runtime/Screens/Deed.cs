@@ -22,6 +22,6 @@ namespace Friendvale
 
         /// <summary>Whether it was pressed. Says so once.</summary>
         public static bool Take() { bool was = pressed; pressed = false; return was; }
-        internal static void Press() => pressed = true;
+        public static void Press() => pressed = true;
     }
 }
