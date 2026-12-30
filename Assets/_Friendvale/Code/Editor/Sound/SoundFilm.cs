@@ -18,7 +18,7 @@ namespace Friendvale.EditorTools
     {
         const float Each = 1f / 30f, Pace = 1.45f;
 
-        public static void Walk(Camera cam, int menu, int walk, int w, int h)
+        public static void Walk(Camera cam, int menu, int walk, int w, int h, bool draw = true)
         {
             var c = CultureInfo.InvariantCulture;
             var log = new StringBuilder();
@@ -36,6 +36,7 @@ namespace Friendvale.EditorTools
             try
             {
                 stage.Open();
+                var steps = new Steps(stage);        // the stage's own look for the player, who isn't here
                 void Hear(bool inMenu)
                 {
                     stage.Step(Each, inMenu);
@@ -56,7 +57,6 @@ namespace Friendvale.EditorTools
                 person.Main = true;
                 person.Wear(new Look("m", "m03", "red_henley", "indigo_jeans"));
                 PeoplePictures.Bring(person, from, turn, Pace, false);
-                stage.Tunes.Soon(3f + 3f);      // sooner than in the game, so that a short clip has it
                 for (int i = 0; i < walk; i++)
                 {
                     var at = from + Vector3.left * (Pace * Each * (i + 1));
@@ -66,8 +66,10 @@ namespace Friendvale.EditorTools
                     float round = turn + 7f * Mathf.Sin(i * Each * 0.35f);
                     var way = Quaternion.Euler(9f, round, 0f);
                     cam.transform.SetPositionAndRotation(at + Vector3.up * 1.45f - way * Vector3.forward * 5f, way);
-                    stage.Steps.Step(person.Mover, false, false);
+                    steps.Step(person.Mover, false, false);
                     Hear(false);
+                    if (i == 0) stage.Tunes.Soon(3f);      // sooner than in the game, so that a short clip has it
+                    if (!draw) continue;
                     var tex = SunPictures.Draw(w, h, cam.transform.position);
                     File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"walk-{i:0000}.jpg"), tex.EncodeToJPG(93));
                     Object.DestroyImmediate(tex);

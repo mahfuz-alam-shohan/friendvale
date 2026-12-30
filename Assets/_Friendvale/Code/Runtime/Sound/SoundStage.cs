@@ -29,7 +29,6 @@ namespace Friendvale.Sound
         /// <summary>For films: told whenever something starts to sound, with its loudness within its voice.</summary>
         internal static System.Action<AudioSource, AudioClip, float> Started;
         internal Tunes Tunes => tunes;
-        internal Steps Steps => steps;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
