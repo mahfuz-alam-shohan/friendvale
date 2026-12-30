@@ -24,6 +24,7 @@ namespace Friendvale.Places
 
         protected override ServicePlaces.Spot House => ServicePlaces.GarageHouse;
         protected override string InsideFile => "garage";
+        protected override Vector3 Room => new Vector3(8.6f, 0.02f, 5.6f);
         protected override bool Used => open;
 
         protected override void Furnish()

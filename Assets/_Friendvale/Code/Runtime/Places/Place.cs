@@ -33,6 +33,8 @@ namespace Friendvale.Places
         protected abstract ServicePlaces.Spot House { get; }
         protected virtual ServicePlaces.Spot Outside => House;
         protected abstract string InsideFile { get; }
+        /// <summary>Half the house along and across, and how high its floor lies over Home.</summary>
+        protected abstract Vector3 Room { get; }
         protected virtual string OutsideFile => null;
         /// <summary>The inside is there: put its machines up.</summary>
         protected virtual void Furnish() { }
@@ -76,6 +78,14 @@ namespace Friendvale.Places
             if (inside != null && inside.Ready && !shown) Open();
             if (shell != null && shell.shut != null && shell.shut.enabled == shown) shell.shut.enabled = !shown;
             if (shown || outShown) Step(dt);
+        }
+
+        /// <summary>Is this point under the roof? And if so, how high is the floor there.</summary>
+        public bool Covers(Vector3 at, out float floor)
+        {
+            var p = Home.InverseTransformPoint(at);
+            floor = Home.position.y + Room.y;
+            return Mathf.Abs(p.x) < Room.x && Mathf.Abs(p.z) < Room.z && p.y > -0.5f && p.y < 3f;
         }
 
         /// <summary>Something goes on here that must not be cleared away.</summary>

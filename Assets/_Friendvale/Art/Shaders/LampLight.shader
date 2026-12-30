@@ -8,6 +8,7 @@ Shader "Friendvale/LampLight"
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" }
         Blend DstColor One
         ZWrite Off
+        Cull Off
         Offset -1, -1
         Pass
         {

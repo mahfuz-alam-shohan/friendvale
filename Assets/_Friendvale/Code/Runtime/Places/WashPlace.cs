@@ -23,6 +23,7 @@ namespace Friendvale.Places
         protected override ServicePlaces.Spot House => ServicePlaces.WashHouse;
         protected override ServicePlaces.Spot Outside => ServicePlaces.Washer;
         protected override string InsideFile => "carwash";
+        protected override Vector3 Room => new Vector3(6.6f, 0.02f, 3.1f);
         protected override string OutsideFile => "carwash_out";
         protected override bool Used => time >= 0f || holding;
         public bool Washing => time >= 0f;

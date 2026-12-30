@@ -270,7 +270,8 @@ def petrol():
     parapet(m, -PX, PX, -PZ, PZ, PH, 0.35, "plaster", WALL)
     m.box(V(0, PH + 0.10, -PZ - 0.10), (2 * PX + 0.3, 0.72, 0.34), "paint", ACCENT)
     m.box(V(0, PH - 0.32, -PZ - 0.55), (2 * PX + 0.3, 0.1, 1.2), "paint", NONE)
-    board(m, "station_shop", V(0, PH + 0.15, -PZ - 0.29), V(0, 0, -1), 2.0, 0.49, 0.04, frame=False)
+    for x in (-3.25, 3.25):                                 # twice, so that no pillar of the roof before it hides the name
+        board(m, "station_shop", V(x, PH + 0.11, -PZ - 0.29), V(0, 0, -1), 2.6, 0.637, 0.04, frame=False)
     if not m.detail:
         m.box(V(3.2, PH + 0.42, 1.4), (1.0, 0.7, 0.8), "metal")                               # cooling on the roof
         m.lathe(V(3.2, PH + 0.77, 1.4), [(0.33, 0), (0.33, 0.05), (0.0001, 0.06)], 12, "metal", ACCENT)

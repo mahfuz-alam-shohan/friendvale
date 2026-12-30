@@ -375,7 +375,9 @@ def signs2():
     # shelves: rows of goods, each one row high and eight wide
     def shelf(name, r0, kind, seed):
         x0, y0, x1, y1 = at(name, 0, r0, 8, 1)
-        d.rectangle((x0, y0, x1, y1), fill=(40, 38, 36))
+        for y in range(int(y0), int(y1) + 1):              # the shelf's pale back, in the shade of the board above it
+            q = min(1.0, (y - y0) / (y1 - y0) / 0.55)
+            d.line((x0, y, x1, y), fill=tuple(int(c * (0.58 + 0.42 * q)) for c in (164, 158, 146)))
         r = np.random.default_rng(seed)
         x = x0 + 4
         while x < x1 - 20:

@@ -73,6 +73,7 @@ namespace Friendvale.EditorTools
                 Shot("place-petrol-fill", petrol.Yard, new Vector3(-6.4f, 1.55f, -4.6f), new Vector3(-2.6f, 0.95f, -0.9f), 46f);
                 me = CarPictures.Somebody(new Look("f", "f04", "green_tee", "sky_jeans"));
                 me.transform.SetPositionAndRotation(petrol.Home.TransformPoint(new Vector3(0.6f, 0.02f, -1.4f)), petrol.Home.rotation * Quaternion.Euler(0f, 150f, 0f));
+                places.Shade(me.transform.position, me.transform.eulerAngles.y);
                 Shot("place-shop", petrol.Home, new Vector3(-3.4f, 1.6f, -2.4f), new Vector3(1.8f, 1.1f, 1.0f), 66f);
                 mood.SetTime(TimeOfDay.Night, instant: true);
                 Shot("place-petrol-night", petrol.Yard, new Vector3(-13.5f, 1.9f, -10.5f), new Vector3(0.5f, 1.9f, 2f), 56f);

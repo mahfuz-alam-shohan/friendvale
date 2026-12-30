@@ -251,7 +251,9 @@ def shelf(name="shelf", seed=0, rows=4, back=(0.78, 0.76, 0.70)):
             f = V(0, y + 0.015, z)
             u0, u1 = (a + sh) % 0.5 + 0.004, (a + sh) % 0.5 + 0.49
             v0, v1 = 1 - (row + ch) / 16 + 0.002, 1 - row / 16 - 0.002
-            m.poly([f + V(-w / 2 + 0.03, 0, 0), f + V(w / 2 - 0.03, 0, 0), f + V(w / 2 - 0.03, 0.31, 0), f + V(-w / 2 + 0.03, 0.31, 0)], V(0, 0, -1), "signs2", WHITE, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+            q = np.linspace(-w / 2 + 0.03, w / 2 - 0.03, 6); U = np.linspace(u0, u1, 6)          # in pieces, so that the light on them is known at more places
+            for j in range(5):
+                m.poly([f + V(q[j], 0, 0), f + V(q[j + 1], 0, 0), f + V(q[j + 1], 0.31, 0), f + V(q[j], 0.31, 0)], V(0, 0, -1), "signs2", WHITE, [(U[j], v0), (U[j + 1], v0), (U[j + 1], v1), (U[j], v1)])
     return m
 
 
@@ -322,11 +324,22 @@ def solid(m, c, size, at=(0, 0, 0), yaw=0.0):
     m.solids.append((*c, *np.maximum(size, 0.03), yaw))
 
 
+def sill(m, xa, xb, za, zb, y, down, way):
+    """The floor inside a doorway, a metal strip in its middle, and the step down on its lower side (+x, or -z for a way out to the front)."""
+    m.poly([V(xa, y, za), V(xb, y, za), V(xb, y, zb), V(xa, y, zb)], UP, "concrete", (0.62, 0.60, 0.57))
+    if way == "x":
+        m.poly([V(xb, down, za), V(xb, down, zb), V(xb, y, zb), V(xb, y, za)], V(1, 0, 0), "concrete", (0.5, 0.48, 0.46))
+        m.box(V((xa + xb) / 2, y + 0.004, (za + zb) / 2), (0.07, 0.012, zb - za), "metal", NONE, skip="yzZ")
+    else:
+        m.poly([V(xa, down, za), V(xb, down, za), V(xb, y, za), V(xa, y, za)], V(0, 0, -1), "concrete", (0.5, 0.48, 0.46))
+        m.box(V((xa + xb) / 2, y + 0.004, (za + zb) / 2), (xb - xa, 0.012, 0.07), "metal", NONE, skip="yxX")
+
+
 def garage_in():
     m = Model("garage_in"); m.lamps = []
     t = 0.25
     x0, x1, z0, z1, h = GO + t, GX1 - t, GZ0 + t, GZ1 - t, 4.45
-    floor_grid(m, x0, x1, z0, z1, 0.02, "concrete", FLOOR, 0.9)
+    floor_grid(m, x0, x1, z0, z1, 0.02, "concrete", FLOOR, 0.42)
     for b in BAYS:                                         # thresholds
         m.poly([V(b - DOOR_W / 2, 0.02, GZ0 - 0.02), V(b + DOOR_W / 2, 0.02, GZ0 - 0.02), V(b + DOOR_W / 2, 0.02, z0), V(b - DOOR_W / 2, 0.02, z0)], UP, "concrete", FLOOR)
     W, S = CREAM, (1.4, "wornbrick", SAGE)
@@ -334,7 +347,7 @@ def garage_in():
     inner(m, (x1, z0), (x0, z0), h, "wornbrick", W, [(x1 - b - DOOR_W / 2, 0.0, x1 - b + DOOR_W / 2, DOOR_H) for b in BAYS], band=S, edge=0.02)
     inner(m, (x1, z1), (x1, z0), h, "wornbrick", W, band=S)
     inner(m, (x0, z1), (x1, z1), h, "wornbrick", W, band=S)
-    inner(m, (x0, z0), (x0, z1), h, "wornbrick", W, [(3.2, 0.0, 4.2, 2.2)], band=S, edge=0.12)
+    inner(m, (x0, z0), (x0, z1), h, "wornbrick", W, [(3.2, 0.0, 4.2, 2.1)], band=S, edge=0.16)
     floor_grid(m, x0, x1, z0, z1, h, "metal", (0.90, 0.91, 0.90), 1.4, up=False)
     for z in (-3.4, -0.2, 3.0):                            # steel beams under the roof
         m.box(V((x0 + x1) / 2, h - 0.16, z), (x1 - x0, 0.26, 0.12), "paint", (0.30, 0.33, 0.36), skip="xXY")
@@ -377,11 +390,13 @@ def garage_in():
 
     # the office
     a0, a1, b0, b1, k = GX0 + 0.2, GO - 0.06, GZ0 + 1.2, GZ1 - 1.8, 2.85
-    floor_grid(m, a0, a1, b0, b1, 0.12, "planks", (0.94, 0.80, 0.64), 0.9)
+    floor_grid(m, a0, a1, b0, b1, 0.12, "planks", (0.94, 0.80, 0.64), 0.42)
     inner(m, (a1, b0), (a0, b0), k, "plaster", CREAM, [(a1 - (GX0 + 3.95), 0.0, a1 - (GX0 + 2.95), 2.35), (a1 - (GX0 + 2.35), 0.63, a1 - (GX0 + 0.35), 2.38)], y=0.12, edge=0.16)
     inner(m, (a0, b0), (a0, b1), k, "plaster", CREAM, y=0.12)
     inner(m, (a0, b1), (a1, b1), k, "plaster", CREAM, y=0.12)
-    inner(m, (a1, b1), (a1, b0), k, "plaster", CREAM, [(b1 - (z0 + 4.2), 0.0, b1 - (z0 + 3.2), 2.1)], y=0.12, edge=0.1)
+    inner(m, (a1, b1), (a1, b0), k, "plaster", CREAM, [(b1 - (z0 + 4.2), 0.0, b1 - (z0 + 3.2), 1.98)], y=0.12, edge=0.15)
+    sill(m, a1, x0, z0 + 3.2, z0 + 4.2, 0.12, 0.02, "x")
+    sill(m, GX0 + 2.95, GX0 + 3.95, GZ0 + 0.98, b0, 0.12, 0.0, "z")
     floor_grid(m, a0, a1, b0, b1, k + 0.12, "plaster", (0.96, 0.95, 0.92), 1.3, up=False)
     tube_light(m, V((a0 + a1) / 2, k + 0.05, (b0 + b1) / 2 - 1.2), 1.5); tube_light(m, V((a0 + a1) / 2, k + 0.05, (b0 + b1) / 2 + 1.4), 1.5)
     with_(m, counter, ((a0 + a1) / 2 - 0.35, 0.12, 0.4), 180)
@@ -392,7 +407,7 @@ def garage_in():
         chair(m, V(a0 + 0.42, 0.12, z), 90)
         solid(m, (a0 + 0.42, 0.4, z), (0.45, 0.6, 0.45))
     solid(m, ((x0 + x1) / 2, -0.03, 0), (x1 - x0 + 0.1, 0.1, 2 * GZ1))
-    solid(m, ((a0 + a1) / 2, 0.02, (b0 + b1) / 2), (a1 - a0 + 0.3, 0.2, b1 - b0 + 0.3))
+    solid(m, ((a0 + x0) / 2 + 0.02, 0.02, (b0 + b1) / 2), (x0 - a0, 0.2, b1 - b0 + 0.4))
     solid(m, ((x0 + x1) / 2, h + 0.2, 0), (x1 - x0, 0.3, z1 - z0))
     return m
 
@@ -491,7 +506,7 @@ def petrol_in():
     t = 0.2
     x0, x1, z0, z1, h = -PX + t, PX - t, -PZ + t, PZ - 1.9, 2.95
     y = 0.10
-    floor_grid(m, x0, x1, z0, z1, y, "tiles", (0.80, 0.78, 0.74), 0.9)
+    floor_grid(m, x0, x1, z0, z1, y, "tiles", (0.80, 0.78, 0.74), 0.36)
     front = [(2.35, 0.45, 3.7, 2.15), (5.6, 0.0, 1.7, 2.6), (8.85, 0.45, 3.7, 2.15)]
     inner(m, (x1, z0), (x0, z0), h, "plaster", CREAM, [(2 * PX - u - w / 2 - t, b, 2 * PX - u + w / 2 - t, b + g) for u, b, w, g in front], y=y, edge=0.12)
     inner(m, (x0, z0), (x0, z1), h, "plaster", CREAM, y=y)
@@ -517,6 +532,7 @@ def petrol_in():
     picture(m, "map", V(x1 - 0.02, y + 1.7, -2.3), V(-1, 0, 0), 0.8, None, (0.24, 0.16, 0.10))
     picture(m, "oilcans", V(x1 - 0.12, y + 1.25, 0.55), V(-1, 0, 0), 1.2, 0.26, None)
     m.box(V(x1 - 0.14, y + 1.10, 0.55), (0.24, 0.03, 1.25), "wood", WOOD)
+    sill(m, -0.85, 0.85, -PZ - 0.02, z0, y, 0.0, "z")
     solid(m, (1.35, y + 0.6, z1 - 0.32), (0.96, 1.2, 0.6))
     solid(m, (0, 0.0, (z0 + z1) / 2), (x1 - x0 + 0.3, 0.2, z1 - z0 + 0.3))
     solid(m, (0, 1.6, z1 + 0.1), (x1 - x0, 3.2, 0.2))
@@ -572,9 +588,10 @@ def light(m, rays=96, reach=14.0, inside=True, power=1.0):
                     got += k * cos / (0.6 + far * far)
             cache[key] = (sky, near, got)
         sky, near, got = cache[key]
-        if near < 0.12:
+        if near < 0.12 and n[1] < 0.9:                     # not the floor: there it is the shade under things
             hid.append(i)
-        m.li[i] = max(m.sp[i] - 4.0, min(1.0, power * (got * 1.9 + 0.30 * near)))
+        # Lamps, and what the bright walls, floor and ceiling throw back into the corners.
+        m.li[i] = max(m.sp[i] - 4.0, min(1.0, power * (got * 1.9 + 0.33 * near ** 0.6 + 0.03)))
         m.co[i] = (min(1.0, 0.05 + 1.15 * sky) if inside else m.co[i][0],) + tuple(m.co[i][1:])
     # A wall's corner that sits behind a picture or a cupboard would smear its dark over the wall: it takes its neighbours' light.
     v, n, li = np.array(m.v), np.array(m.n), np.array(m.li)

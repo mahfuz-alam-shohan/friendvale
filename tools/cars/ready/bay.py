@@ -38,9 +38,15 @@ f = Model("front")
 f.box(V(0, .50, 2.20), (1.26, .10, .07), "metal", (.7, .7, .72))
 for x in (-.42, .42):
     f.box(V(x, .47, 1.98), (.09, .10, .42), "metal", (.5, .5, .52))
-f.box(V(0, .52, 2.03), (.86, .46, .05), "metal", (.22, .22, .23))
+f.box(V(0, .52, 1.955), (.80, .40, .03), "metal", (.05, .05, .05), skip="Z")
+# The radiator's face: a tank at each side, and between them light fins and dark gaps edge to edge, so that they bend as one sheet.
+xs = [-.43, -.35] + [-.35 + .70 * i / 27 for i in range(1, 27)] + [.35, .43]
+ys = [.29, .443, .597, .75]
+for i, (x, q) in enumerate(zip(xs, xs[1:])):
+    c = .17 if i in (0, len(xs) - 2) else .15 if i % 2 else .035
+    for y, w in zip(ys, ys[1:]):
+        f.poly([V(x, y, 2.055), V(q, y, 2.055), V(q, w, 2.055), V(x, w, 2.055)], V(0, 0, 1), "metal", (c, c, c * 1.04))
 f.box(V(0, .77, 2.03), (.92, .05, .08), "metal", (.12, .12, .12))
-f.tube(V(.30, .74, 2.0), V(.12, .80, 1.62), .025, .025, 7, "metal", (.10, .10, .10))
 take(f, 1, lambda c: -float(np.mean(c[1:4])))
 t = Model("tub")
 P = lambda x, y, z: V(x, y, z)

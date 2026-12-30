@@ -33,3 +33,5 @@ float3 TransformObjectToWorldDir(float3 n,bool b){return mul((float3x3)U_M,n);}
 #define UNITY_SETUP_INSTANCE_ID(v)
 #define UNITY_TRANSFER_INSTANCE_ID(a,b)
 #define SAMPLE_TEXTURE2D_ARRAY_GRAD(t,s,u,i,x,y) t.SampleGrad(s,float3(u,i),x,y)
+#define SAMPLE_TEXTURECUBE_LOD(t,s,d,l) t.SampleLevel(s,d,l)
+float4 _MainLightPosition, _MainLightColor, _MainLightShadowParams;

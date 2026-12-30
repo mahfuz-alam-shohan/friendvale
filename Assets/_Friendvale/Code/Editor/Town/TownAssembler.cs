@@ -159,11 +159,22 @@ namespace Friendvale.EditorTools
         {
             var mat = new Material(LandBuilder.Find("Friendvale/LampLight")) { name = "LampLight" };
             AssetDatabase.CreateAsset(mat, dir + "/LampLight.mat");
-            var byCell = new Dictionary<(int, int), List<TownBuilder.Glow>>();
+            var all = new List<TownBuilder.Gleam>(town.gleams);
             foreach (var g in town.glows)
             {
-                MapLayout.CellOf(g.at.x, g.at.z, out int cx, out int cz);
-                if (!byCell.TryGetValue((cx, cz), out var list)) byCell[(cx, cz)] = list = new List<TownBuilder.Glow>();
+                Vector3 P(float u, float v) => g.at + new Vector3(u * g.radius, StreetMesher.WalkHeight + RoadNet.Lift + 0.03f, v * g.radius);
+                all.Add(new TownBuilder.Gleam
+                {
+                    a = P(-1f, -1f), b = P(1f, -1f), c = P(1f, 1f), d = P(-1f, 1f),
+                    ua = new Vector2(-1f, -1f), ub = new Vector2(1f, -1f), uc = new Vector2(1f, 1f), ud = new Vector2(-1f, 1f),
+                });
+            }
+            var byCell = new Dictionary<(int, int), List<TownBuilder.Gleam>>();
+            foreach (var g in all)
+            {
+                var at = (g.a + g.c) * 0.5f;
+                MapLayout.CellOf(at.x, at.z, out int cx, out int cz);
+                if (!byCell.TryGetValue((cx, cz), out var list)) byCell[(cx, cz)] = list = new List<TownBuilder.Gleam>();
                 list.Add(g);
             }
             foreach (var pair in byCell)
@@ -173,12 +184,8 @@ namespace Friendvale.EditorTools
                 foreach (var g in pair.Value)
                 {
                     int k = pos.Count;
-                    for (int i = 0; i < 4; i++)
-                    {
-                        float u = i % 3 == 0 ? -1f : 1f, v = i < 2 ? -1f : 1f;
-                        pos.Add(g.at - origin + new Vector3(u * g.radius, StreetMesher.WalkHeight + RoadNet.Lift + 0.03f, v * g.radius));
-                        uv.Add(new Vector2(u, v));
-                    }
+                    pos.Add(g.a - origin); pos.Add(g.b - origin); pos.Add(g.c - origin); pos.Add(g.d - origin);
+                    uv.Add(g.ua); uv.Add(g.ub); uv.Add(g.uc); uv.Add(g.ud);
                     tris.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
                 }
                 var mesh = new Mesh { name = $"LampLight_{pair.Key.Item1:00}_{pair.Key.Item2:00}" };

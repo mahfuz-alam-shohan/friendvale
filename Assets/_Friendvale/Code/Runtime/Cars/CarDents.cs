@@ -155,6 +155,7 @@ namespace Friendvale.Cars
             int full = (m.Solid.Length + m.Glass.Length) / 3 + most;
             var near = new bool[0];
             var cut = new HashSet<long>();
+            var wish = new List<(float len, long edge)>();
             var mids = new Dictionary<long, int>();
             var made = new List<int>();
             int began = 0;
@@ -165,7 +166,7 @@ namespace Friendvale.Cars
                 Array.Resize(ref near, m.V.Length);
                 for (int i = began; i < m.Count; i++) near[i] = Near(m, dents, i);
                 began = m.Count;
-                cut.Clear(); mids.Clear();
+                cut.Clear(); mids.Clear(); wish.Clear();
                 for (int part = 0; part < 2; part++)
                 {
                     var T = part == 0 ? m.Solid : m.Glass;
@@ -173,9 +174,13 @@ namespace Friendvale.Cars
                     {
                         if (!near[T[t]] && !near[T[t + 1]] && !near[T[t + 2]]) continue;
                         int k = Longest(m, T, t, out float len);
-                        if (len > size * size) cut.Add(Edge(place, T[t + k], T[t + (k + 1) % 3], m.Count));
+                        if (len > size * size) wish.Add((len, Edge(place, T[t + k], T[t + (k + 1) % 3], m.Count)));
                     }
                 }
+                // The longest first, until the share is used up.
+                int left = (full - (m.Solid.Length + m.Glass.Length) / 3) / 2;
+                if (wish.Count > 2 * left) wish.Sort((p, q) => p.len != q.len ? q.len.CompareTo(p.len) : p.edge.CompareTo(q.edge));
+                foreach (var w in wish) { if (cut.Count >= left) break; cut.Add(w.edge); }
                 if (cut.Count == 0) break;
                 int before = m.Count;
                 for (int part = 0; part < 2; part++)
@@ -257,7 +262,7 @@ namespace Friendvale.Cars
             Panes(m, hurt, fine);
             if (dents.Length > 0)
             {
-                if (fine) Finer(m, dents, 0.080f, 4500); else if (version == 1) Finer(m, dents, 0.17f, 700);
+                if (fine) Finer(m, dents, 0.080f, 4000); else if (version == 1) Finer(m, dents, 0.17f, 700);
                 int count = m.Count;
                 var old = new Vector3[count];
                 Array.Copy(m.V, old, count);

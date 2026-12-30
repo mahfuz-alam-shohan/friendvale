@@ -11,7 +11,7 @@ namespace Friendvale.Cars
     public sealed class Car : MonoBehaviour
     {
         static readonly int PaintId = Shader.PropertyToID("_Paint"), AxlesId = Shader.PropertyToID("_Axles"), TurnId = Shader.PropertyToID("_Turn"), DropId = Shader.PropertyToID("_Drop"),
-            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), FinishId = Shader.PropertyToID("_Finish"), FilmId = Shader.PropertyToID("_Film"), DustId = Shader.PropertyToID("_Dust"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
+            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), FinishId = Shader.PropertyToID("_Finish"), FilmId = Shader.PropertyToID("_Film"), DustId = Shader.PropertyToID("_Dust"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), MirrorId = Shader.PropertyToID("_Mirror"),
             FlatId = Shader.PropertyToID("_Flat"), BurntId = Shader.PropertyToID("_Burnt"), CullId = Shader.PropertyToID("_Cull"), SrcId = Shader.PropertyToID("_Src"), DstId = Shader.PropertyToID("_Dst"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>The one the camera follows: always the finest version.</summary>
@@ -57,7 +57,7 @@ namespace Friendvale.Cars
             {
                 m.SetTexture(SheetId, Model.Sheet);
                 m.SetTexture(SurfaceId, Model.Surface);
-                m.SetTexture(StreetId, CarModel.Street);
+                m.SetTexture(MirrorId, CarModel.Mirror);
                 m.SetTexture(DustId, CarModel.Dust);
                 m.SetVector(AxlesId, Model.Axles);
                 m.SetVector(ColumnId, Model.Column);
@@ -104,10 +104,15 @@ namespace Friendvale.Cars
         {
             Look = look;
             var finish = CarKinds.Finish(look.finish);
-            var how = new Vector4(finish.smooth, finish.flakes, 0f, 0f);
+            var how = new Vector4(finish.smooth, finish.flakes, finish.flakes / (0.88f - 0.16f * finish.flakes), 0f);      // z: flakes for each bit of plain paint
             var film = new Vector4(look.dust, look.dustTop, look.wet, look.wetTop);
             var paint = look.Colour;
-            foreach (var m in new[] { body, glass, rims }) if (m != null) { m.SetVector(FinishId, how); m.SetVector(FilmId, film); m.SetColor(PaintId, paint); }
+            foreach (var m in new[] { body, glass, rims })
+            {
+                if (m == null) continue;
+                m.SetVector(FinishId, how); m.SetVector(FilmId, film); m.SetColor(PaintId, paint);
+                if (finish.flakes > 0f) m.EnableKeyword("_FLAKES"); else m.DisableKeyword("_FLAKES");
+            }
         }
 
         /// <summary>
@@ -139,7 +144,7 @@ namespace Friendvale.Cars
                 }
                 rims.SetTexture(SheetId, now.RimsFrom.Sheet);
                 rims.SetTexture(SurfaceId, now.RimsFrom.Surface);
-                rims.SetTexture(StreetId, CarModel.Street);
+                rims.SetTexture(MirrorId, CarModel.Mirror);
                 rims.SetTexture(DustId, CarModel.Dust);
                 rims.SetVector(AxlesId, Model.Axles);
                 rims.SetFloat(BurntId, Burnt);
@@ -165,6 +170,7 @@ namespace Friendvale.Cars
         {
             body = new Material(CarModel.Shader) { hideFlags = HideFlags.HideAndDontSave };
             glass = new Material(CarModel.Shader) { hideFlags = HideFlags.HideAndDontSave, renderQueue = (int)RenderQueue.Transparent };
+            glass.EnableKeyword("_GLASS");
             glass.SetFloat(SrcId, (float)BlendMode.SrcAlpha);
             glass.SetFloat(DstId, (float)BlendMode.OneMinusSrcAlpha);
             filter = gameObject.AddComponent<MeshFilter>();

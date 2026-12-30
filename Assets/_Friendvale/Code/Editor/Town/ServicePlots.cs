@@ -40,7 +40,7 @@ namespace Friendvale.EditorTools
 
         void Yard(PlotData d, Plot p, float x0, float x1, float z0, float z1)
         {
-            // Poured in pieces of a few metres, each a little different, with joints between them.
+            // Poured in pieces of a few metres, each a little different; the joints are in the concrete's own picture.
             int nx = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / 5f)), nz = Mathf.Max(1, Mathf.RoundToInt((z1 - z0) / 5f));
             for (int i = 0; i < nx; i++)
                 for (int k = 0; k < nz; k++)
@@ -49,9 +49,6 @@ namespace Friendvale.EditorTools
                     var paint = Color32Lerp(Worn, Dirt, roll);
                     float a = Mathf.Lerp(x0, x1, i / (float)nx), b = Mathf.Lerp(x0, x1, (i + 1f) / nx), c = Mathf.Lerp(z0, z1, k / (float)nz), e = Mathf.Lerp(z0, z1, (k + 1f) / nz);
                     Paved(p, a, b, c, e, ServicePlaces.Yard, Surface.Concrete, paint);
-                    if (nx * nz == 1) continue;
-                    if (i > 0) Joint(p, a - 0.012f, a + 0.012f, c, e);
-                    if (k > 0) Joint(p, a, b, c - 0.012f, c + 0.012f);
                 }
             // Its rim, down into the grass.
             foreach (var m in new[] { p.near, p.far })
@@ -75,10 +72,92 @@ namespace Friendvale.EditorTools
             foreach (var m in new[] { p.near, p.far }) m.Face(a, b, c, e, Vector3.up, s, paint, 0f, 1f, 1f, 1f, 1f);
         }
 
-        void Joint(Plot p, float x0, float x1, float z0, float z1)
+        // ---------------------------------------------------------------- lamplight at night, known beforehand like the pools under the street lamps
+
+        /// <summary>A pool of light flat on a yard. dim: 0 as bright as under a lamp, towards 1 fainter.</summary>
+        void Pool(PlotData d, float along, float back, float halfAlong, float halfBack, float dim = 0f)
         {
-            float up = ServicePlaces.Yard + 0.004f;
-            p.near.Face(Local(p.data, x0, z0, up), Local(p.data, x1, z0, up), Local(p.data, x1, z1, up), Local(p.data, x0, z1, up), Vector3.up, Surface.Asphalt, new Color32(150, 148, 144, 255), 0f, 1f, 1f, 1f, 1f);
+            const float up = ServicePlaces.Yard + 0.02f;
+            for (int k = 0; k < 2; k++)                         // two halves, so that a fainter middle has no crease across
+                gleams.Add(new Gleam
+                {
+                    a = World(d, along - halfAlong, back + (k - 1) * halfBack, up), b = World(d, along + halfAlong, back + (k - 1) * halfBack, up),
+                    c = World(d, along + halfAlong, back + k * halfBack, up), d = World(d, along - halfAlong, back + k * halfBack, up),
+                    ua = new Vector2(-1f, k == 0 ? 1f : dim), ub = new Vector2(1f, k == 0 ? 1f : dim), uc = new Vector2(1f, k == 0 ? dim : 1f), ud = new Vector2(-1f, k == 0 ? dim : 1f),
+                });
+        }
+
+        /// <summary>Light that falls out of a window or an open door on the ground before it. (ox, oz): the way out, on the plot.</summary>
+        void Spill(PlotData d, float along, float back, float half, float ox, float oz, float far, float dim)
+        {
+            const float up = ServicePlaces.Yard + 0.016f;
+            Vector3 P(float s, float way) => World(d, along + oz * s + ox * way, back - ox * s + oz * way, up);
+            float wide = half + far * 0.45f;
+            // Soft sides, an even middle.
+            var sides = new[] { (-1f, 1f), (-0.55f, 0f), (0.55f, 0f), (1f, 1f) };
+            for (int i = 0; i < 3; i++)
+            {
+                var (p, u) = sides[i]; var (q, w) = sides[i + 1];
+                float Near(float s) => Mathf.Abs(s) > 0.9f ? s * (half + 0.25f) : s * half * 1.5f;
+                gleams.Add(new Gleam
+                {
+                    a = P(Near(p), 0f), b = P(Near(q), 0f), c = P(q * wide, far), d = P(p * wide, far),
+                    ua = new Vector2(u, dim), ub = new Vector2(w, dim), uc = new Vector2(w, 1f), ud = new Vector2(u, 1f),
+                });
+            }
+        }
+
+        /// <summary>An upright piece of a wall that looks along (ox, oz), lit more at its foot or its top.</summary>
+        void Lit(PlotData d, float along, float back, float half, float ox, float oz, float y0, float y1, float dim0, float dim1)
+        {
+            Vector3 P(float s, float y) => World(d, along + oz * s, back - ox * s, y);
+            gleams.Add(new Gleam
+            {
+                a = P(-half, y0), b = P(half, y0), c = P(half, y1), d = P(-half, y1),
+                ua = new Vector2(0f, dim0), ub = new Vector2(0f, dim0), uc = new Vector2(0f, dim1), ud = new Vector2(0f, dim1),
+            });
+        }
+
+        static readonly (float x, float z)[] Round4 = { (0f, -1f), (1f, 0f), (0f, 1f), (-1f, 0f) };
+
+        void PetrolLights(PlotData d)
+        {
+            float mid = ServicePlaces.Canopy.Back;
+            Pool(d, 0f, mid, 11f, 8.2f, 0.12f);
+            // The roof's underside, and its columns (tools/art/service.py: canopy).
+            const float under = ServicePlaces.Yard + 4.45f - 0.014f;
+            foreach (float s in new[] { -1f, 1f })
+                gleams.Add(new Gleam
+                {
+                    a = World(d, -7.4f, mid, under), b = World(d, 7.4f, mid, under), c = World(d, 7.4f, mid + s * 4.3f, under), d = World(d, -7.4f, mid + s * 4.3f, under),
+                    ua = new Vector2(-0.5f, 0.5f), ub = new Vector2(0.5f, 0.5f), uc = new Vector2(0.5f, 0.72f), ud = new Vector2(-0.5f, 0.72f),
+                });
+            foreach (float x in new[] { -5.3f, 0f, 5.3f })
+                foreach (var (ox, oz) in Round4)
+                {
+                    float low = ox != 0f ? 0.21f : 0.19f, high = ox != 0f ? 0.17f : 0.15f, wLow = ox != 0f ? 0.19f : 0.21f, wHigh = ox != 0f ? 0.15f : 0.17f;
+                    Lit(d, x + ox * (low + 0.008f), mid + oz * (low + 0.008f), wLow, ox, oz, 0.19f, 1.15f, 0.45f, 0.5f);
+                    Lit(d, x + ox * (high + 0.008f), mid + oz * (high + 0.008f), wHigh, ox, oz, 1.15f, 4.48f, 0.5f, 0.62f);
+                }
+            // The shop: light out of its windows and its door, and the wall round them under the small lamps.
+            float front = ServicePlaces.Shop.Back - 3.6f;
+            foreach (float x in new[] { -3.25f, 3.25f }) Spill(d, x, front - 0.02f, 1.85f, 0f, -1f, 3.4f, 0.45f);
+            Spill(d, 0f, front - 0.02f, 0.85f, 0f, -1f, 3.2f, 0.4f);
+            foreach (var (a, b) in new[] { (-5.6f, -5.1f), (-1.4f, -0.85f), (0.85f, 1.4f), (5.1f, 5.6f) })
+                Lit(d, (a + b) * 0.5f, front - 0.012f, (b - a) * 0.5f, 0f, -1f, 0.55f, 3.2f, 0.62f, 0.4f);
+        }
+
+        void GarageLights(PlotData d)
+        {
+            var at = ServicePlaces.GarageHouse;
+            float front = at.Back - 5.62f;
+            foreach (float x in new[] { ServicePlaces.LiftX, ServicePlaces.SecondBay }) Spill(d, at.Along + x, front, 2.15f, 0f, -1f, 4.6f, 0.3f);
+        }
+
+        void WashLights(PlotData d)
+        {
+            var at = ServicePlaces.WashHouse;
+            foreach (float s in new[] { -1f, 1f }) Spill(d, at.Along + s * (ServicePlaces.WashHalf + 0.03f), at.Back, 2.05f, s, 0f, 4.2f, 0.35f);
         }
 
         /// <summary>A painted line on a yard.</summary>
@@ -136,6 +215,7 @@ namespace Friendvale.EditorTools
             Grow("maple", World(d, hw - 4f, 30f), 1.1f, d.id * 131 + 3);
             Grow("birch", World(d, 4f, 32f), 0.95f, d.id * 131 + 4);
             Behind(d, p, hw, 18f);
+            PetrolLights(d);
         }
 
         void CarWash(PlotData d, Plot p, Paints paints, float hw)
@@ -159,6 +239,7 @@ namespace Friendvale.EditorTools
             Grow("oak", World(d, hw - 5f, d.depth - 5f), 0.95f, d.id * 131 + 4);
             Grow("birch", World(d, 2f, d.depth - 3.6f), 1f, d.id * 131 + 5);
             Behind(d, p, hw, 24f);
+            WashLights(d);
         }
 
         void Garage(PlotData d, Plot p, Paints paints, float hw)
@@ -184,6 +265,7 @@ namespace Friendvale.EditorTools
             Uncut(d, new Vector2(-6.8f, 11.6f), new Vector2(-6.8f, 21f), 0.45f, 0.14f, 8);
             Uncut(d, new Vector2(-6.4f, 22.7f), new Vector2(10.6f, 22.7f), 0.45f, 0.14f, 9);
             Behind(d, p, hw, 14f);
+            GarageLights(d);
         }
 
         /// <summary>A plain upright box, far version only.</summary>

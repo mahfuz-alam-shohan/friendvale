@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Friendvale.Cars
@@ -29,11 +30,29 @@ namespace Friendvale.Cars
         public Bounds Box;
 
         static readonly Dictionary<string, CarModel> known = new Dictionary<string, CarModel>();
-        static Texture2D street, dust;
+        static Texture2D dust;
+        static Cubemap mirror;
         static Shader shader;
 
         public static Shader Shader => shader != null ? shader : shader = Resources.Load<Shader>("Cars/Car");
-        public static Texture2D Street => street != null ? street : street = Resources.Load<Texture2D>("Cars/street");
+        /// <summary>What paint, chrome and windows mirror: all round, 8 sizes from sharp to dull (tools/cars/mirror.py).</summary>
+        public static Cubemap Mirror
+        {
+            get
+            {
+                if (mirror != null) return mirror;
+                const int side = 128;
+                var file = Resources.Load<TextAsset>("Cars/mirror");
+                var data = file.bytes;
+                mirror = new Cubemap(side, GraphicsFormat.R8G8B8A8_SRGB, TextureCreationFlags.MipChain) { name = "Mirror", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+                int at = 0;
+                for (int n = side, m = 0; n > 0; n /= 2, m++)
+                    for (int face = 0; face < 6; face++, at += n * n * 4) mirror.SetPixelData(data, m, (CubemapFace)face, at);
+                mirror.Apply(false, true);
+                Resources.UnloadAsset(file);
+                return mirror;
+            }
+        }
 
         public static Texture2D Dust => dust != null ? dust : dust = Resources.Load<Texture2D>("Cars/dust");
 

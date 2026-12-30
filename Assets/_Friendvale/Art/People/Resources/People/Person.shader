@@ -61,12 +61,14 @@ Shader "Friendvale/Person"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float4 uv : TEXCOORD0;         // u, v, layer, skin
-                float4 worldFog : TEXCOORD1;   // position, fog
+                float3 uv : TEXCOORD0;         // u, v, layer
+                float4 view : TEXCOORD1;       // to the viewer, not shortened; fog
                 half3 normal : TEXCOORD2;
-                half4 tangent : TEXCOORD3;
-                half4 paint : TEXCOORD4;       // tint, shade
-                float4 shadow : TEXCOORD5;
+                half3 tangent : TEXCOORD3;
+                half3 across : TEXCOORD6;      // the bumps' second direction
+                half4 paint : TEXCOORD4;       // tint, skin
+                half shade : TEXCOORD7;
+                float4 shadow : TEXCOORD5;     // place in the shadow map; how far the sun's shadows have faded
             };
 
             Varyings vert(Attributes v)
@@ -77,57 +79,58 @@ Shader "Friendvale/Person"
                 float4 p = float4(v.positionOS.xyz, 1.0);
                 float3 w = TransformObjectToWorld(float3(dot(x, p), dot(y, p), dot(z, p)));
                 o.positionCS = TransformWorldToHClip(w);
-                o.uv = float4(v.uv, round(v.kind.x * 3.0), v.kind.y);
-                o.worldFog = float4(w, FvFogAmount(w));
-                o.normal = TransformObjectToWorldNormal(float3(dot(x.xyz, v.normalOS), dot(y.xyz, v.normalOS), dot(z.xyz, v.normalOS)));
-                o.tangent = half4(TransformObjectToWorldDir(float3(dot(x.xyz, v.tangentOS.xyz), dot(y.xyz, v.tangentOS.xyz), dot(z.xyz, v.tangentOS.xyz))), v.tangentOS.w);
-                o.paint = half4(v.tint.rgb * 2.5h, v.kind.z);
-                o.shadow = FvShadowCoord(w + (float3)o.normal * 0.01);
+                o.uv = float3(v.uv, round(v.kind.x * 3.0));
+                o.view = float4(_WorldSpaceCameraPos - w, FvFogAmount(w));
+                float3 g = normalize(TransformObjectToWorldNormal(float3(dot(x.xyz, v.normalOS), dot(y.xyz, v.normalOS), dot(z.xyz, v.normalOS))));
+                float3 t = normalize(TransformObjectToWorldDir(float3(dot(x.xyz, v.tangentOS.xyz), dot(y.xyz, v.tangentOS.xyz), dot(z.xyz, v.tangentOS.xyz))));
+                o.normal = g; o.tangent = t; o.across = cross(g, t) * v.tangentOS.w;
+                o.paint = half4(v.tint.rgb * 2.5h, v.kind.y);
+                o.shade = v.kind.z;
+                o.shadow = float4(FvShadowCoord(w + g * 0.01).xyz, FvShadowFade(w));
                 return o;
             }
 
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                // Few numbers at a time, in halves, the shadow first: then the phone's chip works on twice as many dots at once (tools/mali/cycles.py).
+                half shadow = FvShadowFaded(i.shadow.xyz, i.shadow.w);
                 float layer = floor(i.uv.z + 0.5);
-                half hair = layer > 2.5 ? 1.0h : 0.0h;
                 half4 a = SAMPLE_TEXTURE2D_ARRAY(_Sheets, sampler_Sheets, i.uv.xy, layer);
+                half hair = layer > 2.5 ? 1.0h : 0.0h;
                 // The edge of a hair card stays one pixel wide at any distance.
-                half cover = lerp(1.0h, saturate((a.a - 0.45h) / max(fwidth(a.a), 0.0001h) + 0.5h), hair);
+                half cover = saturate((a.a - 0.45h) * rcp(max(fwidth(a.a), 0.0001h)) + 0.5h) * hair + (1.0h - hair);
                 clip(cover - 0.02h);
 
-                half skin = i.uv.w, shade = i.paint.a;
-                half3 g = normalize(i.normal) * (front ? 1.0h : lerp(1.0h, -1.0h, hair));
-                half3 n = g;
+                half skin = i.paint.a;
+                half3 n = i.normal * (1.0h - 2.0h * hair * (front ? 0.0h : 1.0h));
                 half gloss = 0.10h;
                 UNITY_BRANCH
                 if (_Detail > 0.01h)
                 {
                     half3 s = SAMPLE_TEXTURE2D_ARRAY(_Surfaces, sampler_Surfaces, i.uv.xy, min(layer, 2.0)).rgb;
-                    s = lerp(s, half3(0.5h, 0.5h, 0.10h), hair);
-                    half3 t = normalize(i.tangent.xyz);
-                    half3 b = cross(g, t) * i.tangent.w;
-                    half2 k = (s.rg * 2.0h - 1.0h) * _Detail;
-                    n = normalize(t * k.x + b * k.y + g * sqrt(max(0.05h, 1.0h - dot(k, k))));
-                    gloss = s.b * _Detail;
+                    half2 k = (s.rg * 2.0h - 1.0h) * (_Detail * (1.0h - hair));
+                    n = i.tangent * k.x + i.across * k.y + n * (1.0h - 0.5h * dot(k, k));
+                    gloss = (s.b + (0.10h - s.b) * hair) * _Detail;
                 }
+                n *= rsqrt(dot(n, n));
+                half3 to = _MainLightPosition.xyz, v = i.view.xyz * rsqrt(dot(i.view.xyz, i.view.xyz));
+                half ns = dot(n, to), nv = dot(n, v), vs = dot(v, to), up = n.y, back = 2.0h * nv * up - v.y;
+                half direct = saturate(ns) * shadow;
 
-                Light sun = GetMainLight();
-                half shadow = FvShadow(i.shadow, i.worldFog.xyz);
-                half3 v = normalize(_WorldSpaceCameraPos - i.worldFog.xyz);
-                half nl = dot(n, sun.direction);
-                half direct = saturate(nl);
+                // Cloth stays matt, buckles and shoes shine.
+                half nh = saturate((ns + nv) * rsqrt(max(2.0h + 2.0h * vs, 0.01h)));
+                half spark = exp2((nh - 1.0h) * 1.4427h * exp2(3.0h + gloss * 5.0h)) * direct;
+                spark *= 0.03h + gloss * gloss * 0.6h + (0.014h + gloss * (0.30h - 0.6h * gloss)) * skin;
+                half rim = 1.0h - saturate(nv);
+                rim *= rim; rim *= rim * ((0.05h + gloss * 0.22h) * i.shade);
+
                 // Light creeps a little way round skin, red the furthest.
-                half3 soft = saturate((nl.xxx + half3(0.38h, 0.16h, 0.10h)) / half3(1.38h, 1.16h, 1.10h));
-                half3 lit = lerp(direct.xxx, soft * soft * 0.35h + soft * 0.65h, skin) * (min(1.0h, shade * 1.5h) * shadow);
-                half3 c = a.rgb * i.paint.rgb * (sun.color * lit + FvAmbient(n) * shade);
-
-                float3 h = normalize((float3)sun.direction + (float3)v);
-                half spark = pow(saturate(dot((float3)n, h)), exp2(3.0 + gloss * 5.0)) * direct * shadow;
-                half rim = 1.0h - saturate(dot(n, v));
-                rim *= rim; rim *= rim;
-                c += sun.color * (spark * lerp(0.03h + gloss * gloss * 0.6h, 0.044h + gloss * 0.30h, skin))   // cloth stays matt, buckles and shoes shine
-                    + FvAmbient(reflect(-v, n)) * (rim * (0.05h + gloss * 0.22h) * shade);
-                return half4(FvFinish(c, i.worldFog.w), cover);
+                half3 soft = saturate(ns * half3(0.7246h, 0.8621h, 0.9091h) + half3(0.2754h, 0.1379h, 0.0909h));
+                half round_ = min(1.0h, i.shade * 1.5h);
+                half3 lit = soft * (soft * 0.35h + 0.65h) * (skin * round_ * shadow) + direct * (1.0h - skin) * round_;
+                half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + FvAmbientUp(up) * i.shade);
+                c += _MainLightColor.rgb * spark + FvAmbientUp(back) * rim;
+                return half4(FvFinish(c, i.view.w), cover);
             }
             ENDHLSL
         }

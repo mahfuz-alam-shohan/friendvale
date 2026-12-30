@@ -166,8 +166,20 @@ namespace Friendvale.Places
             return true;
         }
 
+        SoftShade shade;
+
+        /// <summary>The shade under whoever stands inside one of the houses.</summary>
+        internal void Shade(Vector3 feet, float turn)
+        {
+            foreach (var p in All)
+                if (p.Inside && p.Covers(feet, out float floor)) { (shade ??= new SoftShade(ground)).Under(feet, floor, turn); return; }
+            shade?.Hide();
+        }
+
         void LateUpdate()
         {
+            var body = PlayerBody.Current;
+            if (body != null && !body.Sitting && !body.Away && known != null) Shade(player.transform.position, player.transform.eulerAngles.y); else shade?.Hide();
             if (carried == null) return;
             if (!Hand(out var at)) return;
             carried.position = at;
