@@ -51,8 +51,8 @@ namespace Friendvale.EditorTools
         public struct Glow { public Vector3 at; public float radius; }
         public readonly List<Glow> glows = new List<Glow>();
         /// <summary>A four-cornered piece of lamplight on anything else: a yard, a wall. Each corner says where it lies in the pool; 0,0 is brightest, and
-        /// there is none left at a distance of 1.</summary>
-        public struct Gleam { public Vector3 a, b, c, d; public Vector2 ua, ub, uc, ud; }
+        /// there is none left at a distance of 1. Layers: each doubles what lies under it.</summary>
+        public struct Gleam { public Vector3 a, b, c, d; public Vector2 ua, ub, uc, ud; public int layers; }
         public readonly List<Gleam> gleams = new List<Gleam>();
         public readonly RoadNet net;
         /// <summary>The marks that all this leaves on open ground.</summary>

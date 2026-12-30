@@ -2,7 +2,7 @@
 // No real lights are used, so a whole street of lamps costs next to nothing. By day the discs fold away.
 Shader "Friendvale/LampLight"
 {
-    Properties { _Color ("Light", Color) = (1, 0.62, 0.30, 1) _Strength ("Strength", Range(0, 20)) = 8 }
+    Properties { _Color ("Light", Color) = (1, 0.62, 0.30, 1) _Strength ("Strength", Range(0, 20)) = 8 _Most ("Brightest", Float) = 60 }
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" }
@@ -22,6 +22,7 @@ Shader "Friendvale/LampLight"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 half _Strength;
+                half _Most;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; half3 uv : TEXCOORD0; };
@@ -36,7 +37,8 @@ Shader "Friendvale/LampLight"
             half4 frag(Varyings i) : SV_Target
             {
                 half f = saturate(1.0h - dot(i.uv.xy, i.uv.xy));
-                return half4(_Color.rgb * (_Strength * f * f * i.uv.z), 0);
+                // Each layer can only double what lies under it; more than that would turn the light white. _Most = 1 keeps its colour.
+                return half4(_Color.rgb * min(_Strength * f * f * i.uv.z, _Most), 0);
             }
             ENDHLSL
         }

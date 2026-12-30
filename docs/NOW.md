@@ -9,6 +9,17 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 - **Garage, car wash, petrol station** (branch `cars`, with main merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
   repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
   a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
+  **Paused Dec 30, 11:52 UTC, on the owner's word.** State:
+  - Done and checked in run 52731059833 (11:43 UTC, commit c09650b): 221 of 221 editor tests, 16 of 17 play tests. Its pictures are in `docs/pictures`
+    (`sun-place-*`, `sun-crash-*`, `car-*`, `people-*`). It made no app, since one test failed.
+  - Changed after that run, checked only without Unity (`code.sh`, `shaders.py`, `cycles.py` are clean), so no picture shows it yet:
+    the failed test (a cone in a row was stopped by the next cone and pressed under the car: `LooseThings.Bump` waits 0.08 s now, not 0.25);
+    the sun's gleam on glass and paint, which had grown too wide (`Car.shader`, compared with `before_after.py`); lamplight of the three places at night,
+    too weak and pinkish at its rim (`LampLight.shader` `_Most`, layers in `TownBuilder.Gleam`, material `PlaceLight`); a thin gap over the garage's big doors
+    (`tools/art/places.py`); two more stops in the speed test, petrol station at night and garage inside; main of 0.1.114 is merged in.
+  - Next step: one run on `cars` with `world` and `build_apk`; look at `sun-place-petrol-night`, `sun-place-garage-night`, `car-front-noon`, `car-front-morning`,
+    `sun-place-garage-in`; every test green. Then merge into main, but only after the owner's speed test of 0.1.114 is back, and send the app.
+  - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test

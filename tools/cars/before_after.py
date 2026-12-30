@@ -1,5 +1,5 @@
 """Draws a car on this computer with the game's own Car.shader (as it stands, or as it was at a commit), without Unity, and shows what a change does to its look:
-    python3 tools/cars/before_after.py [commit]        four cars at four times of day; writes look.png: now, and beside it six times the difference to the commit (HEAD)
+    python3 tools/cars/before_after.py [commit]        five cars at four times of day; writes look.png: now, and beside it six times the difference to the commit (HEAD)
 Needs moderngl and PyOpenGL (pip), glslangValidator and spirv-cross (apt). The sun's shadow map is left out: everything stands in the sun."""
 import json, math, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,7 +82,8 @@ def main(car,at,out,mood='Noon',finish=(.36,0,0),film=(0,0,0,0),paint=(150,26,22
 ROW = True
 
 CASES = [('grand_tourer', dict()), ('sport_sedan', dict(finish=(.62, .35, 0), paint=(30, 60, 110), eye=(-3.6, 1.4, 3.9), mood='Morning')),
-         ('luxury_suv', dict(film=(.8, .6, 0, 0), paint=(200, 200, 195), eye=(3.8, 1.6, -4.4), mood='Evening')), ('executive_sedan', dict(film=(0, 0, .9, .9), paint=(20, 20, 24), eye=(-3.2, 1.2, -4.2), mood='Night'))]
+         ('luxury_suv', dict(film=(.8, .6, 0, 0), paint=(200, 200, 195), eye=(3.8, 1.6, -4.4), mood='Evening')), ('executive_sedan', dict(film=(0, 0, .9, .9), paint=(20, 20, 24), eye=(-3.2, 1.2, -4.2), mood='Night')),
+         ('executive_sedan', dict(paint=(30, 45, 90), eye=(5.4, 1.6, .47), mood='Morning'))]      # the last looks into the sun: there a gleam's shape shows
 
 if __name__ == '__main__':
     import tempfile

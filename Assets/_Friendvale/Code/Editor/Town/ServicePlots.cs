@@ -83,7 +83,7 @@ namespace Friendvale.EditorTools
                 {
                     a = World(d, along - halfAlong, back + (k - 1) * halfBack, up), b = World(d, along + halfAlong, back + (k - 1) * halfBack, up),
                     c = World(d, along + halfAlong, back + k * halfBack, up), d = World(d, along - halfAlong, back + k * halfBack, up),
-                    ua = new Vector2(-1f, k == 0 ? 1f : dim), ub = new Vector2(1f, k == 0 ? 1f : dim), uc = new Vector2(1f, k == 0 ? dim : 1f), ud = new Vector2(-1f, k == 0 ? dim : 1f),
+                    ua = new Vector2(-1f, k == 0 ? 1f : dim), ub = new Vector2(1f, k == 0 ? 1f : dim), uc = new Vector2(1f, k == 0 ? dim : 1f), ud = new Vector2(-1f, k == 0 ? dim : 1f), layers = 3,
                 });
         }
 
@@ -102,7 +102,7 @@ namespace Friendvale.EditorTools
                 gleams.Add(new Gleam
                 {
                     a = P(Near(p), 0f), b = P(Near(q), 0f), c = P(q * wide, far), d = P(p * wide, far),
-                    ua = new Vector2(u, dim), ub = new Vector2(w, dim), uc = new Vector2(w, 1f), ud = new Vector2(u, 1f),
+                    ua = new Vector2(u, dim), ub = new Vector2(w, dim), uc = new Vector2(w, 1f), ud = new Vector2(u, 1f), layers = 2,
                 });
             }
         }
@@ -114,7 +114,7 @@ namespace Friendvale.EditorTools
             gleams.Add(new Gleam
             {
                 a = P(-half, y0), b = P(half, y0), c = P(half, y1), d = P(-half, y1),
-                ua = new Vector2(0f, dim0), ub = new Vector2(0f, dim0), uc = new Vector2(0f, dim1), ud = new Vector2(0f, dim1),
+                ua = new Vector2(0f, dim0), ub = new Vector2(0f, dim0), uc = new Vector2(0f, dim1), ud = new Vector2(0f, dim1), layers = 2,
             });
         }
 
@@ -130,7 +130,7 @@ namespace Friendvale.EditorTools
                 gleams.Add(new Gleam
                 {
                     a = World(d, -7.4f, mid, under), b = World(d, 7.4f, mid, under), c = World(d, 7.4f, mid + s * 4.3f, under), d = World(d, -7.4f, mid + s * 4.3f, under),
-                    ua = new Vector2(-0.5f, 0.5f), ub = new Vector2(0.5f, 0.5f), uc = new Vector2(0.5f, 0.72f), ud = new Vector2(-0.5f, 0.72f),
+                    ua = new Vector2(-0.5f, 0.5f), ub = new Vector2(0.5f, 0.5f), uc = new Vector2(0.5f, 0.72f), ud = new Vector2(-0.5f, 0.72f), layers = 2,
                 });
             foreach (float x in new[] { -5.3f, 0f, 5.3f })
                 foreach (var (ox, oz) in Round4)

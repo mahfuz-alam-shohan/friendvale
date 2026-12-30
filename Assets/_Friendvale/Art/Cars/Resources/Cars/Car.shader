@@ -266,13 +266,20 @@ Shader "Friendvale/Car"
 
                 half3 to = _MainLightPosition.xyz, v = i.view.xyz * rsqrt(dot(i.view.xyz, i.view.xyz));
                 half side = dot(n, v), nv = saturate(side), up = n.y, direct = saturate(dot(n, to)) * shadow;
-                half3 r = n * (2.0h * side) - v;        // where it mirrors to; the sun's gleam is seen the same way
+                half3 r = n * (2.0h * side) - v;        // where it mirrors to
                 half shiny = gleam + metal, clear = smoothstep(0.42h, 0.62h, shiny);
                 half power = exp2(1.0h + gleam * 9.0h);
-                half spot = exp2((dot(r, to) - 1.0h) * 0.3607h * power);
+                half f1 = 1.0h - nv, edge = f1 * f1;
+            #if defined(_GLASS)
+                // As seen on the arrow half way between sun and viewer: low over the glass a gleam grows long and narrow, not round and wide.
+                float sum = dot(n, to) + side;
+                half spot = exp2((half)(sum * sum / (2.0 + 2.0 * dot(v, to)) - 1.0) * 0.7213h * power);
+            #else
+                // The same without the arrow, which would cost the second row of dots: low over the paint as much smaller as it would be narrower.
+                half spot = exp2((dot(r, to) - 1.0h) * (0.3607h + 1.7h * edge) * power);
+            #endif
                 spot *= direct * (power * (0.04h + 0.08h * pm) + 0.3h + 0.7h * pm);
                 // How much of what it mirrors the surface sends back: without colour, and in its own colour (metal).
-                half f1 = 1.0h - nv, edge = f1 * f1;
                 edge *= edge * f1;
                 half shows = smoothstep(0.1h, 0.6h, shiny), plain = (0.04h + 0.03h * _Finish.y) * (1.0h - metal);
                 half much = shows * (plain + (gleam - plain) * edge), own = shows * metal * (1.0h - edge);
