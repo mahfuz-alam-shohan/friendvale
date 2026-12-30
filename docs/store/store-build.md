@@ -13,8 +13,11 @@ The file Google Play takes is an app bundle (`.aab`), not the test APK. It is ma
 
 Run **Unity check** by hand with "Make the Google Play file" on (`build_store`). Only one run can wait at a time, so look for a running one first.
 The run makes the bundle (`StoreBuild.cs`), runs all tests, holds the bundle against Google's rules (`tools/store/check_bundle.py`: Android 16, 64-bit ARM,
-16 KB pages, no test build, permissions, download size), signs it, and then starts the same game on a pretend phone (`tools/store/start_on_phone.py`,
-pictures `docs/pictures/store-*.png`). The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
+16 KB pages, no test build, permissions, download size) and signs it. The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
+
+Then run **Phone check** by hand with that run's number in `store_run` (the long number in its address). It starts the very same file on a pretend phone, taps Play
+and keeps pictures (`docs/pictures/store-*.png`, `tools/store/start_on_phone.py`). Unity 6.7 makes no PC chip code for Android any more, so the pretend phone has to
+be one that runs ARM code on a PC: Android 11 does, Android 13 does not.
 
 Only the branch's own code is in it. A finished store build says nothing about speed: only a real phone can.
 

@@ -9,7 +9,7 @@ namespace Friendvale.EditorTools
     /// <summary>
     /// The build for Google Play (docs/store/store-build.md): an app bundle (.aab) without test buttons, ARM only, for the Android
     /// version Google asks for. It leaves Unity without the owner's signature; the workflow signs it when his key is in GitHub's secrets.
-    /// Beside it the same game as an app for the pretend phone (PC chip code), so a check can start it. That one is never handed out.
+    /// The check on GitHub makes an app from this very file and starts it on a pretend phone (.github/workflows/phone-check.yml).
     /// </summary>
     public static class StoreBuild
     {
@@ -41,13 +41,6 @@ namespace Friendvale.EditorTools
                 EditorUserBuildSettings.buildAppBundle = true;
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 Make($"friendvale-store-{version}.aab");
-
-                if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_PRETEND") != "0")
-                {
-                    EditorUserBuildSettings.buildAppBundle = false;
-                    PlayerSettings.Android.targetArchitectures = AndroidArchitecture.X86_64;
-                    Make("pretend-phone.apk");
-                }
             }
             finally
             {
