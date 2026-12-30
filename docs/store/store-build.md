@@ -15,13 +15,15 @@ Run **Unity check** by hand with "Make the Google Play file" on (`build_store`).
 The run makes the bundle (`StoreBuild.cs`), runs all tests, holds the bundle against Google's rules (`tools/store/check_bundle.py`: Android 16, 64-bit ARM,
 16 KB pages, no test build, permissions, download size) and signs it. The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
 
-Then run **Phone check** by hand with that run's number in `store_run` (the long number in its address). It starts the very same file on a pretend phone, taps Play
-and keeps pictures (`docs/pictures/store-*.png`, `tools/store/start_on_phone.py`). Unity 6.7 makes no PC chip code for Android any more, so the pretend phone has to
-be one that runs ARM code on a PC: Android 15's does; 11 and 12 stop on it and 13 can't install it.
+The owner tries the game on their own phone. A pretend phone on GitHub is no stand-in (**Phone check**, tried on Dec 30, 2026, stopped at the owner's word): Unity 6.7
+makes no PC chip code for Android, only Android 15's pretend phone runs the ARM code, and without a graphics chip the game stops there before the menu.
 
 Only the branch's own code is in it. A finished store build says nothing about speed: only a real phone can.
 
 ## The upload key: the owner's, made once
+
+Friendvale's key exists since Dec 30, 2026. The owner has it, and their own Claude Code session signs and uploads (branch `claude/awesome-johnson-hem1xx`, pull request 2).
+Don't make another. The steps below are only for signing on GitHub instead.
 
 The owner has only a phone, so every step here works in a phone's browser. Write new steps for him the same way.
 
