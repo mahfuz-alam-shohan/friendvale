@@ -63,6 +63,43 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void PowerLines_StayOverHeads_AndEndWhereTheyBelong()
+        {
+            Assert.Greater(town.wires.Count, 10);
+            foreach (var w in town.wires)
+            {
+                for (int i = 0; i <= 10; i++)
+                {
+                    float t = i / 10f;
+                    var p = Vector3.Lerp(w.a, w.b, t) + Vector3.down * (4f * w.sag * t * (1f - t));
+                    Assert.Greater(p.y - MapLayout.HeightAt(p.x, p.z), 2.4f, $"a wire at {p.x:0}, {p.z:0} hangs into the way");
+                }
+                Assert.Less((w.b - w.a).magnitude, 46f, "a wire jumps over something");
+            }
+        }
+
+        [Test]
+        public void OnlyTheLivedInStreet_HasWornLawns()
+        {
+            int worn = 0, kept = 0;
+            foreach (var p in map.town.plots)
+            {
+                if (p.building == "playground") continue;
+                float most = 0f; bool any = false;
+                for (float along = -0.4f; along <= 0.4f; along += 0.1f)
+                    for (float back = 1f; back < p.depth - 1f; back += 1.5f)
+                    {
+                        MapLayout.PlotPoint(p, along * p.width, back, out float x, out float z);
+                        if (!town.Worn(x, z, out float rough, out float dry)) continue;
+                        any = true; most = Mathf.Max(most, dry);
+                        Assert.LessOrEqual(rough, 0.49f, "a lawn stays more lawn than meadow");
+                    }
+                if (any && most > 0.1f) worn++; else if (!any) kept++;
+            }
+            Assert.Greater(worn, 6); Assert.Greater(kept, 20);
+        }
+
+        [Test]
         public void EveryPlot_IsLightEnough()
         {
             foreach (var p in town.plots)
