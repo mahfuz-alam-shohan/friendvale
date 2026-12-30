@@ -184,6 +184,7 @@ jobs:
           if run_unity xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH"; then
             exit 0
           fi
+          if grep -q "Store build failed" "$RUNNER_TEMP/unity.log"; then echo "The store build failed; not trying it a second time."; exit 1; fi
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
@@ -210,20 +211,28 @@ jobs:
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
           fi
 
+      - name: Keep its twin for the pretend phone
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pretend-phone-${{ github.run_number }}
+          retention-days: 3
+          path: Builds/pretend-phone.apk
+
       # The Google Play file: held against Google's rules, then signed if the owner's upload key is in GitHub's secrets.
       - name: Check the Google Play file
-        if: env.BUILD_STORE == '1'
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
         shell: bash
         run: |
           set -euo pipefail
           player="$(dirname "$UNITY_EDITOR_PATH")/Data/PlaybackEngines/AndroidPlayer"
           jar="$(find "$player" -name 'bundletool*.jar' | head -1)"; java="$(find "$player/OpenJDK" -name java -path '*bin*' | head -1)"
           echo "With $jar"
-          python3 -I tools/store/check_bundle.py "$(ls Builds/*.aab)" "$jar" "$java" "$RUNNER_TEMP/made" 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
           echo "JDK_PROGRAMS=$(dirname "$java")" >> "$GITHUB_ENV"
+          python3 -I tools/store/check_bundle.py "$(ls Builds/*.aab)" "$jar" "$java" "$RUNNER_TEMP/made" 2>&1 | tee -a "$RUNNER_TEMP/unity.log"
 
       - name: Sign the Google Play file
-        if: env.BUILD_STORE == '1'
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
         shell: bash
         env:
           UPLOAD_KEY: ${{ secrets.FRIENDVALE_UPLOAD_KEY }}
@@ -234,21 +243,13 @@ jobs:
           (cd Builds && sha256sum *.aab | tee -a "$RUNNER_TEMP/unity.log")
 
       - name: Keep the Google Play file
-        if: env.BUILD_STORE == '1'
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.BUILD_STORE == '1' }}
         uses: actions/upload-artifact@v4
         with:
           name: friendvale-google-play-${{ github.run_number }}
           retention-days: 30
           if-no-files-found: error
           path: Builds/*.aab
-
-      - name: Keep its twin for the pretend phone
-        if: env.BUILD_STORE == '1'
-        uses: actions/upload-artifact@v4
-        with:
-          name: pretend-phone-${{ github.run_number }}
-          retention-days: 3
-          path: Builds/pretend-phone.apk
 
       # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
       - name: Save generated project files and pictures
@@ -319,7 +320,7 @@ jobs:
   # Starts the store build's twin (the same game with PC chip code) on a pretend Android phone, the way a player would.
   store-on-a-phone:
     needs: check
-    if: inputs.build_store
+    if: ${{ !cancelled() && inputs.build_store }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

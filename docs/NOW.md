@@ -4,6 +4,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made, checked and signed is in `docs/store/store-build.md`. First run not finished
+  yet. The upload key, the upload itself, Google's forms and the release are the owner's. Next: read the run, look at `docs/pictures/store-*.png`, then "Fix first" in `docs/store/README.md`.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
