@@ -193,7 +193,7 @@ namespace Friendvale.EditorTools
                 var pos = new List<Vector3>(); var way = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
                 foreach (var w in pair.Value)
                 {
-                    int n = Mathf.Clamp(Mathf.CeilToInt((w.b - w.a).magnitude / 3f), 4, 14);
+                    int n = Mathf.Clamp(Mathf.CeilToInt((w.b - w.a).magnitude / 1.8f), 6, 20);
                     for (int i = 0; i <= n; i++)
                     {
                         float t = i / (float)n;
@@ -212,9 +212,25 @@ namespace Friendvale.EditorTools
                 var go = new GameObject(mesh.name);
                 go.transform.position = origin;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                LandBuilder.Quiet(go.AddComponent<MeshRenderer>(), mat);
+                var r = go.AddComponent<MeshRenderer>();
+                LandBuilder.Quiet(r, mat);
+                // Its shader has faded them out by then, so no phone draws what nobody sees.
+                var group = go.AddComponent<LODGroup>();
+                group.SetLODs(new[] { new LOD(0.1f, new Renderer[] { r }) });
+                group.localReferencePoint = mesh.bounds.center;
+                group.size = Mathf.Max(mesh.bounds.size.x, mesh.bounds.size.y, mesh.bounds.size.z);
+                var lods = group.GetLODs();
+                lods[0].screenRelativeTransitionHeight = Share(group.size, 190f);
+                group.SetLODs(lods);
                 place(go);
             }
+        }
+
+        /// <summary>LOD switches go by how much of the screen's height an object fills: size / (2 * distance * tan(half the view)). This is the share it fills so many metres from its edge, on Medium.</summary>
+        static float Share(float size, float metres)
+        {
+            const float tan = 0.5543f, bias = 0.8f;   // 58 degree view; Medium's LOD bias
+            return Mathf.Clamp(size / (2f * (metres + size * 0.35f) * tan) * bias, 0.012f, 0.95f);
         }
 
         /// <summary>nearTo, farTo: metres to which each version shows on Medium.</summary>
@@ -248,14 +264,11 @@ namespace Friendvale.EditorTools
             if (hasFar) whole.Encapsulate(far.bounds);
             group.localReferencePoint = whole.center;
             group.size = Mathf.Max(whole.size.x, whole.size.y, whole.size.z);
-            // LOD switches go by how much of the screen's height an object fills: size / (2 * distance * tan(half the view)).
-            const float tan = 0.5543f, bias = 0.8f;   // 58 degree view; Medium's LOD bias
-            float Share(float metres) => Mathf.Clamp(group.size / (2f * (metres + group.size * 0.35f) * tan) * bias, 0.012f, 0.95f);
             if (hasFar)
             {
                 var lods = group.GetLODs();
-                lods[0].screenRelativeTransitionHeight = Share(nearTo);
-                lods[1].screenRelativeTransitionHeight = Mathf.Min(Share(farTo), lods[0].screenRelativeTransitionHeight * 0.5f);
+                lods[0].screenRelativeTransitionHeight = Share(group.size, nearTo);
+                lods[1].screenRelativeTransitionHeight = Mathf.Min(Share(group.size, farTo), lods[0].screenRelativeTransitionHeight * 0.5f);
                 group.SetLODs(lods);
             }
             var solid = root.AddComponent<MeshCollider>();

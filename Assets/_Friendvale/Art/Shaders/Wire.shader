@@ -34,7 +34,7 @@ Shader "Friendvale/Wire"
                 half fog = FvFogAmount(w);
                 o.uv = half2(v.uv.x, _Thick / wide);
                 half3 c = _Color.rgb * (FvAmbient(half3(0, 0.3h, 0)) + GetMainLight().color * 0.35h);
-                o.colour = half4(FvFinish(c, fog), 1.0h - fog);
+                o.colour = half4(FvFinish(c, fog), (1.0h - fog) * saturate((180.0 - far) * 0.02));      // gone at 180 metres
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

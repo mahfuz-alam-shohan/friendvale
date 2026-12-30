@@ -207,17 +207,24 @@ namespace Friendvale.EditorTools
             Trod(d, new Vector2(along, behind + 0.4f), new Vector2(along + 0.6f, back), 0.4f);
         }
 
-        /// <summary>One lawn in three was last mown weeks ago: long tufts all over it. The others keep a few by the fence.</summary>
+        /// <summary>One lawn in three was last mown weeks ago: the grass stands up in clumps all over it. The others keep a few by the fence.</summary>
         void Unmown(PlotData d)
         {
             bool long_ = Roll(d.id, 96) < 0.34f;
             float hw = d.width * 0.5f;
-            for (int i = 0; i < (long_ ? 170 : 26); i++)
+            for (int k = 0; k < (long_ ? 44 : 9); k++)
             {
-                float along = (Roll(d.id * 113 + i, 97) * 2f - 1f) * (hw - 0.6f), back = 0.7f + Roll(d.id * 127 + i, 98) * (d.depth - 1.4f);
-                if (!long_ && Mathf.Abs(along) < hw - 3f) continue;
-                MapLayout.PlotPoint(d, along, back, out float x, out float z);
-                if (!Bare(x, z, 0.15f)) Tuft(x, z, 0f, 2 + Hash(d.id * 131 + i, 99) % (long_ ? 7 : 4));
+                float along = (Roll(d.id * 113 + k, 97) * 2f - 1f) * (hw - 0.9f), back = 1f + Roll(d.id * 127 + k, 98) * (d.depth - 2f);
+                if (!long_ && Mathf.Abs(along) < hw - 2.6f) along = Mathf.Sign(along) * (hw - 0.6f - 1.6f * Roll(d.id * 109 + k, 95));
+                // Taller in the middle of a clump, thinner and lower towards its rim.
+                int n = 4 + Hash(d.id * 131 + k, 99) % (long_ ? 7 : 4);
+                float wide = 0.35f + 0.65f * Roll(d.id * 137 + k, 94);
+                for (int i = 0; i < n; i++)
+                {
+                    float r = Mathf.Sqrt((i + 0.3f) / n), turn = i * 2.4f + k;
+                    MapLayout.PlotPoint(d, along + Mathf.Cos(turn) * r * wide * 1.4f, back + Mathf.Sin(turn) * r * wide, out float x, out float z);
+                    if (!Bare(x, z, 0.15f)) Tuft(x, z, 0f, Mathf.Max(1, Mathf.RoundToInt((long_ ? 4.6f : 3.2f) * (1.1f - 0.75f * r))));
+                }
             }
         }
 
