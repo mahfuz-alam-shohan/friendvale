@@ -6,10 +6,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
-- **Garage, car wash, petrol station** (branch `cars`, with `fast` merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
+- **Garage, car wash, petrol station** (branch `cars`, with main merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
   repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
   a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
-- **Speed** (branch `fast`): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
+- **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
   was made anew: seven minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
