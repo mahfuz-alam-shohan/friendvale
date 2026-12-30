@@ -4,6 +4,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **App 0.1.100** (run 52706583881, 08:20 UTC): everything stands in the ground now. Trunks widen into roots, bushes grow from the soil, bare earth and shade lie at
+  the foot of trees, walls, fences and benches (`Editor/Town/Footings.cs`: marks worked into each cell's own map; `tools/art/nature.py`); the barn house's roof meets
+  its walls. Faster on High with the same look: soft shadows with 4 reads in place of 9, trees drawn from near to far, the leaves nearest the sun first in the
+  shadow map (`docs/speed-budget.md`). My estimate: oak wood 28 ms (was 34.1), village 30 to 31 (was 35.7); only a speed test on the phone can tell. 217 of 217 editor
+  and 16 of 16 play tests passed; merged into main.
+- **Being made:** Orchard Lane as the lived-in sample, branch `street` (`Editor/Town/LivedIn.cs`, switched on by road number in the map's `town.lived`).
 - **App 0.1.98** (run 52697260905, 07:10 UTC): the cars' second round and health, see `docs/cars.md` and `docs/screens.md`. Driving worked out anew (tyre grip, weight,
   springs, kerbs, slopes, crashes), softer steering, pedals and camera; matt, satin and plain paint in deep colours with dust and water on top; signs, bins, cones and
   balls that fly when hit; the makers' own dark insides, all six with seat patterns and screens that show a picture; a slim health bar. 210 of 213 editor tests passed,
