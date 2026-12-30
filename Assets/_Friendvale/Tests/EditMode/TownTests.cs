@@ -69,12 +69,20 @@ namespace Friendvale.Tests
             foreach (var n in RoadNet.Build(map).nodes)
             {
                 if (!n.Junction && !n.Bend) continue;
-                if (n.Bend) bends++;
+                var at = n.pos;
+                if (n.Bend)
+                {
+                    // Round a bend the road's middle runs inside the point where the two streets' lines meet.
+                    bends++;
+                    var in2 = (n.arms[0].dir + n.arms[1].dir).normalized;
+                    float along = Vector2.Dot(n.arms[0].dir, in2);
+                    at += new Vector3(in2.x, 0f, in2.y) * (n.arms[0].trim * (1f - Mathf.Sqrt(1f - along * along)) / along);
+                }
                 foreach (var b in town.blocks.Values)
                     foreach (var p in b.streets.pos)
                     {
                         var w = p + b.origin;
-                        float dx = w.x - n.pos.x, dz = w.z - n.pos.z;
+                        float dx = w.x - at.x, dz = w.z - at.z;
                         if (dx * dx + dz * dz < 2.5f * 2.5f && w.y - n.pos.y < 3f) Assert.Less(w.y - n.pos.y, 0.1f, $"something stands on the crossing at {n.pos.x:0}, {n.pos.z:0}");
                     }
             }

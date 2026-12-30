@@ -214,7 +214,7 @@ def washing():
     def hang(at, outline, h, tint, folds, seed, pegs=(0.0, 1.0), z=0.0):
         """Soft cloth: outline(v) gives its left and right side at v (0 at the line, 1 at its lower edge), in metres from `at`.
         It droops between its pegs, falls in folds that open downwards, and the wind has the lower edge a little."""
-        cols, rows = (2, 1) if m.detail else (max(4, int(folds * 3)), 3)
+        cols, rows = (2, 1) if m.detail else (max(3, int(folds * 2.4)), 3)
         def P(u, v):
             l, r = outline(v); x = l + (r - l) * u
             gap = min(abs(u - p) for p in pegs) * (r - l)
@@ -560,13 +560,13 @@ def firewood():
     if m.detail: m.box(V(0, 0.42, 0), (1.7, 0.84, 0.42), "planks", WALL, skip="y"); return m
     for x in (-0.88, 0.88): m.beam(V(x, 0, 0.0), V(x * 1.02, 1.05, 0.0), 0.06, 0.06, "planks", WALL)
     y = 0.0
-    for r in range(7):
-        n = 12 - (r == 6) * 5; x = -0.80 + 0.066 * (r % 2)
+    for r in range(5):
+        n = 9 - (r == 4) * 4; x = -0.80 + 0.088 * (r % 2)
         for i in range(n):
-            rad = 0.058 + 0.016 * rng.rand(); z = 0.05 * (rng.rand() - 0.5); q = V(x + 0.066, y + 0.062, 0); x += 0.133
+            rad = 0.078 + 0.020 * rng.rand(); z = 0.06 * (rng.rand() - 0.5); q = V(x + 0.088, y + 0.083, 0); x += 0.177
             if x > 0.88: break
             m.tube(q + V(0, 0, z + 0.2), q + V(0, 0, z - 0.2), rad, rad, 5, "planks", WALL, cap=True, arc=(rng.rand() * 70, 360 + rng.rand() * 0))
-        y += 0.112
+        y += 0.150
     return m
 
 
@@ -584,7 +584,7 @@ def ladder():
 
 def pots():
     """Clay pots by the back door, one tipped over, with a little earth."""
-    m = Model("pots"); k = 7 if m.detail else 12
+    m = Model("pots"); k = 7 if m.detail else 9
     def pot(c, r, h): m.lathe(c, [(r * 0.68, 0), (r * 0.94, h * 0.80), (r * 1.06, h * 0.80), (r * 1.06, h), (r * 0.90, h), (r * 0.84, h * 0.86), (0.0, h * 0.86)], k, "plaster", ROOF)
     pot(V(0, 0, 0), 0.17, 0.30); pot(V(0.38, 0, 0.09), 0.13, 0.23); pot(V(0.16, 0, -0.30), 0.10, 0.17)
     if not m.detail: m.tube(V(-0.42, 0.115, -0.05), V(-0.16, 0.10, -0.22), 0.085, 0.12, 10, "plaster", ROOF, cap=False); m.tube(V(-0.16, 0.10, -0.22), V(-0.42, 0.115, -0.05), 0.108, 0.075, 10, "soil", NONE, cap=True)

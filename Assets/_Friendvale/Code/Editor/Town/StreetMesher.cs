@@ -27,6 +27,7 @@ namespace Friendvale.EditorTools
 
         readonly RoadNet net;
         readonly Func<Vector3, MeshBatch> batchAt;
+        public Func<Vector3, MeshBatch> nearAt, farAt;      // for what only shows up close, and what stands for it far away
 
         public StreetMesher(RoadNet net, Func<Vector3, MeshBatch> batchAt)
         {
@@ -219,8 +220,10 @@ namespace Friendvale.EditorTools
         void Side(List<Step> line, bool street, int old = 0)
         {
             var bands = street ? StreetSide : CountrySide;
-            for (int i = old > 0 ? 2 : 0; i < bands.Length; i++) Sweep(line, bands[i]);
-            if (old > 0) Stones(line, old);
+            for (int i = old > 0 ? 2 : 0; i < bands.Length; i++) Sweep(line, bands[i], batchAt);
+            if (old <= 0) return;
+            Stones(line, old);
+            Sweep(line, bands[0], farAt); Sweep(line, bands[1], farAt);      // one straight kerb from afar
         }
 
         static float Chance(int a, int salt)
@@ -259,7 +262,7 @@ namespace Friendvale.EditorTools
                     Vector3 eA = A + o0 * (sA + 0.022f) + Vector3.up * hA, eB = B + o1 * (sB + 0.022f) + Vector3.up * hB;     // its upper edge
                     Vector3 bA = A + o0 * back + Vector3.up * hA, bB = B + o1 * back + Vector3.up * hB;                      // under the grass behind it
                     fA -= Vector3.up * 0.02f; fB -= Vector3.up * 0.02f;
-                    var m = batchAt((A + B) * 0.5f);
+                    var m = nearAt((A + B) * 0.5f);
                     var road = -(o0 + o1);
                     if (Chance(id, 7) < 0.13f)
                     {
@@ -284,7 +287,7 @@ namespace Friendvale.EditorTools
             }
         }
 
-        void Sweep(List<Step> line, Band b)
+        void Sweep(List<Step> line, Band b, Func<Vector3, MeshBatch> to)
         {
             for (int i = 0; i + 1 < line.Count; i++)
             {
@@ -296,7 +299,7 @@ namespace Friendvale.EditorTools
                 bool drive = p.drop > 0.5f && q.drop > 0.5f && b.s == Surface.Lawn;
                 // The visible side: up for flat parts, towards the road for the kerb, away from it for the outer edge.
                 var facing = Vector3.up + (b.y1 > b.y0 + 0.05f ? -p.outward : b.y1 < b.y0 - 0.05f ? p.outward : Vector3.zero);
-                batchAt((a0 + c1) * 0.5f).Face(a0, c0, c1, a1, facing, drive ? Surface.Paving : b.s, drive ? DrivePaint : b.c, 0f, b.a0, b.a0, b.a1, b.a1);
+                to((a0 + c1) * 0.5f).Face(a0, c0, c1, a1, facing, drive ? Surface.Paving : b.s, drive ? DrivePaint : b.c, 0f, b.a0, b.a0, b.a1, b.a1);
             }
         }
 
@@ -416,8 +419,8 @@ namespace Friendvale.EditorTools
             foreach (int side in new[] { -1, 1 })
             {
                 var line = Kerbline(e, side, 0f, e.Length);
-                Sweep(line, StreetSide[0]);
-                Sweep(line, new Band { d0 = 0.02f, y0 = KerbHeight, d1 = DeckWalkEnd, y1 = KerbHeight, s = Surface.Paving, c = White, a0 = 1f, a1 = 0.75f });
+                Sweep(line, StreetSide[0], batchAt);
+                Sweep(line, new Band { d0 = 0.02f, y0 = KerbHeight, d1 = DeckWalkEnd, y1 = KerbHeight, s = Surface.Paving, c = White, a0 = 1f, a1 = 0.75f }, batchAt);
                 float t = DeckWalkEnd, w = ParapetWidth, h = ParapetHeight;
                 for (int i = 0; i + 1 < line.Count; i++)
                 {

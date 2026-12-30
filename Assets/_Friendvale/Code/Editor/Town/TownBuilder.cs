@@ -68,7 +68,7 @@ namespace Friendvale.EditorTools
 
         public void Build()
         {
-            var streets = new StreetMesher(net, p => BlockAt(p).streets) { aged = Lived };
+            var streets = new StreetMesher(net, p => BlockAt(p).streets) { aged = Lived, nearAt = p => BlockAt(p).near, farAt = p => BlockAt(p).far };
             foreach (var d in map.town.plots)
                 if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
             streets.Build();
