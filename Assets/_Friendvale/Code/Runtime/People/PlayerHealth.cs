@@ -114,7 +114,7 @@ namespace Friendvale.People
                     {
                         var p = a + along * s + side * (beside * way);
                         float d = (p.x - from.x) * (p.x - from.x) + (p.z - from.z) * (p.z - from.z);
-                        if (d >= least || Under(map, p)) continue;
+                        if (d >= least || Taken(map, p)) continue;
                         least = d; best = p;
                     }
                 }
@@ -122,10 +122,15 @@ namespace Friendvale.People
             return best;
         }
 
-        static bool Under(MapData map, Vector3 p)
+        /// <summary>On a road that runs by, or under a flyover.</summary>
+        static bool Taken(MapData map, Vector3 p)
         {
             foreach (var r in map.roads)
-                if (r.built && r.kind == "flyover" && MapLayout.NearestOnRoad(r, p.x, p.z, 9f, out _, out _) < 8f) return true;
+            {
+                if (!r.built) continue;
+                float keep = r.kind == "flyover" ? 8f : r.width * 0.5f + 0.6f;
+                if (MapLayout.NearestOnRoad(r, p.x, p.z, keep + 1f, out _, out _) < keep) return true;
+            }
             return false;
         }
     }
