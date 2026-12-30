@@ -351,14 +351,14 @@ namespace Friendvale
             if (part == 11)
             {
                 // The same town, drawn by the shader of app 0.1.100.
-                Material town = null;
-                foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
-                    foreach (var r in b.GetComponentsInChildren<Renderer>()) if (town == null && r.sharedMaterial != null && r.sharedMaterial.shader.name == "Friendvale/Building") town = r.sharedMaterial;
                 var old = Resources.Load<Shader>("SpeedTest/TownOf0100");
-                if (town == null || old == null) return () => { };
-                var keep = town.shader;
-                town.shader = old;
-                return () => town.shader = keep;
+                var town = new HashSet<Material>();
+                foreach (var b in FindObjectsByType<TownBlock>(FindObjectsSortMode.None))
+                    foreach (var r in b.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial != null && r.sharedMaterial.shader.name == "Friendvale/Building") town.Add(r.sharedMaterial);
+                if (old == null || town.Count == 0) return () => { };
+                Shader keep = null;
+                foreach (var m in town) { keep = m.shader; int queue = m.renderQueue; m.shader = old; m.renderQueue = queue; }
+                return () => { foreach (var m in town) { int queue = m.renderQueue; m.shader = keep; m.renderQueue = queue; } };
             }
             var hidden = new List<Renderer>();
             void Away<T>() where T : Component
