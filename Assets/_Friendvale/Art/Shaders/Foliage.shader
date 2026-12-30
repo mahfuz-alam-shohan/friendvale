@@ -50,6 +50,18 @@ Shader "Friendvale/Foliage"
             size *= min(grow, 1 - shrink);
             return leaf || (grow > 0.99 && shrink < 0.5) ? w : foot;
         }
+        // What stands between the view and the player thins out as it comes near that line, and fills in again as it goes: 1 whole, 0 gone.
+        // A trunk goes by its distance over the ground, so that all of its height does the same. xyz: the player, w: 1 while somebody walks.
+        float4 _FvWatch;
+        half Thin(float3 w, bool leaf)
+        {
+            float3 q = w - _WorldSpaceCameraPos, to = _FvWatch.xyz - _WorldSpaceCameraPos;
+            if (!leaf) q.y = to.y = 0;
+            float reach = max(length(to), 0.1), along = dot(q, to) / reach;
+            float off = length(q - to * (along / reach));
+            float over = _FvWatch.w * saturate((1.3 - off) * 1.25) * saturate((reach - along - 0.4) * 2.0) * saturate(along + 1.0);
+            return 1.0 - over * lerp(1.0, 0.72, saturate(along - 0.6));
+        }
         // Puts a corner in its place, facing `way` (0: the viewer); `n` bends outward from the tuft's middle so light rolls over it.
         float3 Spread(Attributes v, float3 way, out half3 n)
         {
@@ -89,7 +101,7 @@ Shader "Friendvale/Foliage"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 half4 light : TEXCOORD1;       // everything but the sun, fog
-                half3 sunlight : TEXCOORD2;    // the sun's part
+                half4 sunlight : TEXCOORD2;    // the sun's part, how much is left where it hides the player
                 float4 shadow : TEXCOORD3;     // place in the shadow map; past the shadows' reach (1)
             };
 
@@ -110,7 +122,7 @@ Shader "Friendvale/Foliage"
                 half3 view = normalize(_WorldSpaceCameraPos - w);
                 half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
-                o.sunlight = sun.color * own * ((wrap + through) * saturate(shade * 1.25h));
+                o.sunlight = half4(sun.color * own * ((wrap + through) * saturate(shade * 1.25h)), Thin(w, leaf > 0.5h));
                 o.light = half4(FvAmbient(n) * own * (0.36h + 0.74h * shade), FvFogAmount(w));
                 // Leaves are small: how far the shadows still reach is the same all over one.
                 o.shadow = float4(FvShadowCoord(w + sun.direction * (0.05h + 0.5h * leaf)).xyz, FvShadowFade(w));
@@ -121,6 +133,7 @@ Shader "Friendvale/Foliage"
             {
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
+                a *= i.sunlight.a;
                 clip(a - 0.15h);
                 half shadow = FvShadowFaded(i.shadow.xyz, i.shadow.w);
                 half3 c = t.rgb * (i.light.rgb + i.sunlight.rgb * (0.25h + 0.75h * shadow));
