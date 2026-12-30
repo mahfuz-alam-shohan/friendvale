@@ -1,0 +1,38 @@
+# The store build
+
+The file Google Play takes is an app bundle (`.aab`), not the test APK. It is made by the same check as every other build, on GitHub, for free.
+
+| | Test app | Store build |
+|---|---|---|
+| File | `friendvale-test-0.1.N.apk` | `friendvale-store-0.1.N.aab` |
+| Test buttons, frame timer, speed test | yes | no |
+| Signed with | a new random key each run | the owner's upload key, then Google's own key |
+| Version number for Android | N | 1000 + N |
+
+## How to make one
+
+Run **Unity check** by hand with "Make the Google Play file" on (`build_store`). Only one run can wait at a time, so look for a running one first.
+The run makes the bundle (`StoreBuild.cs`), runs all tests, holds the bundle against Google's rules (`tools/store/check_bundle.py`: Android 16, 64-bit ARM,
+16 KB pages, no test build, permissions, download size), signs it, and then starts the same game on a pretend phone (`tools/store/start_on_phone.py`,
+pictures `docs/pictures/store-*.png`). The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
+
+Only the branch's own code is in it. A finished store build says nothing about speed: only a real phone can.
+
+## The upload key: the owner's, made once
+
+1. On a computer, run `bash make-upload-key.sh` (it is in `tools/store`). It asks for a new password and makes two files.
+2. Keep `friendvale-upload.p12` and the password in a safe place. **Never put them in this repository or in a chat.** It is public.
+3. On GitHub: Settings, Secrets and variables, Actions, New repository secret. Two of them:
+   - `FRIENDVALE_UPLOAD_KEY`: everything in `friendvale-upload.txt`. Delete that file afterwards.
+   - `FRIENDVALE_UPLOAD_PASSWORD`: the password.
+
+Without the key the file is named `...-NOT-SIGNED.aab`, and Google won't take it. Once the key is there, nothing has to be built again: run **Unity check** by hand
+with the finished run's number in "Only sign" (`sign_run`, the long number in the run's address). It takes about a minute and leaves `friendvale-google-play-signed`.
+
+If the upload key is ever lost or seen by somebody else, Google can swap it, because Google keeps the key that players' phones trust (Play App Signing).
+
+## Google's rules it was held against
+
+Read on Google's own pages, December 30, 2026: new apps must be made for Android 16 (API 36) since August 31, 2026; apps with native code need 64-bit and
+16 KB pages; the bundle's main part may be 500 MB, and players are warned above 200 MB on mobile data. From February 15, 2027 Google also sets limits for memory
+and for unused Android code (R8 is on in store builds for that).
