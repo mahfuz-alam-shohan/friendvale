@@ -130,7 +130,7 @@ Players will only see a few settings, as in real games: Graphics quality (Auto, 
   and on the second line the real CPU and GPU time per frame. Buttons step through the times of day, the quality levels
   and the places worth measuring.
 - **Speed test** (a button of test builds, `SpeedTest.cs`) walks through six places and all times of day on every quality
-  level by itself, about seven minutes, and ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
+  level by itself, about eight minutes, and ends on one screen of numbers to photograph. After every larger change, one photo of it goes into the table below.
   - The screen shows a picture only every 16.7 ms, and the phone lowers the chip's speed until a frame just fits. So a plain reading jumps in steps of up to
     17 ms and a small change can look like ten. The test therefore puts heavy extra work on every reading, so the chip runs at full speed, measures that
     work alone at every place, and takes it off: **what the picture needs at full speed**.
