@@ -23,8 +23,8 @@ namespace Friendvale.Online
             if (Room != null) return Room;
             var room = OnlinePlay.TurnOn(new Uri(Server));
             room.Arrived += () => inWorld = true;
-            room.FriendCame += friend => { if (inWorld) Tell(friend.Name + " is here"); };
-            room.FriendLeft += friend => { if (inWorld && room.State == RoomState.Here) Tell(friend.Name + " left"); };
+            room.FriendCame += friend => { if (inWorld) coming = friend; };
+            room.FriendLeft += friend => { if (inWorld && !friend.Blocked && room.State == RoomState.Here) Tell(friend.Name + " left"); };
             return room;
         }
 
@@ -33,6 +33,7 @@ namespace Friendvale.Online
         string news = "";
         float newsUntil;
         RoomState seen;
+        Friend coming;      // told once they can be seen, which a blocked player never can
 
         void Tell(string what) { news = what; newsUntil = Time.realtimeSinceStartup + NewsFor; }
 
@@ -48,6 +49,7 @@ namespace Friendvale.Online
                     seen = Room.State;
                     if (inWorld && seen == RoomState.Refused) { inWorld = false; Remembered.NoWorld(); Tell(Why); }
                 }
+                if (coming != null && coming.Visible) { Tell(coming.Name + " is here"); coming = null; }
                 return Time.realtimeSinceStartup < newsUntil ? news : "";
             }
         }
@@ -152,13 +154,31 @@ namespace Friendvale.Online
         public string Code => Room == null ? "" : Room.Code;
         public bool Owner => Room != null && Room.IsOwner;
         public bool Locked => Room != null && Room.Locked;
-        public int Count => Room == null ? 0 : Room.Friends.Count;
-        public string NameOf(int friend) => Room.Friends[friend].Name;
-        public bool Away(int friend) => !Room.Friends[friend].Visible;
+        public int Count => Room == null ? 0 : Room.Friends.Count - Blocked;
+        public string NameOf(int friend) => Seen(friend).Name;
+        public bool Away(int friend) => !Seen(friend).Visible;
+
+        public int Blocked
+        {
+            get
+            {
+                int n = 0;
+                if (Room != null) for (int i = 0; i < Room.Friends.Count; i++) if (Room.Friends[i].Blocked) n++;
+                return n;
+            }
+        }
+
+        /// <summary>The screens count only the friends who aren't blocked.</summary>
+        static Friend Seen(int friend)
+        {
+            for (int i = 0; i < Room.Friends.Count; i++)
+                if (!Room.Friends[i].Blocked && friend-- == 0) return Room.Friends[i];
+            throw new ArgumentOutOfRangeException(nameof(friend));
+        }
 
         public Vector3 HeadOf(int friend)
         {
-            var at = Room.Friends[friend].Shown;
+            var at = Seen(friend).Shown;
             return new Vector3(at.X, at.Height + 1.85f, at.Z);
         }
 
@@ -186,6 +206,17 @@ namespace Friendvale.Online
             Room?.Leave();
         }
         public void Lock(bool on) => Room?.SetLocked(on);
-        public void Remove(int friend) => Room?.Remove(Room.Friends[friend]);
+        public void Remove(int friend) => Room?.Remove(Seen(friend));
+        public void Block(int friend) => OnlinePlay.Block(Seen(friend), true);
+        public void Unblock()
+        {
+            if (Room == null) return;
+            for (int i = 0; i < Room.Friends.Count; i++) if (Room.Friends[i].Blocked) OnlinePlay.Block(Room.Friends[i], false);
+        }
+        public void Delete()
+        {
+            Remembered.NoWorld();
+            Room?.Delete();
+        }
     }
 }

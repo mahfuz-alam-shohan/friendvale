@@ -26,6 +26,10 @@ namespace Friendvale
             public void Again() { }
             public void Lock(bool on) { }
             public void Remove(int friend) { }
+            public int Blocked => 0;
+            public void Block(int friend) { }
+            public void Unblock() { }
+            public void Delete() { }
         }
     }
 }

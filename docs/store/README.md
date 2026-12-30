@@ -13,6 +13,17 @@ Drafts written on 29 December 2026 from the game's branch `all` and the server's
 
 **Decided:** the game is free (29 December 2026).
 
+## Done on December 30, 2026
+
+- **Internal test:** 0.1.122 (version code 1122) is out.
+- **Web pages:** live in English and Bangla at softora.cc/friendvale, and `/privacy`, `/terms`, `/delete-account`, `/support` under it. Their text now lives in the
+  Softora website's repository (`apps/web/src/lib/friendvale.ts`); the drafts in `pages/` are only the history. They promise that a town is deleted within 7 days.
+- **Store page:** texts, icon, banner, 8 pictures, website and contact address are saved in Play Console. The pictures are the checks' own (`docs/pictures`), not taken on a phone.
+- **Data safety:** sent to Google. The answers are in `data-safety.csv`; change that file and send it again when the game or server keeps something new.
+- **Closed test:** 0.1.122 waits there as a draft. The other forms in `google-forms.md`, the testers and the countries can only be set in Play Console by hand.
+
+The owner chose: age 13 and over, Softora of Bangladesh as the maker, answers within 7 days.
+
 ## Gaps for the owner
 
 1. Legal name or company, and country

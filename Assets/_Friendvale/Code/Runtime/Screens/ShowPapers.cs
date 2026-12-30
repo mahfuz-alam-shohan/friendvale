@@ -9,13 +9,17 @@ namespace Friendvale
         /// <summary>Where the white sheet's cut edge meets the top of the screen.</summary>
         public const float SheetTop = 1740f;
         const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122, KeySound = 123, KeyCamera = 124, KeyButtons = 125, KeyMusic = 126,
-            KeySend = 130, KeyLock = 131, KeyLeave = 132, KeyRemove = 140, KeyScroll = 190;
+            KeySend = 130, KeyLock = 131, KeyLeave = 132, KeyDelete = 133, KeyReport = 134, KeyBlock = 135, KeyRemove = 136, KeyMore = 137, KeyUnblock = 138, KeyFriend = 140, KeyPrivacy = 150, KeyTerms = 151, KeyScroll = 190;
 
         void Opened(Paper paper)
         {
             if (paper == Paper.Join) { typed = 0; tried = false; }
             if (paper == Paper.Credits) scroll = 0f;
-            if (paper == Paper.Friends) locking = game.Together.Locked ? 0f : 1f;
+            if (paper != Paper.Friends) return;
+            locking = game.Together.Locked ? 0f : 1f;
+            chosen = -1;
+            first = 0;
+            sure = 0f;
         }
 
         void DrawPaper()
@@ -92,10 +96,19 @@ namespace Friendvale
                     together.Join(new string(letters));
                 }
             }
+            if (together.Open) Accept(x, 1054f, 32f);
             if (tried && together.Open && together.State == Company.Here && !Busy) { tried = false; ToPlay(); }
         }
 
         static string Or(string say, string otherwise) => say.Length > 0 ? say : otherwise;
+
+        /// <summary>Said wherever playing with friends begins; a tap opens the terms.</summary>
+        void Accept(float x, float y, float size)
+        {
+            float wide = pen.Text(words.Accept, x, y, size, Weight.Plain, Style.Mix(Style.Grey, Style.Ink, hand.Down(KeyTerms)));
+            pen.Box(x, y + size * 0.22f, wide, 2f, Style.Line);
+            if (hand.Tap(KeyTerms, x - 20f, y - size * 1.25f, wide + 40f, size * 2.2f)) game.OpenPage("terms");
+        }
 
         void Forget()
         {
@@ -107,7 +120,9 @@ namespace Friendvale
         // ---------------------------------------------------------------- friends
 
         string codeSeen = "", codeText = "";
-        float locking;
+        float locking, sure;
+        int first, chosen = -1;         // the first friend on this page, and the one whose choices are open
+        string chosenName = "";
 
         void DrawFriends(float x)
         {
@@ -123,6 +138,7 @@ namespace Friendvale
             {
                 pen.Text(t.State == Company.Refused ? t.Why : words.NobodyYet, x, 256f, 42f, Weight.Plain, Style.Grey);
                 if (Button(KeySend, x, 310f, words.MakeCode, null)) t.Make();
+                Accept(x, 500f, 38f);
                 return;
             }
             if (t.State == Company.CantReach)
@@ -138,17 +154,44 @@ namespace Friendvale
             if (Button(KeySend, x + wide + 40f, 268f, words.Send, "share")) game.Send(words.Invite + t.Code);
 
             float y = 478f;
-            int show = Mathf.Min(t.Count, 4);
-            for (int i = 0; i < show; i++, y += 112f)
+            int page = t.Owner ? 3 : 4;
+            if (first >= t.Count) first = 0;
+            if (t.State == Company.Here)
             {
+                if (t.Blocked > 0)
+                {
+                    float says = pen.Text(words.Unblock, x + 400f, 246f, 42f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, hand.Down(KeyUnblock)));
+                    pen.Text(Number(t.Blocked), x + 412f + says, 246f, 42f, Weight.Strong, Style.Grey);
+                    if (hand.Tap(KeyUnblock, x + 370f, 186f, says + 90f, 80f)) t.Unblock();
+                }
+                if (t.Count > page)
+                {
+                    pen.Text(words.More, x + 800f, 246f, 42f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, hand.Down(KeyMore)));
+                    if (hand.Tap(KeyMore, x + 750f, 186f, 230f, 80f)) { first = first + page < t.Count ? first + page : 0; chosen = -1; }
+                }
+            }
+            // Somebody came or went: the choices must not end up at another friend.
+            if (chosen >= 0 && (chosen >= t.Count || t.NameOf(chosen) != chosenName)) chosen = -1;
+            int show = Mathf.Min(t.Count - first, page), count = t.Count;
+            for (int row = 0; row < show && t.Count == count; row++, y += 112f)
+            {
+                int i = first + row;
                 pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
                 pen.Disc(x + 16f, y + 38f, 14f, t.Away(i) ? Style.Grey : Style.Friend);
                 pen.Text(t.NameOf(i), x + 56f, y + 56f, 58f, Weight.Strong, Style.Ink);
-                var at = t.HeadOf(i);
-                pen.Text(t.Away(i) ? words.FriendAway : PlaceAt(at.x, at.z), x + 420f, y + 54f, 44f, Weight.Plain, Style.Grey);
-                if (!t.Owner) continue;
-                pen.Icon("close", x + 910f, y + 37f, 50f, Style.Grey);
-                if (hand.Tap(KeyRemove + i, x + 840f, y - 20f, 140f, 110f)) t.Remove(i);
+                bool open = i == chosen;
+                if (hand.Tap(KeyFriend + row, x - 20f, y - 20f, open ? 420f : 1000f, 110f)) { chosen = open ? -1 : i; chosenName = t.NameOf(i); }
+                if (!open)
+                {
+                    var at = t.HeadOf(i);
+                    pen.Text(t.Away(i) ? words.FriendAway : PlaceAt(at.x, at.z), x + 420f, y + 54f, 44f, Weight.Plain, Style.Grey);
+                    for (int dot = 0; dot < 3; dot++) pen.Disc(x + 902f + dot * 22f, y + 38f, 6f, Style.Grey);
+                    continue;
+                }
+                float next = x + 420f;
+                if (Choice(KeyReport, ref next, y, words.Report)) game.OpenPage("support#town=" + t.Code + "&player=" + Uri.EscapeDataString(t.NameOf(i)));
+                if (Choice(KeyBlock, ref next, y, words.Block)) { chosen = -1; t.Block(i); }
+                else if (t.Owner && Choice(KeyRemove, ref next, y, words.Remove)) { chosen = -1; t.Remove(i); }
             }
             if (show == 0) { pen.Text(words.NobodyYet, x, y + 40f, 40f, Weight.Plain, Style.Grey); y += 112f; }
             pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
@@ -159,12 +202,32 @@ namespace Friendvale
                 pen.Round(x + 830f, y + 6f, 130f, 70f, 35f, Style.Mix(Style.Line, Style.Green, locking));
                 pen.Disc(x + 865f + 60f * Style.Soft(locking), y + 41f, 27f, Style.White);
                 if (hand.Tap(KeyLock, x, y - 16f, 980f, 116f)) t.Lock(!t.Locked);
+                y += 112f;
+                pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
+                // It can't be undone, so it is asked twice.
+                sure = Mathf.Max(0f, sure - dt);
+                if (sure > 0f) pen.Slab(x - 24f, y - 2f, pen.Width(words.DeleteSure, 46f, Weight.Strong) + 72f, 84f, Style.Sun);
+                pen.Text(sure > 0f ? words.DeleteSure : words.Delete, x, y + 56f, 46f, sure > 0f ? Weight.Strong : Weight.Plain, sure > 0f ? Style.Ink : Style.Mix(Style.Grey, Style.Ink, hand.Down(KeyDelete)));
+                if (hand.Tap(KeyDelete, x, y - 10f, 760f, 110f) && t.State == Company.Here)
+                {
+                    if (sure > 0f) { sure = 0f; t.Delete(); }
+                    else sure = 5f;
+                }
             }
             else
             {
                 pen.Text(words.Leave, x, y + 58f, 50f, Weight.Strong, Style.Mix(Style.Ink, Style.Grey, hand.Down(KeyLeave)));
                 if (hand.Tap(KeyLeave, x, y - 16f, 600f, 116f)) t.Leave();
             }
+        }
+
+        /// <summary>One of the words behind a friend's name.</summary>
+        bool Choice(int key, ref float x, float y, string text)
+        {
+            float w = pen.Text(text, x, y + 54f, 46f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, hand.Down(key)));
+            bool tapped = hand.Tap(key, x - 22f, y - 20f, w + 44f, 110f);
+            x += w + 44f;
+            return tapped;
         }
 
         /// <summary>A yellow button cut along the V.</summary>
@@ -235,8 +298,22 @@ namespace Friendvale
             pen.Text(words.MoveButtons, x + d * 8f, 1006f, 54f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, d));
             pen.Icon("back", x + wide + 42f + d * 8f, 988f, 46f, Style.Mix(Style.Green, Style.Ink, d), Mathf.PI);
             if (hand.Tap(KeyButtons, x - 40f, 942f, wide + 130f, 124f)) { On = Page.Buttons; Open = Paper.None; paperShare = 0f; since = 0f; OpenButtons(); return; }
-            pen.Text(words.Credits, x + 760f, 1006f, 46f, Weight.Plain, Style.Mix(Style.Grey, Style.Ink, hand.Down(KeyCredits)));
-            if (hand.Tap(KeyCredits, x + 700f, 942f, 280f, 124f)) Turn(Paper.Credits);
+            // From the right, so that they end where the sheet does.
+            float at = x + 990f;
+            bool credit = Quiet(KeyCredits, ref at, words.Credits), terms = Quiet(KeyTerms, ref at, words.Terms), privacy = Quiet(KeyPrivacy, ref at, words.Privacy);
+            if (credit) Turn(Paper.Credits);
+            if (terms) game.OpenPage("terms");
+            if (privacy) game.OpenPage("privacy");
+        }
+
+        bool Quiet(int key, ref float right, string text)
+        {
+            float w = pen.Width(text, 40f, Weight.Plain);
+            right -= w;
+            pen.Text(text, right, 1006f, 40f, Weight.Plain, Style.Mix(Style.Grey, Style.Ink, hand.Down(key)));
+            bool tapped = hand.Tap(key, right - 20f, 942f, w + 40f, 124f);
+            right -= 40f;
+            return tapped;
         }
 
         /// <summary>A line with a knob to slide; gives back where the knob is, 0 to 1. A value nobody touches is given back as it was.</summary>

@@ -10,6 +10,7 @@ namespace Friendvale.Online
 
         public const int KeyBytes = 16;
         public const int SeedBytes = 8;
+        public const int MarkBytes = 8;
         public const int CodeLetters = 6;
         public const int MaxNameLetters = 24;
         public const int LargestSent = 128;
@@ -21,6 +22,7 @@ namespace Friendvale.Online
         public const byte Leave = 4;
         public const byte Lock = 5;
         public const byte Remove = 6;
+        public const byte Delete = 7;
 
         // Server to phone.
         public const byte Welcome = 65;
@@ -30,6 +32,7 @@ namespace Friendvale.Online
         public const byte Moves = 69;
         public const byte Time = 70;
         public const byte World = 71;
+        public const byte Marks = 72;
 
         // Player flags.
         public const byte Away = 1;

@@ -46,8 +46,8 @@ static class Program
         public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
         public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why { get; set; } = ""; public string News { get; set; } = ""; public bool Away(int i) => i == Gone; public int Gone = -1; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
         public (string, Vector3, Vector2)[] Friends = { ("Amina", new Vector3(1025.7f, 1.8f, 990.2f), new Vector2(1460, 1080 - 480)), ("Daniel", new Vector3(1022.4f, 1.9f, 991.5f), new Vector2(1000, 1080 - 468)), ("Lucy", new Vector3(1025.3f, 1.8f, 994.5f), new Vector2(1328, 1080 - 493)), ("Omar", new Vector3(612, 1.8f, 712), new Vector2(-9, -9)) };
-        public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public void Again() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { }
-        public bool OnScreen(Vector3 p, out Vector2 at) { at = Friends.First(f => f.Item2.x == p.x).Item3; return at.x > 0; } public void Send(string t) { }
+        public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public void Again() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { } public int Blocked { get; set; } public void Block(int i) => Blocked++; public void Unblock() => Blocked = 0; public void Delete() { }
+        public bool OnScreen(Vector3 p, out Vector2 at) { at = Friends.First(f => f.Item2.x == p.x).Item3; return at.x > 0; } public void Send(string t) { } public string Page = ""; public void OpenPage(string p) => Page = p;
     }
 
     static Pen now; static int nowW, nowH;
@@ -112,7 +112,9 @@ static class Program
         void Press(Show s, Hand h, float x, float y) { h.Begin(.03f); Finger(h, x, y, true, false); Step(s, .03f); Finger(h, x, y, false, true); Step(s, .03f); h.Count = 0; for (int i = 0; i < 40; i++) { h.Begin(.03f); Step(s, .03f); } }
         Shot("join-open", "join", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); });
         game.Open = false; Shot("join", "join", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); }); Shot("friends", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends));
-        game.Open = true; game.State = Company.Here; Shot("friends-open", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
+        game.Open = true; game.State = Company.Here; Shot("friends-open", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends));
+        Shot("friends-choices", "play", (s, h) => { s.Jump(Show.Page.Play, Show.Paper.Friends); game.Blocked = 2; Press(s, h, 300, 630); Press(s, h, 300, 970); }); game.Owner = false; Shot("friends-guest", "play", (s, h) => { s.Jump(Show.Page.Play, Show.Paper.Friends); Press(s, h, 300, 630); }); game.Owner = true; game.Blocked = 0;
+        game.State = Company.Alone; Shot("friends-alone", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
         game.Open = true; game.Gone = 2;
         foreach (var (name, news) in new[] { ("online-came", "Amina is here"), ("online-dropped", "The internet dropped. Coming back...") })
         { game.News = news; Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }

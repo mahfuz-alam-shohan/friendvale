@@ -54,22 +54,34 @@ namespace Friendvale.EditorTools
         public ITogether Together => this;
         public bool OnScreen(Vector3 place, out Vector2 at) { at = new Vector2(place.x, place.y); return true; }
         public void Send(string text) { }
+        public string Page = "";
+        public void OpenPage(string page) => Page = page;
 
         bool ITogether.Open => Online;
         Company ITogether.State => With;
         string ITogether.Why => "No town has this code";
         string ITogether.Code => "KR7M4D";
-        bool ITogether.Owner => true;
+        public bool Owns = true;
+        bool ITogether.Owner => Owns;
         bool ITogether.Locked => false;
-        int ITogether.Count => With == Company.Here ? 3 : 0;
+        int ITogether.Count => With == Company.Here ? 3 - Hidden : 0;
         string ITogether.NameOf(int friend) => new[] { "Amina", "Daniel", "Lucy" }[friend];
         Vector3 ITogether.HeadOf(int friend) => new Vector3(700f + friend * 260f, 560f + friend * 20f, 0f);
+        public int Gone = -1;
+        public string Tells = "";
+        bool ITogether.Away(int friend) => friend == Gone;
+        string ITogether.News => Tells;
         void ITogether.Make() { }
         bool ITogether.Join(string code) { Joined = code; return true; }
         void ITogether.Leave() { }
         public int Tries;
         void ITogether.Again() => Tries++;
         void ITogether.Lock(bool on) { }
-        void ITogether.Remove(int friend) { }
+        public int Removed = -1, Hidden, Deletes;
+        void ITogether.Remove(int friend) => Removed = friend;
+        int ITogether.Blocked => Hidden;
+        void ITogether.Block(int friend) => Hidden++;
+        void ITogether.Unblock() => Hidden = 0;
+        void ITogether.Delete() => Deletes++;
     }
 }

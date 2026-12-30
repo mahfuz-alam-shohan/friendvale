@@ -139,6 +139,7 @@ export class Room {
       if (message.type === "leave") this.leave(place);
       if (message.type === "lock") this.lock(place, message.locked);
       if (message.type === "remove") this.remove(place, message.number);
+      if (message.type === "delete" && place.keyHash === this.world?.ownerKeyHash) this.deleteWorld();
     }
     if (this.visitors.has(link)) this.remember(visitor);
   }
@@ -231,7 +232,9 @@ export class Room {
         others: others.map((p) => this.info(p)),
       }),
     );
+    if (others.length > 0) visitor.link.send(out.marks(others.map((p) => this.marked(p))));
     this.tellOthers(place, out.player(this.info(place)));
+    this.tellOthers(place, out.marks([this.marked(place)]));
     for (const other of others) other.sent[place.number] = place.version;
     this.planWake();
   }
@@ -270,6 +273,26 @@ export class Room {
     this.giveUp(place, true);
     if (visitor) this.refuse(visitor, Refusal.Removed);
     this.planWake();
+  }
+
+  /** What support may see of a world, to be sure it is the right one before it is deleted. */
+  about(): { createdAt: number; locked: boolean; players: number } | null {
+    return this.world && { createdAt: this.world.createdAt, locked: this.world.locked, players: this.places.size };
+  }
+
+  /** The world and everything saved about it goes for good. Whoever is here hears that it doesn't exist. */
+  deleteWorld(): void {
+    this.world = null;
+    this.places.clear(); // first, so that nobody's place is saved again on the way out
+    this.removed.clear();
+    for (const visitor of [...this.visitors.values()]) {
+      visitor.place = null;
+      visitor.newCode = null;
+      this.refuse(visitor, Refusal.NoSuchWorld);
+    }
+    this.ticking = false;
+    this.host.stopTicking();
+    this.host.deleteAll();
   }
 
   /** Takes the place away for good and tells the others. The connection is not touched. */
@@ -426,6 +449,13 @@ export class Room {
       owner: p.keyHash === this.world?.ownerKeyHash,
       move: p.move,
     };
+  }
+
+  /** The same for a player in every world, and nothing can be worked out from it. Never the key's own hash. */
+  private marked(p: Place): { number: number; mark: Uint8Array } {
+    const hash = this.host.hash(new TextEncoder().encode(`mark:${p.keyHash}`));
+    const mark = Uint8Array.from({ length: out.MARK_BYTES }, (_, i) => parseInt(hash.slice(i * 2, i * 2 + 2), 16));
+    return { number: p.number, mark };
   }
 
   private savable(p: Place): SavedPlace {

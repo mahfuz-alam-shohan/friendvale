@@ -15,7 +15,7 @@ let server: ChildProcess;
 const storage = mkdtempSync(joinPath(tmpdir(), "friendvale-"));
 
 async function start(): Promise<void> {
-  const args = ["wrangler", "dev", "--port", `${port}`, "--ip", "127.0.0.1", "--persist-to", storage, "--log-level", "error"];
+  const args = ["wrangler", "dev", "--port", `${port}`, "--ip", "127.0.0.1", "--persist-to", storage, "--log-level", "error", "--var", "SUPPORT_KEY:test-key"];
   server = spawn("npx", args, { stdio: "ignore", detached: true, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
   for (let i = 0; i < 300; i++) {
     const ok = await fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok, () => false);
@@ -129,6 +129,24 @@ describe("the real Worker", () => {
     old.socket.send(phone.hello(keyOf(2), "Old", 1, 0));
     expect((await old.next("refused")).reason).toBe(Refusal.GameTooOld);
     await until(() => old.closedWith === 4001);
+  });
+
+  it("lets support look at a world and delete it, with the key only, and the owner delete it from the game", async () => {
+    const ask = (code: string, method: string, key = "test-key"): Promise<Response> =>
+      fetch(`http://127.0.0.1:${port}/v1/support/${code}`, { method, headers: { Authorization: `Bearer ${key}` } });
+    for (const byOwner of [false, true]) {
+      const a = new RealPhone("/v1/new");
+      const { code } = await a.join(1, "Rana");
+      expect((await ask(code, "DELETE", "wrong")).status).toBe(404);
+      expect(await (await ask(code, "GET")).json()).toMatchObject({ locked: false, players: 1 });
+      if (byOwner) a.socket.send(phone.deleteWorld);
+      else expect((await ask(code, "DELETE")).status).toBe(200);
+      expect((await a.next("refused")).reason).toBe(Refusal.NoSuchWorld);
+      await until(() => a.closedWith === 4003);
+      expect((await ask(code, "GET")).status).toBe(404);
+      const late = new RealPhone(`/v1/world/${code}`);
+      expect((await late.next("refused")).reason).toBe(Refusal.NoSuchWorld);
+    }
   });
 
   it("keeps connections through a sleep, and worlds and places through a crash", async () => {

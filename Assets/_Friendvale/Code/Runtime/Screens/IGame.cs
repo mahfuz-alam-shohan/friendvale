@@ -57,6 +57,8 @@ namespace Friendvale
         /// <summary>Where something in the world is on the screen, in pixels from the lower left. False when it is behind or far.</summary>
         bool OnScreen(Vector3 place, out Vector2 at);
         void Send(string text);
+        /// <summary>Opens one of the game's web pages in the browser: "privacy", "terms", "support".</summary>
+        void OpenPage(string page);
     }
 
     public enum View { Menu, Clothes, Play }
@@ -89,5 +91,13 @@ namespace Friendvale
         void Again();
         void Lock(bool on);
         void Remove(int friend);
+        /// <summary>How many here are hidden because the player blocked them. They aren't in Count.</summary>
+        int Blocked { get; }
+        /// <summary>Hides a friend from this player, here and in every other town.</summary>
+        void Block(int friend);
+        /// <summary>Shows everyone here again.</summary>
+        void Unblock();
+        /// <summary>Owner only: the town is deleted for everyone.</summary>
+        void Delete();
     }
 }

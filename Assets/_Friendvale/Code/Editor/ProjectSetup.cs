@@ -84,6 +84,10 @@ namespace Friendvale.EditorTools
             {
                 BuildTestApk();
             }
+            if (Environment.GetEnvironmentVariable("FRIENDVALE_BUILD_STORE") == "1")
+            {
+                StoreBuild.Build();
+            }
         }
 
         // ---------------------------------------------------------------- player settings
@@ -129,6 +133,8 @@ namespace Friendvale.EditorTools
                 // Draw straight to the screen where the phone allows it (2 = Auto). Unity's own choice (0 = Always) draws
                 // beside it and then copies every pixel over.
                 SetInt(pso, "androidBlitType", 2);
+                // The game sends nothing about the phone to Unity (docs/store/pages/2-privacy.md).
+                SetBool(pso, "submitAnalytics", false);
                 pso.ApplyModifiedPropertiesWithoutUndo();
             }
         }
