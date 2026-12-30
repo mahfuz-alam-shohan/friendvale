@@ -45,6 +45,8 @@ corrected about twice a second; friends' cars make no engine sound.
 - Unity's pictures (run 52800815076) showed every passenger drawn in the driver's seat, in the driver's pose. The pose list was on the material, and
   Unity hands that over once for neighbours it draws in one go (SRP batcher). It is on each renderer now (`Person.cs`), and run 52810512642 shows four people
   in four seats: `car-friends`, `car-two-front`, `car-two-side`, `car-passenger-sees`. Any two people close together could have met this, on foot too (a guess).
-- Run 52810512642: 243 of 243 editor tests, 17 of 18 play tests. The one that failed got to its end; it only tripped over its own line in the log. Mended.
+- Run 52810512642: 243 of 243 editor tests, 17 of 18 play tests. The one that failed got to its end; it only tripped over its own line in the log. Mended:
+  run 52817222934 passed all 243 editor and 18 play tests.
 - Not yet: two real phones, frame rate on a phone with friends' cars.
-- Next: the owner's yes for the server, a store build and main.
+- Next: the owner's yes for the server, a store build and main. The server first: the app that is out now goes on working with it, towns are kept, whoever
+  plays at that moment is reconnected. No deploy from GitHub: `npx wrangler deploy` in `server/`, from this branch, by a session that is signed in to Cloudflare.
