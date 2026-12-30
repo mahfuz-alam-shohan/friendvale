@@ -104,6 +104,7 @@ namespace Friendvale.EditorTools
                     Shot("car-friends-side", new Vector3(-3.6f, 1.45f, -0.5f), new Vector3(0f, 0.95f, -0.3f), 40f, TimeOfDay.Noon);
                 }
                 foreach (var p in behind) Object.DestroyImmediate(p.gameObject);
+                Friends(car, driver, friend, Shot);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 driver.Hidden = friend.Hidden = true;
                 float near = cam.nearClipPlane; cam.nearClipPlane = 0.06f;
@@ -145,6 +146,34 @@ namespace Friendvale.EditorTools
                 cam.fieldOfView = 58f;
                 mood.SetTime(TimeOfDay.Noon, instant: true);
                 if (sun != null) sun.shadows = keep;
+            }
+        }
+
+        /// <summary>A friend and the player with one car, from where the game's own camera is, and the two of them close up.</summary>
+        static void Friends(Car car, Person friend, Person me, System.Action<string, Vector3, Vector3, float, TimeOfDay> shot)
+        {
+            var box = car.Model.Box;
+            // The friend waits at the wheel, the player comes to the free door: the moment the seat button shows.
+            Stand(me, new Vector3(box.max.x + 0.75f, 0f, -0.6f), -75f);
+            shot("car-friend-waits", new Vector3(4.6f, 2.5f, -3.9f), new Vector3(0.4f, 1.0f, 0.3f), 58f, TimeOfDay.Noon);
+            // Both beside the car.
+            Stand(friend, new Vector3(box.max.x + 0.6f, 0f, 0.7f), 120f);
+            shot("car-friend-beside", new Vector3(4.9f, 2.0f, -2.6f), new Vector3(0.7f, 1.0f, 0.2f), 50f, TimeOfDay.Noon);
+            // Side by side, close enough to see both.
+            car.Hold(friend, 0); car.Hold(me, 1);
+            shot("car-two-front", new Vector3(0f, 1.95f, 3.1f), new Vector3(0f, 1.0f, -0.2f), 28f, TimeOfDay.Noon);
+            shot("car-two-side", new Vector3(2.6f, 1.45f, 1.0f), new Vector3(0f, 1.0f, -0.25f), 36f, TimeOfDay.Noon);
+            // What the passenger sees: the game's camera behind the car (Ride.LateUpdate), 11 degrees down.
+            float back = box.size.z * 0.5f + 3.9f;
+            var middle = new Vector3(0f, box.max.y * 0.82f, 0f);
+            var way = Quaternion.Euler(11f, 0f, 0f) * Vector3.back;
+            shot("car-passenger-sees", middle + way * back, middle, 58f, TimeOfDay.Noon);
+
+            void Stand(Person p, Vector3 at, float turn)
+            {
+                var place = car.transform.TransformPoint(at);
+                place.y = Ground(place);
+                for (int i = 0; i < 30; i++) p.Move(place, car.transform.eulerAngles.y + turn, true, 0f, false);
             }
         }
 

@@ -205,6 +205,9 @@ namespace Friendvale.Cars
             Motion.Step(dt, new Turn(rot.x, rot.y, rot.z, rot.w), Of(speed), Of(Rigid.angularVelocity), under, out var force, out var twist);
             Rigid.AddForce(To(force));
             Rigid.AddTorque(To(twist));
+            // The world's edge holds a car like deep sand, before its wheels are over it.
+            float outX = speed.x - PlayerController.Inside(pos.x, speed.x), outZ = speed.z - PlayerController.Inside(pos.z, speed.z);
+            if (outX != 0f || outZ != 0f) Rigid.AddForce(new Vector3(-outX, 0f, -outZ) * Mathf.Min(1f, 8f * dt), ForceMode.VelocityChange);
             Pull = Mathf.Lerp(Pull, Mathf.Clamp((Motion.Speed - before) / dt, -12f, 8f), 1f - Mathf.Exp(-6f * dt));
             before = Motion.Speed;
             Car.Braking = Motion.Braking;
