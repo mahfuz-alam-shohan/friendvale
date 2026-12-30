@@ -61,6 +61,8 @@ namespace Friendvale.EditorTools
             public Vector3 pos;
             public List<Arm> arms = new List<Arm>();
             public bool Junction => arms.Count > 2;
+            /// <summary>Two streets that meet at a corner: the road goes round it, with no crossing.</summary>
+            public bool Bend => arms.Count == 2 && arms[0].edge.Street && arms[1].edge.Street && !arms[0].edge.Flyover && !arms[1].edge.Flyover && Vector2.Dot(arms[0].dir, arms[1].dir) > -0.94f;
         }
 
         public readonly List<Edge> edges = new List<Edge>();
@@ -112,7 +114,7 @@ namespace Friendvale.EditorTools
             foreach (var n in net.nodes)
             {
                 n.arms.Sort((p, q) => p.angle.CompareTo(q.angle));
-                if (!n.Junction) continue;
+                if (!n.Junction && !n.Bend) continue;
                 for (int i = 0; i < n.arms.Count; i++)
                 {
                     var a = n.arms[i]; var b = n.arms[(i + 1) % n.arms.Count];

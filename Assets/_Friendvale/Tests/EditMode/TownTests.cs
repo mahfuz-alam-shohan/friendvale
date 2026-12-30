@@ -63,6 +63,25 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void WhereStreetsMeet_NoPavementStandsInTheWay()
+        {
+            int bends = 0;
+            foreach (var n in RoadNet.Build(map).nodes)
+            {
+                if (!n.Junction && !n.Bend) continue;
+                if (n.Bend) bends++;
+                foreach (var b in town.blocks.Values)
+                    foreach (var p in b.streets.pos)
+                    {
+                        var w = p + b.origin;
+                        float dx = w.x - n.pos.x, dz = w.z - n.pos.z;
+                        if (dx * dx + dz * dz < 2.5f * 2.5f && w.y - n.pos.y < 3f) Assert.Less(w.y - n.pos.y, 0.1f, $"something stands on the crossing at {n.pos.x:0}, {n.pos.z:0}");
+                    }
+            }
+            Assert.Greater(bends, 0);
+        }
+
+        [Test]
         public void PowerLines_StayOverHeads_AndEndWhereTheyBelong()
         {
             Assert.Greater(town.wires.Count, 10);

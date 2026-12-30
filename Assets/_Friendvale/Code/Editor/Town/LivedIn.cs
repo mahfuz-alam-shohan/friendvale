@@ -16,8 +16,9 @@ namespace Friendvale.EditorTools
         public struct Wire { public Vector3 a, b; public float sag; }
         public readonly List<Wire> wires = new List<Wire>();
 
-        static readonly Color32 Tar = new Color32(172, 172, 176, 255);
-        static readonly Color32 Mended = new Color32(206, 206, 210, 255);
+        static readonly Color32 Tar = new Color32(158, 158, 162, 255);
+        static readonly Color32 Mended = new Color32(194, 194, 198, 255);
+        static readonly Color32 Seal = new Color32(112, 112, 116, 255);
         static readonly Color32 Iron2 = new Color32(120, 116, 110, 255);
 
         bool Lived(RoadData r) => map.town.lived != null && System.Array.IndexOf(map.town.lived, r.id) >= 0;
@@ -51,8 +52,31 @@ namespace Friendvale.EditorTools
                 }
             }
 
-            // Dug up and mended: long trenches along one side, squares where a pipe was reached.
             float half = e.Half;
+            // A mended place: laid by hand, so no edge runs straight, and closed all round with a bead of tar that has crept outwards.
+            void Mend(float s0, float s1, float x0, float x1, Color32 paint, int id)
+            {
+                float Out(int i, int salt) => (Roll(id * 211 + i, salt) - 0.5f) * 0.075f + 0.015f * Mathf.Sin(i * 0.5f + id);
+                int n = Mathf.Max(2, Mathf.CeilToInt((s1 - s0) / 0.55f));
+                Vector3 Edge(int i, bool right, float more)
+                {
+                    float t = Mathf.Lerp(s0, s1, i / (float)n) + (i == 0 ? -more : i == n ? more : 0f);
+                    float x = right ? Mathf.Min(half - 0.12f, x1 + Out(i, 13)) + more : Mathf.Max(-half + 0.12f, x0 + Out(i, 14)) - more;
+                    return On(t + (i == 0 || i == n ? Out(right ? 1 : 0, 15 + (i == 0 ? 0 : 1)) : 0f), x, more > 0f ? 0.013f : 0.018f);
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    var m = BlockAt(On(Mathf.Lerp(s0, s1, (i + 0.5f) / n), 0f, 0f)).streets;
+                    m.Face(Edge(i, false, 0f), Edge(i, true, 0f), Edge(i + 1, true, 0f), Edge(i + 1, false, 0f), Vector3.up, Surface.Asphalt, paint, 0f, 1f, 1f, 1f, 1f);
+                    float bead = 0.018f + 0.022f * Roll(id * 223 + i, 17), next = i + 1 == n ? 0.03f : 0.018f + 0.022f * Roll(id * 223 + i + 1, 17);
+                    foreach (bool right in new[] { false, true })
+                        m.Face(Edge(i, right, 0f), Edge(i, right, bead), Edge(i + 1, right, next), Edge(i + 1, right, 0f), Vector3.up, Surface.Asphalt, Seal, 0f, 1f, 1f, 1f, 1f);
+                }
+                foreach (int i in new[] { 0, n })
+                    BlockAt(On(i == 0 ? s0 : s1, 0f, 0f)).streets.Face(Edge(i, false, 0f), Edge(i, true, 0f), Edge(i, true, 0.03f), Edge(i, false, 0.03f), Vector3.up, Surface.Asphalt, Seal, 0f, 1f, 1f, 1f, 1f);
+            }
+
+            // Dug up and mended: long trenches along one side, squares where a pipe was reached.
             int k = 0;
             for (float s = a + 5f * Roll(seed, 1); s < b - 14f; k++)
             {
@@ -60,13 +84,13 @@ namespace Friendvale.EditorTools
                 if (roll < 0.45f)
                 {
                     float len = 7f + 9f * Roll(seed + k, 4), x = side * (0.9f + 1.4f * Roll(seed + k, 5)), w = 0.42f + 0.25f * Roll(seed + k, 6);
-                    Lay(s, s + len, x - w, x + w, Surface.Asphalt, Roll(seed + k, 7) < 0.6f ? Tar : Mended, 1f);
+                    Mend(s, s + len, x - w, x + w, Roll(seed + k, 7) < 0.6f ? Tar : Mended, seed + k);
                     s += len;
                 }
                 else
                 {
                     float len = 1.2f + 1.6f * Roll(seed + k, 4), x = side * (1f + 1.2f * Roll(seed + k, 5)), w = 0.6f + 0.6f * Roll(seed + k, 6);
-                    Lay(s, s + len, Mathf.Max(-half + 0.1f, x - w), Mathf.Min(half - 0.1f, x + w), Surface.Asphalt, Roll(seed + k, 7) < 0.4f ? Tar : Mended, 1f);
+                    Mend(s, s + len, x - w, x + w, Roll(seed + k, 7) < 0.4f ? Tar : Mended, seed + k);
                     s += len;
                 }
                 s += 9f + 13f * Roll(seed + k, 8);
@@ -119,20 +143,28 @@ namespace Friendvale.EditorTools
         {
             if (!lib.Has("power_pole")) return;
             var poles = new List<(Vector3 at, Vector3 across)>();
-            int n = Mathf.Max(1, Mathf.RoundToInt((b - a) / 34f));
+            // In the grass by the kerb, half way between two street trees; trees and lamps stand every eleven metres there.
+            float first = e.trimFrom + 7f;
+            int n = Mathf.Max(1, Mathf.FloorToInt((b - first) / 33f));
             for (int i = 0; i <= n; i++)
             {
-                float s = Mathf.Lerp(a, b, i / (float)n);
                 // A pole steps aside for a drive or a path.
-                foreach (float move in new[] { 0f, 2.5f, -2.5f, 5f, -5f })
+                foreach (float move in new[] { 0f, 1.8f, -1.8f, 11f, -11f, 3f, -3f })
                 {
-                    float t = Mathf.Clamp(s + move, a, b);
+                    float t = first + i * 33f + move;
+                    if (t < e.trimFrom + 5f || t > e.Length - e.trimTo - 5f) continue;
                     var d = e.Dir(t);
                     var across = new Vector3(d.z, 0f, -d.x);
-                    var p = e.At(t) - across * (e.Half + StreetMesher.WalkEnd - 0.28f) + Vector3.up * StreetMesher.WalkHeight;
-                    if (NearGate(p, 2.6f) || UnderDeck(p)) continue;
+                    var p = e.At(t) - across * (e.Half + StreetMesher.KerbTop + 0.62f) + Vector3.up * StreetMesher.WalkHeight;
+                    if (NearGate(p, 5.2f) || UnderDeck(p)) continue;
                     Piece("power_pole", p, YawTo(across), new Paints { wall = Faded(new Color32(196, 170, 142, 255), i + e.road.id * 31, 7), roof = MeshBatch.White, accent = Iron }, true);
-                    Footings.Under(BlockAt(p).near, p, 0f, Rise(e, t), 0.15f, 0.15f, 0.2f, Surface.Paving, 0.4f, 1f);
+                    // Bare earth round its foot, and the grass that no mower reaches there.
+                    Footings.Disc(BlockAt(p).near, p, Rise(e, t), 0.2f, 0.52f, 1.1f, Surface.Lawn, 0.3f, 0.9f, (int)(p.x * 7f + p.z * 3f));
+                    for (int g = 0; g < 7; g++)
+                    {
+                        float turn = g * 0.9f + t, out1 = 0.2f + 0.16f * Roll((int)(p.x * 5f) + g, 78);
+                        Tuft(p.x + Mathf.Cos(turn) * out1, p.z + Mathf.Sin(turn) * out1, p.y - Ground(p.x, p.z), 5);
+                    }
                     poles.Add((p, across));
                     break;
                 }
@@ -160,11 +192,11 @@ namespace Friendvale.EditorTools
         /// <summary>One home was painted last summer, the next has waited ten years for it: paler and greyer walls, a roof that turns green, a front door that lost its colour.</summary>
         static Paints Years(Paints p, PlotData d)
         {
-            float tired = Mathf.Clamp01(Roll(d.id, 60) * 1.7f - 0.6f);
+            float tired = Mathf.Clamp01(Roll(d.id, 60) * 2.2f - 0.8f);
             Color32 Old(Color32 c, Color32 to, float much) => Color32.Lerp(c, to, much * tired);
-            p.wall = Old(p.wall, new Color32(216, 209, 194, 255), 0.42f);
-            p.roof = Old(p.roof, new Color32(150, 156, 118, 255), 0.45f);
-            p.accent = Old(p.accent, new Color32(132, 128, 118, 255), 0.45f);
+            p.wall = Old(p.wall, new Color32(214, 207, 192, 255), 0.62f);
+            p.roof = Old(p.roof, new Color32(152, 160, 112, 255), 0.62f);
+            p.accent = Old(p.accent, new Color32(150, 146, 134, 255), 0.6f);
             return p;
         }
 
@@ -195,6 +227,25 @@ namespace Friendvale.EditorTools
         }
 
         static readonly string[] Cloth = { "#7D94A8", "#B7604F", "#C9A25B", "#6F8A6A", "#9A7C93", "#4F6E8C" };
+
+        /// <summary>What people put down and never put away: a ladder against the wall, firewood under the eaves, crates by the drive, pots by the step, boards left from a repair.</summary>
+        void LeftAbout(Plot p, float x0, float x1, float z0, float z1, float driveSide, float hx)
+        {
+            var d = p.data;
+            float hw = d.width * 0.5f;
+            var wood = new Paints { wall = Faded(new Color32(206, 186, 160, 255), d.id, 101), roof = new Color32(196, 112, 78, 255), accent = Iron };
+            var grey = new Paints { wall = Faded(new Color32(176, 168, 156, 255), d.id, 102), roof = new Color32(182, 104, 76, 255), accent = Iron };
+            float busy = driveSide != 0f ? driveSide : 1f, wall = busy > 0f ? x1 + 0.3f : x0 - 0.3f;       // the side they work on
+            bool Room(float along) => Mathf.Abs(along) < hw - 0.5f;
+            void Lie(string what, float along, float back, float yaw, Paints paints) { if (lib.Has(what) && Room(along) && back < d.depth - 1f) Put(p, what, along, back, yaw, paints); }
+            float turn = busy > 0f ? -90f : 90f;                                                           // facing away from that wall
+            if (Roll(d.id, 103) < 0.55f) Lie("firewood", wall + busy * 0.30f, Mathf.Lerp(z0, z1, 0.72f), turn, wood);
+            if (Roll(d.id, 104) < 0.40f) Lie("ladder", wall + busy * 0.02f, Mathf.Lerp(z0, z1, 0.34f), turn, grey);
+            if (Roll(d.id, 105) < 0.60f) Lie("crates", wall + busy * 0.42f, z1 - 0.4f + 1.1f * Roll(d.id, 106), 90f + 24f * Roll(d.id, 107), wood);
+            if (Roll(d.id, 108) < 0.65f) Lie("pots", Mathf.Lerp(x0, x1, 0.22f + 0.5f * Roll(d.id, 109)), z1 + 0.75f, 360f * Roll(d.id, 110), wood);
+            if (Roll(d.id, 111) < 0.45f) Lie("timber", Mathf.Lerp(x0, x1, 0.3f + 0.4f * Roll(d.id, 112)), z1 + 1.1f + 0.5f * Roll(d.id, 113), 6f - 12f * Roll(d.id, 114), grey);
+            if (Roll(d.id, 115) < 0.35f) Lie("crates", hx + (Roll(d.id, 116) - 0.5f) * 5f, d.setback - 1.9f, 60f * Roll(d.id, 117), grey);
+        }
 
         /// <summary>Washing out to dry behind the house.</summary>
         void Washing(Plot p, float x0, float x1, float behind)

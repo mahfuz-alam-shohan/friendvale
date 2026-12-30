@@ -68,7 +68,7 @@ namespace Friendvale.EditorTools
 
         public void Build()
         {
-            var streets = new StreetMesher(net, p => BlockAt(p).streets);
+            var streets = new StreetMesher(net, p => BlockAt(p).streets) { aged = Lived };
             foreach (var d in map.town.plots)
                 if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
             streets.Build();
@@ -238,10 +238,12 @@ namespace Friendvale.EditorTools
             switch (model)
             {
                 case "bench": case "picnic": case "swings": case "slide": soil = 0.85f; reach = 0.55f; shade = 0.34f; fall = 0.35f; break;   // worn by feet
-                case "fence_board": hz = 0.05f; soil = 0.85f; reach = 0.30f; shade = 0.55f; fall = 0.34f; break;
+                case "fence_board": case "fence_board_old": hz = 0.05f; soil = 0.85f; reach = 0.30f; shade = 0.55f; fall = 0.34f; break;
                 case "fence_wall": soil = 0.85f; reach = 0.28f; shade = 0.6f; fall = 0.4f; break;
-                case "fence_picket": case "fence_iron": hz = 0.04f; soil = 0.7f; reach = 0.24f; shade = 0.32f; fall = 0.24f; break;
+                case "fence_picket": case "fence_picket_old": case "fence_iron": hz = 0.04f; soil = 0.7f; reach = 0.24f; shade = 0.32f; fall = 0.24f; break;
                 case "hedge_low": soil = 0.9f; reach = 0.30f; shade = 0.72f; fall = 0.42f; break;
+                case "crates": case "firewood": case "pots": case "timber": soil = 0.8f; reach = 0.3f; shade = 0.6f; fall = 0.3f; break;
+                case "ladder": case "mailbox_old": soil = 0.6f; reach = 0.25f; shade = 0.3f; fall = 0.2f; break;
                 case "washing": hx = 2.4f; hz = 0.3f; soil = 0.5f; reach = 0.7f; shade = 0f; fall = 0f; break;
                 case "shed": case "gazebo": soil = 0.85f; reach = 0.32f; shade = 0.66f; fall = 0.6f; break;
                 default: soil = 0.95f; reach = 0.52f; shade = 0.72f; fall = 0.7f; break;   // houses: the strip under the eaves
@@ -353,11 +355,11 @@ namespace Friendvale.EditorTools
             Uncut(d, new Vector2(x1, z0), new Vector2(x1, z1), 0.5f, 0.14f, 6);
             Uncut(d, new Vector2(x0, z1), new Vector2(x1, z1), 0.5f, 0.14f, 8);
 
-            if (Lived(d)) Washing(p, x0, x1, z1);
+            if (Lived(d)) { Washing(p, x0, x1, z1); LeftAbout(p, x0, x1, z0, z1, driveSide, hx); }
             if (Lived(d)) Tread(d, door, x0, x1, z0, z1, driveSide, (driveSide != 0f ? -driveSide : 1f) * hw * 0.35f);
 
             // Garden: shrubs along the front wall, a letterbox, trees, something to sit on behind.
-            Put(p, "mailbox", door + 1.25f, 0.45f, 0f, paints, false);
+            Put(p, Lived(d) && Roll(id, 15) < 0.45f && lib.Has("mailbox_old") ? "mailbox_old" : "mailbox", door + 1.25f, 0.45f, Lived(d) ? (Roll(id, 16) - 0.5f) * 14f : 0f, paints, false);
             for (int i = 0; i < 6; i++)
             {
                 float t = (i + 0.5f) / 6f * 2f - 1f;
@@ -548,7 +550,8 @@ namespace Friendvale.EditorTools
                     int k = p.data.id * 97 + i * 7 + (int)(a.x * 3f + b.y * 5f);
                     var worn = paints; worn.wall = Faded(paints.wall, k, 87); float grey = 0.80f + 0.20f * Roll(k, 88);
                     worn.wall = new Color32((byte)(worn.wall.r * grey), (byte)(worn.wall.g * grey), (byte)(worn.wall.b * grey), 255);
-                    Put(p, model, q.x, q.y, yaw + (Roll(k, 89) - 0.5f) * 2.6f, worn, true, false, -0.05f * Roll(k, 90));
+                    string old = model + "_old";
+                    Put(p, Roll(k, 85) < 0.16f && lib.Has(old) ? old : model, q.x, q.y, yaw + (Roll(k, 89) - 0.5f) * 2.6f, worn, true, false, -0.05f * Roll(k, 90));
                 }
                 else Put(p, model, q.x, q.y, yaw, paints);
                 if (Lived(p.data) && model == "hedge_low") Shoots(p.data, mid, i + (int)(a.x + b.y * 3f));

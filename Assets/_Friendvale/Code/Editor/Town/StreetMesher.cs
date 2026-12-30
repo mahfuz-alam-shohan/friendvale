@@ -44,15 +44,18 @@ namespace Friendvale.EditorTools
                 {
                     Carriage(e);
                     foreach (int side in new[] { -1, 1 })
-                        Side(Lowered(e, side, e.trimFrom, e.Length - e.trimTo), e.Street);
+                        Side(Lowered(e, side, e.trimFrom, e.Length - e.trimTo), e.Street, e.Street && aged(e.road) ? e.road.id * 7 + side + 2 : 0);
                 }
             }
-            foreach (var n in net.nodes) if (n.Junction) Junction(n);
+            foreach (var n in net.nodes) if (n.Junction || n.Bend) Junction(n);
         }
 
         // ---------------------------------------------------------------- lines along a road
 
         struct Step { public Vector3 p; public Vector3 outward; public float drop; }
+
+        /// <summary>Is this road one where years have moved the kerbstones?</summary>
+        public Func<Friendvale.World.Map.RoadData, bool> aged = r => false;
 
         /// <summary>A driveway meeting a street: the kerb and verge are lowered and paved there.</summary>
         public struct Driveway { public Vector3 at; public float half; }
@@ -213,9 +216,72 @@ namespace Friendvale.EditorTools
             new Band { d0 = 0.7f, y0 = -0.02f, d1 = 1.5f, y1 = -0.16f, s = Surface.Soil, c = new Color32(215, 205, 180, 255), a0 = 0.95f, a1 = 0.8f },
         };
 
-        void Side(List<Step> line, bool street)
+        void Side(List<Step> line, bool street, int old = 0)
         {
-            foreach (var band in street ? StreetSide : CountrySide) Sweep(line, band);
+            var bands = street ? StreetSide : CountrySide;
+            for (int i = old > 0 ? 2 : 0; i < bands.Length; i++) Sweep(line, bands[i]);
+            if (old > 0) Stones(line, old);
+        }
+
+        static float Chance(int a, int salt)
+        {
+            unchecked { uint h = (uint)(a * 374761393 + salt * 668265263); h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xffff) / 65535f; }
+        }
+
+        /// <summary>
+        /// Kerbstones a metre long that frost, roots and wheels have moved: one a little sunk, the next pushed up or tilted
+        /// towards the road, a few chipped at the edge, each with its own weather and a dark joint between them.
+        /// </summary>
+        void Stones(List<Step> line, int seed)
+        {
+            for (int i = 0; i + 1 < line.Count; i++)
+            {
+                Step p = line[i], q = line[i + 1];
+                float len = (q.p - p.p).magnitude;
+                int n = Mathf.Max(1, Mathf.RoundToInt(len));
+                var along = (q.p - p.p) / Mathf.Max(0.01f, len);
+                for (int k = 0; k < n; k++)
+                {
+                    int id = seed * 4093 + i * 131 + k;
+                    float t0 = k / (float)n, t1 = (k + 1) / (float)n;
+                    Vector3 o0 = Vector3.Lerp(p.outward, q.outward, t0), o1 = Vector3.Lerp(p.outward, q.outward, t1);
+                    float d0 = Mathf.Lerp(p.drop, q.drop, t0), d1 = Mathf.Lerp(p.drop, q.drop, t1);
+                    // Most stones lie almost right; one in six has really gone.
+                    float bad = Chance(id, 5) < 0.17f ? 1f : 0.32f;
+                    float up = (Chance(id, 1) - 0.62f) * 0.055f * bad, tip = (Chance(id, 2) - 0.5f) * 0.045f * bad, slide = (Chance(id, 3) - 0.6f) * 0.07f * bad, turn = (Chance(id, 4) - 0.5f) * 0.05f * bad;
+                    float grey = 0.86f + 0.14f * Chance(id, 6);
+                    var paint = new Color32((byte)(Kerb.r * grey), (byte)(Kerb.g * grey), (byte)(Kerb.b * (grey - 0.02f)), 255);
+                    const float joint = 0.007f, back = KerbTop + 0.07f;
+                    Vector3 A = Vector3.Lerp(p.p, q.p, t0) + along * joint, B = Vector3.Lerp(p.p, q.p, t1) - along * joint;
+                    float hA = Mathf.Lerp(KerbHeight, 0.03f, d0) + (up + tip) * (1f - d0), hB = Mathf.Lerp(KerbHeight, 0.03f, d1) + (up - tip) * (1f - d1);
+                    float sA = slide + turn, sB = slide - turn;
+                    Vector3 fA = A + o0 * sA, fB = B + o1 * sB;                                   // the foot, at the road
+                    Vector3 eA = A + o0 * (sA + 0.022f) + Vector3.up * hA, eB = B + o1 * (sB + 0.022f) + Vector3.up * hB;     // its upper edge
+                    Vector3 bA = A + o0 * back + Vector3.up * hA, bB = B + o1 * back + Vector3.up * hB;                      // under the grass behind it
+                    fA -= Vector3.up * 0.02f; fB -= Vector3.up * 0.02f;
+                    var m = batchAt((A + B) * 0.5f);
+                    var road = -(o0 + o1);
+                    if (Chance(id, 7) < 0.13f)
+                    {
+                        // A corner knocked off by a wheel.
+                        float c = 0.14f + 0.2f * Chance(id, 8);
+                        Vector3 cut = Vector3.Lerp(eA, eB, c), low = Vector3.Lerp(eA, fA, 0.55f) + o0 * 0.004f, inn = eA + o0 * 0.05f;
+                        m.Face(fA, fB, eB, cut, road + Vector3.up * 0.3f, Surface.Paving, paint, 0f, 0.55f, 0.55f, 1f, 0.95f);
+                        m.Face(fA, cut, cut, low, road, Surface.Paving, paint, 0f, 0.55f, 0.9f, 0.9f, 0.7f);
+                        m.Face(low, cut, inn, inn, road + Vector3.up, Surface.Paving, paint, 0f, 0.62f, 0.72f, 0.72f, 0.72f);
+                        m.Face(cut, eB, bB, inn, Vector3.up, Surface.Paving, paint, 0f, 1f, 1f, 0.8f, 1f);
+                        m.Face(inn, bB, bA, bA, Vector3.up, Surface.Paving, paint, 0f, 1f, 0.8f, 0.8f, 0.8f);
+                    }
+                    else
+                    {
+                        m.Face(fA, fB, eB, eA, road + Vector3.up * 0.3f, Surface.Paving, paint, 0f, 0.55f, 0.55f, 1f, 1f);
+                        m.Face(eA, eB, bB, bA, Vector3.up, Surface.Paving, paint, 0f, 1f, 1f, 0.8f, 0.8f);
+                    }
+                    // Its two ends, seen where the neighbour stands lower; dark, like the joint.
+                    m.Face(fA, eA, bA, bA - Vector3.up * 0.1f, -along, Surface.Paving, paint, 0f, 0.35f, 0.5f, 0.45f, 0.35f);
+                    m.Face(fB, eB, bB, bB - Vector3.up * 0.1f, along, Surface.Paving, paint, 0f, 0.35f, 0.5f, 0.45f, 0.35f);
+                }
+            }
         }
 
         void Sweep(List<Step> line, Band b)
@@ -259,6 +325,17 @@ namespace Friendvale.EditorTools
                         line.Add(new Step { p = centre - o * RoadNet.CornerRadius, outward = o });
                     }
                     line.Add(new Step { p = qb, outward = rightB });
+                }
+                else if (n.Bend)
+                {
+                    // The outer side of a bend swings round the same middle as the inner one.
+                    var centre = n.pos + (da + db).normalized * (a.trim / Mathf.Sqrt((1f + Vector3.Dot(da, db)) * 0.5f));
+                    const int k = 12;
+                    for (int j = 1; j < k; j++)
+                    {
+                        var o = Vector3.Slerp(leftA, rightB, j / (float)k).normalized;
+                        line.Add(new Step { p = centre + o * (pa - centre).magnitude, outward = o });
+                    }
                 }
                 if ((line[line.Count - 1].p - pb).sqrMagnitude > 0.01f) line.Add(new Step { p = pb, outward = rightB });
                 bool street = a.edge.Street || b.edge.Street;

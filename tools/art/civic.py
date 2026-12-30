@@ -209,22 +209,45 @@ def washing():
     if not m.detail:
         for z in (-0.45, 0.45):
             for i in range(6):
-                m.beam(line(-2.7 + 0.9 * i, z), line(-1.8 + 0.9 * i, z), 0.022, 0.022, "paint", NONE)
-    def cloth(x, w, h, z, tint, shape="sheet"):
-        """Both sides, a little blown out at the bottom. tint: which of the piece's three paints, or none for white."""
-        a, c = line(x - w / 2, z), line(x + w / 2, z); lean = V(0, 0, 0.10 + 0.05 * math.sin(x * 5))
-        d = V(0, -1, 0) * h + lean
-        if shape == "shirt":
-            u = unit(c - a); s = 0.20 * w; arm = 0.42 * h
-            parts = [[a, a + d, c + d, c], [a, a - u * s + d * 0.38 + V(0, 0.02, 0), a + d * 0.40, a + d * 0.12], [c, c + d * 0.12, c + d * 0.40, c + u * s + d * 0.38]]
-        elif shape == "trousers":
-            k = (a + c) / 2; parts = [[a, a + d, a + (k - a) * 0.86 + d, k + d * 0.3, k], [k, k + d * 0.3, c + (k - c) * 0.86 + d, c + d, c]]
-        else: parts = [[a, a + d, c + d, c]]
-        for p in parts:
-            n = unit(np.cross(p[1] - p[0], p[-1] - p[0]))
-            m.poly([q + n * 0.004 for q in p], n, "plaster", tint); m.poly([q - n * 0.004 for q in p], -n, "plaster", tint)
-    cloth(-1.7, 1.5, 1.35, -0.45, NONE); cloth(0.1, 1.3, 1.25, -0.45, ROOF); cloth(1.35, 0.6, 0.95, -0.45, WALL)
-    cloth(-1.95, 0.55, 0.70, 0.45, ACCENT, "shirt"); cloth(-1.05, 0.52, 0.68, 0.45, NONE, "shirt"); cloth(-0.25, 0.42, 0.98, 0.45, ACCENT, "trousers"); cloth(0.75, 0.55, 0.72, 0.45, ROOF, "shirt"); cloth(1.75, 0.7, 0.55, 0.45, NONE)
+                m.beam(line(-2.7 + 0.9 * i, z), line(-1.8 + 0.9 * i, z), 0.016, 0.016, "paint", NONE)
+
+    def hang(at, outline, h, tint, folds, seed, pegs=(0.0, 1.0), z=0.0):
+        """Soft cloth: outline(v) gives its left and right side at v (0 at the line, 1 at its lower edge), in metres from `at`.
+        It droops between its pegs, falls in folds that open downwards, and the wind has the lower edge a little."""
+        cols, rows = (2, 1) if m.detail else (max(4, int(folds * 3)), 3)
+        def P(u, v):
+            l, r = outline(v); x = l + (r - l) * u
+            gap = min(abs(u - p) for p in pegs) * (r - l)
+            droop = 0.16 * min(gap, 0.35) * (1 - 0.6 * v)
+            wave = math.sin(u * folds * 2 * math.pi + seed) + 0.4 * math.sin(u * folds * 3.7 * math.pi + seed * 2.3 + v * 1.4)
+            deep = (0.010 + 0.045 * v ** 0.8) * wave + 0.10 * v * v * math.sin(seed * 1.7 + 0.8) + 0.03 * v
+            low = 0.018 * v * math.sin(u * folds * 2 * math.pi + seed + 1.1) + 0.03 * v * (u - 0.5) * math.sin(seed)
+            return line(at + x, z) + V(0, -h * v - droop + low, deep)
+        def N(u, v):
+            e = 0.02; a, b = P(min(1, u + e), v) - P(max(0, u - e), v), P(u, min(1, v + e)) - P(u, max(0, v - e))
+            return unit(np.cross(b, a))
+        for c in range(cols):
+            for r in range(rows):
+                q = [(c / cols, r / rows), (c / cols, (r + 1) / rows), ((c + 1) / cols, (r + 1) / rows), ((c + 1) / cols, r / rows)]
+                p = [P(*k) for k in q]; n = [N(*k) for k in q]; flat = sum(n)
+                uvs = [(0.30 + 0.12 * k[0], 0.30 + 0.12 * k[1]) for k in q]      # a calm spot of the plaster: cloth has no trowel marks
+                for d in (1, -1):
+                    # Both sides bend along the same diagonal, or they would cut through each other.
+                    o = (0, 1, 2, 3) if np.dot(np.cross(p[1] - p[0], p[2] - p[0]), flat * d) > 0 else (0, 3, 2, 1)
+                    m.poly([p[k] + n[k] * (0.0025 * d * (1 if np.dot(n[k], flat) > 0 else -1)) for k in o], flat * d, "plaster", tint, [uvs[k] for k in o], normals=[n[k] * d for k in o])
+
+    sheet = lambda w: (lambda v: (-w / 2, w / 2))
+    hang(-1.75, sheet(1.45), 1.38, NONE, 2.6, 0.4, (0, 0.33, 0.66, 1), -0.45)
+    hang(-0.05, sheet(1.25), 1.12, ROOF, 2.2, 2.0, (0, 0.5, 1), -0.45)
+    hang(1.45, sheet(0.62), 0.86, WALL, 1.3, 3.1, (0, 1), -0.45)
+    # Shirts hang from their hem, sleeves down; trousers from the waist.
+    for at, tint, k in ((-2.0, ACCENT, 0.9), (-1.05, NONE, 2.6), (0.85, ROOF, 4.0)):
+        hang(at, lambda v: (-0.25 - 0.02 * v, 0.25 + 0.02 * v), 0.62, tint, 1.2, k, (0.06, 0.94), 0.45)
+        for sd in (-1, 1):
+            hang(at, lambda v, sd=sd: tuple(sorted((sd * (0.255 + 0.055 * max(0, v - 0.55)), sd * (0.268 + 0.17 * min(1, max(0, v - 0.40) * 2.6))))), 0.96, tint, 0.7, k + sd, (0, 1), 0.45) if not m.detail else None
+    for sd in (-1, 1):
+        hang(-0.1, lambda v, sd=sd: tuple(sorted((sd * 0.012 * (1 + 3 * v), sd * (0.20 + 0.01 * v)))), 1.0, ACCENT, 0.9, 1.5 + sd, (0, 1), 0.45)
+    hang(1.85, sheet(0.66), 0.52, NONE, 1.4, 5.2, (0, 1), 0.45)
     return m
 
 
@@ -474,6 +497,112 @@ def fence_board():
     return m
 
 
+def broken(name, whole, missing, askew):
+    """A run of fence that has seen better days: boards gone, one hanging by its last nail. missing, askew: which of the panel's boards."""
+    m = Model(name)
+    if m.detail:
+        w = whole(); w.name = name; return w
+    k = 12
+    for i in range(k):
+        x = (i + 0.5) * 2 / k; lean = 0.0; down = 0.0
+        if i in missing: continue
+        if i in askew: lean, down = 0.11, 0.07
+        if whole is fence_board:
+            a, b = V(x - lean * 0.2, 0.05 - down * 0.4, 0.0), V(x + lean, 1.6 - down, 0.03 if lean else 0.0)
+            m.beam(a, b, 0.155, 0.05, "planks", WALL, up=V(0, 0, 1), skip="xX")
+            m.poly([b + V(-0.08, 0, -0.025), b + V(0.08, 0, -0.025), b + V(0.08, 0, 0.025), b + V(-0.08, 0, 0.025)], UP, "planks", WALL)
+        else:
+            a, b = V(x - lean * 0.2, 0.06 - down * 0.4, -0.012), V(x + lean, 0.86 - down, -0.03 if lean else -0.012)
+            m.beam(a, b, 0.085, 0.022, "paint", NONE, up=V(0, 0, 1), skip="xX")
+            for d, z in ((-1, -0.011), (1, 0.011)):
+                m.poly([b + V(-0.0425, 0, z), b + V(0.0425, 0, z), b + V(lean * 0.12, 0.09, z)], V(0, 0, d), "paint")
+    if whole is fence_board:
+        for y in (0.45, 1.25): m.beam(V(0, y, 0.05), V(2, y, 0.05), 0.05, 0.09, "planks", WALL)
+        m.box(V(0, 0.85, 0), (0.12, 1.7, 0.12), "planks", WALL, skip="y")
+    else:
+        for y in (0.28, 0.72): m.beam(V(0, y, 0.02), V(2, y, 0.02), 0.04, 0.07, "paint")
+    return m
+
+
+def mailbox_old():
+    """A letterbox a car once touched: it leans, and its lid stands open."""
+    m = Model("mailbox_old"); up = unit(V(0.16, 1, 0.07)); ax = unit(np.cross(up, V(0, 0, 1))); az = np.cross(ax, up)
+    m.obox(up * 0.48, ax, up, az, (0.09, 1.04, 0.09), "planks", NONE, skip="yY")
+    m.obox(up * 1.12, ax, up, az, (0.2, 0.24, 0.46), "paint", ACCENT)
+    if not m.detail:
+        m.tube(up * 1.24 - az * 0.23, up * 1.24 + az * 0.23, 0.1, 0.1, 10, "paint", ACCENT)
+        m.obox(up * 0.985 - az * 0.31 - up * 0.02, ax, unit(az * 0.3 + up), unit(az - up * 0.3), (0.2, 0.012, 0.17), "paint", ACCENT)
+    return m
+
+
+def crate(m, c, yaw, s=(0.52, 0.32, 0.36), tint=WALL):
+    """An open crate of slats."""
+    a = math.radians(yaw); ax, az = V(math.cos(a), 0, -math.sin(a)), V(math.sin(a), 0, math.cos(a)); c = np.asarray(c, float)
+    if m.detail: m.obox(c + UP * s[1] / 2, ax, UP, az, s, "planks", tint, skip="y"); return
+    t = 0.014; bh = s[1] / 3
+    for i in range(3):
+        y = UP * (bh * (i + 0.5))
+        for d in (-1, 1):
+            m.obox(c + y + az * d * (s[2] / 2 - t / 2), ax, UP, az, (s[0], bh * 0.80, t), "planks", tint, skip="xX")
+            m.obox(c + y + ax * d * (s[0] / 2 - t / 2), ax, UP, az, (t, bh * 0.80, s[2] - 2 * t), "planks", tint, skip="zZ")
+    m.obox(c + UP * 0.02, ax, UP, az, (s[0] - 2 * t, 0.012, s[2] - 2 * t), "planks", tint, skip="yxXzZ")
+
+
+def crates():
+    m = Model("crates")
+    crate(m, V(0, 0, 0), 4); crate(m, V(0.60, 0, 0.06), -11); crate(m, V(0.17, 0.32, 0.02), 17)
+    return m
+
+
+def firewood():
+    """Split logs stacked between two stakes against a wall."""
+    m = Model("firewood"); rng = np.random.RandomState(5)
+    if m.detail: m.box(V(0, 0.42, 0), (1.7, 0.84, 0.42), "planks", WALL, skip="y"); return m
+    for x in (-0.88, 0.88): m.beam(V(x, 0, 0.0), V(x * 1.02, 1.05, 0.0), 0.06, 0.06, "planks", WALL)
+    y = 0.0
+    for r in range(7):
+        n = 12 - (r == 6) * 5; x = -0.80 + 0.066 * (r % 2)
+        for i in range(n):
+            rad = 0.058 + 0.016 * rng.rand(); z = 0.05 * (rng.rand() - 0.5); q = V(x + 0.066, y + 0.062, 0); x += 0.133
+            if x > 0.88: break
+            m.tube(q + V(0, 0, z + 0.2), q + V(0, 0, z - 0.2), rad, rad, 5, "planks", WALL, cap=True, arc=(rng.rand() * 70, 360 + rng.rand() * 0))
+        y += 0.112
+    return m
+
+
+def ladder():
+    """A wooden ladder that leans against a wall behind it (the wall is at +z)."""
+    m = Model("ladder")
+    foot, top = V(0, 0, -0.75), V(0, 2.75, 0.0)
+    for x in (-0.22, 0.22): m.beam(foot + V(x, 0, 0), top + V(x * 0.86, 0, 0), 0.045, 0.07, "planks", WALL, up=V(0, 0, 1))
+    if not m.detail:
+        for i in range(9):
+            t = (i + 0.7) / 9.4; c = foot + (top - foot) * t; w = 0.22 * (1 - 0.14 * t)
+            m.beam(c + V(-w, 0, 0), c + V(w, 0, 0), 0.035, 0.03, "planks", WALL)
+    return m
+
+
+def pots():
+    """Clay pots by the back door, one tipped over, with a little earth."""
+    m = Model("pots"); k = 7 if m.detail else 12
+    def pot(c, r, h): m.lathe(c, [(r * 0.68, 0), (r * 0.94, h * 0.80), (r * 1.06, h * 0.80), (r * 1.06, h), (r * 0.90, h), (r * 0.84, h * 0.86), (0.0, h * 0.86)], k, "plaster", ROOF)
+    pot(V(0, 0, 0), 0.17, 0.30); pot(V(0.38, 0, 0.09), 0.13, 0.23); pot(V(0.16, 0, -0.30), 0.10, 0.17)
+    if not m.detail: m.tube(V(-0.42, 0.115, -0.05), V(-0.16, 0.10, -0.22), 0.085, 0.12, 10, "plaster", ROOF, cap=False); m.tube(V(-0.16, 0.10, -0.22), V(-0.42, 0.115, -0.05), 0.108, 0.075, 10, "soil", NONE, cap=True)
+    return m
+
+
+def timber():
+    """Leftover boards on two bearers."""
+    m = Model("timber"); rng = np.random.RandomState(3)
+    if m.detail: m.box(V(0, 0.16, 0), (2.4, 0.2, 0.55), "planks", WALL, skip="y"); return m
+    for x in (-0.8, 0.8): m.box(V(x, 0.04, 0), (0.09, 0.08, 0.7), "planks", WALL, skip="y")
+    for r in range(4):
+        for i in range(3 - (r == 3)):
+            a = (rng.rand() - 0.5) * (0.05 + 0.10 * (r == 3)); L = 2.0 + 0.6 * rng.rand(); c = V((rng.rand() - 0.5) * 0.3, 0.10 + r * 0.042, -0.19 + 0.19 * i + 0.03 * (rng.rand() - 0.5))
+            d = V(math.cos(a), 0, math.sin(a)); m.beam(c - d * L / 2, c + d * L / 2, 0.165, 0.036, "planks", WALL)
+    return m
+
+
 def fence_iron():
     m = Model("fence_iron")
     m.box(V(1, 0.15, 0), (2, 0.3, 0.24), "brick", NONE, skip="yxX")
@@ -523,6 +652,7 @@ def hedge_low():
 
 
 PROPS = [lamp, tall_lamp, power_pole, washing, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
-         fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
+         fence_picket, fence_board, lambda: broken("fence_board_old", fence_board, (4,), (8,)), lambda: broken("fence_picket_old", fence_picket, (3, 9), (6,)),
+         mailbox_old, crates, firewood, ladder, pots, timber, fence_iron, fence_wall, hedge_low,
          lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
         [(lambda i: lambda: street_name(i))(i) for i in range(1, 12)]
