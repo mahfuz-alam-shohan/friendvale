@@ -223,20 +223,32 @@ namespace Friendvale
         {
             float fast = c.relativeVelocity.magnitude;
             if (fast > 0.7f) Knocked?.Invoke(Kind, transform.position, fast);
-            if (fast > 4f && Time.time > nextFling && c.rigidbody != null && c.rigidbody.mass > 300f) Fling(c.rigidbody.GetPointVelocity(c.GetContact(0).point));
+            Bump(c, fast);
         }
 
         float nextFling;
 
-        /// <summary>A real bumper is round and gives: it takes a light thing along and lifts it a little, where a box would only tip it over and drive across.</summary>
-        void Fling(Vector3 car)
+        void OnCollisionStay(Collision c) => Bump(c, c.relativeVelocity.magnitude);
+
+        /// <summary>
+        /// A real bumper is round and gives: it takes a thing along and lifts it. A box would tip a cone over, press it down and drive across it.
+        /// Light things leave a little faster than the car, heavy ones slower; what is hit near the car's corner goes off to that side.
+        /// </summary>
+        void Bump(Collision c, float fast)
         {
-            nextFling = Time.time + 0.4f;
-            car.y = 0f;
-            float share = Mathf.Lerp(0.85f, 0.45f, Rigid.mass / 22f), fast = car.magnitude;
-            var way = car / Mathf.Max(0.01f, fast);
-            float more = fast * share - Vector3.Dot(Rigid.linearVelocity, way);
-            if (more > 0f) Rigid.AddForce(way * more + Vector3.up * Mathf.Min(2.4f, more * 0.16f), ForceMode.VelocityChange);
+            var car = c.rigidbody;
+            if (fast < 2.5f || Time.time < nextFling || car == null || car.mass < 300f) return;
+            var at = c.GetContact(0).point;
+            var going = car.GetPointVelocity(at);
+            going.y = 0f;
+            float speed = going.magnitude;
+            if (speed < 2.5f || Vector3.Dot(Rigid.worldCenterOfMass - car.worldCenterOfMass, going) < 0f) return;      // only what lies ahead of it
+            nextFling = Time.time + 0.25f;
+            var way = going / speed;
+            var side = Vector3.Cross(Vector3.up, way);
+            float light = Mathf.InverseLerp(24f, 3f, Rigid.mass), off = Mathf.Clamp(Vector3.Dot(at - car.worldCenterOfMass, side), -1f, 1f);
+            var want = way * (speed * Mathf.Lerp(0.55f, 1.15f, light)) + side * (speed * 0.22f * off) + Vector3.up * Mathf.Min(2.2f, speed * 0.2f * light);
+            Rigid.AddForce(want - Rigid.linearVelocity, ForceMode.VelocityChange);
         }
 
         /// <summary>Somebody on foot walks into it: light things roll and tip, heavy ones only sway. For a CharacterController's own report.</summary>

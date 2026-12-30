@@ -38,7 +38,7 @@ def put(out, V, T, N, U, X, side, bone, lamp, glass=None, kind=0):
 
 # How many triangles of each part every version keeps, near to far. `away` is the outside made light on its own.
 WANT = [dict(ext=9999, int=1750, wheel=9999, tyre=9999, rim=9999, steer=9999, wiper=9999),
-        dict(ext=760, int=300, tyre=130, steer=60, cap=99),
+        dict(ext=760, int=300, tyre=118, steer=60, cap=99),
         dict(away=9999, tyre=56, cap=99),
         dict(away=130, cap=99)]
 

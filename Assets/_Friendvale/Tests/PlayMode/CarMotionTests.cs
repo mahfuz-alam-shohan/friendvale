@@ -242,8 +242,10 @@ namespace Friendvale.Tests
             var ground = Friendvale.World.Map.MapLayout.HeightAt(1012f, stood.z) + 0.06f;
             Make("sedan", new Vector3(1012f, ground, stood.z), 90f);
             start.streamer.target = car.transform;
+            float fastest = 0f, highest = 0f;
             for (int i = 0; i < 400 && car.transform.position.x < 1062f; i++)
             {
+                fastest = Mathf.Max(fastest, cone.Rigid.linearVelocity.magnitude); highest = Mathf.Max(highest, cone.transform.position.y - stood.y);
                 car.Gas = car.Speed < 11f ? 0.7f : 0f;
                 car.Wheel = Mathf.Clamp((car.transform.position.z - stood.z) * 0.2f + Mathf.DeltaAngle(90f, car.transform.eulerAngles.y) * -0.05f, -0.5f, 0.5f);
                 yield return new WaitForFixedUpdate();
@@ -251,9 +253,9 @@ namespace Friendvale.Tests
             float after = car.Speed;
             for (int i = 0; i < 400; i++) { car.Gas = 0f; car.Brake = car.Speed > 0.4f ? 0.8f : 0f; yield return new WaitForFixedUpdate(); }
             float flew = Vector3.Distance(cone.transform.position, stood);
-            Debug.Log($"[Friendvale] A cone hit at 40 km/h: lies {flew:0.0} m away, asleep {cone.Rigid.IsSleeping()}, the car went on at {after * 3.6f:0} km/h.");
+            Debug.Log($"[Friendvale] A cone hit at 40 km/h: lies {flew:0.0} m away, flew at up to {fastest * 3.6f:0} km/h and {highest:0.00} m high, asleep {cone.Rigid.IsSleeping()}, the car went on at {after * 3.6f:0} km/h.");
             Assert.IsTrue(cone.Moved);
-            Assert.Greater(flew, 2f, "thrown, not driven over"); Assert.Less(flew, 25f);
+            Assert.Greater(flew, 2f, "thrown, not driven over"); Assert.Less(flew, 45f); Assert.Less(fastest, 20f); Assert.Less(highest, 2f);
             Assert.Greater(after, 8f, "A cone hardly slows a car");
             Assert.IsTrue(cone.Rigid.IsSleeping(), "It comes to rest");
             Assert.Greater(cone.transform.position.y, stood.y - 0.2f, "It lies on the street, not in it");
