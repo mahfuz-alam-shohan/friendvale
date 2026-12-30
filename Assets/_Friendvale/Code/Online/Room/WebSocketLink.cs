@@ -235,13 +235,14 @@ namespace Friendvale.Online
                 Need(2);
                 int first = came[cameAt], second = came[cameAt + 1];
                 int part = second & 127, head = 2;
+                if (part == 127 || (second & 128) != 0) return; // no message is this long, and a server never masks
                 if (part == 126)
                 {
                     Need(4);
                     part = came[cameAt + 2] << 8 | came[cameAt + 3];
                     head = 4;
                 }
-                if (part == 127 || part > LargestReceived || (second & 128) != 0) return; // no message is this long, and a server never masks
+                if (part > LargestReceived) return;
                 Need(head + part);
                 int at = cameAt + head;
                 cameAt = at + part;

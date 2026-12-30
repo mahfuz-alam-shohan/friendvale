@@ -98,6 +98,17 @@ if (bad) _ = Trouble();
 while (watch.Elapsed.TotalSeconds < last) await Task.Delay(200);
 await Task.WhenAll(coming);
 
+// A state may still be on its way, so they get a few looks at it.
+string cars = "";
+bool sameCars = false;
+for (int look = 0; look < 40 && !sameCars; look++)
+{
+    if (look > 0) await Task.Delay(100);
+    var seen = phones.Select(p => p.CarsNow()).Distinct().ToList();
+    cars = string.Join(" | ", seen);
+    sameCars = seen.Count == 1;
+}
+int seated = phones.Count(p => p.Room.Cars.CarOf(p.Room.Number, out int seat)?.Number == p.Id / 2 + 1 && seat == (p.Drives ? 0 : 1));
 int together = phones.Count(p => p.Room.State == RoomState.Here && p.Room.Friends.Count(f => f.Visible) == players - 1);
 var (work, serverMemory) = server.Work();
 long memory = GC.GetTotalAllocatedBytes() - memoryBefore;
@@ -126,8 +137,9 @@ foreach (var p in phones)
 double phoneHours = phones.Sum(p => p.Frames) * Phone.FrameMs / 3.6e6;
 Console.WriteLine();
 Console.WriteLine($"At the end {together} of {players} players see all the others.");
+Console.WriteLine($"{seated} of {players} sit in their own seat, and the cars are {(sameCars ? "the same on every phone" : "NOT the same: " + cars)}.");
 Console.WriteLine($"Memory made on the game loops: {phones.Sum(p => p.LoopMemory) / (double)phones.Sum(p => p.Frames):0.0} bytes a frame (joining included).");
 Console.WriteLine($"Frames that made any memory while playing: {phones.Sum(p => p.FramesWithMemory)} of {phones.Sum(p => p.PlayingFrames)}.");
 Console.WriteLine($"Memory made in all, network threads and this test included: {memory / 1024.0 / phoneHours / 3600:0.0} KB a second for each phone.");
 if (work > workBefore) Console.WriteLine($"Server: {(work - workBefore) * 1000 / phoneHours / 3600:0.0} ms of processor time a second for each player, {serverMemory:0} MB in all (wrangler's own work included).");
-return together == players && phones.All(p => p.Refusals == 0) ? 0 : 1;
+return together == players && seated == players && sameCars && phones.All(p => p.Refusals == 0) ? 0 : 1;

@@ -93,6 +93,17 @@ namespace Friendvale.EditorTools
                 Shot("car-door-driver", new Vector3(-3.4f, 1.55f, -0.6f), new Vector3(-0.5f, 0.85f, 0f), 40f, TimeOfDay.Noon);
                 car.LeftDoor = 0f;
                 Shot("car-driver", new Vector3(-1.9f, 1.5f, 3.4f), new Vector3(-0.1f, 0.95f, 0.1f), 34f, TimeOfDay.Noon);
+                // Every seat taken, as when friends ride along.
+                var behind = new List<Person>();
+                if (kind.seats.Length > 3)
+                {
+                    behind.Add(Somebody(new Look("f", "f01", "green_tee", "sky_jeans")));
+                    behind.Add(Somebody(new Look("m", "m01", "red_henley", "indigo_jeans")));
+                    car.Hold(behind[0], 2); car.Hold(behind[1], 3);
+                    Shot("car-friends", new Vector3(0.5f, 1.7f, 4.1f), new Vector3(0f, 0.95f, -0.3f), 27f, TimeOfDay.Noon);
+                    Shot("car-friends-side", new Vector3(-3.6f, 1.45f, -0.5f), new Vector3(0f, 0.95f, -0.3f), 40f, TimeOfDay.Noon);
+                }
+                foreach (var p in behind) Object.DestroyImmediate(p.gameObject);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 driver.Hidden = friend.Hidden = true;
                 float near = cam.nearClipPlane; cam.nearClipPlane = 0.06f;
