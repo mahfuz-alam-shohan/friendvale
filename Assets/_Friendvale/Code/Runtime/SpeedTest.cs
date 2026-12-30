@@ -78,7 +78,7 @@ namespace Friendvale
             var player = start.player;
             var stops = Stops(start);
             stops.Add(new Stop { name = stops[0].name + " again", x = stops[0].x, z = stops[0].z, up = stops[0].up, face = stops[0].face, time = stops[0].time });
-            int all = 2;
+            int all = 3;
             foreach (var s in stops) all += 1 + 3 + 1 + (s.parts ? PartNames.Length * 2 + 3 : 0);
             share = 1f / all;
             string warmBefore = Phone.Warmth();
@@ -86,7 +86,8 @@ namespace Friendvale
             var lines = new System.Text.StringBuilder(); var partLines = new System.Text.StringBuilder();
             int loops = 0;
             double perLoop = 0, firstPerLoop = 0;       // the extra work's milliseconds a loop on High, now and at the start
-            double halfPerLoop = 0;                     // the same with half the dots
+            double halfPerLoop = 0;                     // the same with half the dots, against the whole
+            double empty = 0;                           // what a picture with nothing in it costs, before any extra work
             for (int i = 0; i < stops.Count; i++)
             {
                 var s = stops[i];
@@ -112,15 +113,23 @@ namespace Friendvale
                     }
                     Ballast(loops);
                     yield return One(player, s, x => r = x);
-                    perLoop = r.ms / loops;
                     if (firstPerLoop == 0)
                     {
-                        firstPerLoop = perLoop;
-                        var full = LeaveOut(8);
+                        // Half of it takes more than half the time: the difference is the empty picture's own.
+                        double full = r.ms;
+                        Ballast(loops / 2);
                         yield return One(player, s, x => r = x);
-                        full();
-                        halfPerLoop = r.ms / loops / perLoop;
+                        double half = r.ms;
+                        firstPerLoop = (full - half) / (loops - loops / 2);
+                        empty = full - loops * firstPerLoop;
+                        Ballast(loops);
+                        var back = LeaveOut(8);
+                        yield return One(player, s, x => r = x);
+                        back();
+                        halfPerLoop = (r.ms - empty) / loops / firstPerLoop;
+                        perLoop = firstPerLoop;
                     }
+                    else perLoop = (r.ms - empty) / loops;
                 }
                 double hot = perLoop / firstPerLoop;       // 1.1: the chip runs a tenth slower than at the start
 
@@ -180,7 +189,7 @@ namespace Friendvale
             var text = new System.Text.StringBuilder();
             text.Append("Friendvale ").Append(Application.version).Append("   ").Append(SystemInfo.deviceModel).Append("   ").Append(SystemInfo.graphicsDeviceName)
                 .Append("   ").Append(SystemInfo.graphicsDeviceType).Append("   ").Append(Screen.width).Append(" x ").Append(Screen.height).Append('\n');
-            text.Append($"Warmth: {warmBefore} at the start, {Phone.Warmth()} at the end.   Extra work {loops}, {firstPerLoop * loops:0} ms.   {Phone.ChipSpeed()}\n");
+            text.Append($"Warmth: {warmBefore} at the start, {Phone.Warmth()} at the end.   Extra work {loops}, {firstPerLoop * loops:0} ms.   An empty picture: {empty:0.0} ms.   {Phone.ChipSpeed()}\n");
             text.Append("What the picture needs from the graphics chip at full speed, ms: High / Medium / Low\n").Append(lines);
             text.Append("What each part of it costs on High, ms (the last: how much more the town of 0.1.100 needs)\n").Append(partLines);
             table = text.ToString();
