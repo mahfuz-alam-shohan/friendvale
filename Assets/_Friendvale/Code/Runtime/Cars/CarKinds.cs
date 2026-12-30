@@ -8,6 +8,8 @@ namespace Friendvale.Cars
     public sealed class CarKind
     {
         public string id, name, file;
+        /// <summary>Its usual paint, one of the finishes.</summary>
+        public string finish;
         public float topSpeed = 38f, pull = 3.6f, brake = 9f;    // m/s and m/s²
         public string[] colours;
         /// <summary>Where the hips go, the driver first.</summary>
@@ -22,13 +24,33 @@ namespace Friendvale.Cars
         }
     }
 
+    /// <summary>A kind of paint, from the same file. Matt: a wide soft sheen that mirrors nothing. The smoother, the more of the street it shows.</summary>
+    [Serializable]
+    public sealed class CarFinish
+    {
+        public string id;
+        /// <summary>All 0 to 1: how smooth, how much metal in the paint, how much dust lies on the car.</summary>
+        public float smooth = 0.36f, flakes, dust;
+        public Vector4 ForShader => new Vector4(smooth, flakes, dust, 0f);
+    }
+
     [Serializable]
     public sealed class CarKinds
     {
         public CarKind[] kinds;
+        public CarFinish[] finishes;
         static CarKinds all;
 
-        public static CarKind[] All => (all ??= JsonUtility.FromJson<CarKinds>(Resources.Load<TextAsset>("Cars/kinds").text)).kinds;
+        static CarKinds File => all ??= JsonUtility.FromJson<CarKinds>(Resources.Load<TextAsset>("Cars/kinds").text);
+        public static CarKind[] All => File.kinds;
+        public static CarFinish[] Finishes => File.finishes;
+
+        /// <summary>A kind of paint by name; the first one when there is none of that name.</summary>
+        public static CarFinish Finish(string id)
+        {
+            foreach (var f in Finishes) if (f.id == id) return f;
+            return Finishes[0];
+        }
 
         public static CarKind Find(string id)
         {

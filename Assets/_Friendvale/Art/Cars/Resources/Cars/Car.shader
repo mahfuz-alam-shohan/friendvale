@@ -1,5 +1,7 @@
 // A whole car in one draw, its windows in a second one. Wheels and steering wheel turn in the vertex stage (Car.cs sets the
-// angles). Paint, chrome, lamps and seats all come from one sheet per car: three texture reads and one sun shadow a pixel.
+// angles). Paint, chrome, lamps and seats all come from one sheet per car: two texture reads and one sun shadow a pixel, a third
+// read only where something mirrors (chrome, windows, lacquer) or is dusty. The kind of paint is data (kinds.json, "finishes"):
+// matt has a wide soft sheen and mirrors nothing, so it is also the cheapest.
 // Light, haze and grading are the world's own (Art/Shaders/FriendvaleLook.hlsl). tools/cars/ready/show.py draws with the same sums.
 Shader "Friendvale/Car"
 {
@@ -8,7 +10,9 @@ Shader "Friendvale/Car"
         [NoScaleOffset] _Sheet ("Colour (rgb), paint and glass (a)", 2D) = "grey" {}
         [NoScaleOffset] _Surface ("Bump (rg), metal or glow (b), smooth (a)", 2D) = "grey" {}
         [NoScaleOffset] _Street ("What paint mirrors at eye height", 2D) = "black" {}
+        [NoScaleOffset] _Dust ("Dust: how it lies", 2D) = "grey" {}
         _Paint ("Paint", Color) = (0.05, 0.15, 0.36, 1)
+        _Finish ("Paint: smooth, flakes, dust, -", Vector) = (0.36, 0, 0, 0)
         _Axles ("Half track, axle height, front z, rear z", Vector) = (0.8, 0.345, 1.49, -1.49)
         _Turn ("Steer, front roll, rear roll, steering wheel (radians)", Vector) = (0, 0, 0, 0)
         _Drop ("How far each wheel hangs below its usual place", Vector) = (0, 0, 0, 0)
@@ -29,8 +33,9 @@ Shader "Friendvale/Car"
         TEXTURE2D(_Sheet); SAMPLER(sampler_Sheet);
         TEXTURE2D(_Surface); SAMPLER(sampler_Surface);
         TEXTURE2D(_Street); SAMPLER(sampler_Street);
+        TEXTURE2D(_Dust); SAMPLER(sampler_Dust);
         CBUFFER_START(UnityPerMaterial)
-            half4 _Paint;
+            half4 _Paint, _Finish;
             float4 _Axles, _Turn, _Drop, _Column, _Doors;
             half4 _Lamps;
             half _Src, _Dst, _Under;
@@ -104,6 +109,7 @@ Shader "Friendvale/Car"
                 half4 tangent : TEXCOORD3;
                 half3 lamps : TEXCOORD4;
                 float4 shadow : TEXCOORD5;
+                float3 onCar : TEXCOORD6;      // where dust is looked up, height over the ground
             };
 
             Varyings vert(Attributes v)
@@ -121,6 +127,7 @@ Shader "Friendvale/Car"
                 o.tangent = half4(TransformObjectToWorldDir(t), v.tangentOS.w);
                 o.lamps = v.marks.yzw;
                 o.shadow = FvShadowCoord(w);
+                o.onCar = float3(float2(v.positionOS.z + v.positionOS.x, v.positionOS.y + 0.5 * (v.positionOS.z - v.positionOS.x)) * 0.8, v.positionOS.y);
                 return o;
             }
 
@@ -149,8 +156,22 @@ Shader "Friendvale/Car"
                 half lamp = saturate(i.lamps.x + i.lamps.y + i.lamps.z);
                 half metal = s.b * (1.0h - lamp);
                 half3 paint = _Paint.rgb;
-                half3 base = c.rgb + paint * (pm * 0.72h);
+                half flakes = pm * _Finish.y;
+                half3 base = c.rgb + paint * (pm * (0.88h - 0.16h * _Finish.y));
                 half clean = c.a < 0.55h ? 1.0h : saturate(pm * 1.3h);
+                half gleam = lerp(s.a, min(s.a, _Finish.x), pm);
+                UNITY_BRANCH if (_Finish.z > 0.01h)
+                {
+                    // Dust: thick low down, where the wheels throw it, thin on top, patchy.
+                    half lies = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, i.onCar.xy).r;
+                    half low = saturate(1.0h - (half)i.onCar.z * 1.35h);
+                    half dust = _Finish.z * (1.0h - lamp * 0.7h) * saturate((low * low * 0.55h + saturate(n.y) * 0.13h + 0.05h) * (0.3h + 1.4h * lies));
+                    base = lerp(base, half3(0.27h, 0.235h, 0.185h), dust);
+                    metal *= 1.0h - dust;
+                    gleam *= 1.0h - 0.85h * dust;
+                    flakes *= 1.0h - dust;
+                    open *= 1.0h - 0.55h * dust;
+                }
 
                 Light sun = GetMainLight();
                 half ns = dot(n, sun.direction);
@@ -160,13 +181,17 @@ Shader "Friendvale/Car"
 
                 half3 r = reflect(-v, n);
                 half nh = saturate(dot(n, normalize(v + sun.direction)));
-                // Metal flakes under the lacquer.
-                colour += pm * paint * (sun.color * (direct * pow(nh, 12.0h) * 1.4h) + FvAmbient(normalize(r + n * 0.5h)) * (0.62h * nv));
-                half3 f0 = lerp((0.04h + 0.03h * pm).xxx, c.rgb, metal);
+                // Metal flakes under the lacquer, where the paint has them.
+                colour += flakes * paint * (sun.color * (direct * pow(nh, 12.0h) * 1.4h) + FvAmbient(normalize(r + n * 0.5h)) * (0.62h * nv));
+                half3 f0 = lerp((0.04h + 0.03h * flakes).xxx, c.rgb, metal);
                 half f5 = pow(1.0h - nv, 5.0h);
-                half3 fres = (f0 + saturate(s.a - f0) * f5) * smoothstep(0.1h, 0.6h, s.a + metal);
-                half power = exp2(1.0h + s.a * 9.0h);
-                colour += Mirror(r, s.a) * fres * clean + sun.color * fres * (direct * pow(nh, power) * (power * 0.04h + 0.3h));
+                half3 fres = (f0 + saturate(gleam - f0) * f5) * smoothstep(0.1h, 0.6h, gleam + metal);
+                half power = exp2(1.0h + gleam * 9.0h);
+                // A matt surface sees only broad light and shade; what is smoother sees the street, the clearer the smoother.
+                half3 seen = FvAmbient(r);
+                half clear = smoothstep(0.42h, 0.62h, gleam + metal);
+                UNITY_BRANCH if (clear > 0.0h) seen = lerp(seen, Mirror(r, gleam), clear);
+                colour += seen * fres * clean + sun.color * fres * (direct * pow(nh, power) * lerp(power * 0.04h + 0.3h, power * 0.12h + 1.0h, pm));
 
                 // The strips shine, and behind the red glass a little of it is everywhere: seen from far the strips alone are thinner than a pixel.
                 half3 glow = c.rgb * (smoothstep(0.55h, 0.90h, s.b) * dot(i.lamps, _Lamps.xyz) + i.lamps.y * _Lamps.y * 0.9h + smoothstep(0.3h, 0.45h, s.b) * i.lamps.x * _Lamps.w);

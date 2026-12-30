@@ -11,7 +11,7 @@ namespace Friendvale.Cars
     public sealed class Car : MonoBehaviour
     {
         static readonly int PaintId = Shader.PropertyToID("_Paint"), AxlesId = Shader.PropertyToID("_Axles"), TurnId = Shader.PropertyToID("_Turn"), DropId = Shader.PropertyToID("_Drop"),
-            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
+            ColumnId = Shader.PropertyToID("_Column"), LampsId = Shader.PropertyToID("_Lamps"), UnderId = Shader.PropertyToID("_Under"), DoorsId = Shader.PropertyToID("_Doors"), FinishId = Shader.PropertyToID("_Finish"), DustId = Shader.PropertyToID("_Dust"), SheetId = Shader.PropertyToID("_Sheet"), SurfaceId = Shader.PropertyToID("_Surface"), StreetId = Shader.PropertyToID("_Street"),
             SrcId = Shader.PropertyToID("_Src"), DstId = Shader.PropertyToID("_Dst"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>The one the camera follows: always the finest version.</summary>
@@ -41,7 +41,7 @@ namespace Friendvale.Cars
         float shade = 1f;               // of the soft patch on the ground; gone before the versions without one take over
         static Camera view;
 
-        public void Show(CarKind kind, Color paint)
+        public void Show(CarKind kind, Color paint, string finish = null)
         {
             Kind = kind;
             Model = CarModel.Get(kind.file);
@@ -51,16 +51,19 @@ namespace Friendvale.Cars
                 m.SetTexture(SheetId, Model.Sheet);
                 m.SetTexture(SurfaceId, Model.Surface);
                 m.SetTexture(StreetId, CarModel.Street);
+                m.SetTexture(DustId, CarModel.Dust);
                 m.SetVector(AxlesId, Model.Axles);
                 m.SetVector(ColumnId, Model.Column);
             }
-            Paint(paint);
+            Paint(paint, CarKinds.Finish(finish ?? kind.finish));
             level = -1;
             Refresh();
         }
 
-        public void Paint(Color paint)
+        public void Paint(Color paint, CarFinish finish)
         {
+            body.SetVector(FinishId, finish.ForShader);
+            glass.SetVector(FinishId, finish.ForShader);
             body.SetColor(PaintId, paint);
             glass.SetColor(PaintId, paint);
         }
