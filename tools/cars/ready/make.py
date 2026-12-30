@@ -58,13 +58,17 @@ def finish(path, name):
     """The last step alone, from what main kept in /tmp/car: quick to repeat."""
     car = Car(path)
     parts, colour, surface, clear = pickle.load(open(f"/tmp/car/{name}.parts.pkl", "rb"))
-    # The cabin: lighter, nothing in the air, clean colours.
+    # The cabin: nothing in the air, the maker's own colours.
     V, T, N, U = parts["int"]
     T = T[~tidy.in_the_air(car, V, T)]
     parts["int"] = V, T, N, U
-    colour, surface, blots = tidy.cabin(car, parts["int"], colour, surface)
+    colour, surface, screen = tidy.cabin(car, parts["int"], colour, surface)
     levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
+    # Screens are lit with the front lamps.
+    for m in levels[:2]:
+        at = (m["U"][m["solid"]].mean(1) * len(screen)).astype(int).clip(0, len(screen) - 1)
+        m["C"][m["solid"][screen[len(screen) - 1 - at[:, 1], at[:, 0]]], 1] = 255
     os.makedirs(OUT, exist_ok=True)
     numbers = pack.numbers(car, name, levels)
     lo, hi = levels[0]["V"].min(0), levels[0]["V"].max(0)

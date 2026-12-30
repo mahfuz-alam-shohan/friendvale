@@ -5,7 +5,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 ## Newest first
 
 - **Cars, second round** (branch `cars`), see `docs/cars.md`: driving worked out anew (tyre grip, weight, springs, kerbs, slopes, crashes), softer steering, pedals
-  and camera; matt, satin and plain paint with dust and water on top; bins, signs, cones and balls that can be knocked over; lighter, cleaner insides with
+  and camera; matt, satin and plain paint with dust and water on top; bins, signs, cones and balls that can be knocked over; the makers' own dark insides with
   screens that show a picture and doors whose handles move along; health with a slim bar (`docs/screens.md`). Test drives: `Tests/PlayMode/CarMotionTests.cs`;
   the same sums without Unity: `tools/cars/drive`.
 
@@ -42,6 +42,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   trees; body and hospital; living sky and weather; water; a lived-in street; shops and jobs; home; people and traffic. Full realism, no blood.
 - Dec 30: "Choose premade wherever possible": ready-made models, moves and sounds first, with a licence for a published game and no brands. Make something
   only when none fits. As smooth as possible with the best look.
+- Dec 30: "We dont need lighter look everywhere - need premiumness": rich, deep materials, black that is black, crisp chrome and seams, real car colours. The
+  insides of the cars stay as their maker made them; `tidy.py` takes away faults only.
 - Dec 30: pictures all the time, after every run and every visible change. No films unless a still can't show it.
 
 - Realistic open-town game, Android phones only, no web version. It may become a paid game, so every asset and sound must allow commercial use.

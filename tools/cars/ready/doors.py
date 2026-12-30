@@ -138,7 +138,7 @@ def open_up(car, name, m, colour):
     belt = pane[np.array([whole.contains(shapely.Point(q[2], q[1])) for q in c]) & (np.abs(c[:, 0]) > .5)][..., 1].min() - .015
     behind = behind.intersection(shapely.box(-9, -9, 9, belt))
     painted, black = spot(m, T[kind == 1], colour, True), spot(m, T[kind == 2], colour, False)
-    trim = spot(m, T[kind == 2], colour, False, .085)
+    trim = spot(m, T[kind == 2], colour, False, .016)
     groups = [(V, T[kind == 0], A, G[kind == 0], np.zeros((kind == 0).sum(), int))]
     extra = []
 
