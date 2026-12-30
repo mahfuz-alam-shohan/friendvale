@@ -2,6 +2,8 @@
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
+- Before a run: `bash tools/check/code.sh /tmp/work` and `python3 tools/check/shaders.py` find typing mistakes in code and shaders in a minute, without Unity.
+
 ## Newest first
 
 - **App 0.1.100** (run 52706583881, 08:20 UTC): everything stands in the ground now. Trunks widen into roots, bushes grow from the soil, bare earth and shade lie at
