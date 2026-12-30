@@ -71,7 +71,7 @@ def cabin(car, part, colour, surface):
     if len(k):
         m = maker.look(P[k] - d * .07, np.tile(d, (len(k), 1)), .14)
         k, col = k[m["depth"] < 8], m["col"][m["depth"] < 8]
-        colour[y[k], x[k], :3] = np.maximum(col * 1.3, .006)
+        colour[y[k], x[k], :3] = np.maximum(col, .006)
         surface[y[k], x[k]] = 0, 0, .7, .3         # they shine a little with the lamps on
         b[k] = False
         screen[y[k], x[k]] = True
