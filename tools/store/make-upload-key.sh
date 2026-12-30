@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# For the owner: makes Friendvale's upload key on your own computer (Mac Terminal) or in Google Cloud Shell.
+# For the owner: makes Friendvale's upload key in Google Cloud Shell, which works in a phone's browser, or on a computer.
 # Nothing is sent anywhere. It leaves two files in the folder it runs in:
 #   friendvale-upload.p12   the key itself: keep it with its password in a safe place, never in this repository
 #   friendvale-upload.txt   the same key as text, to paste into GitHub's secret FRIENDVALE_UPLOAD_KEY; delete it afterwards

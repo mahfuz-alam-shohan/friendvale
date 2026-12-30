@@ -20,11 +20,23 @@ Only the branch's own code is in it. A finished store build says nothing about s
 
 ## The upload key: the owner's, made once
 
-1. On a computer, run `bash make-upload-key.sh` (it is in `tools/store`). It asks for a new password and makes two files.
+The owner has only a phone, so every step here works in a phone's browser. Write new steps for him the same way.
+
+1. Open https://shell.cloud.google.com in the browser and sign in. It is a free computer in the browser, no card needed. Type:
+
+   ```
+   curl -fsSLO https://raw.githubusercontent.com/mahfuz-alam-shohan/friendvale/main/tools/store/make-upload-key.sh
+   bash make-upload-key.sh
+   cloudshell download friendvale-upload.p12
+   cloudshell download friendvale-upload.txt
+   ```
+
+   (Until this branch is merged, `store-build` stands in place of `main` in the address.) The script asks for a new password.
 2. Keep `friendvale-upload.p12` and the password in a safe place. **Never put them in this repository or in a chat.** It is public.
-3. On GitHub: Settings, Secrets and variables, Actions, New repository secret. Two of them:
-   - `FRIENDVALE_UPLOAD_KEY`: everything in `friendvale-upload.txt`. Delete that file afterwards.
+3. On github.com in the browser (not GitHub's app): the repository's Settings, Secrets and variables, Actions, New repository secret. Two of them:
+   - `FRIENDVALE_UPLOAD_KEY`: everything in `friendvale-upload.txt`.
    - `FRIENDVALE_UPLOAD_PASSWORD`: the password.
+4. When the key file is safe on the phone, delete the text file there, and clear the browser computer with `rm friendvale-upload.p12 friendvale-upload.txt`.
 
 Without the key the file is named `...-NOT-SIGNED.aab`, and Google won't take it. Once the key is there, nothing has to be built again: run **Unity check** by hand
 with the finished run's number in "Only sign" (`sign_run`, the long number in the run's address). It takes about a minute and leaves `friendvale-google-play-signed`.
