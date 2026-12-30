@@ -28,3 +28,8 @@ struct Light{float3 direction;float3 color;float distanceAttenuation;float shado
 struct SSD{float4 shadowmapSize;}; SSD GetMainLightShadowSamplingData(){SSD s;s.shadowmapSize=1;return s;} float4 GetMainLightShadowParams(){return 1;} float MainLightRealtimeShadow(float4 c){return 1;} float GetMainLightShadowFade(float3 p){return 0;}
 Texture2D _MainLightShadowmapTexture; SamplerComparisonState sampler_LinearClampCompare;
 float3 TransformObjectToWorldDir(float3 n,bool b){return mul((float3x3)U_M,n);}
+#define SAMPLE_TEXTURE2D_ARRAY_LOD(t,s,u,i,l) t.SampleLevel(s,float3(u,i),l)
+#define UNITY_VERTEX_INPUT_INSTANCE_ID
+#define UNITY_SETUP_INSTANCE_ID(v)
+#define UNITY_TRANSFER_INSTANCE_ID(a,b)
+#define SAMPLE_TEXTURE2D_ARRAY_GRAD(t,s,u,i,x,y) t.SampleGrad(s,float3(u,i),x,y)
