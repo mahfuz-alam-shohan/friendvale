@@ -1,13 +1,18 @@
-# Friendvale: where things stand (Dec 30, 2026, 04:10 UTC)
+# Friendvale: where things stand (Dec 30, 2026)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 ## Newest first
 
+- **Cars, second round** (branch `cars`), see `docs/cars.md`: driving worked out anew (tyre grip, weight, springs, kerbs, slopes, crashes), softer steering, pedals
+  and camera; matt, satin and plain paint with dust and water on top; bins, signs, cones and balls that can be knocked over; lighter, cleaner insides with
+  screens that show a picture and doors whose handles move along; health with a slim bar (`docs/screens.md`). Test drives: `Tests/PlayMode/CarMotionTests.cs`;
+  the same sums without Unity: `tools/cars/drive`.
+
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
-- **Next:** cars (control, physics, matt finishes, lighter inside), from `main`. The car radio is a later job; `docs/sound.md` says how it takes the music over.
+- The car radio is a later job; `docs/sound.md` says how it takes the music over.
 - **App 0.1.85** (run 52657912423, 02:06 UTC): the entry screen, the warmer town and everything of 0.1.69. 200 of 200 editor and 11 of 11 play tests passed; merged
   into main. Not tried on a phone yet.
 - **Entry screen "Evening drive"** (the owner's pick of Dec 30), see `docs/screens.md`. The start picture glides into a menu in which two
@@ -32,6 +37,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 - `phone-build`: the newest APK, in parts.
 
 ## What the owner decided
+
+- Dec 30: all finishes stay in the game. Next, one after another without stopping: garage, car wash and petrol station with real damage and repair; ground and
+  trees; body and hospital; living sky and weather; water; a lived-in street; shops and jobs; home; people and traffic. Full realism, no blood.
+- Dec 30: "Choose premade wherever possible": ready-made models, moves and sounds first, with a licence for a published game and no brands. Make something
+  only when none fits. As smooth as possible with the best look.
+- Dec 30: pictures all the time, after every run and every visible change. No films unless a still can't show it.
 
 - Realistic open-town game, Android phones only, no web version. It may become a paid game, so every asset and sound must allow commercial use.
 - Nothing is copied from the older Godot game (Banganime). It is frozen: push nothing there.
@@ -76,9 +87,9 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 2. **Camera distance:** two fingers while walking or driving and a row in Settings (`Choices.CameraMetres`, 3 to 11 m). In app 0.1.69.
 3. **Moving the buttons:** Settings, "Move the buttons" (`Controls.cs`, `ShowButtons.cs`). In app 0.1.69.
 4. **Map zoom working well:** `Grip.cs` knows its fingers by name, so nothing jumps when one lifts. In app 0.1.69.
-5. **The inside of the car looks awkward** (`car-inside.png`): lighter cabin, no loose roof, mirror or pillar parts, clean dashboard and wheel, all six cars, inside the
+5. **The inside of the car looks awkward:** done on `cars`, see the top. (Was: lighter cabin, no loose roof, mirror or pillar parts, clean dashboard and wheel, all six cars, inside the
    draw limits. The originals in the owner's files show how it should look. Before and after pictures first. Players can't choose an inside view yet;
-   proposed: a small camera button (behind, further, inside) once the cabin looks good.
+   proposed: a small camera button (behind, further, inside).)
 6. **River, lake and sea:** none on the map yet. World work, after the colours.
 7. **The town is too whitish, not vibrant, and the houses look "built today":** warmer, deeper daylight in `SkyMood`, warmer pavements, trims and fences, then
    ageing (rain marks, darker wall bottoms, worn paint, moss, leaves, grass over edges). World work, before water.
