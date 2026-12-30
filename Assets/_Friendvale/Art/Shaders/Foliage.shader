@@ -34,7 +34,7 @@ Shader "Friendvale/Foliage"
         };
         float3 Sway(float3 w, half amount, half phase)
         {
-            float t = _Time.y, p = phase * 6.28 + w.x * 0.13 + w.z * 0.11;
+            float t = FvWindTime(), p = phase * 6.28 + w.x * 0.13 + w.z * 0.11;
             float a = sin(t * 0.9 + p) + 0.5 * sin(t * 2.3 + p * 2.1), b = sin(t * 3.7 + p * 5.0);
             return w + float3(a, b * 0.35, a * 0.6 + b * 0.3) * (amount * _Wind);
         }

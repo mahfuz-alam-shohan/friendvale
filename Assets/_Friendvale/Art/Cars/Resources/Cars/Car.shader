@@ -168,7 +168,8 @@ Shader "Friendvale/Car"
                 half power = exp2(1.0h + s.a * 9.0h);
                 colour += Mirror(r, s.a) * fres * clean + sun.color * fres * (direct * pow(nh, power) * (power * 0.04h + 0.3h));
 
-                half3 glow = c.rgb * (smoothstep(0.75h, 0.95h, s.b) * dot(i.lamps, _Lamps.xyz) + smoothstep(0.3h, 0.45h, s.b) * i.lamps.x * _Lamps.w);
+                // The strips shine, and behind the red glass a little of it is everywhere: seen from far the strips alone are thinner than a pixel.
+                half3 glow = c.rgb * (smoothstep(0.55h, 0.90h, s.b) * dot(i.lamps, _Lamps.xyz) + i.lamps.y * _Lamps.y * 0.9h + smoothstep(0.3h, 0.45h, s.b) * i.lamps.x * _Lamps.w);
                 half alpha = lerp(1.0h, saturate(0.42h + fres.g * 1.2h), open);
                 return half4(lerp(FvTone(colour) + glow, _FvFogColor.rgb, i.worldFog.w), alpha);
             }

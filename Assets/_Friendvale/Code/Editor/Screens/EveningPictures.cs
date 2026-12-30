@@ -48,6 +48,11 @@ namespace Friendvale.EditorTools
             return p;
         }
 
+        static readonly int WindId = Shader.PropertyToID("_FvWindClock");
+
+        /// <summary>The wind goes by the film's time: a picture takes longer to draw than it lasts, and leaves would jump from one to the next.</summary>
+        static void Wind(float time) => Shader.SetGlobalVector(WindId, new Vector4(time, 1f, 0f, 0f));
+
         /// <summary>Drives on to so many seconds after the start picture and puts the camera there, for a screen of this shape.</summary>
         public void At(float time, int w, int h)
         {
@@ -66,6 +71,7 @@ namespace Friendvale.EditorTools
             car.Hold(friend, 1);
             car.Braking |= speed < 0.05f;
             car.Refresh();
+            Wind(seconds);
         }
 
         public bool Hidden { set { driver.Hidden = friend.Hidden = value; car.gameObject.SetActive(!value); } }
@@ -117,18 +123,44 @@ namespace Friendvale.EditorTools
             }
         }
 
-        /// <summary>The film as single pictures "film-0000.jpg", for a clip. The words are laid over them by tools/screens.</summary>
-        public static void Film(Camera cam, float until, float each, int w, int h, string name = "film")
+        /// <summary>
+        /// The film as single pictures "film-0000.jpg", for a clip. The words are laid over them by tools/screens.
+        /// `plain` draws them as a phone does, without the sun's shadows, to look for flicker.
+        /// </summary>
+        public static void Film(Camera cam, float from, float until, float each, int w, int h, string name = "film", bool plain = false, bool stands = false)
         {
+            var trees = UnityEngine.Object.FindFirstObjectByType<TreeField>();
+            var grass = UnityEngine.Object.FindFirstObjectByType<GrassField>();
+            var town = UnityEngine.Object.FindFirstObjectByType<TownFar>();
             Light(cam);
             try
             {
                 using var film = new EveningPictures(cam);
-                for (int i = 0; i * each < until; i++)
+                film.At(from, w, h);
+                for (int i = 0; from + i * each < until; i++)
                 {
-                    film.At(i * each, w, h);
-                    var tex = SunPictures.Draw(w, h, cam.transform.position);
-                    File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"{name}-{i:0000}.jpg"), tex.EncodeToJPG(93));
+                    if (stands) Wind(from + i * each); else film.At(from + i * each, w, h);
+                    Texture2D tex;
+                    if (plain)
+                    {
+                        town.LookAll(cam.transform.position);
+                        grass.Still(cam.transform.position, 1);
+                        cam.aspect = w / (float)h;
+                        var still = trees.Still(cam, 1);
+                        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+                        cam.targetTexture = rt;
+                        if (i == 0) cam.Render();
+                        cam.Render();
+                        cam.targetTexture = null;
+                        RenderTexture.active = rt;
+                        tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                        RenderTexture.active = null;
+                        rt.Release();
+                        UnityEngine.Object.DestroyImmediate(still);
+                    }
+                    else tex = SunPictures.Draw(w, h, cam.transform.position);
+                    File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"{name}-{i:0000}.jpg"), tex.EncodeToJPG(94));
                     UnityEngine.Object.DestroyImmediate(tex);
                 }
             }
@@ -137,6 +169,7 @@ namespace Friendvale.EditorTools
 
         public void Dispose()
         {
+            Shader.SetGlobalVector(WindId, Vector4.zero);
             foreach (var o in new UnityEngine.Component[] { driver, friend, car }) if (o != null) UnityEngine.Object.DestroyImmediate(o.gameObject);
         }
     }

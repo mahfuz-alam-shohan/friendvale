@@ -43,7 +43,7 @@ Shader "Friendvale/Grass"
                 float up = v.corner.y * stands;
                 // Turned to the viewer, and leaning back a little, so that from above one sees into the tuft.
                 float3 w = root + float3(-away.y, 0, away.x) * (v.corner.x * (0.4 + 0.6 * stands)) + float3(away.x * 0.30, 0.95, away.y * 0.30) * up;
-                float t = _Time.y, p = root.x * 0.35 + root.z * 0.27;
+                float t = FvWindTime(), p = root.x * 0.35 + root.z * 0.27;
                 float a = sin(t * 1.3 + p) + 0.4 * sin(t * 3.1 + p * 2.7 + v.color.a * 6.0);
                 w.xz += float2(a, a * 0.6) * (up * _Wind);
                 if (stands <= 0.0) w = root;    // nothing to draw
