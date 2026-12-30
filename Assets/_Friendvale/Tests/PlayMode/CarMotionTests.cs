@@ -28,6 +28,7 @@ namespace Friendvale.Tests
 
         GameObject Box(Vector3 middle, Vector3 size, Quaternion turn)
         {
+            if (track == null) track = new GameObject("Test track");     // after the world is there: loading it clears what was before
             var go = new GameObject("Track");
             go.transform.SetParent(track.transform, false);
             go.transform.SetPositionAndRotation(middle, turn);
@@ -46,11 +47,10 @@ namespace Friendvale.Tests
             car.Drive(true);
         }
 
-        [SetUp] public void Begin() => track = new GameObject("Test track");
         [TearDown] public void End()
         {
             if (car != null) Object.Destroy(car.gameObject);
-            Object.Destroy(track);
+            if (track != null) Object.Destroy(track);
         }
 
         static float Lean(Transform t) => Mathf.Abs(Mathf.Asin(Mathf.Clamp(t.right.y, -1f, 1f)) * Mathf.Rad2Deg);
