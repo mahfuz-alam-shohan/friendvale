@@ -184,6 +184,7 @@ jobs:
           failed=0
           for platform in EditMode PlayMode; do
             result="$RUNNER_TEMP/tests-$platform.xml"
+            before="$(wc -l < "$RUNNER_TEMP/unity.log" 2>/dev/null || echo 0)"
             "$UNITY_EDITOR_PATH" -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
               -runTests -testPlatform "$platform" -testResults "$result" \
               -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
@@ -191,7 +192,9 @@ jobs:
             totals="$(grep -o '<test-run[^>]*>' "$result" 2>/dev/null | grep -oE '(total|passed|failed|skipped)="[0-9]+"' | tr '\n' ' ')"
             echo "[Friendvale] Tests $platform: ${totals:-no results} (exit $code)" | tee -a "$RUNNER_TEMP/unity.log"
             grep -oE '<test-case [^>]*result="Failed"[^>]*' "$result" 2>/dev/null | grep -oE 'fullname="[^"]+"' | sed 's/^/  failed: /' | tee -a "$RUNNER_TEMP/unity.log" || true
-            if [ "$code" != "0" ]; then failed=1; grep -A3 '<failure>' "$result" 2>/dev/null | head -40 || true; fi
+            if [ "$code" != "0" ]; then failed=1; grep -A3 '<failure>' "$result" 2>/dev/null | grep -v -e 'One or more child' -e '^--' -e '<failure>' -e '</failure>' | cut -c1-600 | head -60 || true; fi
+            # What the tests measured (test drives, flyover, loose things).
+            tail -n "+$((before + 1))" "$RUNNER_TEMP/unity.log" | grep '^\[Friendvale\]' | sort -u | head -80 || true
           done
           if [ "$failed" != "0" ]; then
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1

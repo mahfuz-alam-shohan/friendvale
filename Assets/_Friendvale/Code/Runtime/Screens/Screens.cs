@@ -271,6 +271,9 @@ namespace Friendvale
         public Vector2 StickMove => start.player.StickMove;
         public bool JumpHeld => start.player.JumpHeld;
         public bool Crouching => start.player.Crouching;
+        float IGame.Health => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Value : 1f;
+        float IGame.SinceHurt => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Quiet : 1000f;
+        float IGame.Faint => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Dark : 0f;
         ITogether IGame.Together => Together.Link;
 
         public bool OnScreen(Vector3 place, out Vector2 at)

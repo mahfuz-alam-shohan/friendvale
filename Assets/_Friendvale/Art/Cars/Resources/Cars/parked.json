@@ -1,179 +1,254 @@
 {
  "cars": [
   {
+   "id": 1,
    "kind": "sedan",
    "colour": 0,
    "x": 1031,
    "z": 968.45,
-   "turn": 270
+   "turn": 270,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 2,
    "kind": "hatch",
    "colour": 0,
    "x": 1042.5,
    "z": 968.45,
-   "turn": 270
+   "turn": 270,
+   "finish": "plain",
+   "dust": 0
   },
   {
+   "id": 3,
    "kind": "coupe",
    "colour": 0,
    "x": 1006,
    "z": 963.55,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 4,
    "kind": "suv",
    "colour": 0,
    "x": 962.45,
    "z": 1004,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0.55
   },
   {
+   "id": 5,
    "kind": "electric",
    "colour": 0,
    "x": 957.55,
    "z": 1040,
-   "turn": 180
+   "turn": 180,
+   "finish": "satin",
+   "dust": 0
   },
   {
+   "id": 6,
    "kind": "sport",
    "colour": 0,
    "x": 1085.55,
    "z": 1022,
-   "turn": 180
+   "turn": 180,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 7,
    "kind": "sedan",
    "colour": 3,
    "x": 1090.45,
    "z": 1046,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 8,
    "kind": "hatch",
    "colour": 1,
    "x": 1012,
    "z": 1079.55,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 9,
    "kind": "suv",
    "colour": 1,
    "x": 891.3,
    "z": 1004.62,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 10,
    "kind": "hatch",
    "colour": 2,
    "x": 891.3,
    "z": 1072.15,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 11,
    "kind": "sedan",
    "colour": 1,
    "x": 1156.7,
    "z": 1009.62,
-   "turn": 270
+   "turn": 270,
+   "finish": "satin",
+   "dust": 0
   },
   {
+   "id": 12,
    "kind": "electric",
    "colour": 1,
    "x": 949.5,
    "z": 1093.3,
-   "turn": 180
+   "turn": 180,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 13,
    "kind": "sedan",
    "colour": 4,
    "x": 1093.5,
    "z": 1093.3,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 14,
    "kind": "suv",
    "colour": 3,
    "x": 1158.15,
    "z": 1093.3,
-   "turn": 0
+   "turn": 0,
+   "finish": "plain",
+   "dust": 0
   },
   {
+   "id": 15,
    "kind": "hatch",
    "colour": 3,
    "x": 981.82,
    "z": 1146.7,
-   "turn": 180
+   "turn": 180,
+   "finish": "matt",
+   "dust": 0.35
   },
   {
+   "id": 16,
    "kind": "coupe",
    "colour": 1,
    "x": 1066.17,
    "z": 1146.7,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 17,
    "kind": "sedan",
    "colour": 2,
    "x": 935.17,
    "z": 1169.3,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 18,
    "kind": "sport",
    "colour": 2,
    "x": 1147.51,
    "z": 1169.3,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 19,
    "kind": "electric",
    "colour": 2,
    "x": 868.7,
    "z": 975.36,
-   "turn": 270
+   "turn": 270,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 20,
    "kind": "suv",
    "colour": 4,
    "x": 868.7,
    "z": 1104.07,
-   "turn": 90
+   "turn": 90,
+   "finish": "satin",
+   "dust": 0.2
   },
   {
+   "id": 21,
    "kind": "coupe",
    "colour": 3,
    "x": 1179.3,
    "z": 999.5,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 22,
    "kind": "hatch",
    "colour": 4,
    "x": 1179.3,
    "z": 1072.5,
-   "turn": 90
+   "turn": 90,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 23,
    "kind": "sport",
    "colour": 1,
    "x": 952.95,
    "z": 954.7,
-   "turn": 180
+   "turn": 180,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 24,
    "kind": "sedan",
    "colour": 5,
    "x": 1095.05,
    "z": 954.7,
-   "turn": 0
+   "turn": 0,
+   "finish": "matt",
+   "dust": 0
   },
   {
+   "id": 25,
    "kind": "electric",
    "colour": 3,
    "x": 1012.7,
    "z": 855.5,
-   "turn": 270
+   "turn": 270,
+   "finish": "matt",
+   "dust": 0
   }
  ]
 }

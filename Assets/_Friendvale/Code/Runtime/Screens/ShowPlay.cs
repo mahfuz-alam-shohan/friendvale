@@ -36,6 +36,8 @@ namespace Friendvale
             Arrow(mapX, mapY, 38f, me.z);
             if (Open == Paper.None && hand.Tap(KeyMap, x - 20f, 32f, 2f * Little + 40f, 2f * Little + 40f)) OpenMap();
 
+            HealthBar(x, seen);
+
             // Names over friends' heads.
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
@@ -54,6 +56,30 @@ namespace Friendvale
             if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = 1f;
+            if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
+        }
+
+        float healthSeen = -1f, healthLost, barSeen = 1f;
+
+        /// <summary>
+        /// A heart and a slim bar under the map, clear of everything that can be moved. Quiet while the player is well; when something hurts
+        /// it comes forward, and what was lost stays light for a moment.
+        /// </summary>
+        void HealthBar(float x, float seen)
+        {
+            float now = game.Health, wide = 2f * Little - 40f, tall = 15f, y = 311f, left = x + 40f;
+            if (healthSeen < 0f) healthSeen = healthLost = now;
+            healthSeen = Mathf.MoveTowards(healthSeen, now, dt * 1.6f);
+            healthLost = game.SinceHurt < 0.7f ? Mathf.Max(healthLost, healthSeen) : Mathf.Max(healthSeen, healthLost - dt * 0.7f);
+            barSeen = Mathf.MoveTowards(barSeen, now > 0.995f && game.SinceHurt > 4f ? 0.92f : 1f, dt * 2f);
+            pen.Fade = seen * barSeen;
+            var low = Style.Mix(Style.Hurt, Style.White, (healthSeen - 0.25f) / 0.2f);       // white; red when little is left
+            pen.Icon("heart", x + 14f, y + tall * 0.5f, 49f, Style.Dark(0.62f));
+            pen.Icon("heart", x + 14f, y + tall * 0.5f, 37f, low);
+            pen.Round(left - 3f, y - 3f, wide + 6f, tall + 6f, tall * 0.5f + 3f, Style.Dark(0.62f));
+            if (healthLost > healthSeen + 0.004f) pen.Round(left, y, Mathf.Max(tall, wide * healthLost), tall, tall * 0.5f, Style.Sun);
+            if (healthSeen > 0f) pen.Round(left, y, Mathf.Max(tall, wide * healthSeen), tall, tall * 0.5f, low);
+            pen.Fade = seen;
         }
 
         void Arrow(float x, float y, float size, float degrees)
@@ -141,7 +167,10 @@ namespace Friendvale
             if (thumb >= 0)
             {
                 if (hand.Fingers[thumb].Began) steerFrom = hand.Fingers[thumb].At.x;
-                slide = Mathf.Clamp((hand.Fingers[thumb].At.x - steerFrom) / (184f * s.Size), -1f, 1f);
+                // Past the end the middle comes along, so the wheel answers at once when the thumb turns back.
+                float reach = 184f * s.Size, x = hand.Fingers[thumb].At.x;
+                steerFrom = Mathf.Clamp(steerFrom, x - reach * 1.08f, x + reach * 1.08f);
+                slide = Mathf.Clamp((x - steerFrom) / reach, -1f, 1f);
             }
             Wheel.Steer = (slide < 0f ? -1f : 1f) * Mathf.Pow(Mathf.Abs(slide), 1.35f);     // fine near the middle
             pen.Round(s.X - s.HalfWide, s.Y - s.HalfTall, 2f * s.HalfWide, 2f * s.HalfTall, s.Corner, Style.Dark(0.46f));
@@ -167,11 +196,18 @@ namespace Friendvale
 
         const int KeyLookAround = 208;
         readonly Grip grip = new Grip();
+        readonly float[] pedalFrom = new float[4];      // gas, brake, (steering), horn
 
         float Pedal(int key, string icon, in Controls.Spot s, float size, bool mine)
         {
             Face(icon, s, size, hand.Down(key));
-            return mine && hand.Hold(key, s.X - s.HalfWide - 14f, s.Y - s.HalfTall - 14f, 2f * s.HalfWide + 28f, 2f * s.HalfTall + 40f) >= 0 ? 1f : 0f;
+            int thumb = mine ? hand.Hold(key, s.X - s.HalfWide - 14f, s.Y - s.HalfTall - 14f, 2f * s.HalfWide + 28f, 2f * s.HalfTall + 40f) : -1;
+            if (thumb < 0) return 0f;
+            // All the way down where the thumb lands; sliding it back towards the hand eases off, as an ankle would.
+            var finger = hand.Fingers[thumb];
+            ref float from = ref pedalFrom[key - KeyGas];
+            if (finger.Began || finger.At.y < from) from = finger.At.y;
+            return Mathf.Clamp(1.12f - (finger.At.y - from) / 190f, 0.25f, 1f);
         }
     }
 }

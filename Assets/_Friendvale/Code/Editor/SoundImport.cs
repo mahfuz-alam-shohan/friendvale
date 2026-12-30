@@ -27,7 +27,7 @@ namespace Friendvale.EditorTools
             }
             if (!assetPath.StartsWith(Folder)) return;
             string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            bool brief = name.StartsWith("step_") || name.StartsWith("door_") || name.StartsWith("tap_");
+            bool brief = name.StartsWith("step_") || name.StartsWith("door_") || name.StartsWith("tap_") || name.StartsWith("knock_") || name.StartsWith("crash_");
             // The engine's loops are played at changing speeds and must join without a gap, so they stay plain (ADPCM) as well.
             bool ready = brief || name.StartsWith("engine_") || name == "horn";
             importer.forceToMono = true;

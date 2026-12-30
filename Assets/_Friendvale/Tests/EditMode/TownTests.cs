@@ -39,6 +39,30 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void LooseThings_StandInTheirOwnMesh()
+        {
+            var counts = new Dictionary<string, int>();
+            int most = 0;
+            foreach (var b in town.blocks.Values)
+            {
+                most = Mathf.Max(most, b.loose.tri.Count / 3);
+                Assert.Less(b.loose.pos.Count, 65536);
+                int corner = 0, index = 0;
+                foreach (var it in b.items)
+                {
+                    counts.TryGetValue(it.kind, out int n); counts[it.kind] = n + 1;
+                    Assert.AreEqual(corner, it.corner); Assert.AreEqual(index, it.index);
+                    corner += it.corners; index += it.indices;
+                    for (int i = it.index; i < it.index + it.indices; i++) Assert.IsTrue(b.loose.tri[i] >= it.corner && b.loose.tri[i] < it.corner + it.corners, it.kind);
+                }
+                Assert.AreEqual(b.loose.pos.Count, corner);
+            }
+            Debug.Log($"[Friendvale] Loose things: {string.Join(", ", System.Linq.Enumerable.Select(counts, c => c.Value + " " + c.Key))}; most in a block {most} triangles.");
+            foreach (var kind in new[] { "bin", "cone", "ball", "sign_stop" }) Assert.IsTrue(counts.ContainsKey(kind), kind);
+            foreach (var kind in LooseKinds.All) Assert.IsTrue(TownAssembler.Library().Has(kind.id), kind.id);
+        }
+
+        [Test]
         public void EveryPlot_IsLightEnough()
         {
             foreach (var p in town.plots)

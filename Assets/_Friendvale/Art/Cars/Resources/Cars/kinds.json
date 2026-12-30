@@ -1,19 +1,53 @@
 {
+  "finishes": [
+    {
+      "id": "matt",
+      "smooth": 0.36,
+      "flakes": 0
+    },
+    {
+      "id": "satin",
+      "smooth": 0.5,
+      "flakes": 0.3
+    },
+    {
+      "id": "plain",
+      "smooth": 0.74,
+      "flakes": 0
+    }
+  ],
+  "dusting": {
+    "road": 14000,
+    "earth": 2500,
+    "grass": 1300
+  },
   "kinds": [
     {
       "id": "sedan",
       "name": "Aldren",
       "file": "executive_sedan",
+      "finish": "matt",
       "topSpeed": 40,
       "pull": 3.8,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1650,
+        "middle": 0.5,
+        "springs": 1.35,
+        "roll": 0.25,
+        "front": 0.5,
+        "rearGrip": 1.1,
+        "grip": 1.04,
+        "lockAngle": 35,
+        "steerTime": 0.13
+      },
       "colours": [
-        "#1B3F78",
-        "#B9BEC4",
-        "#1A1C1F",
-        "#7A1420",
-        "#E9EAE6",
-        "#3F4B45"
+        "#1A2D4E",
+        "#44494E",
+        "#131416",
+        "#54101B",
+        "#E6E4DD",
+        "#1B3A2D"
       ],
       "seats": [
         {
@@ -54,15 +88,27 @@
       "id": "sport",
       "name": "Corvane",
       "file": "sport_sedan",
+      "finish": "matt",
       "topSpeed": 46,
       "pull": 5.0,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1620,
+        "middle": 0.47,
+        "springs": 1.6,
+        "roll": 0.4,
+        "front": 0.35,
+        "rearGrip": 1.09,
+        "grip": 1.1,
+        "lockAngle": 34,
+        "steerTime": 0.115
+      },
       "colours": [
-        "#8E9399",
-        "#17181B",
-        "#24427C",
-        "#9B1B1E",
-        "#E9EAE6"
+        "#44494E",
+        "#131416",
+        "#1A2D4E",
+        "#54101B",
+        "#E6E4DD"
       ],
       "seats": [
         {
@@ -103,15 +149,27 @@
       "id": "hatch",
       "name": "Pippin",
       "file": "hot_hatchback",
+      "finish": "matt",
       "topSpeed": 42,
       "pull": 4.2,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1350,
+        "middle": 0.5,
+        "springs": 1.5,
+        "roll": 0.35,
+        "front": 0.8,
+        "rearGrip": 1.12,
+        "grip": 1.05,
+        "lockAngle": 36,
+        "steerTime": 0.115
+      },
       "colours": [
-        "#B3201F",
-        "#E9EAE6",
-        "#1F5C8C",
-        "#D8A020",
-        "#2B2D30"
+        "#141517",
+        "#54101B",
+        "#E6E4DD",
+        "#1A2D4E",
+        "#6A6F74"
       ],
       "seats": [
         {
@@ -152,14 +210,26 @@
       "id": "suv",
       "name": "Halvard",
       "file": "luxury_suv",
+      "finish": "matt",
       "topSpeed": 38,
       "pull": 3.4,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 2150,
+        "middle": 0.64,
+        "springs": 1.25,
+        "roll": 0.45,
+        "front": 0.5,
+        "rearGrip": 1.12,
+        "grip": 0.98,
+        "lockAngle": 35,
+        "steerTime": 0.15
+      },
       "colours": [
-        "#E4E2DA",
-        "#20231F",
-        "#3B4A3C",
-        "#5A2A22",
+        "#E6E4DD",
+        "#131416",
+        "#1B3A2D",
+        "#3A2A22",
         "#8D939A"
       ],
       "seats": [
@@ -201,15 +271,27 @@
       "id": "electric",
       "name": "Lumen",
       "file": "electric_fastback",
+      "finish": "matt",
       "topSpeed": 42,
       "pull": 4.8,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1950,
+        "middle": 0.43,
+        "springs": 1.45,
+        "roll": 0.3,
+        "front": 0.45,
+        "rearGrip": 1.1,
+        "grip": 1.06,
+        "lockAngle": 35,
+        "steerTime": 0.12
+      },
       "colours": [
-        "#1F6E72",
-        "#E9EAE6",
-        "#4A4E55",
-        "#7D8FA6",
-        "#16181B"
+        "#17402F",
+        "#E6E4DD",
+        "#44494E",
+        "#1A2D4E",
+        "#131416"
       ],
       "seats": [
         {
@@ -250,15 +332,27 @@
       "id": "coupe",
       "name": "Ravelle",
       "file": "grand_tourer",
+      "finish": "matt",
       "topSpeed": 48,
       "pull": 5.4,
-      "brake": 9,
+      "brake": 10,
+      "drive": {
+        "weight": 1580,
+        "middle": 0.45,
+        "springs": 1.6,
+        "roll": 0.4,
+        "front": 0.3,
+        "rearGrip": 1.09,
+        "grip": 1.12,
+        "lockAngle": 34,
+        "steerTime": 0.11
+      },
       "colours": [
-        "#6E1424",
-        "#0F2E22",
-        "#B9BEC4",
-        "#1A1C1F",
-        "#C9B58A"
+        "#5E0F1D",
+        "#17402F",
+        "#A9AEB3",
+        "#131416",
+        "#1A2D4E"
       ],
       "seats": [
         {

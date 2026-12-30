@@ -76,6 +76,14 @@ namespace Friendvale.EditorTools
                 Shot("car-rear", new Vector3(-3.4f, 1.6f, -5.2f), new Vector3(0f, 0.65f, -0.1f), 36f, TimeOfDay.Noon);
                 Shot("car-side", new Vector3(-6.6f, 1.2f, 0.2f), new Vector3(0f, 0.7f, 0f), 42f, TimeOfDay.Noon);
                 Shot("car-close", new Vector3(-1.9f, 1.1f, 3.7f), new Vector3(-0.35f, 0.6f, 1.6f), 34f, TimeOfDay.Noon);
+                // Dust after a long drive, the same with the doors washed by shallow water, and wet all over.
+                var own = car.Look;
+                var dusty = new CarLook("matt", kind.Colour(3), 1f);
+                var view = (eye: new Vector3(-3.3f, 1.4f, 5.0f), at: new Vector3(0f, 0.65f, 0.1f));
+                car.Wear(dusty); Shot("car-dusty", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Water(0.55f, 1f); Shot("car-washed-low", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Water(3f, 1f); Shot("car-wet", view.eye, view.at, 36f, TimeOfDay.Noon);
+                car.Wear(own);
                 car.LeftDoor = 1f;
                 Shot("car-door", new Vector3(-3.6f, 1.6f, -2.6f), new Vector3(-0.5f, 0.75f, 0.2f), 40f, TimeOfDay.Noon);
                 // Somebody at the wheel and a friend beside them.
@@ -87,7 +95,9 @@ namespace Friendvale.EditorTools
                 Shot("car-driver", new Vector3(-1.9f, 1.5f, 3.4f), new Vector3(-0.1f, 0.95f, 0.1f), 34f, TimeOfDay.Noon);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 driver.Hidden = friend.Hidden = true;
-                Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
+                float near = cam.nearClipPlane; cam.nearClipPlane = 0.06f;
+                Shot("car-inside", new Vector3(-0.36f, 1.12f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
+                cam.nearClipPlane = near;
                 // All kinds side by side on the square.
                 var square = MapLayout.Current.town.square;
                 Vector3 On(float x, float z) { var p = new Vector3(square.x + x, 0f, square.z - square.depth * 0.5f + z); p.y = Ground(p); return p; }
@@ -97,7 +107,7 @@ namespace Friendvale.EditorTools
                 {
                     var c = new GameObject("Car " + i) { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Car>();
                     row.Add(c);
-                    c.Show(CarKinds.All[i], CarKinds.All[i].Colour(0));
+                    c.Show(CarKinds.All[i], CarKinds.All[i].Colour(0), i == 4 ? "satin" : i == 2 ? "plain" : null);
                     c.Main = true;
                     c.transform.SetPositionAndRotation(On((i - 2.5f) * 3.1f, 14f), Quaternion.Euler(0f, 205f, 0f));
                     c.Refresh();
@@ -105,6 +115,12 @@ namespace Friendvale.EditorTools
                 Shot("car-kinds", new Vector3(1.5f, 2.6f, 14f), new Vector3(0f, 0.4f, 0f), 50f, TimeOfDay.Noon);
                 Shot("car-kinds-evening", new Vector3(-6f, 1.7f, 11f), new Vector3(0f, 0.6f, 0f), 50f, TimeOfDay.Evening);
                 Motion(cam, town, row, On(0f, 14f));
+                // The road workers' cones on Garden Street, a car coming.
+                var at = new Vector3(1030f, 0f, 1080.2f); at.y = Ground(at) + 0.04f;
+                car.gameObject.SetActive(true);
+                car.LeftDoor = 0f;
+                car.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
+                Shot("car-cones", new Vector3(-7.5f, 1.7f, 12f), new Vector3(-1.5f, 0.5f, 5f), 46f, TimeOfDay.Noon);
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
@@ -117,6 +133,71 @@ namespace Friendvale.EditorTools
                 mood.SetTime(TimeOfDay.Noon, instant: true);
                 if (sun != null) sun.shadows = keep;
             }
+        }
+
+        /// <summary>Kinds of paint to choose from: one car in each, by day and in the evening, and all cars in matt. Not part of the usual pictures.</summary>
+        internal static void Finishes(Camera cam)
+        {
+            var mood = Object.FindAnyObjectByType<SkyMood>();
+            var trees = Object.FindAnyObjectByType<TreeField>();
+            var grass = Object.FindAnyObjectByType<GrassField>();
+            var town = Object.FindAnyObjectByType<TownFar>();
+            if (RenderSettings.sun != null) RenderSettings.sun.shadows = LightShadows.None;
+            QualitySettings.SetQualityLevel(2, true);
+            Physics.SyncTransforms();
+            void Shot(string name, Transform of, Vector3 eye, Vector3 at, float fov, TimeOfDay time)
+            {
+                cam.fieldOfView = fov;
+                cam.transform.position = of.TransformPoint(eye);
+                cam.transform.LookAt(of.TransformPoint(at));
+                mood.SetTime(time, instant: true);
+                if (town != null) town.LookAll(cam.transform.position);
+                var still = trees.Still(cam, 2);
+                grass.Still(cam.transform.position, 2);
+                ProjectSetup.Render(cam, name + ".png");
+                Object.DestroyImmediate(still);
+            }
+            var (spot, turn) = Place();
+            var kind = CarKinds.Find("coupe");
+            bool first = true;
+            foreach (var finish in CarKinds.Finishes)
+            {
+                var car = new GameObject("Car").AddComponent<Car>();
+                car.Show(kind, kind.Colour(0), finish.id);
+                car.Main = true;
+                car.transform.SetPositionAndRotation(spot, Quaternion.Euler(0f, turn, 0f));
+                car.Steer = 14f;
+                foreach (var time in new[] { TimeOfDay.Noon, TimeOfDay.Evening })
+                {
+                    mood.SetTime(time, instant: true);
+                    car.Refresh();
+                    if (first) Shot("finish-first", car.transform, new Vector3(-2.4f, 1.2f, 3.7f), new Vector3(-0.3f, 0.6f, 0.7f), 40f, time);
+                    first = false;
+                    string t = time.ToString().ToLowerInvariant();
+                    Shot($"finish-{finish.id}-{t}", car.transform, new Vector3(-2.4f, 1.2f, 3.7f), new Vector3(-0.3f, 0.6f, 0.7f), 40f, time);
+                    Shot($"finish-{finish.id}-{t}-rear", car.transform, new Vector3(-3.0f, 1.45f, -4.4f), new Vector3(-0.1f, 0.6f, -0.2f), 36f, time);
+                }
+                Object.DestroyImmediate(car.gameObject);
+            }
+            string[] matt = { "#34506B", "#45484B", "#8A3024", "#A99F8A", "#3B5C50", "#5E1A24" };
+            var square = MapLayout.Current.town.square;
+            var middle = new GameObject("Middle").transform;
+            var m = new Vector3(square.x, 0f, square.z - square.depth * 0.5f + 14f);
+            m.y = Ground(m);
+            middle.SetPositionAndRotation(m, Quaternion.Euler(0f, 180f, 0f));
+            for (int i = 0; i < CarKinds.All.Length; i++)
+            {
+                ColorUtility.TryParseHtmlString(matt[i], out var colour);
+                var car = new GameObject("Car " + i).AddComponent<Car>();
+                car.Show(CarKinds.All[i], colour, "matt");
+                car.Main = true;
+                var p = new Vector3(m.x + (i - 2.5f) * 2.9f, 0f, m.z + (i % 2) * 0.6f);
+                p.y = Ground(p);
+                car.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, 205f, 0f));
+                car.Refresh();
+            }
+            Shot("finish-row-noon", middle, new Vector3(3.5f, 2.3f, 10.5f), new Vector3(0.2f, 0.5f, 0f), 56f, TimeOfDay.Noon);
+            Shot("finish-row-evening", middle, new Vector3(3.5f, 2.3f, 10.5f), new Vector3(0.2f, 0.5f, 0f), 56f, TimeOfDay.Evening);
         }
 
         /// <summary>

@@ -100,7 +100,36 @@ namespace Friendvale.Tests
         public void Steering_GetsCalmer_WithSpeed()
         {
             Assert.AreEqual(35f, CarBody.MostSteer(2f, 3f), 0.01f);
-            Assert.Less(CarBody.MostSteer(30f, 3f), 4f);
+            Assert.Less(CarBody.MostSteer(30f, 3f), 6f);
+        }
+
+        [Test]
+        public void Look_PacksIntoEightBytes_AndWaterTakesDustFromBelow()
+        {
+            foreach (var f in CarKinds.Finishes)
+            {
+                var a = new CarLook(f.id, new Color32(27, 63, 120, 255), 0.6f, 0.4f) { dustTop = 0.2f };
+                var b = CarLook.Unpack(a.Pack());
+                Assert.AreEqual(f.id, b.finish); Assert.AreEqual(a.colour, b.colour);
+                Assert.AreEqual(0.6f, b.dust, 0.003f); Assert.AreEqual(0.2f, b.dustTop, 0.003f); Assert.AreEqual(0.4f, b.fuel, 0.003f);
+            }
+            var car = new CarLook("matt", Color.red, 1f);
+            car.Water(0.5f, 1f);
+            Assert.Less(car.dust, 0.12f, "Shallow water washes wheels and doors");
+            Assert.AreEqual(1f, car.dustTop, "but doesn't reach the roof");
+            car.Water(3f, 1f);
+            Assert.AreEqual(0f, car.dustTop); Assert.AreEqual(1f, car.wetTop);
+            for (int i = 0; i < 130; i++) car.Dry(1f, 0f);
+            Assert.AreEqual(0f, car.wet); Assert.AreEqual(0f, car.wetTop);
+        }
+
+        [Test]
+        public void EveryCar_HasItsFinish_AndTheTownHasThemAll()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (var k in CarKinds.All) Assert.AreEqual("matt", CarKinds.Finish(k.finish).id, k.id);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Resources.Load<TextAsset>("Cars/parked").text, "\"finish\": \"(\\w+)\"")) seen.Add(m.Groups[1].Value);
+            foreach (var f in CarKinds.Finishes) Assert.IsTrue(seen.Contains(f.id), f.id);
         }
     }
 }

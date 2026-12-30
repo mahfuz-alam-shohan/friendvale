@@ -30,11 +30,13 @@ namespace Friendvale.Cars
         public Bounds Box;
 
         static readonly Dictionary<string, CarModel> known = new Dictionary<string, CarModel>();
-        static Texture2D street;
+        static Texture2D street, dust;
         static Shader shader;
 
         public static Shader Shader => shader != null ? shader : shader = Resources.Load<Shader>("Cars/Car");
         public static Texture2D Street => street != null ? street : street = Resources.Load<Texture2D>("Cars/street");
+
+        public static Texture2D Dust => dust != null ? dust : dust = Resources.Load<Texture2D>("Cars/dust");
 
         /// <summary>Loads a kind once; every car of that kind shares it.</summary>
         public static CarModel Get(string file)

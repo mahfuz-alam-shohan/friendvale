@@ -14,11 +14,12 @@ from PIL import Image
 import light
 import pack
 import paint
+import tidy
 from source import Car
-from trim import Rays
+from trim import Rays, face
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
-JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1700, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
+OUT = os.environ.get("CAR_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Friendvale/Art/Cars/Resources/Cars")
+JOBS = {"ext": lambda c: light.outside(c, 2300, 400), "int": lambda c: light.inside(c, 1900, light.head(c)), "wheel": lambda c: light.spokes(c, 330), "tyre": light.tyre,
         "cap": light.cap, "steer": lambda c: light.direct(c, "Steering_Wheel", None, 260), "wiper": lambda c: light.direct(c, "Body", {"Wiper"}, 40, .0002, .1)}
 SCALE = dict(ext=1, away=.3, int=.5, wheel=1.1, tyre=.7, rim=.9, cap=.6, steer=.8, wiper=.4)
 
@@ -29,13 +30,33 @@ def job(a):
     return a[1], r
 
 
+def looked_at(car, part, head, screens):
+    """How much of the sheet each triangle of the cabin gets: dashboard, console, wheel side and seats most, floor, roof and corners little."""
+    V, T = part[:2]
+    c, n = V[T].mean(1), face(V, T)[0]
+    y, z = c[:, 1] - np.max(np.array(head)[..., 1]), c[:, 2] - np.max(np.array(head)[..., 2])
+    k = np.full(len(T), .44)
+    k[(np.abs(c[:, 0]) < .22) & (y < -.2) & (y > -.75) & (n[:, 1] > .2)] = .8                           # console
+    k[(y > .12) | (y < -.78) | (np.abs(c[:, 0]) > .62) & (n[:, 1] < -.2)] = .28                         # roof, floor
+    k[(z < -.9) & (k == .44)] = .34                                                                     # far back
+    lo, hi = screens.min(0), screens.max(0)
+    k[(np.abs(c[:, 0]) < .78) & (c[:, 1] < hi[1] + .04) & (c[:, 1] > lo[1] - .24) & (n[:, 2] < -.1) & (c[:, 2] > lo[2] - .2)] = 1.1       # dashboard
+    # The seats' middle has a fine woven pattern: only near 3 mm a pixel or better does it show.
+    v, _, _, t, m = car.soup("Body")
+    i, d, *_ = Rays(v, t).hit(c + n * .03, -n, .06)
+    k[[a >= 0 and str(m[a]).startswith(("Seat_Insert", "Seat_Cloth")) for a in i]] = 1.3
+    return k
+
+
 def main(path, name, size=2048):
     car = Car(path)
     with ProcessPoolExecutor(3) as ex:
         r = dict(ex.map(job, [(path, k) for k in JOBS]))
     r["ext"], r["away"] = r["ext"][:4], r["ext"][4]
     r["tyre"], r["rim"] = r["tyre"]
-    parts = paint.lay_out({k: (*r[k][:3], SCALE[k]) for k in SCALE if k in r}, size)
+    q = car.soup("Body", keep={"Screens"})
+    screens = q[0][q[3]].reshape(-1, 3)
+    parts = paint.lay_out({k: (*r[k][:3], looked_at(car, r[k], light.head(car), screens) if k == "int" else SCALE[k]) for k in SCALE if k in r}, size)
     v, _, _, t, m = car.soup("Body")
     solid = Rays(v, t[~np.isin(m, list(light.CLEAR | light.PLATES))])
     wv, _, _, wt, wm = car.soup("Wheel_FL")
@@ -57,8 +78,17 @@ def finish(path, name):
     """The last step alone, from what main kept in /tmp/car: quick to repeat."""
     car = Car(path)
     parts, colour, surface, clear = pickle.load(open(f"/tmp/car/{name}.parts.pkl", "rb"))
+    # The cabin: nothing in the air, the maker's own colours.
+    V, T, N, U = parts["int"]
+    T = T[~tidy.in_the_air(car, V, T)]
+    parts["int"] = V, T, N, U
+    colour, surface, screen = tidy.cabin(car, parts["int"], colour, surface)
     levels = pack.build(car, name, parts, clear, colour)
     print(name, [(len(m["V"]), len(m["solid"]), len(m["glass"])) for m in levels])
+    # Screens are lit with the front lamps.
+    for m in levels[:2]:
+        at = (m["U"][m["solid"]].mean(1) * len(screen)).astype(int).clip(0, len(screen) - 1)
+        m["C"][m["solid"][screen[len(screen) - 1 - at[:, 1], at[:, 0]]], 1] = 255
     os.makedirs(OUT, exist_ok=True)
     numbers = pack.numbers(car, name, levels)
     lo, hi = levels[0]["V"].min(0), levels[0]["V"].max(0)
@@ -69,7 +99,7 @@ def finish(path, name):
     q[..., :2] = np.where(np.abs(q[..., :2] - .5) < .004, 128 / 255, q[..., :2])
     Image.fromarray(np.round(np.concatenate([paint.srgb(colour[..., :3]), colour[..., 3:]], 2).clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_color.png", optimize=True)
     Image.fromarray(np.round(q.clip(0, 1) * 255).astype("u1")).save(f"{OUT}/{name}_surface.png", optimize=True)
-    pickle.dump((levels, colour, surface), open(f"/tmp/car/{name}.game.pkl", "wb"))
+    pickle.dump((levels, colour, surface), open(f"{os.environ.get('CAR_OUT', '/tmp/car')}/{name}.game.pkl", "wb"))
     print("credit:", car.credit)
 
 

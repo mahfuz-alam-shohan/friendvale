@@ -9,9 +9,9 @@ from PIL import Image
 
 
 #        sun colour, strength, exposure, sky light, side light, ground light, night, saturation, grade, horizon as shown
-MOODS = {"Noon": ((1, .96, .88), 2.6, .56, (.6, .72, .92), (.6, .67, .76), (.44, .46, .36), 0., .88, (1, 1, 1)),
+MOODS = {"Noon": ((1, .93, .80), 2.7, .52, (.615, .685, .80), (.635, .65, .67), (.48, .455, .365), 0., .89, (1, 1, 1)),
          "Morning": ((1, .89, .70), 3.1, .8, (.62, .72, .9), (.66, .67, .72), (.44, .44, .34), 0., .88, (1.03, 1, .95)),
-         "Evening": ((1, .73, .5), 3.1, .8, (.64, .66, .88), (.75, .68, .70), (.48, .42, .38), .35, .88, (1.04, .985, .97)),
+         "Evening": ((1, .79, .56), 2.85, .8, (.61, .64, .79), (.71, .66, .65), (.46, .41, .35), .35, .88, (1.02, .99, .96)),
          "Night": ((.62, .76, 1), .85, 1.05, (.44, .54, .76), (.4, .49, .7), (.28, .32, .4), 1., .66, (.82, .98, 1.24))}
 SUNS = {"Noon": (52, -35), "Morning": (24, -70), "Evening": (21, 115), "Night": (42, 150)}
 lin = lambda c: np.asarray(c, float) ** 2.2
@@ -37,7 +37,7 @@ VS = """#version 330
 uniform mat4 M; in vec3 p,n; in vec2 u; in vec4 x,c; out vec3 P,N; out vec2 U; out vec4 X; out vec3 F; flat out float B;
 void main(){ P=p;N=n;U=u;X=x;F=c.yzw/255.;B=c.x; gl_Position=M*vec4(p,1.); }"""
 CAR = COMMON + """
-uniform sampler2D colT, surT; uniform vec3 paint; uniform vec3 lamps; uniform int clear_;
+uniform sampler2D colT, surT, dustT; uniform vec3 paint; uniform vec3 finish; uniform vec3 lamps; uniform int clear_;
 in vec3 P,N; in vec2 U; in vec4 X; in vec3 F; flat in float B; out vec4 o;
 void main(){
   vec4 c=texture(colT,U), s=texture(surT,U);
@@ -47,20 +47,24 @@ void main(){
   if(B<15.5) open_=0.;
   float shine=smoothstep(.75,.95,s.b), main_=smoothstep(.3,.45,s.b)*step(.01,F.x);
   float metal=s.b*(1.-clamp(F.x+F.y+F.z,0.,1.));
-  vec3 base=c.rgb+paint*pm*.72;
-  float dark=clamp(max(pm*1.3,step(c.a,.55)),0.,1.);
+  float lamp=clamp(F.x+F.y+F.z,0.,1.), flakes=pm*finish.y, gleam=mix(s.a,min(s.a,finish.x),pm);
+  vec3 base=c.rgb+paint*pm*(.88-.16*finish.y);
+  float dark=c.a<.55?1.:clamp(pm*1.3,0.,1.);
+  if(finish.z>.01){
+    float lies=texture(dustT,vec2(P.z-P.x,P.y+.5*(P.z+P.x))*.8).r, low=clamp(1.-P.y*1.35,0.,1.);
+    float dust=finish.z*(1.-lamp*.7)*clamp((low*low*.55+clamp(n.y,0.,1.)*.13+.05)*(.3+1.4*lies),0.,1.);
+    base=mix(base,vec3(.27,.235,.185),dust); metal*=1.-dust; gleam*=1.-.85*dust; flakes*=1.-dust; open_*=1.-.55*dust; }
   float ns=dot(n,sun), sh=ns>0.?lit(P+g*.012):0.; float nl=max(ns,0.)*sh;
   vec3 am=amb(n);
   float nv=max(dot(n,v),0.), f5=pow(1.-nv,5.);
   vec3 h=normalize(v+sun); float nh=max(dot(n,h),0.);
   vec3 colr=base*(1.-metal)*(sunCol*nl+am);
-    float coat=mix(.04,.07,pm);
-  vec3 f0=mix(vec3(coat),c.rgb,metal); vec3 fr=f0+(vec3(s.a)-f0)*f5*step(.25,s.a); fr*=smoothstep(.1,.6,s.a+metal);
   vec3 r=reflect(-v,n);
-  colr+=pm*paint*(sunCol*nl*pow(nh,12.)*1.4+amb(normalize(r+n*.5))*(.62*nv));     // flakes under the lacquer
-  float pw=exp2(1.+s.a*10.);
-  vec3 sp=mirror(r,s.a)*fr*dark + sunCol*nl*pow(nh,pw)*fr*(pw*.04+.3);
-  colr+=sp;
+  colr+=flakes*paint*(sunCol*nl*pow(nh,12.)*1.4+amb(normalize(r+n*.5))*(.62*nv));     // flakes under the lacquer
+  vec3 f0=mix(vec3(.04+.03*flakes),c.rgb,metal), fr=(f0+clamp(vec3(gleam)-f0,0.,1.)*f5)*smoothstep(.1,.6,gleam+metal);
+  float pw=exp2(1.+gleam*9.), clear=smoothstep(.42,.62,gleam+metal);
+  vec3 seen=mix(amb(r),mirror(r,gleam),clear);
+  colr+=seen*fr*dark+sunCol*nl*pow(nh,pw)*fr*mix(pw*.04+.3,pw*.12+1.,pm);
   colr+=c.rgb*(shine*dot(F,lamps)+main_*F.x*max(0.,lamps.x-1.)*2.);
   float al=1.;
   if(clear_==1){ al=mix(1.,clamp(.42+fr.g*1.2,0.,1.),open_); }
@@ -81,6 +85,18 @@ SKYF = COMMON + """
 in vec2 q; out vec4 o; uniform mat4 I; void main(){ vec4 p=I*vec4(q,1.,1.); vec3 d=normalize(p.xyz/p.w-eye); o=vec4(pow(tone(mirror(d,.9)),vec3(1./2.2)),1.); }"""
 VIEWS = {"front": (3.3, 1.35, 4.9, 0, .6, .1, 34), "side": (7.6, 1.05, 0, 0, .68, 0, 36), "rear": (3.3, 1.45, -4.8, 0, .65, -.1, 34), "nose": (.7, 1.0, 6.4, 0, .68, 0, 24), "tail": (-.8, 1.05, -6.3, 0, .7, 0, 24),
          "driver": (.36, 1.18, -.42, .2, .9, 2., 75), "in": (2.1, 1.5, .5, .1, .75, -.1, 42), "wheel": (2.6, .7, 2.6, .8, .36, 1.49, 22), "lamp": (1.7, .95, 3.7, .55, .62, 2.1, 26), "above": (3.5, 5., 3.5, 0, .3, 0, 36), "far": (9, 1.7, 14, 0, .7, 0, 26)}
+
+
+def dust(n=256):
+    """How dust lies: fine grain in soft patches. Repeats in both directions."""
+    rng = np.random.default_rng(8)
+    f = np.fft.fftfreq(n) * n
+    x, y = np.meshgrid(f, f)
+    def cloud(size):
+        g = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * np.exp(-((x * size) ** 2 + (y * size) ** 2) * 2 * (np.pi / n) ** 2)).real
+        return (g - g.mean()) / g.std()
+    d = .46 + .10 * cloud(20) + .07 * cloud(6) + .05 * cloud(2) + .08 * cloud(.6)
+    return d.clip(0, 1)
 
 
 def street():
@@ -120,8 +136,9 @@ class Show:
         s.out = c.framebuffer([c.renderbuffer((w, h), 4)])
         s.items = []
 
-    def load(s, levels, colour, surface, paint=(.35, .02, .03), lod=0, lamps=(.35, .2, 0), at=(0, 0, 0), bits=True):
+    def load(s, levels, colour, surface, paint=(.35, .02, .03), finish=(.36, 0, 0), lod=0, lamps=(.35, .2, 0), at=(0, 0, 0), bits=True):
         m, c = levels[lod], s.ctx
+        m = dict(m, glass=m['glass'][m['C'][m['glass'][:, 0], 0] < 23.5]) if len(m['glass']) else m      # the ground here has its own shade
         F = np.array([-1., 1, 1])
         d = np.concatenate([m["V"] * F + at, m["N"] * F, m["U"], m["X"][:, :3] * F, -m["X"][:, 3:], m["C"]], 1).astype("f4")
         vao = lambda t: c.vertex_array(s.car, [(c.buffer(d[t[:, ::-1].ravel()].tobytes()), "3f 3f 2f 4f 4f", "p", "n", "u", "x", "c")]) if len(t) else None
@@ -136,7 +153,7 @@ class Show:
         q = surface.copy(); q[..., :2] = q[..., :2] * .5 + .5
         tri = m["solid"]
         shade = c.vertex_array(s.dep, [(c.buffer((m["V"] * F + at)[tri.ravel()].astype("f4").tobytes()), "3f", "p")])
-        s.items.append(dict(solid=vao(m["solid"]), glass=vao(m["glass"]), shade=shade, col=tex(colour, True), sur=tex(q, False), paint=paint, lamps=lamps))
+        s.items.append(dict(solid=vao(m["solid"]), glass=vao(m["glass"]), shade=shade, col=tex(colour, True), sur=tex(q, False), paint=paint, finish=finish, lamps=lamps))
         return s
 
     def mood(s, name):
@@ -144,6 +161,7 @@ class Show:
         c = s.ctx
         st = street()
         s.st = c.texture((512, 64), 4, st.tobytes(), dtype="f4"); s.st.build_mipmaps(); s.st.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); s.st.repeat_y = False
+        d = np.round(dust() * 255).astype('u1'); s.du = c.texture(d.shape[::-1], 1, d.tobytes()); s.du.build_mipmaps(); s.du.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
         el, az = map(math.radians, SUNS[name])
         s.sun = np.array([math.cos(el) * math.cos(az + .6), math.sin(el), math.cos(el) * math.sin(az + .9)]); s.sun /= np.linalg.norm(s.sun)
         u = np.cross(s.sun, [0, 1., 0]); u /= np.linalg.norm(u); w = np.cross(u, s.sun)
@@ -163,9 +181,9 @@ class Show:
         v = VIEWS[v] if isinstance(v, str) else v
         eye, M, c = v[:3], view(v[:3], v[3:6], v[6], s.w, s.h), s.ctx
         s.fbo.use(); c.clear(.6, .7, .8); c.enable(moderngl.DEPTH_TEST)
-        s.shad.use(1); s.st.use(0)
+        s.shad.use(1); s.st.use(0); s.du.use(4)
         for p in (s.car, s.ground, s.sky):
-            for k, val in (("street", 0), ("shad", 1), ("colT", 2), ("surT", 3), ("eye", tuple(map(float, eye))), ("sun", tuple(s.sun)), ("sunCol", tuple(lin(s.m[0]) * s.m[1])), ("skyL", tuple(lin(s.m[3]))),
+            for k, val in (("street", 0), ("shad", 1), ("colT", 2), ("surT", 3), ("dustT", 4), ("eye", tuple(map(float, eye))), ("sun", tuple(s.sun)), ("sunCol", tuple(lin(s.m[0]) * s.m[1])), ("skyL", tuple(lin(s.m[3]))),
                            ("sideL", tuple(lin(s.m[4]))), ("groundL", tuple(lin(s.m[5]))), ("expo", s.m[2]), ("night", s.m[6]), ("sat", s.m[7]), ("grade", s.m[8]), ("box", (0, -.1, .62, 1.95))):
                 if k in p: p[k] = val
             if "M" in p: p["M"].write(M.T.astype("f4").tobytes())
@@ -176,7 +194,7 @@ class Show:
         for k in (0, 1):
             for i in s.items:
                 if i[("solid", "glass")[k]] is None: continue
-                i["col"].use(2); i["sur"].use(3); s.car["paint"], s.car["lamps"], s.car["clear_"] = tuple(lin(i["paint"])), i["lamps"], k
+                i["col"].use(2); i["sur"].use(3); s.car["paint"], s.car["finish"], s.car["lamps"], s.car["clear_"] = tuple(lin(i["paint"])), i["finish"], i["lamps"], k
                 if k: c.enable(moderngl.BLEND); c.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
                 i[("solid", "glass")[k]].render(); c.disable(moderngl.BLEND)
         c.copy_framebuffer(s.out, s.fbo)

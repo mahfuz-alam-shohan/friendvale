@@ -359,6 +359,45 @@ def bollard():
     return m
 
 
+def cone():
+    """A road worker's cone: a square foot, a slim body in the wall paint and two white bands."""
+    m = Model("cone")
+    k = 6 if m.detail else 12
+    m.box(V(0, 0.02, 0), (0.38, 0.04, 0.38), "paint", (0.25, 0.25, 0.25), skip="y")
+    r = lambda y: 0.135 - (y - 0.04) * 0.155
+    for y0, y1, tint in ((0.04, 0.24, WALL), (0.24, 0.36, NONE), (0.36, 0.47, WALL), (0.47, 0.57, NONE), (0.57, 0.72, WALL)):
+        m.lathe(V(0, 0, 0), [(r(y0), y0), (r(y1), y1)], k, "paint", tint)
+    m.lathe(V(0, 0, 0), [(r(0.72), 0.72), (0.0001, 0.725)], k, "paint", WALL)
+    return m
+
+
+def ball():
+    """A football standing on the ground: white, with twelve patches in the accent paint."""
+    m = Model("ball")
+    g, r = (1 + 5 ** 0.5) / 2, 0.11
+    tops = [unit(V(*p)) for a in (-1, 1) for b in (-g, g) for p in ((0, a, b), (a, b, 0), (b, 0, a))]
+    faces = [(i, j, k) for i in range(12) for j in range(i) for k in range(j)
+             if all(np.linalg.norm(tops[a] - tops[b]) < 1.1 for a, b in ((i, j), (j, k), (i, k)))]
+    up = V(0, r, 0)
+
+    def patch(pts, tint):
+        m.poly([up + p * r for p in pts], sum(pts), "paint", tint, uvs=[(p[0] * 0.05, p[1] * 0.05) for p in pts], normals=pts)
+    if m.detail:
+        for f in faces:
+            patch([tops[i] for i in f], NONE)
+        return m
+    for i, j, k in faces:
+        a, b, c = tops[i], tops[j], tops[k]
+        cut = lambda p, q: unit(p * 2 + q)
+        ab, ba, bc, cb, ca, ac = cut(a, b), cut(b, a), cut(b, c), cut(c, b), cut(c, a), cut(a, c)
+        mid = unit(a + b + c)
+        for t in ((a, ab, ac), (b, bc, ba), (c, ca, cb)):
+            patch(t, ACCENT)
+        for p, q in ((ab, ba), (ba, bc), (bc, cb), (cb, ca), (ca, ac), (ac, ab)):
+            patch((mid, p, q), NONE)
+    return m
+
+
 # Fences: one 2 m panel each, running along x from 0 to 2, seen from both sides.
 
 def fence_picket():
@@ -434,7 +473,7 @@ def hedge_low():
     return m
 
 
-PROPS = [lamp, tall_lamp, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard,
+PROPS = [lamp, tall_lamp, bench, bin_, mailbox, welcome, busstop, fountain, planter, shed, picnic, swings, slide, gazebo, bollard, cone, ball,
          fence_picket, fence_board, fence_iron, fence_wall, hedge_low,
          lambda: pole_sign("sign_stop", "stop", 0.7, 2.2), lambda: pole_sign("sign_limit", "limit", 0.6, 2.2), lambda: pole_sign("sign_crossing", "crossing", 0.6, 2.2)] + \
         [(lambda i: lambda: street_name(i))(i) for i in range(1, 12)]
