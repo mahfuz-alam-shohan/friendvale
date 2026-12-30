@@ -95,7 +95,9 @@ namespace Friendvale.EditorTools
                 Shot("car-driver", new Vector3(-1.9f, 1.5f, 3.4f), new Vector3(-0.1f, 0.95f, 0.1f), 34f, TimeOfDay.Noon);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 driver.Hidden = friend.Hidden = true;
-                Shot("car-inside", new Vector3(-0.36f, 1.2f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
+                float near = cam.nearClipPlane; cam.nearClipPlane = 0.06f;
+                Shot("car-inside", new Vector3(-0.36f, 1.12f, -0.42f), new Vector3(-0.1f, 0.92f, 2f), 70f, TimeOfDay.Noon);
+                cam.nearClipPlane = near;
                 // All kinds side by side on the square.
                 var square = MapLayout.Current.town.square;
                 Vector3 On(float x, float z) { var p = new Vector3(square.x + x, 0f, square.z - square.depth * 0.5f + z); p.y = Ground(p); return p; }
