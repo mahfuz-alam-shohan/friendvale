@@ -82,6 +82,12 @@ def edges(poly, outer, inner, side, dash):
     o[:, 0] = .3 * side
     i, d, *_ = inner.hit(o, np.tile([float(side), 0, 0], (len(p), 1)))
     xi = np.where((i >= 0) & (d < .75), .3 + d, np.nan)
+    # A ray that slips over the door's corner meets the windscreen far inside: such a point goes by others at its height.
+    f = np.where(np.isnan(xo), -9, xo)
+    apart = np.abs(p[:, 1][:, None] - p[:, 1][None])
+    level = np.where(apart < .15, f[None] - apart, -9).max(1)
+    slipped = ~np.isnan(xo) & (xo < level - .05)
+    xo[slipped] = level[slipped]
     for x in (xo, xi):
         bad = np.isnan(x)
         x[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), x[~bad], period=len(x))
