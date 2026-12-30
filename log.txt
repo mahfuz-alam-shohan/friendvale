@@ -1,0 +1,32 @@
+[Friendvale] 10547 trees and bushes planted.
+[Friendvale] 77 cells filled after 68 s.
+[Friendvale] Building the world from the map data.
+[Friendvale] Keeping existing project files.
+[Friendvale] Picture finish-first.png: lower-half brightness 0.53
+[Friendvale] Picture finish-lacquer-evening-rear.png: lower-half brightness 0.22
+[Friendvale] Picture finish-lacquer-evening.png: lower-half brightness 0.22
+[Friendvale] Picture finish-lacquer-noon-rear.png: lower-half brightness 0.24
+[Friendvale] Picture finish-lacquer-noon.png: lower-half brightness 0.26
+[Friendvale] Picture finish-matt-evening-rear.png: lower-half brightness 0.22
+[Friendvale] Picture finish-matt-evening.png: lower-half brightness 0.21
+[Friendvale] Picture finish-matt-noon-rear.png: lower-half brightness 0.24
+[Friendvale] Picture finish-matt-noon.png: lower-half brightness 0.25
+[Friendvale] Picture finish-row-evening.png: lower-half brightness 0.44
+[Friendvale] Picture finish-row-noon.png: lower-half brightness 0.49
+[Friendvale] Picture finish-satin-evening-rear.png: lower-half brightness 0.22
+[Friendvale] Picture finish-satin-evening.png: lower-half brightness 0.22
+[Friendvale] Picture finish-satin-noon-rear.png: lower-half brightness 0.24
+[Friendvale] Picture finish-satin-noon.png: lower-half brightness 0.26
+[Friendvale] Picture finish-solid-evening-rear.png: lower-half brightness 0.22
+[Friendvale] Picture finish-solid-evening.png: lower-half brightness 0.22
+[Friendvale] Picture finish-solid-noon-rear.png: lower-half brightness 0.24
+[Friendvale] Picture finish-solid-noon.png: lower-half brightness 0.26
+[Friendvale] Picture finish-used-evening-rear.png: lower-half brightness 0.24
+[Friendvale] Picture finish-used-evening.png: lower-half brightness 0.23
+[Friendvale] Picture finish-used-noon-rear.png: lower-half brightness 0.25
+[Friendvale] Picture finish-used-noon.png: lower-half brightness 0.27
+[Friendvale] Sky Evening: horizon 1.30,1.39,1.31; sun at 16° high (peak x15).
+[Friendvale] Sky Morning: horizon 0.71,0.75,0.82; sun at 15° high (peak x11).
+[Friendvale] Sky Night: horizon 1.43,1.78,1.75; sun not clear, kept the set angle (peak x39).
+[Friendvale] Sky Noon: horizon 0.44,0.49,0.62; sun at 49° high (peak x20688).
+[Friendvale] Town, plants and far picture planned in 5 s.
