@@ -136,7 +136,7 @@ namespace Friendvale.Online
                     Push(stood);
                 }
             }
-            else
+            else if (last.Action != Movement.Riding) // a passenger sends seldom, and is not shown from this
             {
                 // The wait for this message shows how far in the past we have to be.
                 float needed = now - last.T - GoOnMs;

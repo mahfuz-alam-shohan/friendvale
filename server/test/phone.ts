@@ -20,6 +20,9 @@ export const lock = (locked: boolean): Uint8Array => Uint8Array.of(FromPhone.Loc
 export const remove = (number: number): Uint8Array => Uint8Array.of(FromPhone.Remove, number);
 export const deleteWorld = Uint8Array.of(FromPhone.Delete);
 
+export const sit = (car: number, seat: number): Uint8Array => Uint8Array.of(FromPhone.Sit, car, seat);
+export const carState = (car: number, ...state: number[]): Uint8Array => Uint8Array.of(FromPhone.Car, car, ...state);
+
 export interface SeenPlayer {
   number: number;
   name: string;
@@ -36,7 +39,9 @@ export type Heard =
   | { type: "moves"; moves: { number: number; move: Uint8Array }[] }
   | { type: "time"; ask: number; time: number }
   | { type: "world"; locked: boolean }
-  | { type: "marks"; marks: { number: number; mark: string }[] };
+  | { type: "marks"; marks: { number: number; mark: string }[] }
+  | { type: "seats"; cars: Record<number, number[]> }
+  | { type: "cars"; cars: Record<number, number[]> };
 
 export function readServer(bytes: Uint8Array): Heard {
   const view = Buffer.from(bytes);
@@ -87,6 +92,16 @@ export function readServer(bytes: Uint8Array): Heard {
             mark: Buffer.from(take(MARK_BYTES)).toString("hex"),
           })),
         };
+      case ToPhone.Seats: {
+        const cars: Record<number, number[]> = {};
+        while (at < bytes.length) cars[u8()] = [...take(4)];
+        return { type: "seats", cars };
+      }
+      case ToPhone.Cars: {
+        const cars: Record<number, number[]> = {};
+        while (at < bytes.length) cars[u8()] = [...take(u8())];
+        return { type: "cars", cars };
+      }
       default:
         throw new Error(`Unknown message ${bytes[0]}`);
     }

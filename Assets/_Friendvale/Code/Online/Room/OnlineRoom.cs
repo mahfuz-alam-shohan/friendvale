@@ -90,7 +90,14 @@ namespace Friendvale.Online
             this.key = key;
             this.clock = clock;
             this.connect = connect;
+            Cars = new SharedCars((bytes, length) =>
+            {
+                if (link != null) link.Send(bytes, length);
+            });
         }
+
+        /// <summary>The cars of this world, and who sits in them.</summary>
+        public SharedCars Cars { get; }
 
         public RoomState State { get; private set; }
         public Refusal WhyNot { get; private set; }
@@ -370,6 +377,12 @@ namespace Friendvale.Online
                 case Wire.Marks:
                     ReadMarks(ref message);
                     break;
+                case Wire.TakenSeats:
+                    Cars.ReadSeats(ref message);
+                    break;
+                case Wire.Cars:
+                    Cars.ReadCars(ref message);
+                    break;
                 // Anything else is from a newer server and not for this game.
             }
             CountOthers();
@@ -389,6 +402,7 @@ namespace Friendvale.Online
             Seed = seed;
             Locked = (flags & 1) != 0;
             IsOwner = (flags & 2) != 0;
+            Cars.Welcome(number, (flags & 4) != 0);
             Code = code;
             State = RoomState.Here;
             TryNow();
@@ -583,6 +597,7 @@ namespace Friendvale.Online
         void ForgetFriends()
         {
             for (int i = friends.Count - 1; i >= 0; i--) Forget(friends[i]);
+            Cars.Forget();
             othersHere = 0;
         }
 

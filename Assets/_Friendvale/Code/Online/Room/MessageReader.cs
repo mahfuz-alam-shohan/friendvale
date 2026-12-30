@@ -60,6 +60,15 @@ namespace Friendvale.Online
             return value;
         }
 
+        /// <summary>A copy, for things that happen rarely. Null when the message is too short.</summary>
+        public byte[] Bytes(int count)
+        {
+            if (!Take(count, out int from)) return null;
+            var copy = new byte[count];
+            System.Buffer.BlockCopy(bytes, from, copy, 0, count);
+            return copy;
+        }
+
         /// <summary>Makes a new string, so only for things that happen rarely, like joining.</summary>
         public string Text(int count)
         {

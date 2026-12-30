@@ -5,6 +5,9 @@ export const TICK_MS = 100;
 export const NEAREST = 12;
 export const FAR_EVERY_MS = 1000;
 
+/** More cars than a town has. A phone that names others is ignored. */
+export const MOST_CARS = 64;
+
 /** How long a dropped player's place is kept. */
 export const KEEP_PLACE_MS = 2 * 60 * 1000;
 

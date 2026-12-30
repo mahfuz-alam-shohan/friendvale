@@ -150,13 +150,15 @@ namespace Friendvale.Tests
             return new[] { type }.Concat(rest).ToArray();
         }
 
-        void Arrive(params byte[][] others)
+        void Arrive(params byte[][] others) => ArriveWith(0, others);
+
+        void ArriveWith(int flags, params byte[][] others)
         {
             Assert.IsTrue(room.Join("bcd234", "Mitu"));
             Pass(33);
             Link.State = LinkState.Open;
             Pass(33);
-            Link.Say(Welcome(3, 0, others));
+            Link.Say(Welcome(3, flags, others));
             Pass(33);
             Assert.AreEqual(RoomState.Here, room.State);
         }
@@ -496,6 +498,70 @@ namespace Friendvale.Tests
             int before = links.Count;
             Pass(60000);
             Assert.AreEqual((RoomState.Off, Refusal.None, "", 0, before), (room.State, room.WhyNot, room.Code, room.Friends.Count, links.Count));
+        }
+
+        [Test]
+        public void ASeat_IsThisPlayersAtOnce_UntilSomebodyElseWasFaster()
+        {
+            ArriveWith(4, Player(5, "Rana"));
+            Link.Say(Wire.TakenSeats);
+            Pass(33);
+            Assert.IsTrue(room.Cars.On);
+            int lost = 0;
+            room.Cars.SeatLost += () => lost++;
+
+            room.Cars.Sit(8, 0);
+            CollectionAssert.AreEqual(new byte[] { Wire.Sit, 8, 0 }, Link.Sent.Last());
+            Link.Say(Wire.TakenSeats, 8, 3, 0, 0, 0);
+            Pass(33);
+            Assert.AreEqual((8, 0, 0), (room.Cars.MyCar, room.Cars.MySeat, lost));
+
+            room.Cars.Sit(9, 0);
+            Link.Say(Wire.TakenSeats, 9, 5, 0, 0, 0);
+            Pass(33);
+            Assert.AreEqual((0, 1), (room.Cars.MyCar, lost));
+            Assert.AreEqual(9, room.Cars.CarOf(5, out int seat).Number);
+            Assert.AreEqual(0, seat);
+        }
+
+        [Test]
+        public void AfterADrop_ThisPlayerStillSitsInTheCar()
+        {
+            ArriveWith(4, Player(5, "Rana"));
+            Link.Say(Wire.TakenSeats, 8, 5, 0, 0, 0);
+            Pass(33);
+            room.Cars.Sit(8, 1);
+            Link.State = LinkState.Closed;
+            Pass(2000);
+            Link.State = LinkState.Open;
+            Link.Say(Welcome(3, 4, Player(5, "Rana")));
+            Link.Say(Wire.TakenSeats, 8, 5, 0, 0, 0);
+            Pass(66);
+            CollectionAssert.AreEqual(new byte[] { Wire.Sit, 8, 1 }, Link.Sent.Last(m => m[0] == Wire.Sit));
+        }
+
+        [Test]
+        public void HowCarsAre_IsKept_AndToldOnlyToAServerThatKnowsCars()
+        {
+            ArriveWith(0);
+            room.Cars.Sit(8, 0);
+            room.Cars.Tell(8, new byte[] { 1 }, 1);
+            Assert.AreEqual(0, Link.Count(Wire.Sit) + Link.Count(Wire.Car));
+            room.Leave();
+
+            ArriveWith(4);
+            var changed = new List<int>();
+            room.Cars.Changed += car => changed.Add(car.Number);
+            Link.Say(Wire.Cars, 8, 2, 7, 7, 9, 1, 5);
+            Link.Say(Wire.TakenSeats);
+            Pass(33);
+            Assert.AreEqual(0, changed.Count); // told all at once, by Known
+            CollectionAssert.AreEqual(new byte[] { 7, 7 }, room.Cars.Find(8).State);
+            Link.Say(Wire.Cars, 9, 1, 6);
+            Pass(33);
+            CollectionAssert.AreEqual(new[] { 9 }, changed);
+            room.Cars.Tell(9, new byte[] { 4, 5 }, 2);
+            CollectionAssert.AreEqual(new byte[] { Wire.Car, 9, 4, 5 }, Link.Sent.Last());
         }
 
         [Test]

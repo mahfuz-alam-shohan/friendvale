@@ -1,6 +1,6 @@
 import * as out from "../protocol";
-import { closeCode, readPhoneMessage, Refusal, type PlayerInfo } from "../protocol";
-import type { Host, Link, LinkMemory, Saved, SavedPlace, SavedWorld } from "./ports";
+import { closeCode, NO_SEAT, readPhoneMessage, Refusal, SEATS, type PlayerInfo } from "../protocol";
+import type { Host, Link, LinkMemory, Saved, SavedCar, SavedPlace, SavedWorld } from "./ports";
 import * as rules from "./settings";
 
 /** One phone's connection, as the room sees it. */
@@ -21,6 +21,10 @@ interface Place extends SavedPlace {
   sent: Uint32Array;
   farSentAt: number;
 }
+interface Car extends SavedCar {
+  /** Changed since it was saved. */
+  unsaved: boolean;
+}
 type MovedPlace = Place & { move: Uint8Array };
 
 /**
@@ -31,6 +35,7 @@ export class Room {
   private world: SavedWorld | null;
   private readonly places = new Map<number, Place>();
   private readonly removed: Set<string>;
+  private readonly cars = new Map<number, Car>();
   private readonly visitors = new Map<Link, Visitor>();
   private ticking = false;
   private quietTicks = 0;
@@ -46,6 +51,7 @@ export class Room {
   ) {
     this.world = saved.world;
     this.removed = new Set(saved.removed);
+    for (const car of saved.cars) this.cars.set(car.car, { ...car, unsaved: false });
     for (const place of saved.places) {
       this.places.set(place.number, { ...place, visitor: null, version: place.move ? 1 : 0, sent: new Uint32Array(256), farSentAt: 0 });
     }
@@ -139,6 +145,8 @@ export class Room {
       if (message.type === "leave") this.leave(place);
       if (message.type === "lock") this.lock(place, message.locked);
       if (message.type === "remove") this.remove(place, message.number);
+      if (message.type === "sit") this.sit(place, message.car, message.seat);
+      if (message.type === "car") this.carState(place, message.car, message.state);
       if (message.type === "delete" && place.keyHash === this.world?.ownerKeyHash) this.deleteWorld();
     }
     if (this.visitors.has(link)) this.remember(visitor);
@@ -233,6 +241,11 @@ export class Room {
       }),
     );
     if (others.length > 0) visitor.link.send(out.marks(others.map((p) => this.marked(p))));
+    const cars = [...this.cars.values()];
+    const taken = cars.filter((c) => c.seats.some((n) => n !== 0));
+    const known = cars.filter((c): c is Car & { state: Uint8Array } => c.state !== null);
+    if (known.length > 0) visitor.link.send(out.cars(known));
+    visitor.link.send(out.seats(taken)); // also when nobody sits anywhere: with this the phone knows all about the cars
     this.tellOthers(place, out.player(this.info(place)));
     this.tellOthers(place, out.marks([this.marked(place)]));
     for (const other of others) other.sent[place.number] = place.version;
@@ -283,6 +296,7 @@ export class Room {
   /** The world and everything saved about it goes for good. Whoever is here hears that it doesn't exist. */
   deleteWorld(): void {
     this.world = null;
+    this.cars.clear();
     this.places.clear(); // first, so that nobody's place is saved again on the way out
     this.removed.clear();
     for (const visitor of [...this.visitors.values()]) {
@@ -299,9 +313,74 @@ export class Room {
   private giveUp(place: Place, removed: boolean): void {
     if (place.visitor) place.visitor.place = null;
     place.visitor = null;
+    this.getUp(place);
     this.places.delete(place.number);
     this.host.deletePlace(place.number);
     this.tellOthers(place, out.gone(place.number, removed));
+  }
+
+  /**
+   * Somebody sits down in a car, on another seat of it, or gets out. First come, first served; the seat of a player
+   * whose connection dropped may be taken. Whoever asked always hears how it stands now.
+   */
+  private sit(place: Place, number: number, seat: number): void {
+    if (seat === NO_SEAT) return this.getUp(place);
+    const car = this.car(number);
+    if (!car) return;
+    const there = this.places.get(car.seats[seat] ?? 0);
+    if (there === place || (there && there.visitor)) {
+      place.visitor?.link.send(out.seats([car]));
+      return;
+    }
+    const before = this.carOf(place);
+    if (before) before.seats[before.seats.indexOf(place.number)] = 0;
+    car.seats[seat] = place.number;
+    if (before && before !== car) this.seatsChanged(before);
+    this.seatsChanged(car);
+  }
+
+  private getUp(place: Place): void {
+    const car = this.carOf(place);
+    if (!car) return;
+    car.seats[car.seats.indexOf(place.number)] = 0;
+    this.seatsChanged(car);
+  }
+
+  private seatsChanged(car: Car): void {
+    this.save(car);
+    const bytes = out.seats([car]);
+    for (const place of this.places.values()) place.visitor?.link.send(bytes);
+  }
+
+  private carOf(place: Place): Car | undefined {
+    for (const car of this.cars.values()) if (car.seats.includes(place.number)) return car;
+    return undefined;
+  }
+
+  private car(number: number): Car | undefined {
+    let car = this.cars.get(number);
+    if (!car && number <= rules.MOST_CARS) {
+      car = { car: number, seats: new Array<number>(SEATS).fill(0), state: null, unsaved: false };
+      this.cars.set(number, car);
+    }
+    return car;
+  }
+
+  /** Only the driver says how a car is; while nobody drives it, anyone who bumped into it may. */
+  private carState(place: Place, number: number, state: Uint8Array): void {
+    const car = this.car(number);
+    if (!car) return;
+    const driver = this.places.get(car.seats[0] ?? 0);
+    if (driver && driver !== place && driver.visitor) return;
+    car.state = state;
+    if (this.ticking) car.unsaved = true; // saved once, when the town is quiet
+    else this.save(car);
+    this.tellOthers(place, out.cars([{ car: number, state }]));
+  }
+
+  private save(car: Car): void {
+    car.unsaved = false;
+    this.host.saveCar({ car: car.car, seats: car.seats, state: car.state });
   }
 
   private dropped(place: Place): void {
@@ -359,6 +438,7 @@ export class Room {
       this.ticking = false;
       this.host.stopTicking();
       for (const visitor of this.visitors.values()) this.remember(visitor);
+      for (const car of this.cars.values()) if (car.unsaved) this.save(car);
     }
   }
 
