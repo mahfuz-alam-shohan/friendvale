@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(HERE, "../../art"))
 from kit import V, Model
 from machines import machine
 
-# bare: 0 the car's own black, below 0 bright metal of that strength (the shader knows)
+# bare: below 0 metal of that brightness (the shader knows). The engine is grey castings, greasy: any brighter and it shone blue.
 e = machine("engine-hoist", "Engine|.*Pulley", about="Engine", lod=2)
 lo, hi = e.size()
 print("engine", e.tris, lo.round(2), hi.round(2))
@@ -33,18 +33,23 @@ yaw = np.degrees(np.arctan2(-side[0], side[2])) if abs(side[0]) > abs(side[2]) e
 yaw = round(yaw / 90) * 90.
 print("pulleys at", side.round(2), "turn", yaw)
 fit = Model("fit"); s = Model("s"); s.add(e, -mid * k, 0, k); fit.add(s, (0, .60, 1.40), -yaw)
-take(fit, 0, lambda c: -float(np.clip(np.mean(c[1:4]) * 1.1, .08, 1)))
+take(fit, 0, lambda c: -float(np.clip(np.mean(c[1:4]) * .6, .06, .34)))
 f = Model("front")
 f.box(V(0, .50, 2.20), (1.26, .10, .07), "metal", (.7, .7, .72))
 for x in (-.42, .42):
     f.box(V(x, .47, 1.98), (.09, .10, .42), "metal", (.5, .5, .52))
 f.box(V(0, .52, 1.955), (.80, .40, .03), "metal", (.05, .05, .05), skip="Z")
-# The radiator's face: a tank at each side, and between them light fins and dark gaps edge to edge, so that they bend as one sheet.
-xs = [-.43, -.35] + [-.35 + .70 * i / 27 for i in range(1, 27)] + [.35, .43]
-ys = [.29, .443, .597, .75]
+# The radiator's face: a black tank at each side, and between them flat pipes with dark fins, edge to edge, so that they bend as one sheet.
+# Hardly lighter than their gaps: strong stripes looked like a zebra once they were folded.
+xs = [-.43, -.36, -.12, .12, .36, .43]
+ys = [.29 + .46 * i / 26 for i in range(27)]
 for i, (x, q) in enumerate(zip(xs, xs[1:])):
-    c = .17 if i in (0, len(xs) - 2) else .15 if i % 2 else .035
-    for y, w in zip(ys, ys[1:]):
+    if i in (0, 4):
+        for y, w in zip(ys[::13], ys[13::13]):
+            f.poly([V(x, y, 2.055), V(q, y, 2.055), V(q, w, 2.055), V(x, w, 2.055)], V(0, 0, 1), "metal", (.035, .035, .036))
+        continue
+    for k_, (y, w) in enumerate(zip(ys, ys[1:])):
+        c = .10 if k_ % 2 else .055
         f.poly([V(x, y, 2.055), V(q, y, 2.055), V(q, w, 2.055), V(x, w, 2.055)], V(0, 0, 1), "metal", (c, c, c * 1.04))
 f.box(V(0, .77, 2.03), (.92, .05, .08), "metal", (.12, .12, .12))
 take(f, 1, lambda c: -float(np.mean(c[1:4])))
@@ -55,7 +60,7 @@ for a, b, n in (((-.60, .30, .92), (-.60, .30, 2.10), (1, 0, 0)), ((.60, .30, .9
     t.poly([a, b, b + up, a + up], np.array(n, float), "metal"); t.poly([a, b, b + up, a + up], -np.array(n, float), "metal")
 t.poly([P(-.60, .30, .92), P(.60, .30, .92), P(.60, .82, .92), P(-.60, .82, .92)], V(0, 0, 1), "metal")
 t.poly([P(-.60, .30, .92), P(.60, .30, .92), P(.60, .30, 2.10), P(-.60, .30, 2.10)], V(0, 1, 0), "metal")
-take(t, 0, lambda c: 0.)
+take(t, 0, lambda c: -.015)    # black of its own: what one car keeps in its dark corner is another one's paint (the Lumen's bay was red)
 v, n, b, g = (np.concatenate([p[i] for p in parts]) for i in range(4))
 o, T = 0, []
 for p in parts:

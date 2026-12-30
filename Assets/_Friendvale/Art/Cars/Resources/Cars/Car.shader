@@ -142,7 +142,7 @@ Shader "Friendvale/Car"
                 float3 w = TransformObjectToWorld(p);
                 o.positionCS = TransformWorldToHClip(w);
                 // The shade is lifted a little towards the eye, so it never fights with the street.
-                if (v.marks.x * 255.0 > 23.5) o.positionCS = TransformWorldToHClip(w + normalize(_WorldSpaceCameraPos - w) * (0.02 + 0.004 * distance(w, _WorldSpaceCameraPos)));
+                if (v.marks.x * 255.0 > 23.5) o.positionCS = TransformWorldToHClip(w + normalize(_WorldSpaceCameraPos - w) * ((0.02 + 0.004 * distance(w, _WorldSpaceCameraPos)) * (1.0 - unity_OrthoParams.w)));
                 o.uv = float3(v.uv, v.marks.x * 255.0 > 23.5 ? 2.0 : v.marks.x * 255.0 > 15.5 ? 1.0 : 0.0);
                 o.view = float4(_WorldSpaceCameraPos - w, FvFogAmount(w));
                 float3 g = TransformObjectToWorldNormal(n), side = TransformObjectToWorldDir(t);
@@ -213,7 +213,7 @@ Shader "Friendvale/Car"
                     half other = 1.0h - was;
                     base *= 1.0h - 0.55h * bad * other;
                     metal *= 1.0h - 0.6h * bad * other;
-                    if (i.hurt.x < -0.01h) { base = (-0.42h * i.hurt.x * (0.6h + 0.8h * g1)).xxx; metal = 0.35h; gleam = 0.42h; clean = 1.0h; }
+                    if (i.hurt.x < -0.01h) { base = (-0.42h * i.hurt.x * (0.6h + 0.8h * g1)).xxx; metal = 0.35h; gleam = 0.42h; clean = 1.0h; painted = 0.0h; }
                     UNITY_BRANCH if (_Burnt > 0.01h)
                     {
                         half burns = saturate(_Burnt * 1.6h - 0.5h + g2 * 0.6h), old = g1 * 0.35h + g2 * 0.65h;
@@ -225,7 +225,8 @@ Shader "Friendvale/Car"
                 else
                 {
                     UNITY_BRANCH if (i.hurt.x > 0.5h) cracks = SAMPLE_TEXTURE2D(_Dust, sampler_Dust, saturate(i.hurt.yz * 0.5 + 0.5)).g;
-                    base = lerp(base, (0.02h).xxx, _Burnt);
+                    // Soot on the glass: brown and dull, it mirrors next to nothing.
+                    base = lerp(base, half3(0.034h, 0.030h, 0.026h), _Burnt); gleam *= 1.0h - 0.85h * _Burnt;
                 #if defined(_GLASS)
                     open *= 1.0h - 0.75h * _Burnt;
                 #endif

@@ -20,7 +20,7 @@
 #define UNITY_BRANCH
 #define UNITY_REVERSED_Z 1
 #define UNITY_NEAR_CLIP_VALUE 1.0
-float4 _Time; float3 _WorldSpaceCameraPos; float4x4 U_M,U_VP; float4 _ScreenParams; float4 _ProjectionParams;
+float4 _Time; float3 _WorldSpaceCameraPos; float4 unity_OrthoParams; float4x4 U_M,U_VP; float4 _ScreenParams; float4 _ProjectionParams;
 float3 TransformObjectToWorld(float3 p){return mul(U_M,float4(p,1)).xyz;} float4 TransformWorldToHClip(float3 p){return mul(U_VP,float4(p,1));} float4 TransformObjectToHClip(float3 p){return TransformWorldToHClip(TransformObjectToWorld(p));}
 float3 TransformObjectToWorldNormal(float3 n){return mul((float3x3)U_M,n);} float3 TransformObjectToWorldDir(float3 n){return mul((float3x3)U_M,n);} float GetOddNegativeScale(){return 1;}
 float4 TransformWorldToShadowCoord(float3 p){return float4(p,1);} float3 ApplyShadowBias(float3 a,float3 b,float3 c){return a;}

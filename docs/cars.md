@@ -53,7 +53,8 @@ the player.
   All numbers are in metres a second into the car: nothing under 11 km/h, bumper and tyre from about 35, wreck from about 75, fire from 95.
 - `CarDents` makes the bent shape from the facts and the ready-made mesh: sheets of metal fold round the place of the hit, buckle at their seams, tear open and
   show the bay behind. It runs on another thread (0.1 s) and hands over one mesh a frame. Which corner belongs to which sheet: `<car>_sheets.bytes`
-  (`tools/cars/ready/marks.py`; run it again whenever a car's `.bytes` changes). Try it without Unity: `tools/cars/hurt`.
+  (`tools/cars/ready/marks.py`; run it again whenever a car's `.bytes` changes). Try it without Unity: `tools/cars/hurt` (`Program.cs` with `tools/preview/UnityStub.cs`, `CarDents.cs` and
+  `CarHurt.cs` in one small .NET program, then `see.py`). What shows behind a lost bumper or bonnet: `tools/cars/ready/bay.py`.
 - `CarDamage` tells the driving and the drawing, throws parts and glass about (`LostPart`, at most ten), and does steam, smoke and fire (`Puffs`: one draw for all).
 - Facts are saved with the car and are small enough for friends. The same crash ends the same way on every phone.
 - A bent car draws up to 17,000 triangles near by instead of 12,000; only the cars one has crashed have a mesh of their own.

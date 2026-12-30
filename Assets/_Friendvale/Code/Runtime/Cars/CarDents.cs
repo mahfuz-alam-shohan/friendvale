@@ -294,12 +294,19 @@ namespace Friendvale.Cars
                 for (int t = 0; t < T.Length; t += 3)
                 {
                     int i = T[t], bone = m.C[i].r & 15;
-                    if (m.C[i].r < Ground && ((hurt.gone >> m.K[i] & 1) != 0 && m.K[i] != 0 || bone >= 1 && bone <= Wheels4 && (hurt.wheels >> (bone + 3) & 1) != 0)) continue;
+                    if (m.C[i].r < Ground && (Hangs(i, T[t + 1], T[t + 2]) || bone >= 1 && bone <= Wheels4 && (hurt.wheels >> (bone + 3) & 1) != 0)) continue;
                     T[n] = T[t]; T[n + 1] = T[t + 1]; T[n + 2] = T[t + 2]; n += 3;
                 }
                 Array.Resize(ref T, n);
                 return T;
             }
+            // A piece that belongs mostly to a lost sheet goes with it, and so does one that ties it to the bonnet; they stayed hanging in the air.
+            bool Hangs(int a, int b, int c)
+            {
+                int lost = Gone(a) + Gone(b) + Gone(c);
+                return lost > 1 || lost == 1 && (m.K[a] == (byte)Sheet.Hood || m.K[b] == (byte)Sheet.Hood || m.K[c] == (byte)Sheet.Hood);
+            }
+            int Gone(int i) => m.K[i] != 0 && (hurt.gone >> m.K[i] & 1) != 0 ? 1 : 0;
         }
 
         /// <summary>The black sheets the car was made with under its bonnet make room for the engine.</summary>

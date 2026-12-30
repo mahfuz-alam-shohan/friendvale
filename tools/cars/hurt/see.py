@@ -28,7 +28,7 @@ W.CAR = W.CAR.replace("  float dark=c.a", """  vec2 oc=vec2(P.z-P.x,P.y+.5*(P.z+
     float notp=1.-step(.02,pm); base*=1.-.55*bad*notp; metal*=1.-.6*bad*notp;
     if(HH<-.01){ base=vec3(-HH*.42)*(.6+.8*g1); metal=.35; gleam=.42; }
     if(burnt>.01){ float s_=clamp(burnt*1.6-.5+g2*.6,0.,1.); float old=g1*.35+g2*.65; vec3 soot=mix(vec3(.016,.015,.0145),mix(vec3(.030,.028,.027),mix(vec3(.085,.080,.076),vec3(.090,.052,.034),smoothstep(.40,.75,g1)),pm),smoothstep(.36,.78,old)); base=mix(base,soot,s_); metal*=1.-s_; gleam*=1.-.8*s_; flakes*=1.-s_; }
-  } else { if(burnt>.01) base=mix(base,vec3(.02),burnt); if(HH>.5) crk=texture(webT,X.xy*.5+.5).r; }
+  } else { if(burnt>.01){ base=mix(base,vec3(.034,.030,.026),burnt); gleam*=1.-.85*burnt; } if(HH>.5) crk=texture(webT,X.xy*.5+.5).r; }
   float dark=c.a""", 1)
 W.CAR = W.CAR.replace("  colr=mix(colr,colr+vec3(0.),open_);", "  colr=mix(colr,(am+sunCol*.35)*.62,crk*.8);").replace("al=mix(1.,clamp(.42+fr.g*1.2,0.,1.),open_);", "al=mix(1.,clamp(.42+fr.g*1.2+crk*.8,0.,1.),open_);")
 
