@@ -13,12 +13,17 @@ The file Google Play takes is an app bundle (`.aab`), not the test APK. It is ma
 
 Run **Unity check** by hand with "Make the Google Play file" on (`build_store`). Only one run can wait at a time, so look for a running one first.
 The run makes the bundle (`StoreBuild.cs`), runs all tests, holds the bundle against Google's rules (`tools/store/check_bundle.py`: Android 16, 64-bit ARM,
-16 KB pages, no test build, permissions, download size), signs it, and then starts the same game on a pretend phone (`tools/store/start_on_phone.py`,
-pictures `docs/pictures/store-*.png`). The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
+16 KB pages, no test build, permissions, download size) and signs it. The file is under Artifacts on the run's page, as `friendvale-google-play-N`, for 30 days.
+
+The owner tries the game on their own phone. A pretend phone on GitHub is no stand-in (**Phone check**, tried on Dec 30, 2026, stopped at the owner's word): Unity 6.7
+makes no PC chip code for Android, only Android 15's pretend phone runs the ARM code, and without a graphics chip the game stops there before the menu.
 
 Only the branch's own code is in it. A finished store build says nothing about speed: only a real phone can.
 
 ## The upload key: the owner's, made once
+
+Friendvale's key exists since Dec 30, 2026. The owner has it, and their own Claude Code session signs and uploads (branch `claude/awesome-johnson-hem1xx`, pull request 2).
+Don't make another. The steps below are only for signing on GitHub instead.
 
 The owner has only a phone, so every step here works in a phone's browser. Write new steps for him the same way.
 
