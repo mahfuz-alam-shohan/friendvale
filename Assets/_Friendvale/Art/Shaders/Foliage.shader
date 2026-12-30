@@ -61,7 +61,7 @@ Shader "Friendvale/Foliage"
             if (leaf)
             {
                 float2 o = (float2(v.color.ba) - 0.502) * (3.2 * size);
-                float3 f = dot(way, way) > 0.5 ? way : normalize(_WorldSpaceCameraPos - w);
+                float3 f = dot(way, way) > 0.5 ? way : UNITY_MATRIX_V[2].xyz;   // as the view is turned, not to the camera's place: leaves keep still when one walks past
                 float3 up = v.color.g > 0.75h ? float3(0, 1, 0) : float3(n.x, n.y * 0.3 - 0.25, n.z);
                 float3 right = normalize(cross(up, f) + float3(1e-5, 0, 0));
                 float3 off = right * o.x + cross(f, right) * o.y;

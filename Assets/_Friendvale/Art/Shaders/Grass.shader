@@ -1,4 +1,5 @@
-// Wild grass and flowers around the player (GrassField). Each tuft is one card that turns to the viewer; further out they sink into the ground one by one.
+// Wild grass and flowers around the player (GrassField). Each tuft is one card that turns with the view; further out they thin away one by one.
+// Walking never moves a tuft: it neither turns towards the player's place nor rises out of the ground (tools/art/walk.py measures it).
 Shader "Friendvale/Grass"
 {
     Properties { [NoScaleOffset] _BaseMap ("Grass sheet", 2D) = "white" {} _Cutoff ("Cut-out", Range(0, 1)) = 0.35 _Wind ("Wind", Range(0, 1)) = 0.12 }
@@ -30,25 +31,27 @@ Shader "Friendvale/Grass"
                 float2 uv : TEXCOORD0;
                 float2 corner : TEXCOORD1;      // metres to the side, metres up
             };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 light : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; half4 light : TEXCOORD1; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 float3 root = TransformObjectToWorld(v.positionOS.xyz);
                 float2 away = root.xz - _WorldSpaceCameraPos.xz;
                 float dist = max(length(away), 0.01);
-                away /= dist;
-                // Each tuft sinks away at its own distance, over some metres.
-                float stands = 1.0 - saturate((dist - _FvGrassRange * v.color.a * 0.86) / (_FvGrassRange * 0.14));
-                float up = v.corner.y * stands;
-                // Turned to the viewer, and leaning back a little, so that from above one sees into the tuft.
-                float3 w = root + float3(-away.y, 0, away.x) * (v.corner.x * (0.4 + 0.6 * stands)) + float3(away.x * 0.30, 0.95, away.y * 0.30) * up;
+                // Turned as the view is, not to the camera's place: so it stands still when one walks past it.
+                away = -UNITY_MATRIX_V[2].xz;
+                away /= max(length(away), 0.01);
+                // Each tuft thins away at its own distance, over some metres, standing where it is.
+                float stands = 1.0 - saturate((dist - _FvGrassRange * v.color.a * 0.86) / (_FvGrassRange * 0.10));
+                float up = v.corner.y;
+                // Leaning back a little, so that from above one sees into the tuft.
+                float3 w = root + float3(-away.y, 0, away.x) * v.corner.x + float3(away.x * 0.30, 0.95, away.y * 0.30) * up;
                 float t = FvWindTime(), p = root.x * 0.35 + root.z * 0.27;
                 float a = sin(t * 1.3 + p) + 0.4 * sin(t * 3.1 + p * 2.7 + v.color.a * 6.0);
                 w.xz += float2(a, a * 0.6) * (up * _Wind);
-                if (stands <= 0.0) w = root;    // nothing to draw
+                if (stands <= 0.1) w = root;    // nothing to draw
                 o.positionCS = TransformWorldToHClip(w);
-                o.uv = v.uv;
+                o.uv = float3(v.uv, stands);
                 Light sun = GetMainLight();
                 half3 view = half3(-away.x, 0, -away.y);
                 half through = pow(saturate(dot(-sun.direction, view)), 2.0h) * 0.35h * saturate(v.corner.y * 2.0h);   // sun shining through the blades
@@ -60,8 +63,8 @@ Shader "Friendvale/Grass"
             }
             half4 frag(Varyings i) : SV_Target
             {
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
-                half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h);
+                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy);
+                half a = saturate((t.a - _Cutoff) / max(fwidth(t.a), 0.0001h) + 0.5h) * i.uv.z;
                 clip(a - 0.15h);
                 return half4(FvFinish(t.rgb * i.light.rgb, i.light.a), a);
             }
