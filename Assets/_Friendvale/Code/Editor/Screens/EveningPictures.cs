@@ -50,8 +50,8 @@ namespace Friendvale.EditorTools
 
         static readonly int WindId = Shader.PropertyToID("_FvWindClock");
 
-        /// <summary>The wind goes by the film's time: a picture takes longer to draw than it lasts, and leaves would jump from one to the next.</summary>
-        static void Wind(float time) => Shader.SetGlobalVector(WindId, new Vector4(time, 1f, 0f, 0f));
+        /// <summary>For every film: the wind goes by the film's own time. A picture takes longer to draw than it lasts, and leaves would jump from one to the next.</summary>
+        internal static void Wind(float time) => Shader.SetGlobalVector(WindId, new Vector4(time, 1f, 0f, 0f));
 
         /// <summary>Drives on to so many seconds after the start picture and puts the camera there, for a screen of this shape.</summary>
         public void At(float time, int w, int h)
@@ -166,9 +166,12 @@ namespace Friendvale.EditorTools
             finally { SunPictures.End(); }
         }
 
+        /// <summary>The wind goes by the game's clock again.</summary>
+        internal static void WindFree() => Shader.SetGlobalVector(WindId, Vector4.zero);
+
         public void Dispose()
         {
-            Shader.SetGlobalVector(WindId, Vector4.zero);
+            WindFree();
             foreach (var o in new UnityEngine.Component[] { driver, friend, car }) if (o != null) UnityEngine.Object.DestroyImmediate(o.gameObject);
         }
     }

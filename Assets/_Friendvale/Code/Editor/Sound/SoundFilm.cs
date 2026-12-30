@@ -70,6 +70,7 @@ namespace Friendvale.EditorTools
                     Hear(false);
                     if (i == 0) stage.Tunes.Soon(3f);      // sooner than in the game, so that a short clip has it
                     if (!draw) continue;
+                    EveningPictures.Wind(i * Each);        // or the leaves jump from picture to picture
                     var tex = SunPictures.Draw(w, h, cam.transform.position);
                     File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"walk-{i:0000}.jpg"), tex.EncodeToJPG(93));
                     Object.DestroyImmediate(tex);
@@ -81,6 +82,7 @@ namespace Friendvale.EditorTools
                 SoundStage.Started = null;
                 Deck.AtOnce = false;
                 SunPictures.End();
+                EveningPictures.WindFree();
                 Object.DestroyImmediate(stage.gameObject);
                 Object.DestroyImmediate(person.gameObject);
             }
