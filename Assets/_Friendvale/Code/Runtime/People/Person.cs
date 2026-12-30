@@ -38,6 +38,7 @@ namespace Friendvale.People
         readonly Vector4[] rows = new Vector4[Bone.Count * 3];
         Outfit outfit;
         Material material;
+        MaterialPropertyBlock pose;
         MeshFilter filter;
         MeshRenderer drawn, shadow;
         MeshFilter shadowFilter;
@@ -241,7 +242,12 @@ namespace Friendvale.People
                 rows[k + 1] = new Vector4(d, e, f, p.Y - d * r.X - e * r.Y - f * r.Z);
                 rows[k + 2] = new Vector4(g, h, j, p.Z - g * r.X - h * r.Y - j * r.Z);
             }
-            material.SetVectorArray(BonesId, rows);
+            // Not on the material: Unity draws neighbours that wear the same shader in one go and hands the list over once for all of
+            // them, and then everybody sits or stands as the first one does. Lists on the renderer itself are handed over each time.
+            pose ??= new MaterialPropertyBlock();
+            pose.SetVectorArray(BonesId, rows);
+            drawn.SetPropertyBlock(pose);
+            shadow.SetPropertyBlock(pose);
         }
 
         static Camera view;

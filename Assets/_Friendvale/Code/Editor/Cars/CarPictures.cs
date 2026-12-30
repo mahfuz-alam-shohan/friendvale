@@ -161,8 +161,8 @@ namespace Friendvale.EditorTools
             shot("car-friend-beside", new Vector3(4.9f, 2.0f, -2.6f), new Vector3(0.7f, 1.0f, 0.2f), 50f, TimeOfDay.Noon);
             // Side by side, close enough to see both.
             car.Hold(friend, 0); car.Hold(me, 1);
-            shot("car-two-front", new Vector3(0f, 1.95f, 3.1f), new Vector3(0f, 1.0f, -0.2f), 28f, TimeOfDay.Noon);
-            shot("car-two-side", new Vector3(2.6f, 1.45f, 1.0f), new Vector3(0f, 1.0f, -0.25f), 36f, TimeOfDay.Noon);
+            shot("car-two-front", new Vector3(0.2f, 1.42f, 3.5f), new Vector3(0f, 1.08f, -0.2f), 26f, TimeOfDay.Noon);
+            shot("car-two-side", new Vector3(1.75f, 1.45f, 2.7f), new Vector3(0f, 1.05f, -0.25f), 30f, TimeOfDay.Noon);
             // What the passenger sees: the game's camera behind the car (Ride.LateUpdate), 11 degrees down.
             float back = box.size.z * 0.5f + 3.9f;
             var middle = new Vector3(0f, box.max.y * 0.82f, 0f);

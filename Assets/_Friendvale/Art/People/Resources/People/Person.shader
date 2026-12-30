@@ -18,7 +18,8 @@ Shader "Friendvale/Person"
         #include "Assets/_Friendvale/Art/Shaders/FriendvaleLook.hlsl"
         TEXTURE2D_ARRAY(_Sheets); SAMPLER(sampler_Sheets);
         TEXTURE2D_ARRAY(_Surfaces); SAMPLER(sampler_Surfaces);
-        // Outside the material block on purpose: set anew every frame, and lists in that block are not safe on every phone.
+        // Outside the material block on purpose: set anew every frame, and lists in that block are not safe on every phone. It has to come
+        // from the renderer's own property block (Person.cs), or neighbours drawn in one go all get the pose of the first.
         float4 _Bones[99];
         CBUFFER_START(UnityPerMaterial)
             half _Detail;

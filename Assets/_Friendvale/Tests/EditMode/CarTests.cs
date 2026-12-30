@@ -82,6 +82,36 @@ namespace Friendvale.Tests
             }
         }
 
+        /// <summary>Each person's pose must be on their own renderer: on the material, two who sit side by side were drawn in the same seat.</summary>
+        [Test]
+        public void TwoInOneCar_SitSideBySide()
+        {
+            var car = new GameObject("Car").AddComponent<Car>();
+            var driver = new GameObject("Driver").AddComponent<Person>();
+            var friend = new GameObject("Friend").AddComponent<Person>();
+            try
+            {
+                var kind = CarKinds.All[0];
+                car.Show(kind, Color.white);
+                driver.Wear(new Look("m", "m03", "red_henley", "indigo_jeans"));
+                friend.Wear(new Look("m", "m03", "red_henley", "indigo_jeans"));
+                car.Hold(driver, 0);
+                car.Hold(friend, 1);
+                foreach (bool shadow in new[] { false, true })
+                    Assert.AreEqual(kind.seats[1].x - kind.seats[0].x, Hips(friend, shadow) - Hips(driver, shadow), 0.02f, shadow ? "The shadows" : "The bodies");
+            }
+            finally { foreach (var o in new Component[] { driver, friend, car }) Object.DestroyImmediate(o.gameObject); }
+
+            static float Hips(Person p, bool shadow)
+            {
+                var props = new MaterialPropertyBlock();
+                (shadow ? p.transform.Find("Shadow").GetComponent<Renderer>() : p.Body).GetPropertyBlock(props);
+                var rows = props.GetVectorArray("_Bones");
+                Assert.IsNotNull(rows, "The pose isn't on the renderer");
+                return rows[Bone.Hips * 3].w;
+            }
+        }
+
         static Turn[] Straight()
         {
             var t = new Turn[Bone.Count];

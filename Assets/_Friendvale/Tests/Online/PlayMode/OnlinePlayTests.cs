@@ -210,6 +210,8 @@ namespace Friendvale.Tests
                 var ahead = car.transform.forward * 5f;
                 float most = 0f;
                 var last = car.transform.position;
+                var sits = new GameObject("Watches the seat").AddComponent<SitsInIt>();
+                sits.Car = car.transform;
                 var drive = Drive(server, car, home, ahead, 4f);
                 while (drive.MoveNext())
                 {
@@ -222,7 +224,9 @@ namespace Friendvale.Tests
                 Assert.That(gone, Is.InRange(14f, 22f));
                 Assert.Less(most, 15f, "The car jumped");
                 Assert.Less(Vector3.Distance(player.transform.position, car.transform.position), 3f, "The player was left behind");
-                Assert.Less(Vector3.Distance(PlayerBody.Current.Person.transform.position, car.transform.position), 0.1f);
+                Assert.Greater(sits.Looks, 10);
+                Assert.Less(sits.Most, 0.01f, "The player's body slid about in the seat");
+                UnityEngine.Object.Destroy(sits.gameObject);
                 ride.GetOut();
                 Assert.IsFalse(ride.Moving, "Nobody gets out of a moving car");
 
