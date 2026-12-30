@@ -18,7 +18,7 @@ static class Program
         var town = new TownBuilder(map, lib);
         town.Build();
         using var w = new BinaryWriter(File.Create(outFile));
-        w.Write(town.blocks.Count * 2 + town.plots.Count);
+        w.Write(town.blocks.Count * 3 + town.plots.Count);
         int near = 0, far = 0;
         void Put(MeshBatch b, UnityEngine.Vector3 o, string name)
         {
@@ -31,7 +31,7 @@ static class Program
         }
         float thin = args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0f;   // draw the far versions without parts under this size
         MeshBatch Far(MeshBatch far, MeshBatch usual) { if (thin <= 0f) return usual; var m = new MeshBatch(); m.AddWithout(far, default, thin); return m; }
-        foreach (var b in town.blocks.Values) { Put(b.streets, b.origin, "streets"); Put(Far(b.far, b.near), b.origin, "near"); near += (b.streets.tri.Count + b.near.tri.Count) / 3; far += (b.streets.tri.Count + b.far.tri.Count) / 3; }
+        foreach (var b in town.blocks.Values) { Put(b.streets, b.origin, "streets"); Put(Far(b.far, b.near), b.origin, "near"); Put(b.loose, b.origin, "loose"); near += (b.streets.tri.Count + b.near.tri.Count) / 3; far += (b.streets.tri.Count + b.far.tri.Count) / 3; }
         foreach (var p in town.plots) { Put(Far(p.far, p.near), p.origin, "plot" + p.data.id); near += p.near.tri.Count / 3; far += p.far.tri.Count / 3; }
         foreach (float least in new[] { 0f, 0.2f, 0.5f, 1f, 2f, 4f })
         {

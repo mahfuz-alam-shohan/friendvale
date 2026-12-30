@@ -76,3 +76,29 @@ namespace UnityEngine
         public static int RoundToInt(float v) => (int)System.Math.Round(v);
     }
 }
+
+namespace Friendvale
+{
+    /// <summary>The names in Resources/Loose/loose.json.</summary>
+    public static class LooseKinds
+    {
+        static System.Collections.Generic.HashSet<string> ids;
+        public static object Find(string id)
+        {
+            if (ids == null)
+            {
+                ids = new System.Collections.Generic.HashSet<string>();
+                string root = System.Environment.GetCommandLineArgs()[1];
+                foreach (var file in System.IO.Directory.GetFiles(root + "/Assets", "loose.json", System.IO.SearchOption.AllDirectories))
+                    foreach (var k in System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file)).RootElement.GetProperty("kinds").EnumerateArray()) ids.Add(k.GetProperty("id").GetString());
+            }
+            return ids.Contains(id) ? id : null;
+        }
+    }
+
+    /// <summary>Only what the town's builder fills in: the game's own class needs Unity's physics.</summary>
+    public static class LooseThings
+    {
+        public struct Item { public string kind; public UnityEngine.Vector3 at; public float yaw; public int corner, corners, index, indices; }
+    }
+}

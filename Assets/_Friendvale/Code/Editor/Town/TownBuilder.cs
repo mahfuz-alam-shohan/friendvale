@@ -225,7 +225,7 @@ namespace Friendvale.EditorTools
             var mid = Turned((max.x + min.x) * (mirror ? -0.5f : 0.5f), (max.z + min.z) * 0.5f, yaw);
             if (up > 0.02f)
             {
-                if (model != "bench" && model != "planter" && model != "bin" && model != "lamp" && model != "fountain") return;
+                if (model != "bench" && model != "planter" && model != "lamp" && model != "fountain") return;
                 var on = p.data.id == 0 ? Surface.Cobble : Surface.Paving;
                 if (model == "lamp") { hx = hz = 0.14f; mid = Vector3.zero; }
                 Footings.Under(p.near, Local(p.data, along + mid.x, back + mid.z, p.data.id == 0 ? up : Forecourt), p.data.yaw + yaw, Vector3.zero, hx, hz, model == "fountain" ? 0.6f : 0.32f, on, model == "bench" ? 0.55f : 0.30f, 1f);
@@ -235,7 +235,6 @@ namespace Friendvale.EditorTools
             switch (model)
             {
                 case "bench": case "picnic": case "swings": case "slide": soil = 0.85f; reach = 0.55f; shade = 0.34f; fall = 0.35f; break;   // worn by feet
-                case "mailbox": hx = hz = 0.04f; mid = Vector3.zero; soil = 0.8f; reach = 0.24f; shade = 0.5f; fall = 0.22f; break;
                 case "fence_board": hz = 0.05f; soil = 0.85f; reach = 0.30f; shade = 0.55f; fall = 0.34f; break;
                 case "fence_wall": soil = 0.85f; reach = 0.28f; shade = 0.6f; fall = 0.4f; break;
                 case "fence_picket": case "fence_iron": hz = 0.04f; soil = 0.7f; reach = 0.24f; shade = 0.32f; fall = 0.24f; break;
