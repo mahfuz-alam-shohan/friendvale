@@ -58,7 +58,9 @@ def tube_light(m, c, L=1.5, along="x"):
         m.tube(c + o - a, c + o + a, 0.018, 0.018, 6, "paint", WHITE)
         for i in range(len(m.sp) - 24, len(m.sp)):
             m.sp[i] = LIT
-    m.lamps.append((c - UP * 0.1, 1.0))
+    # A tube shines from its whole length: as one bright spot it threw the lift's hard shade on the wall, seen as pale and dark boards.
+    for k in (-0.4, -0.2, 0.0, 0.2, 0.4):
+        m.lamps.append((c - UP * 0.1 + (V(L * k, 0, 0) if along == "x" else V(0, 0, L * k)), 0.2))
 
 
 def shine(m, start):
@@ -587,7 +589,7 @@ def light(m, rays=96, reach=14.0, inside=True, power=1.0):
                     got += k * cos / (0.6 + far * far)
             cache[key] = (sky, near, got)
         sky, near, got = cache[key]
-        if near < 0.12 and n[1] < 0.9:                     # not the floor: there it is the shade under things
+        if near < 0.3 and n[1] < 0.9:                     # not the floor: there it is the shade under things
             hid.append(i)
         # Lamps, and what the bright walls, floor and ceiling throw back into the corners.
         m.li[i] = max(m.sp[i] - 4.0, min(1.0, power * (got * 1.9 + 0.33 * near ** 0.6 + 0.03)))

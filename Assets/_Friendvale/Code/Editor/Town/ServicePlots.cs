@@ -74,21 +74,25 @@ namespace Friendvale.EditorTools
 
         // ---------------------------------------------------------------- lamplight at night, known beforehand like the pools under the street lamps
 
-        /// <summary>A pool of light flat on a yard. dim: 0 as bright as under a lamp, towards 1 fainter.</summary>
-        void Pool(PlotData d, float along, float back, float halfAlong, float halfBack, float dim = 0f)
+        /// <summary>A pool of light flat on a yard: even in the middle, where many lamps shine together, soft over the last `soft` metres.</summary>
+        void Pool(PlotData d, float along, float back, float halfAlong, float halfBack, float soft)
         {
-            const float up = ServicePlaces.Yard + 0.02f;
-            for (int k = 0; k < 2; k++)                         // two halves, so that a fainter middle has no crease across
-                gleams.Add(new Gleam
-                {
-                    a = World(d, along - halfAlong, back + (k - 1) * halfBack, up), b = World(d, along + halfAlong, back + (k - 1) * halfBack, up),
-                    c = World(d, along + halfAlong, back + k * halfBack, up), d = World(d, along - halfAlong, back + k * halfBack, up),
-                    ua = new Vector2(-1f, k == 0 ? 1f : dim), ub = new Vector2(1f, k == 0 ? 1f : dim), uc = new Vector2(1f, k == 0 ? dim : 1f), ud = new Vector2(-1f, k == 0 ? dim : 1f), layers = 3,
-                });
+            const float up = ServicePlaces.Yard + 0.02f, even = 0.34f;
+            float[] X = { -halfAlong, soft - halfAlong, halfAlong - soft, halfAlong }, Z = { -halfBack, soft - halfBack, halfBack - soft, halfBack }, U = { -1f, -even, even, 1f };
+            // In the middle the number stays the same, so that the light does; its sign doesn't matter to the lamp's sum.
+            float W(int k) => Mathf.Abs(U[k]);
+            for (int i = 0; i < 3; i++)
+                for (int k = 0; k < 3; k++)
+                    gleams.Add(new Gleam
+                    {
+                        a = World(d, along + X[i], back + Z[k], up), b = World(d, along + X[i + 1], back + Z[k], up),
+                        c = World(d, along + X[i + 1], back + Z[k + 1], up), d = World(d, along + X[i], back + Z[k + 1], up),
+                        ua = new Vector2(W(i), W(k)), ub = new Vector2(W(i + 1), W(k)), uc = new Vector2(W(i + 1), W(k + 1)), ud = new Vector2(W(i), W(k + 1)), layers = 3,
+                    });
         }
 
         /// <summary>Light that falls out of a window or an open door on the ground before it. (ox, oz): the way out, on the plot.</summary>
-        void Spill(PlotData d, float along, float back, float half, float ox, float oz, float far, float dim)
+        void Spill(PlotData d, float along, float back, float half, float ox, float oz, float far, float dim, int layers = 2)
         {
             const float up = ServicePlaces.Yard + 0.016f;
             Vector3 P(float s, float way) => World(d, along + oz * s + ox * way, back - ox * s + oz * way, up);
@@ -102,7 +106,7 @@ namespace Friendvale.EditorTools
                 gleams.Add(new Gleam
                 {
                     a = P(Near(p), 0f), b = P(Near(q), 0f), c = P(q * wide, far), d = P(p * wide, far),
-                    ua = new Vector2(u, dim), ub = new Vector2(w, dim), uc = new Vector2(w, 1f), ud = new Vector2(u, 1f), layers = 2,
+                    ua = new Vector2(u, dim), ub = new Vector2(w, dim), uc = new Vector2(w, 1f), ud = new Vector2(u, 1f), layers = layers,
                 });
             }
         }
@@ -123,14 +127,14 @@ namespace Friendvale.EditorTools
         void PetrolLights(PlotData d)
         {
             float mid = ServicePlaces.Canopy.Back;
-            Pool(d, 0f, mid, 11f, 8.2f, 0.12f);
+            Pool(d, 0f, mid, 12f, 7.4f, 4.2f);
             // The roof's underside, and its columns (tools/art/service.py: canopy).
             const float under = ServicePlaces.Yard + 4.45f - 0.014f;
             foreach (float s in new[] { -1f, 1f })
                 gleams.Add(new Gleam
                 {
                     a = World(d, -7.4f, mid, under), b = World(d, 7.4f, mid, under), c = World(d, 7.4f, mid + s * 4.3f, under), d = World(d, -7.4f, mid + s * 4.3f, under),
-                    ua = new Vector2(-0.5f, 0.5f), ub = new Vector2(0.5f, 0.5f), uc = new Vector2(0.5f, 0.72f), ud = new Vector2(-0.5f, 0.72f), layers = 2,
+                    ua = new Vector2(0.4f, 0.3f), ub = new Vector2(0.4f, 0.3f), uc = new Vector2(0.4f, 0.58f), ud = new Vector2(0.4f, 0.58f), layers = 2,
                 });
             foreach (float x in new[] { -5.3f, 0f, 5.3f })
                 foreach (var (ox, oz) in Round4)
@@ -151,7 +155,7 @@ namespace Friendvale.EditorTools
         {
             var at = ServicePlaces.GarageHouse;
             float front = at.Back - 5.62f;
-            foreach (float x in new[] { ServicePlaces.LiftX, ServicePlaces.SecondBay }) Spill(d, at.Along + x, front, 2.15f, 0f, -1f, 4.6f, 0.3f);
+            foreach (float x in new[] { ServicePlaces.LiftX, ServicePlaces.SecondBay }) Spill(d, at.Along + x, front, 2.15f, 0f, -1f, 5.8f, 0.15f, 3);
         }
 
         void WashLights(PlotData d)

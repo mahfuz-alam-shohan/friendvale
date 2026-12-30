@@ -17,13 +17,16 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     the sun's gleam on glass and paint, which had grown too wide (`Car.shader`, compared with `before_after.py`); lamplight of the three places at night,
     too weak and pinkish at its rim (`LampLight.shader` `_Most`, layers in `TownBuilder.Gleam`, material `PlaceLight`); a thin gap over the garage's big doors
     (`tools/art/places.py`); two more stops in the speed test, petrol station at night and garage inside; main of 0.1.114 is merged in.
-  - Run 52759127136 (13:24 UTC, f548184, `world` and `build_apk`) is the first with those. Changed after it started, tried with `tools/cars/hurt` on all six cars:
-    the smashed front (`bay.py`: dark radiator with flat pipes instead of zebra stripes, a grey engine, a black tub of its own; scraps that hung in front of it are gone,
-    `CarDents.Drop`), soot on a burnt car's glass, and no box of shadow under crashed cars in the `sun-*` pictures (both `Car.shader`).
-    Then: rust, soot and scratches in patches instead of long streaks (`onCar` in `Car.shader`), and torn metal with rounder folds and finer edges
-    (`CarDents.Fold`, `Creases`, `Drop` twice). Shader costs were checked by hand and are inside every limit; these pushes skipped the online check. The next run shows them in the town.
-  - Next step: one run on `cars` with `world` and `build_apk`; look at `sun-place-petrol-night`, `sun-place-garage-night`, `car-front-noon`, `car-front-morning`,
-    `sun-place-garage-in`; every test green. Then merge into main, but only after the owner's speed test of 0.1.114 is back, and send the app.
+  - Run 52759127136 (13:24 UTC, f548184) showed those: all 17 play tests pass, 220 of 221 editor tests. The one that failed: `tree-birch` had 96 draws, the share is 95, since
+    the places' lamplight was a surface of its own. No app. Its pictures are in `docs/pictures`.
+  - Changed since, not yet seen in Unity (`code.sh`, `shaders.py`, `cycles.py` clean; cars drawn with `tools/cars/hurt`, rooms with `preview.add_room`):
+    street lamps and place lamps are one mesh again (the corner's third number says which, `LampLight.shader`), so that draw is gone; an even pool of light on the
+    station's forecourt and a lit roof over it, a longer spill of light before the garage's doors (`ServicePlots.cs`); no more pale boards and dark smudges on the
+    walls inside (`places.py`: tubes shine from their whole length; corners hidden close behind a thing take their neighbours' light);
+    crashed cars: `bay.py` (dark radiator, grey engine, black tub), no scraps in front of it, soot on burnt glass, no box of shadow in the `sun-*` pictures,
+    rust and scratches in patches (`onCar` in `Car.shader`), rounder folds and finer torn edges (`CarDents.cs`). These pushes skipped the online shader check.
+  - Next step: one run on `cars` with `world` and `build_apk`; look at `sun-crash-*`, `sun-place-petrol-night`, `sun-place-garage-night`, `sun-place-garage-in`,
+    `tree-birch` in `costs.csv`; every test green. Then merge into main, but only after the owner's speed test of 0.1.114 is back, and send the app.
   - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface

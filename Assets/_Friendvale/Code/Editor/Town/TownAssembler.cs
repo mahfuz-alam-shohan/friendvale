@@ -157,25 +157,21 @@ namespace Friendvale.EditorTools
         /// <summary>The pools of light under the lamps, one mesh per cell.</summary>
         static void Glows(TownBuilder town, string dir, Action<GameObject> place)
         {
-            var streets = new List<TownBuilder.Gleam>();
+            // Petrol station, garage and car wash have brighter, whiter lamps than a street. Both kinds lie in one mesh a cell, so both are one draw:
+            // the corner's third number says which kind it is (LampLight.shader).
+            var all = new List<TownBuilder.Gleam>(town.gleams);
             foreach (var g in town.glows)
             {
                 Vector3 P(float u, float v) => g.at + new Vector3(u * g.radius, StreetMesher.WalkHeight + RoadNet.Lift + 0.03f, v * g.radius);
-                streets.Add(new TownBuilder.Gleam
+                all.Add(new TownBuilder.Gleam
                 {
+                    street = true,
                     a = P(-1f, -1f), b = P(1f, -1f), c = P(1f, 1f), d = P(-1f, 1f),
                     ua = new Vector2(-1f, -1f), ub = new Vector2(1f, -1f), uc = new Vector2(1f, 1f), ud = new Vector2(-1f, 1f),
                 });
             }
-            Glow("LampLight", streets, new Color(1f, 0.62f, 0.30f), 8f, 60f, dir, place);
-            // Petrol station, garage and car wash: their lamps are brighter and whiter than a street lamp.
-            Glow("PlaceLight", town.gleams, new Color(1f, 0.80f, 0.50f), 1.8f, 1f, dir, place);
-        }
-
-        static void Glow(string name, List<TownBuilder.Gleam> all, Color colour, float strength, float most, string dir, Action<GameObject> place)
-        {
+            const string name = "LampLight";
             var mat = new Material(LandBuilder.Find("Friendvale/LampLight")) { name = name };
-            mat.SetColor("_Color", colour); mat.SetFloat("_Strength", strength); mat.SetFloat("_Most", most);
             AssetDatabase.CreateAsset(mat, $"{dir}/{name}.mat");
             var byCell = new Dictionary<(int, int), List<TownBuilder.Gleam>>();
             foreach (var g in all)
@@ -188,12 +184,13 @@ namespace Friendvale.EditorTools
             foreach (var pair in byCell)
             {
                 var origin = new Vector3((pair.Key.Item1 + 0.5f) * MapLayout.CellSize, 0f, (pair.Key.Item2 + 0.5f) * MapLayout.CellSize);
-                var pos = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+                var pos = new List<Vector3>(); var uv = new List<Vector3>(); var tris = new List<int>();
                 foreach (var g in pair.Value)
                 {
                     int k = pos.Count;
                     pos.Add(g.a - origin); pos.Add(g.b - origin); pos.Add(g.c - origin); pos.Add(g.d - origin);
-                    uv.Add(g.ua); uv.Add(g.ub); uv.Add(g.uc); uv.Add(g.ud);
+                    float kind = g.street ? 0f : 1f;
+                    foreach (var u in new[] { g.ua, g.ub, g.uc, g.ud }) uv.Add(new Vector3(u.x, u.y, kind));
                     for (int l = Mathf.Max(1, g.layers); l > 0; l--) tris.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
                 }
                 var mesh = new Mesh { name = $"{name}_{pair.Key.Item1:00}_{pair.Key.Item2:00}" };
