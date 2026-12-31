@@ -5,6 +5,7 @@ These scripts turn ready-made people and motion capture into the light files the
 - Source of the people and most motions: Microsoft Rocketbox avatar library, MIT licence (`Art/People/LICENCES.md`).
 - `source.py` reads one person's file. `parts.py` cuts people into heads, tops and trousers that fit each other.
   Then `faces.py <repo>` once: it gives the finished heads their kinder rest and a mouth and brows that move.
+  Then `hair.py <repo> <folder with the sheets as downloaded>` once: visible strands and a soft sheen in dark hair.
   `motions.py` turns motions into the game's own small format. `check.py` looks for poke-through and foot sliding.
   `motions.py <repo> standing` makes only the standing-about moves again; `arms.py` keeps their arms out of the body and hands on the face.
 - Get the source once: `git clone --filter=blob:none --no-checkout https://github.com/microsoft/microsoft-rocketbox` and check out
