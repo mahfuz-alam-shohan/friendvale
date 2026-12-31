@@ -127,11 +127,13 @@ Shader "Friendvale/Person"
                 half rim = 1.0h - saturate(nv);
                 rim *= rim; rim *= rim * ((0.05h + gloss * 0.22h) * i.shade.x);
 
-                // Light creeps a little way round skin, red the furthest.
-                half3 soft = saturate(ns * half3(0.7246h, 0.8621h, 0.9091h) + half3(0.2754h, 0.1379h, 0.0909h));
+                // Light creeps a little way round skin, red the furthest; more than this and eyes look sore in light from the side.
+                half3 soft = saturate(ns * half3(0.820h, 0.875h, 0.900h) + half3(0.180h, 0.125h, 0.100h));
                 half round_ = min(1.0h, i.shade.x * 1.5h);
                 half3 lit = soft * (soft * 0.35h + 0.65h) * (skin * round_ * shadow) + direct * (1.0h - skin) * round_;
-                half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + (FvAmbientUp(up) + _FvLampLight.rgb * i.shade.y) * i.shade.x);
+                // In shade a dark face would be one flat shape on a phone's screen: like a photographer, give it more of the light from all round.
+                half fill = i.shade.x * (1.0h + skin * saturate(0.75h - a.g * 2.4h));
+                half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + (FvAmbientUp(up) + _FvLampLight.rgb * i.shade.y) * fill);
                 c += _MainLightColor.rgb * spark + FvAmbientUp(back) * rim;
                 return half4(FvFinish(c, i.view.w), cover);
             }

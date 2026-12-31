@@ -131,6 +131,7 @@ namespace Friendvale.People
         float gait, walking, phase, turnRate, leanSide, leanFront;
         float idleTime, stillTime, fidgetIn = 7f, fidgetTime, fidgetMix, leaving, swinging;
         int fidget = -1, lastFidget;
+        bool arrived;
         const float FidgetFade = 1.1f;
         float modeTime, riseStart = 4f, impact, landTime = 9f, landShare, dip, hipDrop;
         bool leaping, footTurn;
@@ -142,6 +143,10 @@ namespace Friendvale.People
         /// <summary>What the face shows; `Mood` is how somebody feels: -1 angry, 0 as it comes, 1 glad.</summary>
         public Face Face => gaze.Face;
         public float Mood { get => gaze.Mood; set => gaze.Mood = value; }
+        /// <summary>How somebody stands about just now (Motion.Stance).</summary>
+        public int Stance => fidget < 0 ? 0 : Motions.Fidgets[fidget].Stance;
+        /// <summary>Whether somebody close by stands about like that already: three in a row with their hands on their hips look like a drill.</summary>
+        public Func<int, bool> Taken;
         uint dice;
         readonly Foot[] feet = new Foot[2];
 
@@ -185,6 +190,7 @@ namespace Friendvale.People
             landTime = 9f;
             mode = now.Sitting ? Mode.Sit : Mode.Ground;
             begun = false;
+            arrived = true;
             offLength = 0f;
             for (int i = 0; i < 2; i++) { feet[i].X = feet[i].Z = feet[i].Yaw = feet[i].Fit = 0f; feet[i].Stepping = false; }
         }
@@ -444,14 +450,17 @@ namespace Friendvale.People
             if (mode == Mode.Ground && walking < 0.05f)
             {
                 fidgetIn -= dt;
-                if (fidget < 0 && fidgetIn <= 0f) 
+                if (fidget < 0 && fidgetIn <= 0f)
                 {
-                    // Something else than last time.
-                    int all = Motions.Fidgets.Length, next = Math.Min(all - 2, (int)(Chance() * (all - 1)));
-                    fidget = next >= lastFidget ? next + 1 : next;
-                    lastFidget = fidget;
+                    fidget = Another();
                     fidgetTime = 0f;
                 }
+                else if (arrived && fidget >= 0 && Free(fidget) == false)
+                {
+                    fidget = Another();
+                    fidgetTime = Bend.Lerp(FidgetFade, Motions.Fidgets[fidget].Seconds - FidgetFade, Chance());
+                }
+                arrived = false;
             }
             // The legs set off at once, the arms join in over the first step.
             swinging = walking <= 0f ? 0f : Bend.Clamp01(swinging + Math.Max(-dt / 0.2f, Math.Min(dt / 0.42f, walking - swinging)));
@@ -464,6 +473,17 @@ namespace Friendvale.People
                 fidgetMix = Bend.Smooth(Math.Min(fidgetTime, left) / FidgetFade) * Bend.Smooth(1f - leaving);
                 if (left <= 0f || leaving >= 1f) { fidget = -1; fidgetMix = leaving = 0f; fidgetIn = 1.5f + Chance() * 5f; }
             }
+        }
+
+        bool Free(int which) => Taken == null || Motions.Fidgets[which].Stance == 0 || !Taken(Motions.Fidgets[which].Stance);
+
+        /// <summary>Something else than last time, and than what those close by are doing. Some let their hands hang, so there is always one.</summary>
+        int Another()
+        {
+            int all = Motions.Fidgets.Length, next = Math.Min(all - 2, (int)(Chance() * (all - 1)));
+            if (next >= lastFidget) next++;
+            for (int i = 0; i < all && (next == lastFidget || !Free(next)); i++) next = (next + 1) % all;
+            return lastFidget = next;
         }
 
         /// <summary>Which walk and which run fit the speed, and how much of it is running (0 or 1, except for the moment it changes over).</summary>

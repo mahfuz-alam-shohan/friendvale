@@ -22,6 +22,9 @@ namespace Friendvale.People
         /// <summary>A hand is at the face or in the hair: the head mustn't turn away from it.</summary>
         public bool HandAtHead => Name == "idle_face" || Name == "idle_hair" || Name == "idle_scratch" || Name == "idle_think";
 
+        /// <summary>What one sees of it from afar: 1 hands on the hips, 2 arms or hands together in front, 3 a hand at the head, 0 hands hanging.</summary>
+        public int Stance => HandAtHead ? 3 : Name == "idle_hips" || Name == "idle_hip" ? 1 : Name == "idle_arms" || Name == "idle_wrist" ? 2 : 0;
+
         internal short[] Lift;    // how far the ground under the body has come up, 1/4000 m; null when it stays
         internal short[] Turns;   // frames x bones x 4
         internal short[] Places;  // frames x (hips x y z, root x z, root turn), 1/4000

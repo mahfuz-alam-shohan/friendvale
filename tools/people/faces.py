@@ -12,6 +12,7 @@ CALM = {"MouthCorner": (1.6, 4.6, -.9), "Cheek": (0, 1.6, .8), "Upperlip": (.2, 
         "InnerEyebrow": (1., 4.2, 0), "MMiddleEyebrow": (0, 3.4, 0), "OuterEyebrow": (0, 1.4, 0)}
 # how much of the brows' share each head needs: some were photographed frowning, others would look worried
 UNKNIT = {"m01": 1.35, "m02": 1., "m03": 1.1, "m04": .8, "f01": .8, "f02": 1., "f03": .4, "f04": .5}
+SMILE = {"m01": 1.7}      # how much of the mouth's share: this one was photographed sternly, and in shade it is the mouth one sees
 def weights(head, g, P):
     s = source.load(head["source"]); names = [b[0].replace("Bip01 ", "") for b in s["bones"]]; ix = {n: k for k, n in enumerate(names)}
     d, i = cKDTree(sk.unity(s["V"])).query(P); W = np.zeros((len(P), len(names)))
@@ -24,7 +25,7 @@ def give(p, head, g, calm=CALM):
     names, F = weights(head, g, p.P); D = np.zeros((len(p.P), 36)); np.add.at(D, (np.arange(len(D))[:, None], p.B), p.W); P = p.P.copy()
     for k, n in enumerate(names):
         for part, (x, y, z) in calm.items():
-            if n.endswith(part): P += F[:, k:k + 1] * np.array([{"L": -x, "R": x}.get(n[0], 0), y, z]) * (UNKNIT[head["id"]] if "brow" in part else 1.) / 1000
+            if n.endswith(part): P += F[:, k:k + 1] * np.array([{"L": -x, "R": x}.get(n[0], 0), y, z]) * (UNKNIT[head["id"]] if "brow" in part else SMILE.get(head["id"], 1.) if part in ("MouthCorner", "Cheek") else 1.) / 1000
         if n in BROWS: to, share = BROW, BROWS[n]
         else:
             to = {"L": MOUTH_L, "R": MOUTH_R}.get(n[0]); share = next((v for a, v in SHARE.items() if n[1:] == a), 0)

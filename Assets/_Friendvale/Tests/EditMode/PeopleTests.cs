@@ -119,6 +119,33 @@ namespace Friendvale.Tests
             Assert.Greater(moved, frames / 6, "frames in another stance than the first");
         }
 
+        /// <summary>Six people close together: never two with their hands on their hips, their arms folded or a hand at the head, and yet nobody goes without.</summary>
+        [Test]
+        public void NeighboursStandDifferently()
+        {
+            var all = new Mover[6];
+            var seen = new int[4];
+            for (int i = 0; i < all.Length; i++)
+            {
+                int me = i;
+                string sex = i % 2 == 0 ? "m" : "f";
+                all[i] = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), (uint)(i * 7919 + 17)) { Ground = new Yard() };
+                all[i].Taken = s => { for (int k = 0; k < all.Length; k++) if (k != me && all[k] != null && all[k].Stance == s) return true; return false; };
+            }
+            for (int f = 0; f < 90 * 30; f++)
+            {
+                for (int i = 0; i < all.Length; i++) all[i].Step(1f / 30f, new MoveInput { Place = new Vec(i, Yard.At(20f), 20f), OnGround = true });
+                for (int s = 1; s < 4; s++)
+                {
+                    int n = 0;
+                    foreach (var m in all) if (m.Stance == s) n++;
+                    if (f > 0) Assert.LessOrEqual(n, 1, "people who stand in way " + s);
+                    seen[s] += n;
+                }
+            }
+            for (int s = 1; s < 4; s++) Assert.Greater(seen[s], 300, "frames in which somebody stands in way " + s);
+        }
+
         /// <summary>Whatever the recorded movement does with the head: who greets somebody has them before the eyes, but for short glances aside.</summary>
         [Test]
         public void EyesMeetWhoeverComesNear([Values(1, 2, 3, 4, 5, 6)] int number, [Values(-0.7f, 0f, 0.7f)] float aside)

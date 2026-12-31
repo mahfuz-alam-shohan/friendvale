@@ -75,6 +75,7 @@ namespace Friendvale.People
         {
             if (drawn != null) return;
             number = turnTaker++;
+            if (!Application.isPlaying) { pictured.RemoveAll(p => p == null); pictured.Add(this); }
             filter = gameObject.AddComponent<MeshFilter>();
             drawn = gameObject.AddComponent<MeshRenderer>();
             drawn.enabled = false;
@@ -123,7 +124,7 @@ namespace Friendvale.People
             outfit = o;
             if (Mover == null || otherBody)
             {
-                Mover = new Mover(Wardrobe.Skeleton(o.Look.Sex), Wardrobe.Motions(o.Look.Sex), (uint)(number * 7919 + 17)) { Ground = Feet.Shared };
+                Mover = new Mover(Wardrobe.Skeleton(o.Look.Sex), Wardrobe.Motions(o.Look.Sex), (uint)(number * 7919 + 17)) { Ground = Feet.Shared, Taken = StandsLikeThat };
                 Mover.Reset(now);
             }
             if (material == null)
@@ -185,6 +186,20 @@ namespace Friendvale.People
         }
 
         static readonly List<Person> everybody = new List<Person>();
+        /// <summary>The same where pictures and films are taken: nobody is told there when they come and go.</summary>
+        static readonly List<Person> pictured = new List<Person>();
+
+        bool StandsLikeThat(int stance)
+        {
+            foreach (var other in Application.isPlaying ? everybody : pictured)
+            {
+                if (other == null || other == this || other.hidden || other.rides || other.Mover == null || other.Mover.Stance != stance) continue;
+                float x = other.now.Place.X - now.Place.X, z = other.now.Place.Z - now.Place.Z;
+                if (x * x + z * z < 36f) return true;
+            }
+            return false;
+        }
+
         Person sees;
         float seesFor;
         bool rides;

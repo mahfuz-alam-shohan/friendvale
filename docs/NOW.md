@@ -17,6 +17,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Expression:* `tools/people/faces.py` gave the 8 heads a kinder rest and three bones that only the drawing knows (`Bone.MouthL`, `MouthR`, `Brow`; `Bone.Drawn` = 36,
     motions still hold 33). The first rest was still stern in the real game; now mouth, cheeks, lower lids and brows rest softer (`CALM`, each head its own share in `UNKNIT`), and a smile
     lifts cheeks and lower lids. `Gaze.Feel`: brows lift, and about every second one smiles when they see somebody, each 0.25 to 2.2 s later and for a few seconds. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
+    `m01` still looked stern in shade: more of the mouth's share (`SMILE`). Skin beside the eyes went red with the sun from the side: `Person.shader` lets red creep half as far round.
+    Dark skin gets up to half more of the light from all round (`fill`), or a face in shade is one flat shape. People now cost 9.0 cycles a dot (limit 9.3).
+  - *Neighbours:* whoever stands within 6 m of somebody with hands on the hips, arms folded or a hand at the head does something else (`Mover.Taken`, `Motion.Stance`, set by `Person`). Test `NeighboursStandDifferently`.
   - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
   - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
   - *Locks lit from the wrong side:* the people's triangles run the other way round than Unity's, so `Person.shader` turned every lock's back to the sun: flat blue-black patches on the head,

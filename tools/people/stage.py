@@ -28,9 +28,9 @@ void main(){
   vec3 g=normalize(n)*(gl_FrontFacing?1.:mix(1.,-1.,hair)); vec3 T=normalize(t.xyz); vec3 B=cross(g,T)*t.w; vec2 k=(s.rg*2.-1.)*detail;
   vec3 N=normalize(T*k.x+B*k.y+g*sqrt(max(.05,1.-dot(k,k)))); vec3 V=normalize(eye-w); float ao=c.a, skin=u.w;
   float sh=shadowAt(w+g*.006); float nl=dot(N,sunDir); float direct=clamp(nl,0.,1.);
-  vec3 soft=clamp((vec3(nl)+vec3(.38,.16,.10))/vec3(1.38,1.16,1.10),0.,1.);               // light creeps round skin, red the furthest
+  vec3 soft=clamp((vec3(nl)+vec3(.22,.143,.111))/vec3(1.22,1.143,1.111),0.,1.);               // light creeps round skin, red the furthest
   vec3 lit=mix(vec3(direct),soft*soft*.35+soft*.65,skin)*min(1.,ao*1.5)*sh;
-  vec3 al=a.rgb*c.rgb; vec3 col=al*(sunCol*lit+ambient(N)*ao);
+  vec3 al=a.rgb*c.rgb; vec3 col=al*(sunCol*lit+ambient(N)*ao*(1.+skin*clamp(.75-a.g*2.4,0.,1.)));
   vec3 H=normalize(sunDir+V); float gloss=s.b; float pw=exp2(3.+gloss*5.); float sp=pow(clamp(dot(N,H),0.,1.),pw)*direct*sh;
   float fr=pow(1.-clamp(dot(N,V),0.,1.),4.); col+=sunCol*sp*mix(.03+gloss*gloss*.6,.044+gloss*.30,skin)+ambient(reflect(-V,N))*fr*(.05+gloss*.22)*ao;
   o=vec4(srgb(tone(col)),cover); }"""
