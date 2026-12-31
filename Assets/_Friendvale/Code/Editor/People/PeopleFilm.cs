@@ -19,8 +19,8 @@ namespace Friendvale.EditorTools
     {
         internal static bool Asked => System.Environment.GetEnvironmentVariable("FRIENDVALE_FILM") == "1";
 
-        /// <summary>"faces": past all eight heads, near enough to see them notice you. "group": up to four people and round behind them. "night": from lamp to lamp.</summary>
-        static readonly string[] Scenes = { "faces" };
+        /// <summary>"meet": up to one person and slowly past their face. "faces": past all eight heads, near enough to see them notice you. "group": up to four people and round behind them. "night": from lamp to lamp.</summary>
+        static readonly string[] Scenes = { "meet" };
 
         const float Each = 1f / 30f;
         const int W = 1280, H = 720;
@@ -76,6 +76,7 @@ namespace Friendvale.EditorTools
             cam.transform.position = middle + new Vector3(0f, 2f, -7.6f);
             Begin(town, TimeOfDay.Noon, middle, 11f);
             Object.DestroyImmediate(SunPictures.Draw(W, H, cam.transform.position));     // the first drawing of all warms up
+            if (Scenes.Contains("meet")) Meet(middle, new Look("m", "m01", "denim_jacket", "light_jeans"));
             if (Scenes.Contains("faces")) Faces(middle);
             if (Scenes.Contains("group")) Group(middle);
             if (Scenes.Contains("night"))
@@ -134,6 +135,29 @@ namespace Friendvale.EditorTools
                 Shoot();
             }
             foreach (var p in people) Object.DestroyImmediate(p.gameObject);
+            cam.fieldOfView = 58f;
+        }
+
+        /// <summary>Up to somebody who stands about, then slowly from one side of the face to the other.</summary>
+        static void Meet(Vector3 middle, Look look)
+        {
+            const float turn = 228f, walk = 3f, stay = 7f;
+            var at = middle + new Vector3(0.85f, 0f, -2f);
+            at.y = PeoplePictures.Ground(at);
+            var p = New(look);
+            for (int f = 0; f < 490; f++) p.Move(at, turn, true, 0f, false);
+            cam.fieldOfView = 34f;
+            for (int f = 0; f < Mathf.RoundToInt((walk + stay) / Each); f++)
+            {
+                float t = f * Each, side = Mathf.Lerp(-28f, 32f, Ease((t - walk * 0.6f) / (stay + 0.4f)));
+                var eye = at + Quaternion.Euler(0f, turn + side, 0f) * Vector3.forward * Mathf.Lerp(3.6f, 1.35f, Ease(t / walk));
+                eye.y = PeoplePictures.Ground(eye) + 1.6f + Mathf.Sin(t * 5.2f) * 0.006f;
+                cam.transform.position = eye;
+                cam.transform.LookAt(at + Vector3.up * 1.55f);
+                p.Move(at, turn, true, 0f, false, t > walk * 0.5f ? eye : (Vector3?)null);
+                Shoot();
+            }
+            Object.DestroyImmediate(p.gameObject);
             cam.fieldOfView = 58f;
         }
 
