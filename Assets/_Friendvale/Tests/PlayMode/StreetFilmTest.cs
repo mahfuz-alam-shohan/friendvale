@@ -12,7 +12,7 @@ namespace Friendvale.Tests
     /// <summary>Not a test: makes the short film of the street (Code/Editor/People/StreetFilm.cs) when FRIENDVALE_FILM names one; needs graphics.</summary>
     public sealed class StreetFilmTest
     {
-        [UnityTest, Timeout(2400000)]
+        [UnityTest, Timeout(3000000)]
         public IEnumerator Film()
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FRIENDVALE_FILM"))) Assert.Ignore("only when a film is asked for");

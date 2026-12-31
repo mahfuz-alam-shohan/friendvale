@@ -222,14 +222,15 @@ jobs:
         env:
           FRIENDVALE_FILM: ${{ inputs.film }}
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail      # a film that runs out of time still hands over what it has, and says how far it came
           before="$(wc -l < "$RUNNER_TEMP/unity.log" 2>/dev/null || echo 0)"
-          timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
+          timeout 52m xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
             -runTests -testPlatform PlayMode -testFilter Friendvale.Tests.StreetFilmTest.Film -testResults "$RUNNER_TEMP/film.xml" -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
           code=$?
           tail -n "+$((before + 1))" "$RUNNER_TEMP/unity.log" | grep -E '^\[Friendvale\]|Exception|error CS' | sort -u | head -40 || true
           grep -A6 '<failure>' "$RUNNER_TEMP/film.xml" 2>/dev/null | cut -c1-800 | head -30 || true
           ls Builds/film/*.jpg >/dev/null 2>&1 || { echo "No film (exit $code)"; exit 1; }
+          set -e
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg) >/dev/null
           dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
           ffmpeg -v error -y -framerate 30 -i Builds/film/%04d.jpg -c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p "$dir/street.mp4"

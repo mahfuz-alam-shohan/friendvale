@@ -210,18 +210,19 @@ namespace Friendvale.EditorTools
                         var far1 = Who("m1", 966.2f, 1016f, 180f); var far2 = Who("f3", 966.2f, 1036f, 180f);
                         if (all.Count < 8) { Debug.LogError($"[Friendvale] Only {all.Count} of 8 people found room."); break; }
                         for (var w = Dress(); w.MoveNext();) yield return null;
-                        float yaw = 0f, since = 0f, quiet = 0f;
+                        float yaw = 0f, since = 0f, quiet = 0f, called = 0f;
                         int part = 0;
                         var heard = new HashSet<string>();
                         shots.AppendFormat(c, "{0};{1}\n", Language.Code, picture + 1);
+                        File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
                         void Goes(Vector3 to, float push)
                         {
                             var way = to - player.transform.position;
                             float turn = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg - yaw) * Mathf.Deg2Rad;
                             walks.LedMove = new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * push;
                         }
-                        void Then(float t) { part++; since = t; quiet = 0f; Debug.Log($"[Friendvale] Film, {Language.Code}: part {part} at {t:0.0} s, z {player.transform.position.z:0.0}."); }
-                        for (var s = Shot(70f, t =>
+                        void Then(float t) { part++; since = t; quiet = 0f; Debug.Log($"[Friendvale] Film, {Language.Code}: part {part} at {t:0.0} s, z {player.transform.position.z:0.0}, {picture} pictures in {watch.Elapsed.TotalSeconds:0} s."); File.WriteAllText(Path.Combine(folder, "sound.txt"), log.ToString()); }
+                        for (var s = Shot(50f, t =>
                         {
                             var at = player.transform.position;
                             // The thumb turns the view to whoever it is about, as long as they are ahead.
@@ -238,31 +239,31 @@ namespace Friendvale.EditorTools
                             {
                                 if (t == 0f) { a.Chats(b); far1.Heads(In(966.2f, 990f), 1.3f); far2.Heads(In(966.2f, 1000f), 1.2f); }
                                 Goes(In(954.4f, at.z + 5f), t < 0.3f ? 0f : 0.36f);
-                                if (t > 4f && a.Does != Citizen.Doing.Chat && quiet > 0.1f) { Then(t); tired.Heads(In(953.4f, 985f), 1.15f); }
+                                if (t > 4f && (a.Does != Citizen.Doing.Chat && quiet > 0.1f || quiet > 2.5f && t > 9f || t > 17f)) { Then(t); tired.Heads(In(953.4f, 985f), 1.15f); }
                             }
                             else if (part == 1)
                             {
                                 Goes(In(954.4f, at.z + 5f), 0.42f);
                                 if (past > 0.8f && past < 0.8f + 1.5f / Rate) tired.Mutters();
-                                if (past > 2f && quiet > 0.2f) { Then(t); crowd.Afresh(); phones.Calls(); }
+                                if (past > 2f && quiet > 0.2f || past > 7f) { Then(t); called = t; crowd.Afresh(); phones.Calls(); }
                             }
                             else if (part == 2)
                             {
                                 Goes(In(954.4f, at.z + 5f), at.z > 1014.5f ? 0f : 0.36f);
                                 if (past > 3f && phones.Talk.Now) since = t - 3f;
-                                if (past > 3f && quiet > 1.6f) Then(t);
+                                if (past > 3f && quiet > 1.6f || t - called > 12f) Then(t);
                             }
                             else if (part == 3)
                             {
                                 var to = stared.Place;
                                 bool near = (to - at).magnitude < 1.9f;
                                 Goes(to, near ? 0f : 0.42f);
-                                if (heard.Count > 1 && quiet > 0.4f || past > 20f) Then(t);
+                                if (heard.Count > 1 && quiet > 0.4f || past > 13f) Then(t);
                             }
                             else if (part == 4 || part == 6)
                             {
                                 Goes(bumped.Place, 0.55f);
-                                if (bumped.Talk.Now || past > 9f) Then(t);
+                                if (bumped.Talk.Now || past > 7f) Then(t);
                             }
                             else
                             {
