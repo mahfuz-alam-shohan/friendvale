@@ -23,7 +23,7 @@ FS = "#version 330\n" + COMMON + """
 in vec3 w; in vec3 n; in vec4 t; in vec4 u; in vec4 c; uniform sampler2DArray color; uniform sampler2DArray surface; uniform float detail; out vec4 o;
 void main(){
   float layer=floor(u.z+.5); vec4 a=texture(color,vec3(u.xy,layer)); float hair=step(2.5,layer);
-  float cover=mix(1.,clamp((a.a-.45)/max(fwidth(a.a),.0001)+.5,0.,1.),hair); if(cover<.02) discard;
+  float cover=mix(1.,clamp(a.a*1.3-.05,0.,1.),hair); if(cover<.02) discard;
   vec3 s=texture(surface,vec3(u.xy,min(layer,2.))).rgb; s=mix(s,vec3(.5,.5,.10),hair);
   vec3 g=normalize(n)*(gl_FrontFacing?1.:mix(1.,-1.,hair)); vec3 T=normalize(t.xyz); vec3 B=cross(g,T)*t.w; vec2 k=(s.rg*2.-1.)*detail;
   vec3 N=normalize(T*k.x+B*k.y+g*sqrt(max(.05,1.-dot(k,k)))); vec3 V=normalize(eye-w); float ao=c.a, skin=u.w;

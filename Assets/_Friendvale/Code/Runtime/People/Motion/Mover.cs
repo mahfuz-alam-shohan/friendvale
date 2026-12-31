@@ -138,6 +138,9 @@ namespace Friendvale.People
         Motion turning, landing;
         float turnFrom, turnScale;
         readonly Gaze gaze;
+        /// <summary>What the face shows; `Mood` is how somebody feels: -1 angry, 0 as it comes, 1 glad.</summary>
+        public Face Face => gaze.Face;
+        public float Mood { get => gaze.Mood; set => gaze.Mood = value; }
         uint dice;
         readonly Foot[] feet = new Foot[2];
 
@@ -675,7 +678,7 @@ namespace Friendvale.People
             float held = fidget >= 0 && Motions.Fidgets[fidget].HandAtHead ? fidgetMix : 0f;
             if (held > 0.2f) looksAt = false;
             calm *= 1f - held;
-            gaze.Turn(dt, looksAt, yaw, pitch, Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), calm);
+            gaze.Turn(dt, looksAt, yaw, pitch, Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), calm, held);
             var part = Turn.AboutUp(gaze.HeadYaw * 0.5f) * Turn.About(new Vec(1, 0, 0), gaze.HeadPitch * 0.5f);
             pose.Local[Bone.Neck] = part * pose.Local[Bone.Neck];
             pose.Local[Bone.Head] = part * pose.Local[Bone.Head];

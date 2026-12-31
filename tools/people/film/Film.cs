@@ -140,7 +140,13 @@ static class Film
             m.Step(dt, new MoveInput { Place = new Vec(x, y, z), Turn = facing, OnGround = onGround, Rise = rise, Sitting = sit, Crouching = low, Balancing = beam, Ladder = kind == "ladder" ? rung = Math.Max(0f, rung + b.Speed * dt) : (float?)null });
 
             w.Write(m.ShownPlace.X); w.Write(m.ShownPlace.Y); w.Write(m.ShownPlace.Z);
-            for (int i = 0; i < Bone.Count; i++) { var q = m.World[i]; var p = m.At[i]; w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }
+            Vec[] face = { m.Face.Mouth(-1f), m.Face.Mouth(1f), m.Face.Brow };
+            for (int i = 0; i < Bone.Drawn; i++)
+            {
+                int on = i < Bone.Count ? i : Bone.Head;
+                var q = m.World[on]; var p = i < Bone.Count ? m.At[i] : m.At[on] + q * face[i - Bone.Count];
+                w.Write(q.X); w.Write(q.Y); w.Write(q.Z); w.Write(q.W); w.Write(p.X); w.Write(p.Y); w.Write(p.Z);
+            }
 
             for (int k = 0; k < 2; k++)
             {

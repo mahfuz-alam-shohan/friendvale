@@ -22,6 +22,8 @@ frame with where the body is; the rest follows from that.
 - Standing means upright: `upright` in `motions.py` levels hips and shoulders of every recorded standing pose, and nobody leans with a slope unless
   they walk. `tools/people/upright.py` and the test `EverybodyStandsUpright` measure it after stops, turns, a kerb and a slope.
 - What can be climbed is found by its shape when the player presses jump in front of it. Put `NoClimb` in a thing's name to forbid it.
+- A face can smile and move its brows: `Mover.Mood` from -1 (angry) to 1 (glad), on top of the small smile people have for somebody near.
+  Three bones for it (`Bone.MouthL`, `MouthR`, `Brow`) are only drawn; movements still hold 33.
 - New movements are data: a line in `tools/people/motions.py`, no new code. Moves for one moment (waving, a handshake, a scene) are a
   `StoryMove`: any person, an exact place and time, two people on one clock, and it fades back into normal play from any pose.
 - `Person.BonePlace(Bone.HandR, ...)` gives the place for something held; `Mover.GripRight` closes the hand round it.

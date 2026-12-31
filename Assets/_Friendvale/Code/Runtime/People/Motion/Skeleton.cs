@@ -1,3 +1,5 @@
+using System;
+
 namespace Friendvale.People
 {
     /// <summary>The 33 bones every person has. The order is the one in tools/people/skeleton.py; new bones go at the end.</summary>
@@ -8,6 +10,24 @@ namespace Friendvale.People
             ShoulderR = 18, ArmR = 19, ForeArmR = 20, HandR = 21, ThumbR = 22, FingersR = 23, TipsR = 24,
             ThighL = 25, CalfL = 26, FootL = 27, ToeL = 28, ThighR = 29, CalfR = 30, FootR = 31, ToeR = 32;
         public const int Count = 33;
+        /// <summary>Three more that only the drawing knows: the corners of the mouth and the brows. They go with the head, shifted by the Face.</summary>
+        public const int MouthL = 33, MouthR = 34, Brow = 35, Drawn = 36;
+    }
+
+    /// <summary>What a face shows. All 0 is calm (the heads rest kindly, tools/people/faces.py).</summary>
+    public struct Face
+    {
+        /// <summary>Corners of the mouth: 1 a friendly smile, -1 displeased. Brows: 1 lifted, -1 drawn down.</summary>
+        public float Smile, Brows;
+
+        /// <summary>How far (m) a corner of the mouth (`side`: -1 left, 1 right) and the brows are from where they rest, in the head's own axes.</summary>
+        public Vec Mouth(float side)
+        {
+            float up = Smile > 0f ? Smile * 0.005f : Smile * 0.0035f, wide = Smile > 0f ? Smile * 0.0032f : 0f;
+            return new Vec(side * wide, up, Math.Max(0f, Smile) * -0.002f);
+        }
+
+        public Vec Brow => new Vec(0f, Brows * 0.0028f, 0f);
     }
 
     /// <summary>Lengths and joints of one body (all men share one, all women another): places of the bones when standing with arms out.</summary>
@@ -38,7 +58,7 @@ namespace Friendvale.People
 
         public void CopyFrom(Pose p)
         {
-            System.Array.Copy(p.Local, Local, Local.Length);
+            Array.Copy(p.Local, Local, Local.Length);
             Hips = p.Hips;
         }
 

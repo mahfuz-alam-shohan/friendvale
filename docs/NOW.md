@@ -14,7 +14,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *View beside walls* (`Follow.Beside`, `PlayerController`): it looked only 30 degrees aside with thin rays, so a fast turn past a corner moved it up to 2.9 m in a frame. Now it looks
     aside as wide as the camera is, further the faster the view turns (40 to 80 degrees), finds where a wall begins, and comes in evenly: 0.4 to 0.9 m a frame at up to 250 degrees a second.
     Its picture also begins nearer (0.15 m) close to a wall, whose corner it could see through before. Tried in numbers and in our own drawing.
-  - Still weak: faces have no expression, m03 looks stern. Seen only in our own drawing so far, not in Unity.
+  - *Expression:* `tools/people/faces.py` gave the 8 heads a kinder rest and three bones that only the drawing knows (`Bone.MouthL`, `MouthR`, `Brow`; `Bone.Drawn` = 36,
+    motions still hold 33). `Gaze.Feel`: brows lift and mostly a small smile when they see somebody. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
+  - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
+  - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
+  - Still weak: the smile is only corners and brows, lips don't part; hair is very dark in shade; a thick open jacket can still take in a little of a crossed arm.
+    Seen only in our own drawing so far, not in Unity.
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
   along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. The live server, a store file and main wait for the owner's yes.

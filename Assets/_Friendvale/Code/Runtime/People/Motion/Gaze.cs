@@ -23,7 +23,14 @@ namespace Friendvale.People
         /// <summary>How far (m) the upper lids are down.</summary>
         public float Lids { get; private set; }
 
+        /// <summary>What the face shows now: a small smile for somebody they look at, hardly anything otherwise.</summary>
+        public Face Face { get; private set; }
+        /// <summary>How somebody feels, for scenes and quarrels: -1 angry, 0 as it comes, 1 glad.</summary>
+        public float Mood;
+
         uint dice;
+        float smile, smileFor, greeting;
+        bool sawSomebody;
         float glanceYaw, glancePitch, glanceIn, dartYaw, dartPitch, dartIn;
         float pointYaw, pointPitch, shownYaw, shownPitch, headYawSpeed, headPitchSpeed;
         float blinkIn, blink = 1f;
@@ -46,9 +53,9 @@ namespace Friendvale.People
 
         /// <summary>
         /// The first half: decides on what to look at and turns the head. `onto`: something to look at (yaw, pitch), or null.
-        /// `ahead`: where the way leads when turning. `calm`: 1 standing, less the faster one goes, 0 for looking only ahead.
+        /// `ahead`: where the way leads when turning. `calm`: 1 standing, less the faster one goes, 0 for looking only ahead. `held`: 1 keeps the head still, for a hand that lies on it.
         /// </summary>
-        public void Turn(float dt, bool looksAt, float yaw, float pitch, float ahead, float calm)
+        public void Turn(float dt, bool looksAt, float yaw, float pitch, float ahead, float calm, float held = 0f)
         {
             glanceIn -= dt;
             if (glanceIn <= 0f)
@@ -74,6 +81,7 @@ namespace Friendvale.People
                 wantYaw = ahead + glanceYaw * (Math.Abs(glanceYaw) > 0.2f ? 0.72f : 0.3f);
                 wantPitch = glancePitch * 0.45f;
             }
+            wantYaw *= 1f - held; wantPitch *= 1f - held;
             float headYaw = HeadYaw, headPitch = HeadPitch;
             Spring(ref headYaw, ref headYawSpeed, looksAt ? wantYaw * 0.85f : wantYaw, dt);
             Spring(ref headPitch, ref headPitchSpeed, wantPitch * 0.8f, dt);
@@ -124,6 +132,7 @@ namespace Friendvale.People
             Yaw = Bend.Clamp(Bend.Wrap(shownYaw - headYaw), -EyeYaw, EyeYaw);
             Pitch = Bend.Clamp(shownPitch - headPitch, -EyePitch, EyePitch);
 
+            Feel(dt, looksAt);
             blinkIn -= dt;
             if (blinkIn <= 0f)
             {
@@ -135,8 +144,34 @@ namespace Friendvale.People
             // Down at once, up again more slowly.
             float down = blink < 0.3f ? Bend.Smooth(blink / 0.3f) : 1f - Bend.Smooth((blink - 0.3f) / 0.7f);
             // The lid goes with the eye, up and down.
-            float open = Bend.Clamp(LidRest + Pitch * 0.0095f, 0f, 0.006f);
+            float open = Bend.Clamp(LidRest + Pitch * 0.0095f + Math.Abs(Face.Smile) * 0.0007f - Math.Max(0f, Face.Brows) * 0.0006f, 0f, 0.006f);
             Lids = Bend.Lerp(open, LidClosed, Math.Max(shut, down));
+        }
+
+        void Feel(float dt, bool looksAt)
+        {
+            if (looksAt && !sawSomebody)
+            {
+                // Seeing somebody: the brows go up for a moment and most people smile a little.
+                greeting = 0.55f;
+                smile = Chance() < 0.8f ? 0.45f + Chance() * 0.5f : 0.1f;
+                smileFor = 1.6f + Chance() * 2.6f;
+            }
+            sawSomebody = looksAt;
+            greeting -= dt;
+            smileFor -= dt;
+            if (smileFor <= 0f)
+            {
+                // Then it fades to nearly nothing, and a face is never quite the same for long.
+                smile = (looksAt ? 0.15f : -0.05f) + Chance() * 0.2f;
+                smileFor = 2f + Chance() * 4f;
+            }
+            var f = Face;
+            float feel = Bend.Clamp(Mood, -1f, 1f), calm = 1f - Math.Abs(feel);
+            f.Smile = Bend.Lerp(f.Smile, smile * calm + feel, Bend.Ease(dt, 0.28f));
+            float brows = (greeting > 0f ? 0.6f : 0f) + Bend.Clamp(-Pitch * 1.5f, -0.2f, 0.35f);
+            f.Brows = Bend.Lerp(f.Brows, brows * calm + Math.Min(0f, feel), Bend.Ease(dt, 0.12f));
+            Face = f;
         }
     }
 }

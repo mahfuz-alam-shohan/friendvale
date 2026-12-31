@@ -175,8 +175,17 @@ def between(a, b):
 STANDING = {   # what people do while they stand about: name, recording, from and to (seconds), how much of the recorded sway is kept
     "m": (("idle_weight", "gestic_listen_relaxed_01", 2, 25, 1.), ("idle_hips", "idle_waiting_01", 9.5, 28, 1.), ("idle_arms", "idle_neutral_08", 19.5, 29, 1.), ("idle_wrist", "idle_neutral_07", 5, 12.5, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_scratch", "idle_scratch_head_01", 0, 99, 1.)),
     "f": (("idle_weight", "idle_neutral_08", 1.5, 22, 1.), ("idle_hips", "idle_waiting_01", 15.5, 34, 1.), ("idle_hip", "idle_neutral_09", 0, 99, 1.), ("idle_think", "gestic_thoughtful_01", 0, 99, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_hair", "idle_touch_hair_01", 0, 99, 1.))}
+HANGING = ("idle_weight", "idle_hips")      # hands hang loose; everywhere else the recorded fingers do what the arms are there for
+_wardrobe = []
 def still(src, name, g, hands, fps=15, lo=0, hi=1e9, sway=.55):
-    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); R, h = upright(R, h, g, sway, planted=sway == 1.); s = slice(int(lo * fps), int(min(hi * fps, len(R))) + 1); R, h = R[s], h[s]; return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
+    R, h = captured(src, g)
+    if sway != 1. or name in HANGING: set_fingers(R, hands)
+    t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R0, h0 = sample_turns(R, t), sample(h, t); R, h = upright(R0, h0, g, sway, planted=sway == 1.)
+    if sway == 1.:
+        import arms, dressed
+        if not _wardrobe: _wardrobe.append(dressed.Wardrobe(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")))
+        print("  ", g, name); R = arms.settle(R, h, R0, h0, g, _wardrobe[0], fps, places, between)
+    s = slice(int(lo * fps), int(min(hi * fps, len(R))) + 1); R, h = R[s], h[s]; return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
 def smooth(a, n):
     if n < 2: return a
     k = np.hanning(n + 2)[1:-1]; k /= k.sum(); p = n // 2; b = np.concatenate([np.repeat(a[:1], p, 0), a, np.repeat(a[-1:], n - 1 - p, 0)]); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(a.shape[1])], 1)
