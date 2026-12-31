@@ -5,3 +5,56 @@ m3 bump_again Touch me again, motherfucker. Go on!
 m4 stare What you lookin' at, eh?
 m4 stare_again No, seriously. Fuck off.
 f2 mutter Twelve hours on my feet... for this shit.
+# From here on written, not recorded: waiting for the owner to judge the first ones.
+m1 bump Watch it! Jesus.
+m1 bump_again Are you fucking blind?
+m1 stare Take a picture, asshole.
+m1 near_miss Brake! It's the other fucking pedal!
+m1 greet Yeah. What.
+m1 hit Ow! Son of a bitch!
+m1 provoke Alright, that's it. Come here.
+m1 scared Okay, okay! Jesus Christ!
+m1 mutter Unbelievable. Fucking unbelievable.
+m2 bump Whoa, whoa, my phone!
+m2 bump_again Bro. Seriously, bro?
+m2 stare Do I... do I owe you money?
+m2 near_miss Holy shit! Holy shit.
+m2 greet Hey, man. Can't talk.
+m2 hit Ow, what the fuck, man?
+m2 provoke You really wanna do this? Now?
+m2 scared Nope. Nope, nope, nope.
+m2 call_help Yeah, hi, some guy's lying here!
+m3 stare You want some? No? Then walk.
+m3 near_miss Get out the car! Get out the fucking car!
+m3 greet 'Sup.
+m3 hit That all you got, bitch?
+m3 provoke Oh, you're dead. You are dead.
+m3 taunt Stay down, dickhead.
+m3 give_up Alright! Alright, you win. Fuck.
+m3 mutter I'd have hit him. I would've.
+m4 bump Oi! Mind out.
+m4 bump_again Do that again, I'll break your bloody arm.
+m4 near_miss Slow down, you daft prick!
+m4 greet Morning. If you can call it that.
+m4 hit Argh! You little shit!
+m4 scared Leave off! My back! My bloody back!
+m4 watch Look at these two idiots.
+m4 mutter Six quid for a coffee. Piss off.
+f1 bump Excuse you.
+f1 bump_again Okay, what is your problem?
+f1 stare Can I help you?
+f1 near_miss Are you insane? There's people here!
+f1 greet Hey. You alright?
+f1 hit Did you just... you piece of shit!
+f1 scared Stay away from me!
+f1 help_out Hey. Hey, look at me. Don't move.
+f1 death_seen Oh my God. He's not moving.
+f2 bump Ugh. Sorry. No, you know what? Not sorry.
+f2 bump_again Not today. I swear to God, not today.
+f2 stare What? Is it my face?
+f2 near_miss Yeah, go on, run me over. I'll get a day off.
+f2 greet Hi. Long day.
+f2 hit Ow! Are you fucking kidding me?
+f2 scared No, no, no, no...
+f2 watch Every day. Every single day.
+f2 slip Oh, shit, shit, shit!

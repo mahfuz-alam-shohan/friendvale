@@ -11,3 +11,20 @@ A -0.2 refuse Every time. Every fucking time with you.
 A 0.2 - Five minutes, bro. I already left.
 A 1.3 - What? No, that's... that's traffic.
 A 1 - Don't start, man. I said I'm coming.
+# From here on written, not recorded: waiting for the owner to judge the first ones.
+= keys f1 m2 0
+A 0 - Check your pocket.
+B 0.2 - I checked my pocket.
+A 0.1 - The other pocket.
+B 0.9 - ...Shut up.
+= boss f2 - 0
+A 0.2 - Hi. Yeah. No, I'm sick.
+A 1.4 - That's... that's the TV.
+A 1.2 - Fine! I'm at the fucking shops, okay?
+= parking m4 m1 1.6
+A 0 - You've parked on my foot, mate.
+B 0.1 - I'm not even in the car!
+A -0.1 - Then whose bloody car is it?
+= ex m3 - 0
+A 0.2 - Nah, I'm over her. Totally.
+A 1.3 - Why, what'd she say?
