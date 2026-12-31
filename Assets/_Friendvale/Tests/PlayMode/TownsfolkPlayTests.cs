@@ -70,12 +70,13 @@ namespace Friendvale.Tests
             var most = crowd.All.ToDictionary(c => c, c => 0f);
             int spoke = 0;
             float cost = 0f, inside = 0f;
+            var took = new List<double>();
             int frames = 0;
             var does = new HashSet<Citizen.Doing>();
             for (float t = 0f; t < 50f; t += Time.deltaTime)
             {
                 yield return null;
-                cost += Time.unscaledDeltaTime; frames++;
+                cost += Time.unscaledDeltaTime; frames++; took.Add(crowd.Took * 1000.0);
                 foreach (var c in crowd.All) foreach (var o in crowd.All)
                     if (o != c && new Vector2(o.Place.x - c.Place.x, o.Place.z - c.Place.z).magnitude < 0.35f) inside += Time.deltaTime * 0.5f;
                 foreach (var c in crowd.All)
@@ -88,6 +89,11 @@ namespace Friendvale.Tests
                     Assert.Less(Mathf.Abs(c.Place.y - from[c].y), 3f, "fell or flew");
                 }
             }
+            took.Sort();
+            long triangles = 0;
+            var parts = crowd.All.SelectMany(c => c.Body.GetComponentsInChildren<MeshFilter>()).Where(f => f.sharedMesh != null).ToList();
+            foreach (var f in parts) triangles += f.sharedMesh.GetIndexCount(0) / 3;
+            Debug.Log($"[Friendvale] Cost of {crowd.All.Count} townspeople on the build computer: {took[took.Count / 2]:0.00} ms a frame in the middle, {took[took.Count * 95 / 100]:0.00} ms at worst but for one in twenty; {parts.Count} parts, {triangles} triangles with shadows, all in the picture.");
             Debug.Log($"[Friendvale] Townspeople: {crowd.All.Count} for 50 s, went {string.Join(" ", most.Values.Select(m => m.ToString("0")))} m, did {string.Join(" ", does)}, words {crowd.Words}, frames {frames}, {1000f * cost / frames:0.0} ms each, {inside:0.0} s inside each other.");
             Assert.Less(inside, 2f, "they walk through each other");
             Assert.Greater(most.Values.Count(m => m > 12f), most.Count / 2, "they hardly walk");

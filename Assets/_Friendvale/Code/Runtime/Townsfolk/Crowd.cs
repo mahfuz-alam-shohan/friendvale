@@ -22,6 +22,8 @@ namespace Friendvale.Townsfolk
 
         /// <summary>For tests: what has happened so far.</summary>
         public int Words, Fights, Blows, Slips, CarHits, Deaths;
+        /// <summary>For tests: seconds of work all of them took in the last frame, their movement included.</summary>
+        public double Took;
 
         public Transform Player => transform;
         public IFighter PlayerFighter { get; private set; }
@@ -89,6 +91,7 @@ namespace Friendvale.Townsfolk
             messy -= dt; quarrel -= dt; hornFor -= dt;
             if (Wheel.Horn && Wheel.Driving && hornFor <= 0f) { hornFor = 2f; Street.Tell(Happening.Horn, at, 16f); }
 
+            long begun = System.Diagnostics.Stopwatch.GetTimestamp();
             Room(dt);
             for (int i = All.Count - 1; i >= 0; i--)
             {
@@ -103,6 +106,7 @@ namespace Friendvale.Townsfolk
                     Destroy(c.gameObject);
                 }
             }
+            Took = (System.Diagnostics.Stopwatch.GetTimestamp() - begun) / (double)System.Diagnostics.Stopwatch.Frequency;
             if (!Fills || All.Count >= StreetRules.Now.many || (nextTry -= dt) > 0f) return;
             nextTry = 0.4f;
             Appear(at);
@@ -226,7 +230,6 @@ namespace Friendvale.Townsfolk
             return best;
         }
 
-        /// <summary>Only words somebody could hear are said, and no more than two at once; a cry comes through one more.</summary>
         /// <summary>Nobody, the player included, is that near to them.</summary>
         internal bool Clear(Citizen who, float round)
         {
@@ -242,6 +245,7 @@ namespace Friendvale.Townsfolk
             return false;
         }
 
+        /// <summary>Only words somebody could hear are said, and no more than two at once; a cry comes through one more.</summary>
         internal bool MaySpeak(Citizen who, bool cry)
         {
             if (Flat(who.Place - transform.position) > (cry ? 45f : 26f)) return false;
