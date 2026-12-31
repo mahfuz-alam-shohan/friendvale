@@ -39,9 +39,30 @@ def bend(R, P, x, E, W, rest, between):
     a, f, h = I["Arm" + x], I["ForeArm" + x], I["Hand" + x]; la, lb = np.linalg.norm(rest[f] - rest[a]), np.linalg.norm(rest[h] - rest[f]); S = P[:, a]; v = W - S; d = np.linalg.norm(v, axis=1); v = v / d[:, None]; e = np.clip(d, abs(la - lb) + .01, la + lb - .002)
     s = E - S; s = s - (s * v).sum(1, keepdims=True) * v; s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6); k = (la * la + e * e - lb * lb) / (2 * e); el = S + v * k[:, None] + s * np.sqrt(np.maximum(la * la - k * k, 0))[:, None]; wr = S + v * e[:, None]
     A = between(P[:, f] - S, el - S); B = between(P[:, h] - P[:, f], wr - el); R[:, a] = A @ R[:, a]; R[:, f] = B @ R[:, f]
+def turn(axis, a):
+    """Turns (n, 3, 3) round an axis (n, 3) by a (n)."""
+    x, y, z = axis.T; K = np.zeros((len(axis), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -z, y, z, -x, -y, x; s, c = np.sin(a)[:, None, None], (1 - np.cos(a))[:, None, None]; return np.eye(3) + s * K + c * K @ K
+LOOSE = dict(m=(6.5, -7, -5, 15), f=(4., -5, -4, 13))              # degrees: upper arm out and back, forearm in and forward
+def hang(R, P, g, rest, between, places, h):
+    """Arms that only hang were recorded straight, held off the body, with flat hands: a shop dummy's. They come in to the thigh, the elbow gives, fingers curl. A hand that does something is left alone."""
+    out, back, inn, fwd = np.radians(LOOSE[g]); n = len(R); q = R[:, I["UpperChest"]]; side_ = q[:, :, 0] * [1, 0, 1]; side_ /= np.linalg.norm(side_, axis=1, keepdims=True); ahead = np.cross(side_, [0, 1., 0]); down = np.array([0, -1., 0])
+    for x, s in (("L", -1), ("R", 1)):
+        a, f, w = I["Arm" + x], I["ForeArm" + x], I["Hand" + x]; u = P[:, w] - P[:, a]; ang = np.degrees(np.arccos(-u[:, 1] / np.linalg.norm(u, axis=1))); u2 = P[:, f] - P[:, a]; ang2 = np.degrees(np.arccos(-u2[:, 1] / np.linalg.norm(u2, axis=1))); k = np.clip((26 - np.maximum(ang, ang2)) / 10, 0, 1)
+        m = 7; k = np.pad(k, m, "edge"); k = np.min([k[i:len(k) - 2 * m + i] for i in range(2 * m + 1)], 0); k = ease(k[:, None], 7)[:, 0]; k = k * k * (3 - 2 * k)
+        if k.max() == 0: continue
+        up, low = u2, P[:, w] - P[:, f]; mean = lambda v: (v * k[:, None]).sum(0) / k.sum()                    # its own small swing stays
+        def way(o, z): return down * np.cos(o) * np.cos(z) + s * side_ * np.sin(o) - ahead * -np.sin(z)
+        la, lb = np.linalg.norm(rest[f] - rest[a]), np.linalg.norm(rest[w] - rest[f]); E = P[:, a] + way(out, back) * la + (up - mean(up)) * .7; W = E + way(inn, fwd) * lb + (low - mean(low)) * .7
+        kk = k[:, None]; E = P[:, f] * (1 - kk) + E * kk; W = P[:, w] * (1 - kk) + W * kk; old = P[:, w] - P[:, f]; tw = R[:, w].copy(); th = [R[:, I[b + x]].copy() for b in ("Thumb", "Fingers", "Tips")]
+        bend(R, P, x, E, W, rest, between); P2 = places(R, h, g); B = between(old, P2[:, w] - P2[:, f])
+        # the hand follows the forearm, its back a little forward; the fingers close by the same axis they bend on
+        R[:, w] = B @ tw; R[:, I["Thumb" + x]] = B @ th[0]; along = np.einsum("nij,j->ni", R[:, w], (rest[w + 2] - rest[w]) / np.linalg.norm(rest[w + 2] - rest[w])); palm = np.einsum("nij,j->ni", R[:, w], [0, -1., 0]); ax = np.cross(along, palm); ax /= np.linalg.norm(ax, axis=1, keepdims=True)
+        T = turn(along, k * np.radians(14) * s); R[:, w] = T @ R[:, w]; R[:, I["Thumb" + x]] = T @ R[:, I["Thumb" + x]]; F = T @ turn(ax, k * np.radians(20)) @ B; R[:, I["Fingers" + x]] = F @ th[1]; R[:, I["Tips" + x]] = T @ turn(ax, k * np.radians(46)) @ B @ th[2]
+        P = places(R, h, g)
+    return P
 def settle(R, h, R0, h0, g, w, fps, places, between):
     """R, h: levelled; R0, h0: as recorded."""
-    far = shape(w, g); rest = w.rest(g)[:len(sk.NAMES)]; R = R.copy(); P0 = places(R0, h0, g); P = places(R, h, g); hd = I["Head"]; top = np.array([0, .09, .03])
+    far = shape(w, g); rest = w.rest(g)[:len(sk.NAMES)]; R = R.copy(); hang(R, places(R, h, g), g, rest, between, places, h); P0 = places(R0, h0, g); P = places(R, h, g); hd = I["Head"]; top = np.array([0, .09, .03])
     for x in "LR":                                                      # hands at the face go where the face went
         hand = I["Hand" + x]; at0 = P0[:, hd] + R0[:, hd] @ top; tip = P0[:, I["Tips" + x]]; k = np.clip((.30 - np.linalg.norm(tip - at0, axis=1)) / .14, 0, 1); k = k * k * (3 - 2 * k)
         if k.max() == 0: continue

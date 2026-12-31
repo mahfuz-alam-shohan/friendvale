@@ -62,6 +62,22 @@ namespace Friendvale.People
             Hips = p.Hips;
         }
 
+        /// <summary>The same pose as seen in a mirror: what the left side did, the right side does.</summary>
+        public void Mirror()
+        {
+            for (int i = 0; i < Local.Length; i++) { var q = Local[i]; Local[i] = new Turn(q.X, -q.Y, -q.Z, q.W); }
+            Swap(Bone.EyeL, Bone.EyeR, 1);
+            Swap(Bone.LidL, Bone.LidR, 1);
+            Swap(Bone.ShoulderL, Bone.ShoulderR, Bone.ShoulderR - Bone.ShoulderL);
+            Swap(Bone.ThighL, Bone.ThighR, Bone.ThighR - Bone.ThighL);
+            Hips = new Vec(-Hips.X, Hips.Y, Hips.Z);
+        }
+
+        void Swap(int left, int right, int count)
+        {
+            for (int i = 0; i < count; i++) (Local[left + i], Local[right + i]) = (Local[right + i], Local[left + i]);
+        }
+
         /// <summary>Part of the way to another pose, with its own share for hips and legs and for the rest.</summary>
         public void MixIn(Pose p, float legs, float upper)
         {

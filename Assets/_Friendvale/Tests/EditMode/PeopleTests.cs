@@ -190,13 +190,55 @@ namespace Friendvale.Tests
                     if (still < 2.4f) continue;     // time for the last steps and a turn on the spot
                     var feet = (m.At[Bone.FootL] + m.At[Bone.FootR]) * 0.5f;
                     string when = $"{sex}{number}, at {x:0.0} {z:0.0}, {still:0.0} s after stopping";
-                    Assert.Less(Off(m.At[Bone.Neck] - feet), 3.5f, "body, " + when);
-                    Assert.Less(Hang(m.At[Bone.ThighR] - m.At[Bone.ThighL]), 3f, "hips, " + when);
-                    Assert.Less(Hang(m.At[Bone.ArmR] - m.At[Bone.ArmL]), 4f, "shoulders, " + when);
+                    // The weight is on one leg, so that hip is a little higher; the shoulders stay level over the feet.
+                    Assert.Less(Off(m.At[Bone.Neck] - feet), 5f, "body, " + when);
+                    Assert.Less(Hang(m.At[Bone.ThighR] - m.At[Bone.ThighL]), 6f, "hips, " + when);
+                    Assert.Less(Hang(m.At[Bone.ArmR] - m.At[Bone.ArmL]), 5f, "shoulders, " + when);
                 }
             }
             float Off(Vec v) => Mathf.Atan2(v.Flat, v.Y) * Mathf.Rad2Deg;
             float Hang(Vec v) => Mathf.Abs(Mathf.Atan2(v.Y, v.Flat)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Three people waiting beside each other: not all with the weight on the same leg, and not all in the same pose.</summary>
+        [Test]
+        public void PeopleDontStandAlike()
+        {
+            int left = 0, alike = 0;
+            const int people = 24;
+            Vec last = default;
+            for (int n = 1; n <= people; n++)
+            {
+                var m = new Mover(Wardrobe.Skeleton("m"), Wardrobe.Motions("m"), (uint)n * 31u) { Ground = new Yard() };
+                for (int f = 0; f < 10; f++) m.Step(1f / 30f, new MoveInput { Place = new Vec(0f, Yard.At(20f), 20f), OnGround = true });
+                if (m.At[Bone.ThighL].Y > m.At[Bone.ThighR].Y) left++;
+                var hands = m.At[Bone.HandL] + m.At[Bone.HandR];
+                if (n > 1 && (hands - last).Length < 0.03f) alike++;
+                last = hands;
+            }
+            Assert.That(left, Is.InRange(5, people - 5), "weight on the left leg");
+            Assert.Less(alike, people / 3, "neighbours in one pose");
+        }
+
+        /// <summary>Walking off in the middle of a small move: the hands go on from where they are.</summary>
+        [Test]
+        public void HandsDontSnapWhenTheyWalkOff([Values(1, 2, 3, 4, 5, 6, 7, 8)] int number)
+        {
+            string sex = (number & 1) == 0 ? "m" : "f";
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), (uint)number * 7u) { Ground = new Yard() };
+            const float dt = 1f / 60f;
+            float z = 20f, worst = 0f;
+            Vec l = default, r = default;
+            for (int f = 0; f < 900; f++)
+            {
+                bool off = f % 300 >= 200;
+                if (off) z += 1.4f * dt;
+                m.Step(dt, new MoveInput { Place = new Vec(0f, Yard.At(z), z), OnGround = true });
+                if (f > 0) worst = Mathf.Max(worst, Mathf.Max((m.At[Bone.HandL] - l).Length, (m.At[Bone.HandR] - r).Length) / dt);
+                l = m.At[Bone.HandL];
+                r = m.At[Bone.HandR];
+            }
+            Assert.Less(worst, 5.5f, "a hand's fastest move beside the body (m/s)");
         }
 
         [Test]

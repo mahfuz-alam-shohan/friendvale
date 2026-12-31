@@ -172,16 +172,35 @@ def upright(R, h, g, sway=.55, most=np.radians(50), planted=False):
     return R, h
 def between(a, b):
     a = a / np.linalg.norm(a, axis=1, keepdims=True); b = b / np.linalg.norm(b, axis=1, keepdims=True); v = np.cross(a, b); c = (a * b).sum(1); K = np.zeros((len(a), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -v[:, 2], v[:, 1], v[:, 2], -v[:, 0], -v[:, 1], v[:, 0]; return np.eye(3) + K + K @ K / (1 + c)[:, None, None]
+def lean(R, h, g, over=.042, roll=4.5):
+    """Standing at ease: the weight over the right leg, that hip out and up, the other knee soft and its foot a little ahead and out. Nobody stands square."""
+    R0 = R; R = R.copy(); h = h.copy(); n = len(R); P0 = places(R0, h, g); rest = bones(g)[0]; o = np.ones(n); fix = {"Hips": roll, "Spine": roll * .3, "Chest": -roll * .4, "UpperChest": -roll * .55, "Neck": -roll * .2, "Head": 1.2}
+    for i, b in enumerate(sk.NAMES):
+        if any(k in b for k in ("Thigh", "Calf", "Foot", "Toe")): continue
+        k = b if b in fix else "Head" if b in ("Jaw", "EyeL", "EyeR", "LidL", "LidR") else "UpperChest"; R[:, i] = turn_z(np.radians(fix[k]) * o) @ R0[:, i]
+    h[:, 0] += over
+    to = {x: P0[:, I["Foot" + x]].copy() for x in "LR"}; to["L"] += [-.025, 0, .075]; Y = turn_y(np.radians(-11) * o)
+    for b in ("FootL", "ToeL"): R[:, I[b]] = Y @ R0[:, I[b]]
+    for x in "LR":                                                         # low enough for both legs to reach
+        t, c, a = I["Thigh" + x], I["Calf" + x], I["Foot" + x]; most = np.linalg.norm(rest[c] - rest[t]) + np.linalg.norm(rest[a] - rest[c]) - (.0015 if x == "R" else .006); v = to[x] - h - np.einsum("nij,j->ni", R[:, 0], rest[t] - rest[0]); h[:, 1] -= np.maximum(0, -v[:, 1] - np.sqrt(most ** 2 - v[:, 0] ** 2 - v[:, 2] ** 2))
+    for x in "LR":
+        t, c, a = I["Thigh" + x], I["Calf" + x], I["Foot" + x]; top = h + np.einsum("nij,j->ni", R[:, 0], rest[t] - rest[0]); la, lb = np.linalg.norm(rest[c] - rest[t]), np.linalg.norm(rest[a] - rest[c]); v = to[x] - top; d = np.linalg.norm(v, axis=1); e = np.minimum(d, la + lb - .001); v = v / d[:, None]
+        w = R[:, a] @ np.array([0, 0, 1.]); w = w - (w * v).sum(1, keepdims=True) * v; w /= np.linalg.norm(w, axis=1, keepdims=True); k = (la * la + e * e - lb * lb) / (2 * e); knee = top + v * k[:, None] + w * np.sqrt(np.maximum(la * la - k * k, 0))[:, None]; end = top + v * e[:, None]; T = Y if x == "L" else np.eye(3)[None]
+        for b, u0, u1 in ((t, P0[:, c] - P0[:, t], knee - top), (c, P0[:, a] - P0[:, c], end - knee)): u0 = np.einsum("nij,nj->ni", np.broadcast_to(T, (n, 3, 3)), u0); R[:, b] = between(u0, u1) @ T @ R0[:, b]
+    return R, h
 STANDING = {   # what people do while they stand about: name, recording, from and to (seconds), how much of the recorded sway is kept
     "m": (("idle_weight", "gestic_listen_relaxed_01", 2, 25, 1.), ("idle_hips", "idle_waiting_01", 9.5, 28, 1.), ("idle_arms", "idle_neutral_08", 19.5, 29, 1.), ("idle_wrist", "idle_neutral_07", 5, 12.5, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_scratch", "idle_scratch_head_01", 0, 99, 1.)),
     "f": (("idle_weight", "idle_neutral_08", 1.5, 22, 1.), ("idle_hips", "idle_waiting_01", 15.5, 34, 1.), ("idle_hip", "idle_neutral_09", 0, 99, 1.), ("idle_think", "gestic_thoughtful_01", 0, 99, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_hair", "idle_touch_hair_01", 0, 99, 1.))}
+PLAIN = (("idle", "idle_neutral_01"), ("idle_look", "idle_look_around_01"), ("idle_breathe", "idle_breathe_01"), ("idle_shift", "idle_neutral_03"))      # the stance everybody comes back to
 HANGING = ("idle_weight", "idle_hips")      # hands hang loose; everywhere else the recorded fingers do what the arms are there for
 _wardrobe = []
 def still(src, name, g, hands, fps=15, lo=0, hi=1e9, sway=.55):
     R, h = captured(src, g)
     if sway != 1. or name in HANGING: set_fingers(R, hands)
     t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R0, h0 = sample_turns(R, t), sample(h, t); R, h = upright(R0, h0, g, sway, planted=sway == 1.)
-    if sway == 1.:
+    plain = name in dict(PLAIN)
+    if plain or sway == 1.: R, h = lean(R, h, g, *(() if plain else (.012, 1.2))); R0, h0 = R, h      # the feet stay where they are from one move to the next
+    if sway == 1. or plain:
         import arms, dressed
         if not _wardrobe: _wardrobe.append(dressed.Wardrobe(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")))
         print("  ", g, name); R = arms.settle(R, h, R0, h0, g, _wardrobe[0], fps, places, between)
@@ -206,10 +225,9 @@ def jump(path, name, g, a, off, land, b, hands, facing=0.):
     root = h[:, [0, 2]].copy(); up = np.zeros(len(R)); k = np.arange(len(R)); air = (k >= off) & (k <= land); x = (k - off) / (land - off); peak = max(.12, (P[off:land + 1, I["Hips"], 1]).max() - max(P[off, 0, 1], P[land, 0, 1])); up[air] = 4 * peak * (x * (1 - x))[air]
     root = smooth(root, 5); h = h - np.c_[np.zeros(len(R)), up, np.zeros(len(R))]; d = np.repeat(~air[:, None], 2, 1); s = slice(a, b + 1)
     return finish(name, R[s], h[s], root[s], np.zeros(b - a + 1), 30, d[s], False, marks=dict(off=off - a, land=land - a, apex=a * 0 + int(off + np.argmax(up[off:land + 1])) - a))
-def standing(g): hands = relaxed(g); return [still(f"{g}_{src}", name, g, hands, 15, lo, hi, sway) for name, src, lo, hi, sway in STANDING[g]]
+def standing(g): hands = relaxed(g); return [still(f"{g}_{src}", name, g, hands) for name, src in PLAIN] + [still(f"{g}_{src}", name, g, hands, 15, lo, hi, sway) for name, src, lo, hi, sway in STANDING[g]]
 def everything(g):
     hands = relaxed(g); fists = loose_fist(g, hands); out = [stride(s, n, g, hands if "walk" in s else fists) for s, n in zip(SPEEDS[g], NAMES)]
-    out += [still(f"{g}_idle_neutral_01", "idle", g, hands), still(f"{g}_idle_look_around_01", "idle_look", g, hands), still(f"{g}_idle_breathe_01", "idle_breathe", g, hands), still(f"{g}_idle_neutral_03", "idle_shift", g, hands)]
     for side in ("left", "right"): out += [turning(f"{g}_turn_{side}_{d}", f"turn_{side}_{d}", g, hands) for d in ("90", "180")]
     down = sitting(f"{g}_sit_down_chair_01", "sit_down", g, hands, False); out += [down, seated(f"{g}_sit_chair_idle_neutral_01", "sit", g, hands, down.hips[-1]), sitting(f"{g}_sit_stand_up_chair_01", "stand_up", g, hands, True)]
     out += [crouched(g, hands), crouch_still(g, hands), balancing(g, hands), roll(g, hands), land_hard(g, hands), climb(g, hands), ladder(g, hands)]

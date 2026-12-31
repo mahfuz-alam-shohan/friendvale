@@ -18,6 +18,6 @@ if __name__ == "__main__":
             f = film.load(f"{sys.argv[1]}/{g}_{name}.film")
             for a, b in rests(f):
                 w = {k: np.abs(v[a:b]).max() for k, v in angles(f[2]).items()}
-                over = w["side"] > 2.5 or w["front"] > 3.5 or w["trunk"] > 3 or w["hips"] > 4 or w["shoulders"] > 4 or w["head"] > 6; bad |= over
+                over = w["side"] > 4.5 or w["front"] > 4.5 or w["trunk"] > 4 or w["hips"] > 6 or w["shoulders"] > 5 or w["head"] > 6; bad |= over
                 print(g, f"{name:9s} {a / f[0]:5.1f}-{b / f[0]:5.1f} s", "  ".join(f"{k} {v:4.1f}" for k, v in w.items()), "  LEANS" if over else "")
     sys.exit(bad)

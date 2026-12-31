@@ -129,12 +129,13 @@ namespace Friendvale.People
         MoveInput last;
         Vec velocity;
         float gait, walking, phase, turnRate, leanSide, leanFront;
-        float idleTime, stillTime, fidgetIn = 7f, fidgetTime, fidgetMix;
+        float idleTime, stillTime, fidgetIn = 7f, fidgetTime, fidgetMix, leaving, swinging;
         int fidget = -1, lastFidget;
         const float FidgetFade = 1.1f;
         float modeTime, riseStart = 4f, impact, landTime = 9f, landShare, dip, hipDrop;
         bool leaping, footTurn;
         readonly float ownStride;
+        readonly bool mirrored;
         Motion turning, landing;
         float turnFrom, turnScale;
         readonly Gaze gaze;
@@ -152,7 +153,15 @@ namespace Friendvale.People
             gaze = new Gaze(seed);
             idleTime = Chance() * motions.Idle.Seconds;
             fidgetIn = 0.8f + Chance() * 4f;
-            lastFidget = (int)(Chance() * motions.Fidgets.Length);
+            lastFidget = Math.Min(motions.Fidgets.Length - 1, (int)(Chance() * motions.Fidgets.Length));
+            // One leans on the left leg, the next on the right, and most are in the middle of something when they are first seen.
+            mirrored = Chance() < 0.5f;
+            if (Chance() < 0.7f)
+            {
+                fidget = lastFidget;
+                fidgetTime = FidgetFade + Chance() * Math.Max(0f, motions.Fidgets[fidget].Seconds - 2f * FidgetFade);
+                fidgetMix = 1f;
+            }
             // Everybody has a rhythm of their own, so a group never walks in step.
             footTurn = Chance() < 0.5f;
             ownStride = 0.95f + Chance() * 0.1f;
@@ -444,13 +453,16 @@ namespace Friendvale.People
                     fidgetTime = 0f;
                 }
             }
-            else if (fidget >= 0) fidgetTime = Math.Max(fidgetTime, Motions.Fidgets[fidget].Seconds - 0.45f);
+            // The legs set off at once, the arms join in over the first step.
+            swinging = walking <= 0f ? 0f : Bend.Clamp01(swinging + Math.Max(-dt / 0.2f, Math.Min(dt / 0.42f, walking - swinging)));
+            // Whoever walks off lets go of it from where it is: skipping to its end would make the hands snap.
+            if (fidget >= 0 && (leaving > 0f || mode != Mode.Ground || walking >= 0.05f)) leaving += dt / 0.45f;
             if (fidget >= 0)
             {
                 fidgetTime += dt;
                 float left = Motions.Fidgets[fidget].Seconds - fidgetTime;
-                fidgetMix = Bend.Smooth(Math.Min(fidgetTime, left) / FidgetFade);
-                if (left <= 0f) { fidget = -1; fidgetMix = 0f; fidgetIn = 1.5f + Chance() * 5f; }
+                fidgetMix = Bend.Smooth(Math.Min(fidgetTime, left) / FidgetFade) * Bend.Smooth(1f - leaving);
+                if (left <= 0f || leaving >= 1f) { fidget = -1; fidgetMix = leaving = 0f; fidgetIn = 1.5f + Chance() * 5f; }
             }
         }
 
@@ -502,6 +514,7 @@ namespace Friendvale.People
                 {
                     Motions.Idle.Sample(idleTime, pose);
                     if (fidget >= 0) { Motions.Fidgets[fidget].Sample(fidgetTime, other); pose.MixIn(other, fidgetMix); }
+                    if (mirrored) pose.Mirror();
                     if (walking > 0f)
                     {
                         PickGait(out int i, out float w, out int j, out float u, out float share);
@@ -518,7 +531,7 @@ namespace Friendvale.People
                             if (u > 0f) { g[j + 1].Sample(phase * g[j + 1].Seconds, other); to.MixIn(other, u); }
                             if (share < 1f) walk.MixIn(run, share);
                         }
-                        pose.MixIn(walk, walking);
+                        pose.MixIn(walk, walking, Bend.Smooth(swinging));
                     }
                     if (crouch > 0f)
                     {
