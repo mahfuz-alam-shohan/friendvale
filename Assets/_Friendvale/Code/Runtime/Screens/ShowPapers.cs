@@ -61,14 +61,14 @@ namespace Friendvale
         {
             var together = game.Together;
             string say = !together.Open ? words.NotOpen
-                : tried && together.State == Company.Joining ? words.Joining
-                : tried && together.State == Company.CantReach ? words.TapAgain
+                : tried && together.State == Company.Joining ? Or(together.Why, words.Joining)
+                : tried && together.State == Company.CantReach ? (together.Why.Length > 0 ? together.Why + words.TapAfter : words.TapAgain)
                 : tried && together.State == Company.Refused ? together.Why : words.TypeCode;
             bool news = say != words.TypeCode;
             if (news) pen.Slab(x, 192f, pen.Width(say, 42f, Weight.Strong) + 44f, 72f, Style.Sun);
             pen.Text(say, news ? x + 24f : x, 243f, 42f, news ? Weight.Strong : Weight.Plain, news ? Style.Ink : Style.Grey);
 
-            if (say == words.TapAgain && hand.Tap(KeySend, x, 170f, 1080f, 116f)) together.Again();
+            if (tried && together.Open && together.State == Company.CantReach && hand.Tap(KeySend, x, 170f, 1080f, 116f)) together.Again();
 
             for (int i = 0; i < 6; i++)
             {
@@ -99,6 +99,8 @@ namespace Friendvale
             if (together.Open) Accept(x, 1054f, 32f);
             if (tried && together.Open && together.State == Company.Here && !Busy) { tried = false; ToPlay(); }
         }
+
+        static string Or(string say, string otherwise) => say.Length > 0 ? say : otherwise;
 
         /// <summary>Said wherever playing with friends begins; a tap opens the terms.</summary>
         void Accept(float x, float y, float size)
@@ -141,11 +143,11 @@ namespace Friendvale
             }
             if (t.State == Company.CantReach)
             {
-                pen.Text(words.CantReach, x, 256f, 42f, Weight.Plain, Style.Grey);
+                pen.Text(Or(t.Why, words.CantReach), x, 256f, 42f, Weight.Plain, Style.Grey);
                 if (Button(KeySend, x, 310f, words.TryAgain, null)) t.Again();
                 return;
             }
-            pen.Text(t.State == Company.Joining ? words.Joining : t.State == Company.ComingBack ? words.ComingBack : words.YourCode, x, 246f, 42f, Weight.Plain, Style.Grey);
+            pen.Text(t.State == Company.Joining ? Or(t.Why, words.Joining) : t.State == Company.ComingBack ? words.ComingBack : words.YourCode, x, 246f, 42f, Weight.Plain, Style.Grey);
             if (t.Code.Length == 0) return;
             if (codeSeen != t.Code) { codeSeen = t.Code; codeText = t.Code.Length == 6 ? t.Code.Substring(0, 3) + " " + t.Code.Substring(3) : t.Code; }
             float wide = pen.Text(codeText, x - 4f, 378f, 150f, Weight.Heavy, Style.Ink);
@@ -175,14 +177,14 @@ namespace Friendvale
             {
                 int i = first + row;
                 pen.Box(x, y - 24f, 960f, 3f, Style.Mist);
-                pen.Disc(x + 16f, y + 38f, 14f, Style.Friend);
+                pen.Disc(x + 16f, y + 38f, 14f, t.Away(i) ? Style.Grey : Style.Friend);
                 pen.Text(t.NameOf(i), x + 56f, y + 56f, 58f, Weight.Strong, Style.Ink);
                 bool open = i == chosen;
                 if (hand.Tap(KeyFriend + row, x - 20f, y - 20f, open ? 420f : 1000f, 110f)) { chosen = open ? -1 : i; chosenName = t.NameOf(i); }
                 if (!open)
                 {
                     var at = t.HeadOf(i);
-                    pen.Text(PlaceAt(at.x, at.z), x + 420f, y + 54f, 44f, Weight.Plain, Style.Grey);
+                    pen.Text(t.Away(i) ? words.FriendAway : PlaceAt(at.x, at.z), x + 420f, y + 54f, 44f, Weight.Plain, Style.Grey);
                     for (int dot = 0; dot < 3; dot++) pen.Disc(x + 902f + dot * 22f, y + 38f, 6f, Style.Grey);
                     continue;
                 }

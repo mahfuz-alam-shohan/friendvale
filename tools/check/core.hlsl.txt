@@ -1,0 +1,37 @@
+#define half float
+#define half2 float2
+#define half3 float3
+#define half4 float4
+#define half3x3 float3x3
+#define TEXTURE2D(x) Texture2D x
+#define TEXTURE2D_ARRAY(x) Texture2DArray x
+#define TEXTURECUBE(x) TextureCube x
+#define TEXTURE2D_SHADOW(x) Texture2D x
+#define SAMPLER(x) SamplerState x
+#define SAMPLER_CMP(x) SamplerComparisonState x
+#define SAMPLE_TEXTURE2D(t,s,u) t.Sample(s,u)
+#define SAMPLE_TEXTURE2D_LOD(t,s,u,l) t.SampleLevel(s,u,l)
+#define SAMPLE_TEXTURE2D_BIAS(t,s,u,l) t.SampleBias(s,u,l)
+#define SAMPLE_TEXTURE2D_ARRAY(t,s,u,i) t.Sample(s,float3(u,i))
+#define SAMPLE_TEXTURE2D_ARRAY_BIAS(t,s,u,i,b) t.SampleBias(s,float3(u,i),b)
+#define SAMPLE_TEXTURE2D_SHADOW(t,s,c) t.SampleCmpLevelZero(s,(c).xy,(c).z)
+#define CBUFFER_START(n) cbuffer n {
+#define CBUFFER_END };
+#define UNITY_BRANCH
+#define UNITY_REVERSED_Z 1
+#define UNITY_NEAR_CLIP_VALUE 1.0
+float4 _Time; float3 _WorldSpaceCameraPos; float4 unity_OrthoParams; float4x4 U_M,U_VP; float4 _ScreenParams; float4 _ProjectionParams;
+float3 TransformObjectToWorld(float3 p){return mul(U_M,float4(p,1)).xyz;} float4 TransformWorldToHClip(float3 p){return mul(U_VP,float4(p,1));} float4 TransformObjectToHClip(float3 p){return TransformWorldToHClip(TransformObjectToWorld(p));}
+float3 TransformObjectToWorldNormal(float3 n){return mul((float3x3)U_M,n);} float3 TransformObjectToWorldDir(float3 n){return mul((float3x3)U_M,n);} float GetOddNegativeScale(){return 1;}
+float4 TransformWorldToShadowCoord(float3 p){return float4(p,1);} float3 ApplyShadowBias(float3 a,float3 b,float3 c){return a;}
+struct Light{float3 direction;float3 color;float distanceAttenuation;float shadowAttenuation;}; Light GetMainLight(){Light l;l.direction=float3(0,1,0);l.color=1;l.distanceAttenuation=1;l.shadowAttenuation=1;return l;}
+struct SSD{float4 shadowmapSize;}; SSD GetMainLightShadowSamplingData(){SSD s;s.shadowmapSize=1;return s;} float4 GetMainLightShadowParams(){return 1;} float MainLightRealtimeShadow(float4 c){return 1;} float GetMainLightShadowFade(float3 p){return 0;}
+Texture2D _MainLightShadowmapTexture; SamplerComparisonState sampler_LinearClampCompare;
+float3 TransformObjectToWorldDir(float3 n,bool b){return mul((float3x3)U_M,n);}
+#define SAMPLE_TEXTURE2D_ARRAY_LOD(t,s,u,i,l) t.SampleLevel(s,float3(u,i),l)
+#define UNITY_VERTEX_INPUT_INSTANCE_ID
+#define UNITY_SETUP_INSTANCE_ID(v)
+#define UNITY_TRANSFER_INSTANCE_ID(a,b)
+#define SAMPLE_TEXTURE2D_ARRAY_GRAD(t,s,u,i,x,y) t.SampleGrad(s,float3(u,i),x,y)
+#define SAMPLE_TEXTURECUBE_LOD(t,s,d,l) t.SampleLevel(s,d,l)
+float4 _MainLightPosition, _MainLightColor, _MainLightShadowParams;

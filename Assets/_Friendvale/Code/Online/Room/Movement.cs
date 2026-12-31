@@ -20,7 +20,10 @@ namespace Friendvale.Online
         public float Direction;
         /// <summary>Metres a second. 0 only when standing still.</summary>
         public float Speed;
-        /// <summary>0 = on foot. The rest are free for later.</summary>
+        /// <summary>Actions of somebody in a car. The ones on foot are in PersonFriendLook.</summary>
+        public const byte Driving = 7, Riding = 8;
+
+        /// <summary>What the player is doing. 0 = on foot.</summary>
         public byte Action;
 
         public void Pack(byte[] to, int at)

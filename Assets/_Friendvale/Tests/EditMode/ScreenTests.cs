@@ -29,7 +29,7 @@ namespace Friendvale.Tests
         }
 
         [TearDown]
-        public void Close() { Wheel.Driving = Wheel.CanGetIn = false; Controls.Now = null; }
+        public void Close() { Wheel.Driving = Wheel.CanGetIn = Wheel.CanRide = Wheel.Passenger = false; Controls.Now = null; }
 
         void Frame(int w = 2412, int h = 1080)
         {
@@ -397,6 +397,38 @@ namespace Friendvale.Tests
             Frame();
             Assert.IsTrue(show.Covers(1200f, 500f));
             Assert.IsFalse(show.Covers(door.X, door.Y));
+        }
+
+        [Test]
+        public void RidingAlong_HasItsOwnButton_AndNoPedals()
+        {
+            Wheel.TakeSeat();
+            Wheel.CanGetIn = Wheel.CanRide = true;
+            show.Jump(Show.Page.Play);
+            for (int i = 0; i < 20; i++) Frame();
+            // Somewhere beside the car button there is one that takes a seat, and the two don't share a place.
+            int seats = 0, doors = 0;
+            for (float y = 400f; y < 760f; y += 60f)
+                for (float x = 1600f; x < 2412f; x += 60f)
+                {
+                    Down(0, 1, x, y); Frame();
+                    hand.Fingers[0].Began = false; hand.Fingers[0].Ended = true; Frame();
+                    bool seat = Wheel.TakeSeat(), door = Wheel.TakeDoor();
+                    hand.Count = 0;
+                    Assert.IsFalse(seat && door);
+                    if (seat) seats++; if (door) doors++;
+                    show.Jump(Show.Page.Play); Frame();
+                }
+            Assert.Greater(seats, 0, "No way to ride along");
+            Assert.Greater(doors, 0, "No way to drive");
+            Wheel.CanGetIn = Wheel.CanRide = false;
+            Wheel.Driving = Wheel.Passenger = true;
+            for (int i = 0; i < 20; i++) Frame();
+            var gas = Controls.Now.At(Controls.Part.Gas, new Controls.Frame(2412f, 1080f, 0f, 0f));
+            Down(0, 1, gas.X, gas.Y); Frame();
+            Assert.AreEqual(0f, Wheel.Gas, "A passenger has no gas pedal");
+            hand.Count = 0; Frame();
+            Wheel.Driving = Wheel.Passenger = false;
         }
 
         [Test]

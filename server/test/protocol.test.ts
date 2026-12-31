@@ -39,6 +39,11 @@ describe("the message format", () => {
       time: hex(p.time(200, 1766930400123)),
       world: hex(p.world(false)),
       marks: hex(p.marks([{ number: 3, mark: seed }, { number: 250, mark: seed }])),
+      sit: hex(phone.sit(5, 2)),
+      "get-up": hex(phone.sit(0, p.NO_SEAT)),
+      car: hex(phone.carState(5, 1, 2, 3)),
+      seats: hex(p.seats([{ car: 5, seats: [3, 0, 250, 0] }, { car: 6, seats: [0, 0, 0, 0] }])),
+      cars: hex(p.cars([{ car: 5, state: Uint8Array.of(1, 2, 3) }, { car: 6, state: Uint8Array.of(255) }])),
     }).toEqual(known);
   });
 

@@ -11,6 +11,8 @@
 half4 _FvSky;        // light from above (linear)
 half4 _FvHorizon;    // light from the sides
 half4 _FvGround;     // light bounced from below
+half4 _FvUp;         // how much more comes from above than from the sides, and from below (SkyMood takes the differences once, not every dot)
+half4 _FvDown;
 half4 _FvFogColor;   // rgb: far haze (as shown, linear)
 float4 _FvFog;       // x: start, y: 1 / (end - start), z: most haze (0..1)
 half4 _FvGrade;      // rgb: warmth of the picture, a: exposure
@@ -20,11 +22,23 @@ half4 _FvNight;      // x: 0 by day, 1 at night; y: saturation
 float4 _FvWindClock;
 float FvWindTime() { return lerp(_Time.y, _FvWindClock.x, _FvWindClock.y); }
 
-half3 FvAmbient(half3 n)
+// The light from all round on something that looks this much up (1) or down (-1): from the sides towards the sky or towards the ground.
+// Without a choice between two sums, or the phone's chip works in long numbers here.
+half3 FvAmbientUp(half up)
 {
-    half up = n.y;
-    return up >= 0 ? lerp(_FvHorizon.rgb, _FvSky.rgb, up) : lerp(_FvHorizon.rgb, _FvGround.rgb, -up);
+    return _FvHorizon.rgb + _FvUp.rgb * max(up, 0.0h) + _FvDown.rgb * max(-up, 0.0h);
 }
+// Lamplight of the one lit yard or room near the player (petrol station, garage, shop) on whoever moves about in it: worked out at the corners. Places.cs
+// sets it: middle and 1 / reach; its light, none by day.
+float4 _FvLampAt;
+half4 _FvLampLight;
+half FvLampNear(float3 positionWS, half up)
+{
+    float3 d = (positionWS - _FvLampAt.xyz) * _FvLampAt.w;
+    return saturate(1.0 - dot(d, d)) * (0.7h + 0.3h * up);
+}
+
+half3 FvAmbient(half3 n) { return FvAmbientUp(n.y); }
 
 // Filmic curve: deep but open shadows, bright parts roll off softly instead of burning out.
 half3 FvTone(half3 c)

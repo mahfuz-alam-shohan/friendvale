@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What lies over the world while playing: the little map, friends, menu, the stick, jump and crouch, and the driving buttons.</summary>
     public sealed partial class Show
     {
-        const int KeyMap = 200, KeyFriends = 201, KeyMenu = 202, KeyDoor = 203, KeyGas = 204, KeyBrake = 205, KeySteer = 206, KeyHorn = 207;
+        const int KeyMap = 200, KeyFriends = 201, KeyMenu = 202, KeyDoor = 203, KeyGas = 204, KeyBrake = 205, KeySteer = 206, KeyHorn = 207, KeyDeed = 209, KeySeat = 210;
 
         const float Little = 122f;      // the round map's radius
         float stickSeen = 0.55f, rideShare;
@@ -26,6 +26,7 @@ namespace Friendvale
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
                 {
+                    if (together.Away(i)) continue;
                     // Friends further away wait at the rim.
                     var at = together.HeadOf(i);
                     float fx = (at.x - me.x) / across * r, fy = (me.y - at.z) / across * r, far = Mathf.Sqrt(fx * fx + fy * fy);
@@ -41,8 +42,10 @@ namespace Friendvale
             // Names over friends' heads.
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
-                    if (game.OnScreen(together.HeadOf(i), out var head))
+                    if (!together.Away(i) && game.OnScreen(together.HeadOf(i), out var head))
                         pen.Outlined(together.NameOf(i), head.x / pen.Scale, pen.Tall - head.y / pen.Scale - 14f, 36f, Weight.Strong, Style.White, Style.Dark(0.62f), 0.5f);
+
+            News(together, x + 2f * Little + 70f, seen);
 
             bool free = Open == Paper.None && !Wheel.Busy;
             if (Round(KeyMenu, "menu", right - 54f, 116f, 54f, 62f) && free) ToMenu();
@@ -55,8 +58,27 @@ namespace Friendvale
 
             if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
+            pen.Fade = seen;
+            DrawDeed(free);
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
+        }
+
+        string news = "";
+        float newsShare;
+
+        /// <summary>Who came or left, or that the internet dropped: one line beside the map that slides in and goes by itself.</summary>
+        void News(ITogether together, float x, float seen)
+        {
+            string say = together.Open ? together.News : "";
+            if (say.Length > 0 && (newsShare <= 0f || news == say)) news = say;
+            newsShare = Mathf.MoveTowards(newsShare, say.Length > 0 && news == say ? 1f : 0f, dt / 0.2f);
+            if (newsShare <= 0f) return;
+            pen.Fade = seen * newsShare;
+            float left = x - 30f * (1f - Style.Soft(newsShare));
+            pen.Slab(left, 64f, pen.Width(news, 40f, Weight.Strong) + 52f, 72f, Style.Sun);
+            pen.Text(news, left + 26f, 114f, 40f, Weight.Strong, Style.Ink);
+            pen.Fade = seen;
         }
 
         float healthSeen = -1f, healthLost, barSeen = 1f;
@@ -125,6 +147,17 @@ namespace Friendvale
             var door = mine.At(Controls.Part.GetIn, frame);
             if (still) Face("car", door, 96f, 0f);
             else if (Wheel.CanGetIn && Round(KeyDoor, "car", door.X, door.Y, door.Corner, 96f * door.Size)) Wheel.PressDoor();
+            if (still || !Wheel.CanRide) return;
+            var seat = Beside(door);
+            if (Round(KeySeat, "seat", seat.X, seat.Y, seat.Corner, 92f * seat.Size)) Wheel.PressSeat();
+        }
+
+        /// <summary>Riding along has its button beside the one for driving, towards the middle, wherever the player put that.</summary>
+        Controls.Spot Beside(Controls.Spot door)
+        {
+            float far = 2f * door.Corner + 24f;
+            door.X += door.X > pen.Wide * 0.5f ? -far : far;
+            return door;
         }
 
         void Press(string icon, in Controls.Spot s, float size, bool on)
@@ -151,10 +184,13 @@ namespace Friendvale
             float low = pen.Tall, plain = pen.Fade, half = pen.Wide * 0.5f;
             pen.Fade = plain * at.Cover;
 
+            // A passenger only looks around and gets out.
+            bool rides = Wheel.Passenger && !still;
+            if (rides) { Wheel.Gas = Wheel.Brake = 0f; Wheel.Horn = false; }
             // The buttons take their fingers first, so they work wherever the player put them.
-            Wheel.Gas = Pedal(KeyGas, "gas", at.At(Controls.Part.Gas, frame), 210f, mine);
-            Wheel.Brake = Pedal(KeyBrake, "brake", at.At(Controls.Part.Brake, frame), 190f, mine);
-            if (Wheel.HasHorn || still) Wheel.Horn = Pedal(KeyHorn, "horn", at.At(Controls.Part.Horn, frame), 80f, mine) > 0f;
+            if (!rides) Wheel.Gas = Pedal(KeyGas, "gas", at.At(Controls.Part.Gas, frame), 210f, mine);
+            if (!rides) Wheel.Brake = Pedal(KeyBrake, "brake", at.At(Controls.Part.Brake, frame), 190f, mine);
+            if ((Wheel.HasHorn || still) && !rides) Wheel.Horn = Pedal(KeyHorn, "horn", at.At(Controls.Part.Horn, frame), 80f, mine) > 0f;
             var door = at.At(Controls.Part.GetOut, frame);
             if (still) Face("door", door, 82f, 0f);
             else if (Wheel.CanGetOut && Round(KeyDoor, "door", door.X, door.Y, door.Corner, 82f * door.Size)) Wheel.PressDoor();
@@ -162,7 +198,7 @@ namespace Friendvale
             // Slide sideways anywhere on the half where the steering is.
             var s = at.At(Controls.Part.Steer, frame);
             bool left = s.X < half;
-            int thumb = mine ? hand.Hold(KeySteer, left ? 0f : half, 330f, half, low - 330f) : -1;
+            int thumb = mine && !rides ? hand.Hold(KeySteer, left ? 0f : half, 330f, half, low - 330f) : -1;
             float slide = 0f;
             if (thumb >= 0)
             {
@@ -173,17 +209,20 @@ namespace Friendvale
                 slide = Mathf.Clamp((x - steerFrom) / reach, -1f, 1f);
             }
             Wheel.Steer = (slide < 0f ? -1f : 1f) * Mathf.Pow(Mathf.Abs(slide), 1.35f);     // fine near the middle
-            pen.Round(s.X - s.HalfWide, s.Y - s.HalfTall, 2f * s.HalfWide, 2f * s.HalfTall, s.Corner, Style.Dark(0.46f));
-            pen.Icon("back", s.X - 164f * s.Size, s.Y, 54f * s.Size, Style.White);
-            pen.Icon("back", s.X + 164f * s.Size, s.Y, 54f * s.Size, Style.White, Mathf.PI);
-            pen.Disc(s.X + slide * 153f * s.Size, s.Y, 62f * s.Size, new Color32(255, 255, 255, 240));
+            if (!rides)
+            {
+                pen.Round(s.X - s.HalfWide, s.Y - s.HalfTall, 2f * s.HalfWide, 2f * s.HalfTall, s.Corner, Style.Dark(0.46f));
+                pen.Icon("back", s.X - 164f * s.Size, s.Y, 54f * s.Size, Style.White);
+                pen.Icon("back", s.X + 164f * s.Size, s.Y, 54f * s.Size, Style.White, Mathf.PI);
+                pen.Disc(s.X + slide * 153f * s.Size, s.Y, 62f * s.Size, new Color32(255, 255, 255, 240));
+            }
             pen.Fade = plain;
             if (still) return;
 
             // What is left of the other half looks around with one finger; two move the camera nearer or further away.
             Wheel.Look = Vector2.zero;
             Wheel.Pinch = 1f;
-            if (mine) hand.Hold(KeyLookAround, left ? half : 0f, 180f, half, low - 180f);
+            if (mine) hand.Hold(KeyLookAround, left && !rides ? half : 0f, 180f, rides ? pen.Wide : half, low - 180f);
             var fingers = grip.Take(hand, KeyLookAround, mine);
             if (fingers == Grip.Way.Moves) Wheel.Look = new Vector2(grip.Moved.x * pen.Scale, -grip.Moved.y * pen.Scale);
             else if (fingers == Grip.Way.Zooms) Wheel.Pinch = grip.Times;
@@ -192,6 +231,38 @@ namespace Friendvale
             string number = Number(Mathf.RoundToInt(speed));
             pen.Outlined(number, half + 10f, low - 68f, 92f, Weight.Heavy, Style.White, Style.Dark(0.55f), 1f);
             pen.Outlined(words.Kmh, half + 22f, low - 70f, 36f, Weight.Strong, Style.White, Style.Dark(0.55f), 0f);
+            FuelGauge(half - 60f, low - 48f);
+        }
+
+        /// <summary>What can be done here, as one button in the middle: fill up, wash, open the workshop. The bar along its foot says how far it has come.</summary>
+        void DrawDeed(bool free)
+        {
+            if (Deed.Icon == null) return;
+            const float tall = 104f, size = 46f;
+            float wide = pen.Width(Deed.Words, size, Weight.Strong) + 168f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 296f : 190f), d = 4f * hand.Down(KeyDeed);
+            pen.Round(x + d, y + d, wide - 2f * d, tall - 2f * d, tall * 0.5f - d, Style.Dark(0.62f));
+            if (Deed.Share >= 0f)
+            {
+                float whole = wide - 2f * tall * 0.5f;
+                pen.Round(x + tall * 0.5f, y + tall - 17f, whole, 7f, 3.5f, new Color32(255, 255, 255, 70));
+                pen.Round(x + tall * 0.5f, y + tall - 17f, Mathf.Max(7f, whole * Mathf.Clamp01(Deed.Share)), 7f, 3.5f, Style.Sun);
+            }
+            pen.Disc(x + tall * 0.5f, y + tall * 0.5f, 40f, Style.Sun);
+            pen.Icon(Deed.Icon, x + tall * 0.5f, y + tall * 0.5f, 54f, Style.Ink);
+            pen.Text(Deed.Words, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
+            if (hand.Tap(KeyDeed, x - 10f, y - 14f, wide + 20f, tall + 28f) && free) Deed.Press();
+        }
+
+        /// <summary>How much is left to drive on: small under the speed, and it asks for attention only when it runs low.</summary>
+        void FuelGauge(float x, float y)
+        {
+            if (Deed.Fuel < 0f) return;
+            const float wide = 150f, tall = 11f;
+            var c = Deed.Fuel < 0.12f ? Style.Hurt : Style.White;
+            pen.Icon(Deed.Electric ? "bolt" : "pump", x - 26f, y + tall * 0.5f, 44f, Style.Dark(0.55f));
+            pen.Icon(Deed.Electric ? "bolt" : "pump", x - 26f, y + tall * 0.5f, 34f, c);
+            pen.Round(x - 3f, y - 3f, wide + 6f, tall + 6f, tall * 0.5f + 3f, Style.Dark(0.55f));
+            pen.Round(x, y, Mathf.Max(tall, wide * Mathf.Clamp01(Deed.Fuel)), tall, tall * 0.5f, c);
         }
 
         const int KeyLookAround = 208;

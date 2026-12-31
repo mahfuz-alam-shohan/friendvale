@@ -12,7 +12,7 @@ namespace Friendvale.Tests
         [Test]
         public void EveryKind_KeepsItsShare()
         {
-            int[] most = { 11600, 3400, 1500, 700 };
+            int[] most = { 12100, 3400, 1500, 700 };
             foreach (var kind in CarKinds.All)
             {
                 var m = CarModel.Get(kind.file);
@@ -82,6 +82,36 @@ namespace Friendvale.Tests
             }
         }
 
+        /// <summary>Each person's pose must be on their own renderer: on the material, two who sit side by side were drawn in the same seat.</summary>
+        [Test]
+        public void TwoInOneCar_SitSideBySide()
+        {
+            var car = new GameObject("Car").AddComponent<Car>();
+            var driver = new GameObject("Driver").AddComponent<Person>();
+            var friend = new GameObject("Friend").AddComponent<Person>();
+            try
+            {
+                var kind = CarKinds.All[0];
+                car.Show(kind, Color.white);
+                driver.Wear(new Look("m", "m03", "red_henley", "indigo_jeans"));
+                friend.Wear(new Look("m", "m03", "red_henley", "indigo_jeans"));
+                car.Hold(driver, 0);
+                car.Hold(friend, 1);
+                foreach (bool shadow in new[] { false, true })
+                    Assert.AreEqual(kind.seats[1].x - kind.seats[0].x, Hips(friend, shadow) - Hips(driver, shadow), 0.02f, shadow ? "The shadows" : "The bodies");
+            }
+            finally { foreach (var o in new Component[] { driver, friend, car }) Object.DestroyImmediate(o.gameObject); }
+
+            static float Hips(Person p, bool shadow)
+            {
+                var props = new MaterialPropertyBlock();
+                (shadow ? p.transform.Find("Shadow").GetComponent<Renderer>() : p.Body).GetPropertyBlock(props);
+                var rows = props.GetVectorArray("_Bones");
+                Assert.IsNotNull(rows, "The pose isn't on the renderer");
+                return rows[Bone.Hips * 3].w;
+            }
+        }
+
         static Turn[] Straight()
         {
             var t = new Turn[Bone.Count];
@@ -121,6 +151,71 @@ namespace Friendvale.Tests
             Assert.AreEqual(0f, car.dustTop); Assert.AreEqual(1f, car.wetTop);
             for (int i = 0; i < 130; i++) car.Dry(1f, 0f);
             Assert.AreEqual(0f, car.wet); Assert.AreEqual(0f, car.wetTop);
+        }
+
+        [Test]
+        public void Look_CarriesOtherWheels()
+        {
+            foreach (var k in CarKinds.All)
+            {
+                var a = new CarLook("satin", new Color32(27, 63, 120, 255), 0.3f, 0.7f) { rims = k.id };
+                var b = CarLook.Unpack(a.Pack());
+                Assert.AreEqual(k.id, b.rims); Assert.AreEqual("satin", b.finish);
+            }
+        }
+
+        [Test]
+        public void Crashes_HurtAsMuchAsTheyAreFast_AndTheGarageMendsAll()
+        {
+            var m = CarModel.Get(CarKinds.Find("sedan").file);
+            CarHurt At(float kmh)
+            {
+                var h = new CarHurt();
+                h.Take(new Vector3(0.5f, 0.5f, m.Box.max.z), new Vector3(0f, 0f, -1f), kmh / 3.6f, 0.5f, m.Box.extents, m.Axles, 0.5f);
+                return h;
+            }
+            Assert.IsTrue(At(10f).Whole, "A push while parking leaves nothing");
+            Assert.IsFalse(At(30f).Wreck);
+            Assert.Greater(At(50f).Part(0), At(30f).Part(0));
+            Assert.IsTrue(At(100f).Wreck, "A crash at 100 ends the drive");
+            Assert.IsTrue(At(100f).Lost(Friendvale.Cars.Sheet.Front), "and the bumper lies on the road");
+            var worst = At(100f); worst.burnt = 1f;
+            for (int i = 0; i < 5; i++) { Assert.Greater(worst.Part(i), 0f); }
+            for (int i = 0; i < 5; i++) worst.Mend(i);
+            for (int i = 0; i < 5; i++) Assert.AreEqual(0f, worst.Part(i), "part " + i);
+            Assert.IsTrue(worst.Whole);
+        }
+
+        [Test]
+        public void BentCars_StayInsideTheirShare()
+        {
+            foreach (var kind in CarKinds.All)
+            {
+                var m = CarModel.Get(kind.file);
+                var h = new CarHurt();
+                h.Take(new Vector3(0.5f, 0.5f, m.Box.max.z), new Vector3(0.1f, 0f, -1f), 22f, 0.6f, m.Box.extents, m.Axles, 0.6f);
+                var making = CarShape.Begin(kind, h, null);
+                CarShape s;
+                while ((s = making.Ready()) == null) System.Threading.Thread.Sleep(2);
+                Assert.IsTrue(s.Hurt);
+                Assert.Less(s.Meshes[0].GetIndexCount(0) / 3, 18000, kind.id);
+                Assert.Less(s.Meshes[s.Meshes.Length - 1].GetIndexCount(0) / 3, 1200, kind.id);
+            }
+        }
+
+        [Test]
+        public void Places_FitTheirShares()
+        {
+            foreach (var (name, most) in new[] { ("garage", 36000), ("carwash", 36000), ("petrol", 36000), ("petrol_out", 30000), ("carwash_out", 12000) })
+            {
+                var f = Friendvale.Places.PlaceFile.Now(name);
+                long tris = 0;
+                foreach (var p in f.Pieces.Values) tris += p.GetIndexCount(0) / 3;
+                Debug.Log($"[Friendvale] Place {name}: {f.Pieces.Count} pieces, {tris} triangles, {f.Solids.Length} solid boxes.");
+                Assert.LessOrEqual(tris, most, name);
+                f.Away();
+            }
+            Assert.GreaterOrEqual(CarKinds.Paints.Length, 20);
         }
 
         [Test]

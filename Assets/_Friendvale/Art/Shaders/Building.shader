@@ -1,5 +1,5 @@
 // Houses, shops, streets, fences and street pieces: one material for the whole town.
-// 20 surfaces live in one texture array; the vertex says which one, its paint colour and its baked shade.
+// 24 surfaces live in one texture array; the vertex says which one, its paint colour and its baked shade.
 Shader "Friendvale/Building"
 {
     Properties
@@ -87,10 +87,10 @@ Shader "Friendvale/Building"
 
                 // Wear is laid over the world, not over the model, so no two houses carry the same marks.
                 #define IS(k) (abs(s - k) < 0.5h)
-                bool level = g.y > 0.6, wall = abs(g.y) < 0.6, stones = level && IS(10.0h), road = level && IS(11.0h), grass = level && IS(16.0h);
-                bool even = IS(0.0h) || IS(2.0h) || IS(7.0h) || IS(8.0h) || IS(17.0h);
+                bool level = g.y > 0.6, wall = abs(g.y) < 0.6, stones = level && IS(10.0h), road = level && (IS(11.0h) || IS(20.0h)), grass = level && IS(16.0h);
+                bool even = IS(0.0h) || IS(2.0h) || IS(7.0h) || IS(8.0h) || IS(17.0h) || IS(22.0h);
                 bool roof = IS(3.0h) || IS(4.0h) || IS(5.0h), paved = stones || road || (level && IS(12.0h)), line1 = level && IS(8.0h);
-                wall = wall && (even || IS(1.0h) || IS(6.0h) || IS(14.0h));
+                wall = wall && (even || IS(1.0h) || IS(6.0h) || IS(14.0h) || IS(21.0h));
                 float3 along = normalize(cross(g, float3(0, 1, 0)) + float3(1e-5, 0, 0));
                 // Leaves gather along the kerb, where the road is shaded a little; wheels keep its middle clear.
                 o.wear = (abs(g.y) > 0.6 ? w.xz : float2(dot(w, along), w.y)) * 0.125;

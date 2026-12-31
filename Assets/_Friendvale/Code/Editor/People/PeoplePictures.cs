@@ -46,7 +46,7 @@ namespace Friendvale.EditorTools
 
         static readonly string[,] Looks =
         {
-            { "f", "f01", "green_tee", "sky_jeans" }, { "m", "m03", "blue_shirt", "chinos" }, { "f", "f03", "long_kurta", "olive_trousers" }, { "m", "m02", "panjabi", "white_salwar" },
+            { "f", "f01", "green_tee", "sky_jeans" }, { "m", "m03", "blue_shirt", "chinos" }, { "f", "f03", "leather_jacket", "dark_jeans" }, { "m", "m02", "cream_sweater", "brown_trousers" },
             { "f", "f04", "zip_hoodie", "black_cargos" }, { "m", "m01", "denim_jacket", "light_jeans" }, { "f", "f02", "pink_blazer", "worn_jeans" }, { "m", "m04", "track_jacket", "blue_jeans" },
         };
 

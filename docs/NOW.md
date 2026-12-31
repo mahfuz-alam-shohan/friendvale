@@ -2,16 +2,56 @@
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
+- Before a run: `bash tools/check/code.sh /tmp/work` and `python3 tools/check/shaders.py` find typing mistakes in code and shaders in a minute, without Unity.
+
 ## Newest first
 
+- **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
+  along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. The live server, a store file and main wait for the owner's yes.
 - **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
   release are the owner's. No pretend phone: the owner tries the game on their own phone. Next: "Fix first" in `docs/store/README.md`.
+- **Garage, car wash, petrol station** (branch `cars`, with main merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
+  repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
+  a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
+  **Goes on since Dec 30, 13:20 UTC.** State:
+  - Done and checked in run 52731059833 (11:43 UTC, commit c09650b): 221 of 221 editor tests, 16 of 17 play tests. Its pictures are in `docs/pictures`
+    (`sun-place-*`, `sun-crash-*`, `car-*`, `people-*`). It made no app, since one test failed.
+  - Changed after that run, checked only without Unity (`code.sh`, `shaders.py`, `cycles.py` are clean), so no picture shows it yet:
+    the failed test (a cone in a row was stopped by the next cone and pressed under the car: `LooseThings.Bump` waits 0.08 s now, not 0.25);
+    the sun's gleam on glass and paint, which had grown too wide (`Car.shader`, compared with `before_after.py`); lamplight of the three places at night,
+    too weak and pinkish at its rim (`LampLight.shader` `_Most`, layers in `TownBuilder.Gleam`, material `PlaceLight`); a thin gap over the garage's big doors
+    (`tools/art/places.py`); two more stops in the speed test, petrol station at night and garage inside; main of 0.1.114 is merged in.
+  - Run 52759127136 (13:24 UTC, f548184) showed those: all 17 play tests pass, 220 of 221 editor tests. The one that failed: `tree-birch` had 96 draws, the share is 95, since
+    the places' lamplight was a surface of its own. No app. Its pictures are in `docs/pictures`.
+  - Run 52766775406 (14:29 UTC, 530a88b): all 221 editor and 17 play tests pass, `tree-birch` 95 draws, app 0.1.121 on `phone-build`. Seen in Unity and good: crashed cars
+    (`bay.py`, `onCar` in `Car.shader`, `CarDents.cs`), the pool of light on the forecourt, the light before the garage's doors, clean walls inside.
+  - Run 52778406148 (15:39 UTC, b6540c5): all 221 editor and 17 play tests pass, app 0.1.123 on `phone-build`. The roof over the pumps is white paint below
+    (`service.py`: canopy), so its lamps light it; `sun-place-petrol*` look right by day and night. Nothing is left open on this branch.
+  - Next step: merge `cars` into main, but only when the owner says so (his phone's speed test was to come first). Main may have moved on: bring it in here first and run the tests.
+  - Still weak: car insides dark (the maker's own, the owner's choice), torn chrome a little jagged close up. Not tried on a real phone.
+  - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
+- **Branch `fixes`** (from the owner's first try of the Play version, Dec 30: "why do all things moves with me", "Check characters"). Not in main; merging and a new store
+  file wait for the owner's yes. Online play is another job on another branch: nothing in `Code/Online` or `server/` is touched here.
+  - *Leaves and grass stood in a different place at every step.* They turned toward the player's place, so all of them moved as one walked: 4.2 cm a metre for leaves, 1.9 cm
+    for grass turning, 2.8 to 6.6 cm for grass growing. Now 0 (`tools/art/walk.py` measures it and draws it). Measured on a computer; that this is all the owner saw is a guess.
+    Still true: tufts are flat cards that turn when the camera turns; far trees face the camera; trees change model at 17 to 20 m on Low.
+  - *People:* m02 and f03 are new people with everyday clothes; the long shirts and the scarf are gone. Necks and chests are one skin, hands and arms take the face's colour, cloth
+    of a skin-like colour is no longer tinted (`tools/people/parts.py`: `hand_tone`, `chest`, "bare" in `make_body`). `tools/people/check.py` finds clothes that poke
+    through when sitting: worst is the wrap cardigan, about 3 cm, as before. Still weak: faces stare a little, the stance is stiff.
+  - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look` and `Beside`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m
+    in one frame, so the whole world jumped forward. Trees don't move it any more: what stands between view and player thins out (`Foliage.shader`, `Thin`, given by the global
+    `_FvWatch`; through MSAA, no see-through layer; 2.8 cycles a dot as before, 20.3 a corner, was 18.9). A post that stays 0.18 s brings the view in softly. Walls are felt up to
+    30 degrees ahead and met softly, 0.9 to 2.3 m a frame at worst where it was 4.5; the view is never behind one. Kerbs lift it with the body. Leaves within two metres of the
+    camera close up, counted straight ahead (counted as a distance, a pine's boughs beside the camera filled the picture, blurred: `land-3`), and a tuft thins by its middle and reach. In a car, trees still bring the camera in, softly (`Ride`).
+  - *Ends of the world:* players and cars stop 12 m before the map's edge instead of falling off; whoever falls through the ground is put back on it. Android's back on the menu
+    puts the game away (it did nothing).
+  - Run 52800753430 (Dec 30, 17:39 UTC, with main as of 0.1.124 in it): 227 of 227 editor and 16 of 16 play tests passed; the pictures in `docs/pictures` are from it. Not tried on a phone.
 - **App 0.1.114, speed** (run 52729619876, 10:58 UTC; all editor and play tests passed, merged into main; waits for the owner's speed test): the owner's speed test of 0.1.100 was slower than 0.1.69. Cause: the wear on walls and streets took a third more arithmetic a dot, which
   the old budget did not count. Houses and streets now take 6.8 cycles a dot (12.8 before) and run on twice as many dots at once, with the same look. Every surface
   has a limit in cycles now (`tools/mali`, `docs/speed-budget.md`, its own check on GitHub when a shader changes): give a new shader its line there. The speed test
-  was made anew: seven minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
+  was made anew: eight minutes, one screen; it also draws the town with 0.1.100's shader (`Resources/SpeedTest/TownOf0100.shader`, delete it once the gain is known).
 - **App 0.1.100** (run 52706583881, 08:20 UTC): everything stands in the ground now. Trunks widen into roots, bushes grow from the soil, bare earth and shade lie at
   the foot of trees, walls, fences and benches (`Editor/Town/Footings.cs`: marks worked into each cell's own map; `tools/art/nature.py`); the barn house's roof meets
   its walls. Faster on High with the same look: soft shadows with 4 reads in place of 9, trees drawn from near to far, the leaves nearest the sun first in the
@@ -23,8 +63,6 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   balls that fly when hit; the makers' own dark insides, all six with seat patterns and screens that show a picture; a slim health bar. 210 of 213 editor tests passed,
   3 were skipped because that run took no new pictures (they passed in run 52691310015), 16 of 16 play tests passed; merged into main. Not tried on a phone yet.
   Test drives: `Tests/PlayMode/CarMotionTests.cs`; the same sums without Unity: `tools/cars/drive`.
-- **For the garage step:** the inner mirror is a flat dark shape, the steering wheel's rim has corners up close and the gear lever is simple. Small bright dots under
-  the shut front doors were changed in `Car.shader` (a shut door is no longer turned by zero); look at them in the next run's `car-front-noon`.
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
@@ -112,7 +150,7 @@ All five have fixes in `land` and `all`. None is confirmed on the phone.
 7. **The town is too whitish, not vibrant, and the houses look "built today":** warmer, deeper daylight in `SkyMood`, warmer pavements, trims and fences, then
    ageing (rain marks, darker wall bottoms, worn paint, moss, leaves, grass over edges). World work, before water.
 
-**Look faults seen in the pictures, not fixed:** the woman's scarf has a jagged grey edge over her dress (she no longer walks behind the menu); window trim and panel edges of
+**Look faults seen in the pictures, not fixed:** window trim and panel edges of
 the blue car are jagged close up (`car-driver.png`); the open door in `car-door.png` has a torn outline; `car-front-morning.png` was drawn with wrong
 colours (first drawing on the build server, as with people); tall meadow grass stands in clumps that look too alike.
 **Clothes screen:** the mixed-up small pictures in `screen-clothes.png` came from the picture tool's made-up game. The game itself was right. Both now use
@@ -120,7 +158,7 @@ colours (first drawing on the build server, as with people); tall meadow grass s
 
 ## Next, in this order
 
-1. Play Store fixes, one street with real-life mess as a sample, then the cars' inside, camera button and the scarf, in the order the owner says.
+1. Play Store fixes, one street with real-life mess as a sample, then the cars' inside and the camera button, in the order the owner says.
 2. Run `all` (world and build_apk on), look at `screen-*.png`, merge into main when it passes, hand over the APK. Each build signs with a new random key,
    so the old app must be removed first. The owner keeps a test key outside this repo that solves this. Never commit it.
 3. Ask for a photo of the Speed test's last screen and a short video of the meadow, a drive, and two phones in one world.

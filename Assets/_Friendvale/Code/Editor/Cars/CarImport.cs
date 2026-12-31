@@ -12,17 +12,17 @@ namespace Friendvale.EditorTools
         {
             if (!assetPath.StartsWith(Folder)) return;
             var importer = (TextureImporter)assetImporter;
-            bool surface = assetPath.Contains("_surface"), street = assetPath.Contains("street"), dust = assetPath.EndsWith("dust.png");
+            bool surface = assetPath.Contains("_surface"), dust = assetPath.EndsWith("dust.png");
             importer.textureType = TextureImporterType.Default;
             importer.sRGBTexture = !surface && !dust;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = false;
             importer.mipmapEnabled = true;
             importer.streamingMipmaps = false;
-            importer.wrapModeU = street || dust ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            importer.wrapModeU = dust ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             importer.wrapModeV = dust ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-            importer.filterMode = street ? FilterMode.Trilinear : FilterMode.Bilinear;
-            importer.anisoLevel = street ? 1 : 2;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.anisoLevel = 2;
             importer.isReadable = false;
             importer.maxTextureSize = 2048;
             importer.textureCompression = TextureImporterCompression.Compressed;

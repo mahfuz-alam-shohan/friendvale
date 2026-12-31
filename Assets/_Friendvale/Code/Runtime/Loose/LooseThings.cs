@@ -243,7 +243,7 @@ namespace Friendvale
             going.y = 0f;
             float speed = going.magnitude;
             if (speed < 2.5f || Vector3.Dot(Rigid.worldCenterOfMass - car.worldCenterOfMass, going) < 0f) return;      // only what lies ahead of it
-            nextFling = Time.time + 0.25f;
+            nextFling = Time.time + 0.08f;       // short: when the next cone in a row stops it, the bumper is there again within a quarter of a second
             var way = going / speed;
             var side = Vector3.Cross(Vector3.up, way);
             float light = Mathf.InverseLerp(24f, 3f, Rigid.mass), off = Mathf.Clamp(Vector3.Dot(at - car.worldCenterOfMass, side), -1f, 1f);

@@ -12,7 +12,7 @@ namespace Friendvale.EditorTools
     /// Small choices (which tree, where the bench) come from a hash of the plot's id, so a rebuild gives the
     /// same town. This class only makes faces and lists; TownAssembler puts them into the scenes.
     /// </summary>
-    public sealed class TownBuilder
+    public sealed partial class TownBuilder
     {
         public const float BlockSize = 64f;
 
@@ -35,6 +35,8 @@ namespace Friendvale.EditorTools
             public Vector3 origin;
             public readonly MeshBatch near = new MeshBatch();
             public readonly MeshBatch far = new MeshBatch();
+            /// <summary>What fills the openings of a house one can walk into while its inside isn't there: shown near by until then. Null for all others.</summary>
+            public MeshBatch shut;
         }
 
         public struct Plant { public string kind; public Vector3 at; public float yaw, size; public int seed; }
@@ -48,6 +50,10 @@ namespace Friendvale.EditorTools
         /// <summary>Where a street lamp lights the ground at night, and how far.</summary>
         public struct Glow { public Vector3 at; public float radius; }
         public readonly List<Glow> glows = new List<Glow>();
+        /// <summary>A four-cornered piece of lamplight on anything else: a yard, a wall. Each corner says where it lies in the pool; 0,0 is brightest, and
+        /// there is none left at a distance of 1. Layers: each doubles what lies under it.</summary>
+        public struct Gleam { public Vector3 a, b, c, d; public Vector2 ua, ub, uc, ud; public int layers; public bool street; }
+        public readonly List<Gleam> gleams = new List<Gleam>();
         public readonly RoadNet net;
         /// <summary>The marks that all this leaves on open ground.</summary>
         public readonly Footings feet = new Footings();
@@ -69,6 +75,8 @@ namespace Friendvale.EditorTools
         public void Build()
         {
             var streets = new StreetMesher(net, p => BlockAt(p).streets);
+            foreach (var d in map.town.plots)
+                foreach (var e in ServicePlaces.Drives(d)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, e.Along, 0f), half = e.Half });
             foreach (var d in map.town.plots)
                 if (DriveOf(d, out float along, out float half)) streets.driveways.Add(new StreetMesher.Driveway { at = World(d, along, 0f), half = half });
             streets.Build();
@@ -189,6 +197,7 @@ namespace Friendvale.EditorTools
 
             var paints = new Paints { wall = Faded(ModelLibrary.Hex(d.wall), d.id, 31), roof = Faded(ModelLibrary.Hex(d.roof), d.id, 41), accent = Faded(ModelLibrary.Hex(d.accent), d.id, 51) };
             if (d.building == "green") { Green(d, plot); return; }
+            if (ServicePlaces.Is(d.building)) { Service(d, plot, paints); return; }
             if (d.building == "playground") Playground(d, plot);
             else Home(d, plot, paints);
             FenceIn(d, plot, paints);
@@ -234,6 +243,7 @@ namespace Friendvale.EditorTools
             float soil, reach, shade, fall;
             switch (model)
             {
+                case "canopy": case "price_board": case "garage_shut": case "carwash_shut": case "petrol_shut": return;      // on paving
                 case "bench": case "picnic": case "swings": case "slide": soil = 0.85f; reach = 0.55f; shade = 0.34f; fall = 0.35f; break;   // worn by feet
                 case "fence_board": hz = 0.05f; soil = 0.85f; reach = 0.30f; shade = 0.55f; fall = 0.34f; break;
                 case "fence_wall": soil = 0.85f; reach = 0.28f; shade = 0.6f; fall = 0.4f; break;

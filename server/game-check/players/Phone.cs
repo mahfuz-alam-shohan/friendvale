@@ -45,7 +45,7 @@ sealed class Phone
         Clock = new WorldClock(Tick(), TrueNow() + (id - 3) * 20_000); // phones' own clocks are often wrong
         var key = new byte[Wire.KeyBytes];
         new Random(id + 1).NextBytes(key);
-        Room = new OnlineRoom(new Uri($"ws://127.0.0.1:{Network.Port}"), key, Clock, address => new WebSocketLink(address, Tick));
+        Room = new OnlineRoom(new Uri($"ws://127.0.0.1:{Network.Port}"), key, Clock, (address, hello, patience) => new WebSocketLink(address, hello, patience, Tick));
     }
 
     long Tick() => counterStart + counter.ElapsedMilliseconds;
@@ -104,6 +104,7 @@ sealed class Phone
         long tick = Tick();
         long now = Clock.Now(tick);
         Room.Step(tick, now, me);
+        Ride(trueNow);
         long took = Stopwatch.GetTimestamp() - start;
         memory = GC.GetAllocatedBytesForCurrentThread() - memory;
         LoopMemory += memory;
@@ -116,6 +117,31 @@ sealed class Phone
         StepMs.Add(took * 1000.0 / Stopwatch.Frequency);
         Frames++;
         Check(Clock.Now(tick), trueNow);
+    }
+
+    /// <summary>Two and two share a car: phone 1 drives phone 0, phone 3 drives phone 2. The driver says now and then how the car is.</summary>
+    void Ride(long trueNow)
+    {
+        if (!Room.Cars.On || Room.State != RoomState.Here || trueNow < nextInCar) return;
+        nextInCar = trueNow + 3000;
+        int car = Id / 2 + 1, seat = Drives ? 0 : 1;
+        if (Room.Cars.MyCar == 0) Room.Cars.Sit(car, seat);
+        else if (Drives)
+        {
+            new Random(Id * 1000 + ++told).NextBytes(state);
+            Room.Cars.Tell(car, state, state.Length);
+        }
+    }
+    long nextInCar;
+    int told;
+    readonly byte[] state = new byte[40];
+
+    /// <summary>All the cars as this phone knows them: who sits where, and how each one is.</summary>
+    public string CarsNow()
+    {
+        lock (Room)
+            return string.Join(" ", Room.Cars.All.OrderBy(c => c.Number).Select(c =>
+                c.Number + ":" + string.Join(",", c.Seats) + ":" + (c.State == null ? "-" : Convert.ToHexString(c.State, 0, 6))));
     }
 
     void Check(long now, long trueNow)

@@ -11,6 +11,10 @@ namespace Friendvale.Cars
         /// <summary>Its usual paint, one of the finishes.</summary>
         public string finish;
         public float topSpeed = 38f, pull = 3.6f, brake = 9f;    // m/s and m/s²
+        /// <summary>Metres on a full tank. Shorter than life, or nobody would ever see a pump.</summary>
+        public float range = 30000f;
+        /// <summary>It is charged, not filled.</summary>
+        public bool electric;
         public string[] colours;
         /// <summary>What it is like to drive.</summary>
         public CarSetup drive;
@@ -44,12 +48,16 @@ namespace Friendvale.Cars
     {
         public CarKind[] kinds;
         public CarFinish[] finishes;
+        /// <summary>The garage's paints, as #RRGGBB.</summary>
+        public string[] paints;
         public CarDusting dusting;
         static CarKinds all;
 
         static CarKinds File => all ??= JsonUtility.FromJson<CarKinds>(Resources.Load<TextAsset>("Cars/kinds").text);
         public static CarKind[] All => File.kinds;
         public static CarFinish[] Finishes => File.finishes;
+        public static string[] Paints => File.paints;
+        public static Color32 Paint(int i) => ColorUtility.TryParseHtmlString(File.paints[i], out var c) ? c : Color.gray;
         public static CarDusting Dusting => File.dusting ??= new CarDusting();
 
         /// <summary>A kind of paint by name; the first one when there is none of that name.</summary>

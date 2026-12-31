@@ -41,10 +41,20 @@ export interface SavedPlace {
   move: Uint8Array | null;
 }
 
+/** A car that somebody used in this world. The others stand where the game puts them. */
+export interface SavedCar {
+  car: number;
+  /** A player number for each seat, 0 = free. Seat 0 drives. */
+  seats: number[];
+  /** Where it was left, its look and its damage, as the phone of its last driver said. Null = never told. */
+  state: Uint8Array | null;
+}
+
 export interface Saved {
   world: SavedWorld | null;
   places: SavedPlace[];
   removed: string[];
+  cars: SavedCar[];
 }
 
 export interface Host {
@@ -56,6 +66,7 @@ export interface Host {
   savePlace(place: SavedPlace): void;
   deletePlace(number: number): void;
   saveRemoved(keyHash: string): void;
+  saveCar(car: SavedCar): void;
   /** Forget everything about this world. */
   deleteAll(): void;
 

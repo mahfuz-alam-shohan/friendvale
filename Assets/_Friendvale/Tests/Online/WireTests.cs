@@ -99,7 +99,7 @@ namespace Friendvale.Tests
             Assert.AreEqual(3, m.Byte());
             Assert.AreEqual(Now, m.Time());
             Assert.AreEqual(0x0123456789abcdefUL, m.Seed());
-            Assert.AreEqual(3, m.Byte());
+            Assert.AreEqual(7, m.Byte());
             Assert.AreEqual("BCD234", m.Text(Wire.CodeLetters));
             Assert.AreEqual(2, m.Byte());
             Assert.AreEqual(1, m.Byte());

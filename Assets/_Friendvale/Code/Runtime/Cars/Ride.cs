@@ -17,6 +17,19 @@ namespace Friendvale.Cars
         public static Ride Current { get; private set; }
 
         public CarBody In { get; private set; }
+        /// <summary>0 at the wheel, 1 beside the driver, 2 and 3 behind.</summary>
+        public int Seat { get; private set; }
+        /// <summary>The car the player drives; null for a passenger.</summary>
+        public CarBody Own => Seat == 0 ? In : null;
+
+        /// <summary>Playing together: whether nobody else has a seat. Null: every seat is free.</summary>
+        public static System.Func<CarBody, int, bool> SeatFree;
+        /// <summary>Friends are here, so riding along makes sense.</summary>
+        public static bool Friends;
+        /// <summary>Told as soon as the player goes for a seat, and when they stand beside the car again.</summary>
+        public static event System.Action<CarBody, int> Sits;
+        public static event System.Action<CarBody, int> Left;
+
         /// <summary>The car whose button shows.</summary>
         public CarBody Beside { get; private set; }
         /// <summary>Told when the player gets in (the car) or out (null).</summary>
@@ -47,7 +60,7 @@ namespace Friendvale.Cars
 
         void OnDestroy()
         {
-            if (Current == this) { Current = null; Wheel.Driving = Wheel.CanGetIn = Wheel.CanGetOut = Wheel.Busy = false; }
+            if (Current == this) { Current = null; Wheel.Driving = Wheel.CanGetIn = Wheel.CanGetOut = Wheel.Busy = Wheel.Passenger = Wheel.CanRide = false; }
             Draw.Clear();
         }
 
@@ -57,10 +70,31 @@ namespace Friendvale.Cars
         public bool Moving { get; private set; }
 
         /// <summary>The door opens, the player gets in, the door shuts and the car is theirs.</summary>
-        public void GetIn(CarBody car)
+        public void GetIn(CarBody car, int seat = 0)
         {
-            if (In != null || car == null || Moving) return;
+            if (In != null || car == null || Moving || seat >= car.Car.Kind.seats.Length || !Free(car, seat)) return;
+            Seat = seat;
             StartCoroutine(Into(car));
+            Sits?.Invoke(car, seat);
+        }
+
+        static bool Free(CarBody car, int seat) => seat == 0 && car.Followed ? false : SeatFree == null || SeatFree(car, seat);
+
+        /// <summary>The seats on the left get in on the left. Only the front doors open; whoever sits behind climbs past.</summary>
+        int Side => (Seat & 1) == 0 ? -1 : 1;
+
+        /// <summary>The best free seat to ride along: beside the driver, else the one behind that is nearer. -1: none.</summary>
+        int RideSeat(CarBody car)
+        {
+            int seats = car.Car.Kind.seats.Length;
+            if (seats > 1 && Free(car, 1)) return 1;
+            bool left = car.transform.InverseTransformPoint(transform.position).x < 0f;
+            for (int i = 0; i < 2; i++)
+            {
+                int s = left == (i == 0) ? 2 : 3;
+                if (seats > s && Free(car, s)) return s;
+            }
+            return -1;
         }
 
         IEnumerator Into(CarBody car)
@@ -81,14 +115,15 @@ namespace Friendvale.Cars
             car.Hit += Knock;
             looked = 0f; lookTurn = 0f; lookUp = 0f;
             var here = transform.position;
+            int side = Side;
             var facing = transform.rotation;
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f)
             {
-                car.Car.LeftDoor = t;
-                transform.SetPositionAndRotation(Vector3.Lerp(here, On(CarPark.Door(car, -1)), t), Quaternion.Slerp(facing, car.transform.rotation, t));
+                Door(car, side, t);
+                transform.SetPositionAndRotation(Vector3.Lerp(here, On(CarPark.Door(car, side)), t), Quaternion.Slerp(facing, car.transform.rotation, t));
                 yield return null;
             }
-            car.Car.LeftDoor = 1f;
+            Door(car, side, 1f);
             Show(false);
             var body = PlayerBody.Current;
             if (body != null && body.Person != null && body.Person.Dressed)
@@ -100,9 +135,9 @@ namespace Friendvale.Cars
                 inside = 1f;
             }
             Changed?.Invoke(car);
-            for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.4f) { car.Car.LeftDoor = t; yield return null; }
-            car.Car.LeftDoor = 0f;
-            car.Drive(true);
+            for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.4f) { Door(car, side, t); yield return null; }
+            Door(car, side, 0f);
+            if (Seat == 0) car.Drive(true);
             Moving = false;
         }
 
@@ -118,21 +153,24 @@ namespace Friendvale.Cars
         {
             Moving = true;
             var car = In;
-            car.Drive(false);
+            int seat = Seat;
+            if (seat == 0) car.Drive(false);
             car.Hit -= Knock;
-            int side = Free(CarPark.Door(car, -1)) || !Free(CarPark.Door(car, 1)) ? -1 : 1;
+            int side = Free(CarPark.Door(car, Side)) || !Free(CarPark.Door(car, -Side)) ? Side : -Side;
             var place = CarPark.Door(car, side);
             if (!Free(place)) place = car.transform.position + Vector3.up * (car.Car.Model.Box.max.y + 0.1f);
+            var there = car.transform.InverseTransformPoint(place);     // beside the car, wherever it is by then
             if (!atOnce) for (float t = 0f; t < 1f; t += Time.deltaTime / 0.4f) { Door(car, side, t); yield return null; }
             if (person != null)
             {
-                person.WillStand(car.transform.InverseTransformPoint(place));
+                person.WillStand(there);
                 if (!atOnce) for (; inside > 0f; inside -= Time.deltaTime / 0.85f) yield return null;
                 person = null;
                 PlayerBody.Current.Away = false;
             }
             In = null;
-            transform.SetPositionAndRotation(On(place), Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
+            Seat = 0;
+            transform.SetPositionAndRotation(On(car.transform.TransformPoint(there)), Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
             feet.enabled = true;
             player.enabled = true;
             player.HasCamera = true;
@@ -140,8 +178,10 @@ namespace Friendvale.Cars
             if (cam != null) cam.fieldOfView = usual;
             Show(true);
             Changed?.Invoke(null);
+            Left?.Invoke(car, seat);
             if (!atOnce) for (float t = 1f; t > 0f; t -= Time.deltaTime / 0.5f) { Door(car, side, t); yield return null; }
             Door(car, side, 0f);
+            Door(car, -side, 0f);
             car.Car.Main = false;
             Moving = false;
         }
@@ -179,6 +219,7 @@ namespace Friendvale.Cars
         int steerFinger = -1, lookFinger = -1, buttonFinger = -1;
         float steerFrom, wheel;
         float gas, brake;
+        int ride = -1;      // the seat the ride button gives
 
         static bool Inside(Rect r, Vector2 p) { float g = H * 0.03f; return p.x > r.xMin - g && p.x < r.xMax + g && p.y > r.yMin - g && p.y < r.yMax + g; }
         static bool Inside(Vector3 c, Vector2 p) => (p - (Vector2)c).magnitude < c.z * 1.3f;
@@ -187,7 +228,9 @@ namespace Friendvale.Cars
         {
             Drives();
             Wheel.Driving = In != null && !Moving && !Led && !player.Led;
-            Wheel.CanGetIn = In == null && Beside != null && !Moving;
+            Wheel.Passenger = In != null && Seat != 0;
+            Wheel.CanGetIn = In == null && Beside != null && !Moving && Free(Beside, 0);
+            Wheel.CanRide = In == null && Beside != null && !Moving && ride > 0;
             Wheel.CanGetOut = Wheel.Driving && Mathf.Abs(In.Speed) < 2f;
             Wheel.Speed = In != null ? In.Speed : 0f;
             Wheel.Busy = Moving;
@@ -199,13 +242,17 @@ namespace Friendvale.Cars
             {
                 // A menu or a scene has the camera: the car stops and waits.
                 Beside = null;
-                if (In != null && !Led && !Moving) { gas = brake = 0f; In.Wheel = In.Gas = 0f; In.Brake = In.Speed > 0.6f ? 1f : 0f; }
+                if (Own != null && !Led && !Moving) { gas = brake = 0f; In.Wheel = In.Gas = 0f; In.Brake = In.Speed > 0.6f ? 1f : 0f; }
                 return;
             }
             if (In == null)
             {
                 Beside = player.enabled && player.HasCamera && !player.Led && !Moving ? park.InReach(transform.position, 1.9f) : null;
-                if (Beside != null && Pressed(CarCircle, Keyboard.current?.eKey)) GetIn(Beside);
+                if (Beside != null && Mathf.Abs(Beside.Speed) > 1.5f) Beside = null;
+                ride = Beside != null && Friends ? RideSeat(Beside) : -1;
+                bool drives = Beside != null && Free(Beside, 0);
+                if (Beside != null && Wheel.TakeSeat() && ride > 0) GetIn(Beside, ride);
+                else if (Beside != null && (drives || ride > 0) && Pressed(CarCircle, Keyboard.current?.eKey)) GetIn(Beside, drives ? 0 : ride);
                 return;
             }
             Beside = null;
@@ -213,10 +260,11 @@ namespace Friendvale.Cars
             if (Moving) return;
             player.HasCamera = false;   // a scene may have given it back to the walker
             // The world loads round the player, so the player goes along.
-            transform.SetPositionAndRotation(In.transform.TransformPoint(In.Car.Kind.seats[0]), In.transform.rotation);
-            if (Led) return;
+            transform.SetPositionAndRotation(In.transform.TransformPoint(In.Car.Kind.seats[Seat]), In.transform.rotation);
+            if (Led && Seat == 0) return;
             float turn = 0f, go = 0f, stop = 0f;
             if (Wheel.Shown) Listen(ref turn, ref go, ref stop); else Read(ref turn, ref go, ref stop);
+            if (Seat != 0) { gas = brake = wheel = 0f; if (Mathf.Abs(In.Speed) < 2f && Pressed(OutCircle, Keyboard.current?.eKey)) GetOut(); return; }
             wheel = turn;
             // Pedals have travel: half of it at once, the rest a little slower, and up again quickly. A short tap is a gentle push.
             gas = Mathf.MoveTowards(gas, go, (go < gas ? 9f : gas < 0.5f ? 5.5f : 2.6f) * Time.deltaTime);
@@ -311,19 +359,18 @@ namespace Friendvale.Cars
 
         void LateUpdate()
         {
-            if (In != null && person != null) In.Car.Hold(person, 0, Mathf.Clamp01(inside));
+            if (In != null && person != null) In.Car.Hold(person, Seat, Mathf.Clamp01(inside));
             if (In == null || eye == null || SceneStage.Active) return;
             float dt = Time.deltaTime, speed = In.Speed;
             var car = In.transform;
-            var body = In.Rigid;
-            var going = body.isKinematic ? Vector3.zero : body.linearVelocity;
+            var going = In.Going;
             // The camera swings round behind the car, a little late and without a jerk at either end, as somebody who holds it would. At speed it
             // looks where the car goes rather than where it points, and a touch into the bend.
             float share = Mathf.Clamp01(Mathf.Abs(speed) / 35f), turn = car.eulerAngles.y;
             if (speed > 4f)
             {
                 float way0 = Mathf.Atan2(going.x, going.z) * Mathf.Rad2Deg, on = Mathf.Clamp01((speed - 4f) / 8f);
-                turn += Mathf.Clamp(Mathf.DeltaAngle(turn, way0), -20f, 20f) * 0.5f * on + In.Motion.Steer * 0.3f * on;
+                turn += Mathf.Clamp(Mathf.DeltaAngle(turn, way0), -20f, 20f) * 0.5f * on + (In.Followed ? In.Car.Steer : In.Motion.Steer) * 0.3f * on;
             }
             yaw = Mathf.SmoothDampAngle(yaw, turn, ref yawSpeed, Mathf.Lerp(0.36f, 0.22f, share), 400f, dt);
             looked -= dt;
@@ -374,11 +421,10 @@ namespace Friendvale.Cars
                 return;
             }
             if (Led || Moving) return;
-            Draw.Pedal(GasPedal, gas);
-            Draw.Pedal(BrakePedal, brake);
+            if (Seat == 0) { Draw.Pedal(GasPedal, gas); Draw.Pedal(BrakePedal, brake); }
             if (Mathf.Abs(In.Speed) < 2f) Draw.Round(OutCircle, Draw.Door, 0.65f);
             var bar = new Vector2(Screen.safeArea.xMin + H * 0.30f, Screen.safeArea.yMin + H * 0.20f);
-            Draw.Steering(bar, H * 0.17f, wheel);
+            if (Seat == 0) Draw.Steering(bar, H * 0.17f, wheel);
             Draw.Speed(new Vector2(Screen.safeArea.center.x, Screen.safeArea.yMin + H * 0.07f), Mathf.Abs(In.Speed) * 3.6f);
         }
 

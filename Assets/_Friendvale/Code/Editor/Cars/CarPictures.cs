@@ -93,6 +93,18 @@ namespace Friendvale.EditorTools
                 Shot("car-door-driver", new Vector3(-3.4f, 1.55f, -0.6f), new Vector3(-0.5f, 0.85f, 0f), 40f, TimeOfDay.Noon);
                 car.LeftDoor = 0f;
                 Shot("car-driver", new Vector3(-1.9f, 1.5f, 3.4f), new Vector3(-0.1f, 0.95f, 0.1f), 34f, TimeOfDay.Noon);
+                // Every seat taken, as when friends ride along.
+                var behind = new List<Person>();
+                if (kind.seats.Length > 3)
+                {
+                    behind.Add(Somebody(new Look("f", "f01", "green_tee", "sky_jeans")));
+                    behind.Add(Somebody(new Look("m", "m01", "red_henley", "indigo_jeans")));
+                    car.Hold(behind[0], 2); car.Hold(behind[1], 3);
+                    Shot("car-friends", new Vector3(0.5f, 1.7f, 4.1f), new Vector3(0f, 0.95f, -0.3f), 27f, TimeOfDay.Noon);
+                    Shot("car-friends-side", new Vector3(-3.6f, 1.45f, -0.5f), new Vector3(0f, 0.95f, -0.3f), 40f, TimeOfDay.Noon);
+                }
+                foreach (var p in behind) Object.DestroyImmediate(p.gameObject);
+                Friends(car, driver, friend, Shot);
                 Shot("car-chase", new Vector3(0f, 2.3f, -6.4f), new Vector3(0f, 1.0f, 2f), 58f, TimeOfDay.Noon);
                 driver.Hidden = friend.Hidden = true;
                 float near = cam.nearClipPlane; cam.nearClipPlane = 0.06f;
@@ -121,6 +133,8 @@ namespace Friendvale.EditorTools
                 car.LeftDoor = 0f;
                 car.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
                 Shot("car-cones", new Vector3(-7.5f, 1.7f, 12f), new Vector3(-1.5f, 0.5f, 5f), 46f, TimeOfDay.Noon);
+                car.gameObject.SetActive(false);
+                PlacePictures.Take(cam, mood, trees, grass, town);
                 Debug.Log("[Friendvale] Pictures of cars taken.");
             }
             finally
@@ -132,6 +146,34 @@ namespace Friendvale.EditorTools
                 cam.fieldOfView = 58f;
                 mood.SetTime(TimeOfDay.Noon, instant: true);
                 if (sun != null) sun.shadows = keep;
+            }
+        }
+
+        /// <summary>A friend and the player with one car, from where the game's own camera is, and the two of them close up.</summary>
+        static void Friends(Car car, Person friend, Person me, System.Action<string, Vector3, Vector3, float, TimeOfDay> shot)
+        {
+            var box = car.Model.Box;
+            // The friend waits at the wheel, the player comes to the free door: the moment the seat button shows.
+            Stand(me, new Vector3(box.max.x + 0.75f, 0f, -0.6f), -75f);
+            shot("car-friend-waits", new Vector3(4.6f, 2.5f, -3.9f), new Vector3(0.4f, 1.0f, 0.3f), 58f, TimeOfDay.Noon);
+            // Both beside the car.
+            Stand(friend, new Vector3(box.max.x + 0.6f, 0f, 0.7f), 120f);
+            shot("car-friend-beside", new Vector3(4.9f, 2.0f, -2.6f), new Vector3(0.7f, 1.0f, 0.2f), 50f, TimeOfDay.Noon);
+            // Side by side, close enough to see both.
+            car.Hold(friend, 0); car.Hold(me, 1);
+            shot("car-two-front", new Vector3(0.2f, 1.42f, 3.5f), new Vector3(0f, 1.08f, -0.2f), 26f, TimeOfDay.Noon);
+            shot("car-two-side", new Vector3(1.75f, 1.45f, 2.7f), new Vector3(0f, 1.05f, -0.25f), 30f, TimeOfDay.Noon);
+            // What the passenger sees: the game's camera behind the car (Ride.LateUpdate), 11 degrees down.
+            float back = box.size.z * 0.5f + 3.9f;
+            var middle = new Vector3(0f, box.max.y * 0.82f, 0f);
+            var way = Quaternion.Euler(11f, 0f, 0f) * Vector3.back;
+            shot("car-passenger-sees", middle + way * back, middle, 58f, TimeOfDay.Noon);
+
+            void Stand(Person p, Vector3 at, float turn)
+            {
+                var place = car.transform.TransformPoint(at);
+                place.y = Ground(place);
+                for (int i = 0; i < 30; i++) p.Move(place, car.transform.eulerAngles.y + turn, true, 0f, false);
             }
         }
 
@@ -255,7 +297,7 @@ namespace Friendvale.EditorTools
 
         static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
 
-        static Person Somebody(Look look)
+        internal static Person Somebody(Look look)
         {
             var p = new GameObject("Person") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Person>();
             p.Main = true;
@@ -292,7 +334,7 @@ namespace Friendvale.EditorTools
             return (spot, turn);
         }
 
-        static float Ground(Vector3 at)
+        internal static float Ground(Vector3 at)
         {
             float land = MapLayout.HeightAt(at.x, at.z);
             // The land lies a little lower under streets and squares; their own surface is what counts.

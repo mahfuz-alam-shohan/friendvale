@@ -107,11 +107,25 @@ namespace Friendvale
 
         // ---------------------------------------------------------------- every frame
 
+        /// <summary>Back on the menu puts the game away, as in any other app; it stays open where it was.</summary>
+        static void BehindOtherApps()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            using (var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = unity.GetStatic<AndroidJavaObject>("currentActivity"))
+                activity?.Call<bool>("moveTaskToBack", true);
+#endif
+        }
+
         void Update()
         {
             TakeThumbs();
             var keys = Keyboard.current;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame) show.Back();   // Android's back
+            if (keys != null && keys.escapeKey.wasPressedThisFrame)   // Android's back
+            {
+                if (show.On == Show.Page.Menu && show.Open == Show.Paper.None && !show.Busy) BehindOtherApps();
+                else show.Back();
+            }
             if (keyboard == null) return;
             if (keyboard.status == TouchScreenKeyboard.Status.Visible) return;
             if (keyboard.status == TouchScreenKeyboard.Status.Done) Rename(keyboard.text);
@@ -125,12 +139,13 @@ namespace Friendvale
             show.SafeLeft = safe.xMin / pen.Scale;
             show.SafeRight = (Screen.width - safe.xMax) / pen.Scale;
             hand.Begin(Time.unscaledDeltaTime);
-            bool still = show.StartShown;
+            bool still = show.StartShown, garage = show.On == Show.Page.Garage;
             var paper = show.Open;
             show.Draw(Time.unscaledDeltaTime);
             stage.Rolls = show.On != Show.Page.Start;
             easel.Show(pen);
             if (Debug.isDebugBuild && !Application.isEditor) Tell();
+            if (garage && show.On != Show.Page.Garage) easel.Forget(Ink.Rims);
             if (still && !show.StartShown) easel.Forget(Ink.Start);
             if (paper == Show.Paper.Clothes && show.Open != paper) easel.Forget(Ink.Clothes);
         }
@@ -203,6 +218,7 @@ namespace Friendvale
         public void Go(View view)
         {
             if (view == View.Clothes) { easel.Prepare(Ink.Clothes); closet.Open(Mine); }     // starts from what they wear now
+            if (view == View.Garage) easel.Prepare(Ink.Rims);
             stage.Go(view);
         }
 
@@ -273,7 +289,8 @@ namespace Friendvale
         public bool Crouching => start.player.Crouching;
         float IGame.Health => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Value : 1f;
         float IGame.SinceHurt => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Quiet : 1000f;
-        float IGame.Faint => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Dark : 0f;
+        float IGame.Faint => Mathf.Max(People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Dark : 0f, Places.Places.Current != null ? Places.Places.Current.Dark : 0f);
+        IWorkshop IGame.Workshop => Places.Places.Current != null ? Places.Places.Current.Garage : null;
         ITogether IGame.Together => Together.Link;
 
         public bool OnScreen(Vector3 place, out Vector2 at)

@@ -46,7 +46,10 @@ namespace UnityEngine
         public static Vector3 operator *(float k, Vector3 a) => a * k;
         public static Vector3 operator /(Vector3 a, float k) => new Vector3(a.x / k, a.y / k, a.z / k);
     }
-    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
+    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Vector4 operator +(Vector4 a, Vector4 b) => new Vector4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+        public static Vector4 operator *(Vector4 a, float k) => new Vector4(a.x * k, a.y * k, a.z * k, a.w * k);
+    }
     public struct Color32 { public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
     public static class Mathf
     {
@@ -72,6 +75,7 @@ namespace UnityEngine
         public static float Sign(float v) => v >= 0f ? 1f : -1f;
         public static float Pow(float a, float b) => (float)System.Math.Pow(a, b);
         public static int FloorToInt(float v) => (int)System.Math.Floor(v);
+        public static float Floor(float v) => (float)System.Math.Floor(v);
         public static int CeilToInt(float v) => (int)System.Math.Ceiling(v);
         public static int RoundToInt(float v) => (int)System.Math.Round(v);
     }

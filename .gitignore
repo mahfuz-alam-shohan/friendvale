@@ -44,3 +44,7 @@ __pycache__/
 # The map's picture is painted from Data/World/map.json on every build (MapPainter).
 /Assets/_Friendvale/Art/Screens/Resources/Screens/map.png
 /Assets/_Friendvale/Art/Screens/Resources/Screens/map.png.meta
+
+# what dotnet leaves beside the small tools
+/tools/**/obj/
+/tools/**/bin/

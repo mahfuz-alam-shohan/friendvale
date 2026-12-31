@@ -23,6 +23,17 @@ def world(sky="Noon", strength=1.0):
     w.use_nodes = True
     nt = w.node_tree
     bg = nt.nodes["Background"] if "Background" in nt.nodes else nt.nodes.new("ShaderNodeBackground")
+    if os.path.getsize(f"{ART}/Sky/{sky}/sky.hdr") < 1000:          # big files not fetched here: a plain blue day
+        geo, sep, ramp = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeValToRGB")
+        nt.links.new(geo.outputs["Incoming"], sep.inputs[0])
+        inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "MULTIPLY"; inv.inputs[1].default_value = -1.0
+        nt.links.new(sep.outputs[2], inv.inputs[0])
+        nt.links.new(inv.outputs[0], ramp.inputs[0])
+        ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.62, 0.72, 0.82, 1), (0.13, 0.27, 0.58, 1)
+        ramp.color_ramp.elements[1].position = 0.6
+        nt.links.new(ramp.outputs[0], bg.inputs[0])
+        bg.inputs[1].default_value = strength
+        return
     env = nt.nodes.new("ShaderNodeTexEnvironment")
     env.image = bpy.data.images.load(f"{ART}/Sky/{sky}/sky.hdr")
     nt.links.new(env.outputs[0], bg.inputs[0])
@@ -108,11 +119,12 @@ def layer_material(i, paint):
     return m
 
 
-_meshes = {}
+_meshes, _kept = {}, []       # kept: a model that is thrown away could give its number to the next one
 
 
 def add_model(model, at=(0, 0, 0), yaw=0.0, paint=((1, 1, 1), (1, 1, 1), (1, 1, 1)), scale=1.0):
     key = (id(model), paint)
+    _kept.append(model)
     if key not in _meshes:
         me = bpy.data.meshes.new(model.name)
         v = np.array(model.v)[:, [0, 2, 1]]
@@ -186,3 +198,41 @@ def shoot(path, eye, target, w=960, h=540, samples=24, fov=50):
     s.render.filepath = path
     s.render.image_settings.file_format = "JPEG" if path.endswith("jpg") else "PNG"
     bpy.ops.render.render(write_still=True)
+
+
+def add_room(model, at=(0, 0, 0), yaw=0.0, lamps=(1.0, 0.93, 0.82), day=(0.95, 1.0, 1.08)):
+    """An inside from places.py as the phone shows it: picture x colour x (lamps' light + daylight), both worked out before."""
+    me = bpy.data.meshes.new(model.name)
+    v = np.array(model.v)[:, [0, 2, 1]]
+    t = np.array(model.t).reshape(-1, 3)[:, ::-1]
+    me.from_pydata(v.tolist(), [], t.tolist())
+    idx = t.reshape(-1)
+    me.uv_layers.new(name="UV").data.foreach_set("uv", np.array(model.uv)[idx].astype("f4").ravel())
+    c, li = np.array(model.co), np.array(model.li)
+    rgba = np.ones((len(idx), 4), "f4")
+    k = li[idx, None] * np.array(lamps) * 1.05 + c[idx, 0:1] * np.array(day) * 0.95 + 0.05
+    rgba[:, :3] = np.clip(c[idx, 1:4], 0, 1) ** 2.2 * k
+    me.color_attributes.new("Lit", "FLOAT_COLOR", "CORNER").data.foreach_set("color", rgba.ravel())
+    la = np.array(model.la)[t[:, 0]]
+    used = sorted(set(la.tolist()))
+    for i in used:
+        m = bpy.data.materials.get(f"room{i}")
+        if m is None:
+            m = bpy.data.materials.new(f"room{i}")
+            m.use_nodes = True
+            nt = m.node_tree
+            N = nt.nodes
+            tex, col, mix, em, out = N.new("ShaderNodeTexImage"), N.new("ShaderNodeVertexColor"), N.new("ShaderNodeMix"), N.new("ShaderNodeEmission"), N["Material Output"]
+            tex.image = bpy.data.images.load(split(i, "albedo"), check_existing=True)
+            col.layer_name = "Lit"
+            mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            nt.links.new(tex.outputs[0], mix.inputs[6]); nt.links.new(col.outputs[0], mix.inputs[7])
+            nt.links.new(mix.outputs[2], em.inputs[0]); nt.links.new(em.outputs[0], out.inputs[0])
+        me.materials.append(m)
+    me.polygons.foreach_set("material_index", np.array([used.index(q) for q in la]))
+    o = bpy.data.objects.new(model.name, me)
+    o.location = (at[0], at[2], at[1])
+    o.rotation_euler[2] = -math.radians(yaw)
+    bpy.context.collection.objects.link(o)
+    return o

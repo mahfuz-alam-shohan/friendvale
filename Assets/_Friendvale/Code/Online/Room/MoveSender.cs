@@ -10,6 +10,8 @@ namespace Friendvale.Online
     {
         public const int FastMs = 100;
         public const int WalkMs = 200;
+        /// <summary>A passenger is shown in their seat, wherever the driver's phone says the car is.</summary>
+        public const int RidingMs = 1000;
         const int HalfFrameMs = 17; // at 30 frames a second, so that a frame just before the time counts as on time
         const float FastSpeed = 9f;      // metres a second: faster than anyone runs
         const float StillMetres = 0.03f;
@@ -55,6 +57,8 @@ namespace Friendvale.Online
             if (since < 0) return true; // the clock was set back
             since += HalfFrameMs;
             if (since < FastMs) return false;
+
+            if (me.Action == Movement.Riding && sent.Action == Movement.Riding && since < RidingMs) return false;
 
             float turned = me.Direction - sent.Direction;
             turned = Math.Abs(turned - (float)Math.Floor(turned + 0.5f));

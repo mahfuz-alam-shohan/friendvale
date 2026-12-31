@@ -53,6 +53,9 @@ namespace Friendvale
         bool JumpHeld { get; }
         bool Crouching { get; }
 
+        /// <summary>The car on the garage's lift; null when there is none.</summary>
+        IWorkshop Workshop { get; }
+
         ITogether Together { get; }
         /// <summary>Where something in the world is on the screen, in pixels from the lower left. False when it is behind or far.</summary>
         bool OnScreen(Vector3 place, out Vector2 at);
@@ -61,7 +64,7 @@ namespace Friendvale
         void OpenPage(string page);
     }
 
-    public enum View { Menu, Clothes, Play }
+    public enum View { Menu, Clothes, Play, Garage }
 
     public enum Company { Alone, Joining, Here, ComingBack, Refused, CantReach }
 
@@ -71,13 +74,17 @@ namespace Friendvale
         /// <summary>False while there is no server to play on.</summary>
         bool Open { get; }
         Company State { get; }
-        /// <summary>Why joining didn't work, in the player's words.</summary>
+        /// <summary>Why joining didn't work or takes long, in the player's words. Empty when there is nothing to say.</summary>
         string Why { get; }
         string Code { get; }
         bool Owner { get; }
         bool Locked { get; }
         int Count { get; }
         string NameOf(int friend);
+        /// <summary>The friend's internet dropped. They are not in the world until they come back.</summary>
+        bool Away(int friend);
+        /// <summary>Something to tell the player while they play, such as who came. Mostly empty.</summary>
+        string News { get; }
         /// <summary>The top of the friend's head in the world.</summary>
         Vector3 HeadOf(int friend);
         void Make();

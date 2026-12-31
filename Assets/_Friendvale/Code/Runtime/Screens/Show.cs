@@ -9,7 +9,7 @@ namespace Friendvale
     /// </summary>
     public sealed partial class Show
     {
-        public enum Page { Start, Menu, Play, Map, Buttons }
+        public enum Page { Start, Menu, Play, Map, Buttons, Garage }
         public enum Paper { None, Join, Friends, Clothes, Settings, Credits }
 
         readonly Pen pen;
@@ -73,7 +73,8 @@ namespace Friendvale
             if (!Free) return true;
             if (y < 330f && x < Left + 2f * Little + 20f && x > Left - 20f) return true;
             if (y < 190f && x > Right - 270f) return true;
-            return Wheel.CanGetIn && Controls.Now.At(Controls.Part.GetIn, Frame).Has(x, y, 14f);
+            var door = Controls.Now.At(Controls.Part.GetIn, Frame);
+            return Wheel.CanGetIn && door.Has(x, y, 14f) || Wheel.CanRide && Beside(door).Has(x, y, 14f);
         }
 
         /// <summary>Where the main buttons of the open page are, in design units from the upper left, for tests.</summary>
@@ -106,6 +107,7 @@ namespace Friendvale
                 case Page.Play: DrawPlay(); break;
                 case Page.Map: DrawMap(); break;
                 case Page.Buttons: DrawButtons(); break;
+                case Page.Garage: DrawGarage(); break;
             }
             DrawPaper();
             DrawWipe();
@@ -119,6 +121,7 @@ namespace Friendvale
             else if (Open != Paper.None) Close();
             else if (On == Page.Map) On = Page.Play;
             else if (On == Page.Buttons) ButtonsDone();
+            else if (On == Page.Garage) LeaveGarage();
             else if (On == Page.Play) ToMenu();
         }
 
@@ -135,6 +138,10 @@ namespace Friendvale
 
         void ToMenu() => Wipe(() => { On = Page.Menu; Open = Paper.None; paperShare = 0f; since = 0f; game.Go(View.Menu); }, () => game.ViewReady);
         void ToPlay() => Wipe(() => { On = Page.Play; Open = Paper.None; paperShare = 0f; since = 0f; game.Go(View.Play); }, () => game.ViewReady);
+
+        /// <summary>The car goes on the lift, or comes down again, while nothing can be seen.</summary>
+        public void EnterGarage() => Wipe(() => { On = Page.Garage; Open = Paper.None; paperShare = 0f; since = 0f; trade = Broken(game.Workshop) > 0.02f ? 3 : 0; game.Go(View.Garage); }, () => game.ViewReady);
+        void LeaveGarage() => Wipe(() => { On = Page.Play; since = 0f; game.Go(View.Play); }, () => game.ViewReady);
 
         void OpenPaper(Paper paper)
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Friendvale.Cars
@@ -8,7 +9,6 @@ namespace Friendvale.Cars
     /// <summary>One kind of car as tools/cars/ready wrote it: meshes from near to far, two sheets and the places of its wheels.</summary>
     public sealed class CarModel
     {
-        const int PointSize = 36;
         static readonly VertexAttributeDescriptor[] Layout =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
@@ -30,11 +30,29 @@ namespace Friendvale.Cars
         public Bounds Box;
 
         static readonly Dictionary<string, CarModel> known = new Dictionary<string, CarModel>();
-        static Texture2D street, dust;
+        static Texture2D dust;
+        static Cubemap mirror;
         static Shader shader;
 
         public static Shader Shader => shader != null ? shader : shader = Resources.Load<Shader>("Cars/Car");
-        public static Texture2D Street => street != null ? street : street = Resources.Load<Texture2D>("Cars/street");
+        /// <summary>What paint, chrome and windows mirror: all round, 8 sizes from sharp to dull (tools/cars/mirror.py).</summary>
+        public static Cubemap Mirror
+        {
+            get
+            {
+                if (mirror != null) return mirror;
+                const int side = 128;
+                var file = Resources.Load<TextAsset>("Cars/mirror");
+                var data = file.bytes;
+                mirror = new Cubemap(side, GraphicsFormat.R8G8B8A8_SRGB, TextureCreationFlags.MipChain) { name = "Mirror", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+                int at = 0;
+                for (int n = side, m = 0; n > 0; n /= 2, m++)
+                    for (int face = 0; face < 6; face++, at += n * n * 4) mirror.SetPixelData(data, m, (CubemapFace)face, at);
+                mirror.Apply(false, true);
+                Resources.UnloadAsset(file);
+                return mirror;
+            }
+        }
 
         public static Texture2D Dust => dust != null ? dust : dust = Resources.Load<Texture2D>("Cars/dust");
 
@@ -49,6 +67,40 @@ namespace Friendvale.Cars
             m.Surface = Resources.Load<Texture2D>("Cars/" + file + "_surface");
             Resources.UnloadAsset(data);
             return known[file] = m;
+        }
+
+        /// <summary>A kind's own file once more, with what crashes need to know of it. The last two kinds are kept.</summary>
+        public static CarFile File(string file)
+        {
+            int at = files.FindIndex(f => f.Name == file);
+            if (at >= 0) { var f = files[at]; files.RemoveAt(at); files.Add(f); return f; }
+            var model = Get(file);
+            TextAsset data = Resources.Load<TextAsset>("Cars/" + file), marks = Resources.Load<TextAsset>("Cars/" + file + "_sheets"), bay = Resources.Load<TextAsset>("Cars/bay");
+            var made = new CarFile(file, data.bytes, marks.bytes, bay.bytes, model.Axles, model.Box.min, model.Box.max);
+            Resources.UnloadAsset(data); Resources.UnloadAsset(marks); Resources.UnloadAsset(bay);
+            if (files.Count > 1) files.RemoveAt(0);
+            files.Add(made);
+            return made;
+        }
+
+        static readonly List<CarFile> files = new List<CarFile>();
+
+        /// <summary>A mesh from points as CarDents writes them.</summary>
+        public static Mesh Make(string name, byte[] points, int count, ushort[] tri, int solid, Bounds room)
+        {
+            const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+            var mesh = new Mesh { name = name, hideFlags = HideFlags.HideAndDontSave };
+            mesh.SetVertexBufferParams(count, Layout);
+            mesh.SetVertexBufferData(points, 0, 0, count * CarDents.PointSize, 0, quiet);
+            mesh.SetIndexBufferParams(tri.Length, IndexFormat.UInt16);
+            mesh.SetIndexBufferData(tri, 0, 0, tri.Length, quiet);
+            int glass = tri.Length - solid;
+            mesh.subMeshCount = glass > 0 ? 2 : 1;
+            mesh.SetSubMesh(0, new SubMeshDescriptor(0, solid) { bounds = room, vertexCount = count }, quiet);
+            if (glass > 0) mesh.SetSubMesh(1, new SubMeshDescriptor(solid, glass) { bounds = room, vertexCount = count }, quiet);
+            mesh.bounds = room;
+            mesh.UploadMeshData(true);
+            return mesh;
         }
 
         public static CarModel Read(byte[] d, string name)
@@ -71,22 +123,13 @@ namespace Friendvale.Cars
                 int points = BitConverter.ToInt32(d, at), solid = BitConverter.ToInt32(d, at + 4), glass = BitConverter.ToInt32(d, at + 8);
                 m.Errors[i] = BitConverter.ToSingle(d, at + 12);
                 at += 16;
-                var mesh = new Mesh { name = name + " " + i, hideFlags = HideFlags.HideAndDontSave };
-                const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
-                mesh.SetVertexBufferParams(points, Layout);
-                mesh.SetVertexBufferData(d, at, 0, points * PointSize, 0, quiet);
-                at += points * PointSize;
+                var own = new byte[points * CarDents.PointSize];
+                Buffer.BlockCopy(d, at, own, 0, own.Length);
+                at += own.Length;
                 var tri = new ushort[solid + glass];
                 Buffer.BlockCopy(d, at, tri, 0, tri.Length * 2);
                 at += tri.Length * 2;
-                mesh.SetIndexBufferParams(tri.Length, IndexFormat.UInt16);
-                mesh.SetIndexBufferData(tri, 0, 0, tri.Length, quiet);
-                mesh.subMeshCount = glass > 0 ? 2 : 1;
-                mesh.SetSubMesh(0, new SubMeshDescriptor(0, solid) { bounds = room, vertexCount = points }, quiet);
-                if (glass > 0) mesh.SetSubMesh(1, new SubMeshDescriptor(solid, glass) { bounds = room, vertexCount = points }, quiet);
-                mesh.bounds = room;
-                mesh.UploadMeshData(true);
-                m.Meshes[i] = mesh;
+                m.Meshes[i] = Make(name + " " + i, own, points, tri, solid, room);
             }
             return m;
         }

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../index";
 import { MAX_PHONE_MESSAGE } from "../protocol";
-import type { Host, Link, LinkMemory, Saved, SavedPlace, SavedWorld } from "../room/ports";
+import type { Host, Link, LinkMemory, Saved, SavedCar, SavedPlace, SavedWorld } from "../room/ports";
 import { Room } from "../room/room";
 import { TICK_MS } from "../room/settings";
 
@@ -89,6 +89,7 @@ export class WorldRoom extends DurableObject<Env> implements Host {
       world: kv.get<SavedWorld>("world") ?? null,
       places: [...kv.list<SavedPlace>({ prefix: "place:" })].map(([, place]) => place),
       removed: [...kv.list({ prefix: "removed:" })].map(([key]) => key.slice("removed:".length)),
+      cars: [...kv.list<SavedCar>({ prefix: "car:" })].map(([, car]) => car),
     };
   }
 
@@ -120,6 +121,10 @@ export class WorldRoom extends DurableObject<Env> implements Host {
 
   saveRemoved(keyHash: string): void {
     this.ctx.storage.kv.put(`removed:${keyHash}`, 1);
+  }
+
+  saveCar(car: SavedCar): void {
+    this.ctx.storage.kv.put(`car:${car.car}`, car);
   }
 
   deleteAll(): void {

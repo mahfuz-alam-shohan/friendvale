@@ -1,5 +1,5 @@
 {
- "dataVersion": 3,
+ "dataVersion": 4,
  "mapSize": 2048,
  "cellSize": 128,
  "terrain": {
@@ -999,6 +999,54 @@
     "accent": "#2F5D50",
     "fence": "iron",
     "drive": "left"
+   },
+   {
+    "id": 62,
+    "building": "petrol",
+    "x": 887.0,
+    "z": 876.65,
+    "yaw": 180,
+    "width": 50.0,
+    "depth": 36.0,
+    "setback": 17.8,
+    "mirror": false,
+    "wall": "#F1EEE6",
+    "roof": "#9AA0A6",
+    "accent": "#A3302B",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 63,
+    "building": "carwash",
+    "x": 1160.0,
+    "z": 876.65,
+    "yaw": 180,
+    "width": 44.0,
+    "depth": 36.0,
+    "setback": 15.9,
+    "mirror": false,
+    "wall": "#EDEBE4",
+    "roof": "#8C9298",
+    "accent": "#1E6E7E",
+    "fence": "none",
+    "drive": "none"
+   },
+   {
+    "id": 64,
+    "building": "garage",
+    "x": 1175.35,
+    "z": 914.0,
+    "yaw": 90,
+    "width": 37.0,
+    "depth": 30.0,
+    "setback": 11.2,
+    "mirror": false,
+    "wall": "#E9E2D0",
+    "roof": "#8C9298",
+    "accent": "#2B3F5C",
+    "fence": "none",
+    "drive": "none"
    }
   ],
   "loose": [

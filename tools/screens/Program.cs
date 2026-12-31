@@ -32,7 +32,7 @@ static class Program
     static float Lin(byte b) { float c = b / 255f; return c <= .04045f ? c / 12.92f : MathF.Pow((c + .055f) / 1.055f, 2.4f); }
     static byte Back(float c) { c = Math.Clamp(c, 0, 1); return (byte)(255 * (c <= .0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1 / 2.4f) - .055f) + .5f); }
 
-    sealed class Fake : IGame, ITogether
+    sealed class Fake : IGame, ITogether, IWorkshop
     {
         public float Loaded { get; set; } = .62f; public void Go(View v) { LastView = v; } public View LastView; public bool ViewReady => true; public void MakeRoom(float s) { }
         public string PlayerName { get; set; } = "Mahfuz"; public void AskName() { }
@@ -44,7 +44,10 @@ static class Program
         public float Health { get; set; } = 1f; public float SinceHurt { get; set; } = 1000f; public float Faint { get; set; }
         public MapData Map { get; set; } public Vector3 Player { get; set; } = new Vector3(1024, 987, 0);
         public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
-        public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why => "No town has this code"; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
+        public IWorkshop Workshop => this; public string Name => "Aldren"; public float[] Bad = { .8f, .62f, .5f, .3f, .55f }; public float Hurt(int i) => Bad[i]; public float Work { get; set; } = 1f; public void Repair() { }
+        public string[] Paints = "#7A1218 #C4391C #E0A21B #2E5A3C #1E6470 #1A2D4E #2F6DB5 #7E9DB4 #54101B #5B3A29 #B79C78 #E6E4DD #B9BDC0 #6E7479 #44494E #131416 #6B5B8C #D98A9A #8FA35A #F2EFE6".Split(' '); public int Colours => Paints.Length; public Color32 Colour(int i) { var c = Convert.ToInt32(Paints[i].Substring(1), 16); return new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255); }
+        public int ColourNow { get; set; } public int FinishNow { get; set; } public int Rims => 6; public int RimNow { get; set; }
+        public ITogether Together => this; public bool Open { get; set; } public Company State { get; set; } = Company.Alone; public string Why { get; set; } = ""; public string News { get; set; } = ""; public bool Away(int i) => i == Gone; public int Gone = -1; public string Code => "KR7M4D"; public bool Owner { get; set; } = true; public bool Locked { get; set; }
         public (string, Vector3, Vector2)[] Friends = { ("Amina", new Vector3(1025.7f, 1.8f, 990.2f), new Vector2(1460, 1080 - 480)), ("Daniel", new Vector3(1022.4f, 1.9f, 991.5f), new Vector2(1000, 1080 - 468)), ("Lucy", new Vector3(1025.3f, 1.8f, 994.5f), new Vector2(1328, 1080 - 493)), ("Omar", new Vector3(612, 1.8f, 712), new Vector2(-9, -9)) };
         public int Count => Friends.Length; public string NameOf(int i) => Friends[i].Item1; public Vector3 HeadOf(int i) => Friends[i].Item2; public void Make() { } public void Again() { } public bool Join(string c) { Joined = c; return true; } public string Joined; public void Leave() { } public void Lock(bool on) => Locked = on; public void Remove(int i) { } public int Blocked { get; set; } public void Block(int i) => Blocked++; public void Unblock() => Blocked = 0; public void Delete() { }
         public bool OnScreen(Vector3 p, out Vector2 at) { at = Friends.First(f => f.Item2.x == p.x).Item3; return at.x > 0; } public void Send(string t) { } public string Page = ""; public void OpenPage(string p) => Page = p;
@@ -93,9 +96,9 @@ static class Program
         var map = JsonSerializer.Deserialize<MapData>(File.ReadAllText(repo + "/Assets/_Friendvale/Data/World/map.json"), how); MapLayout.Use(map);
         var clock = System.Diagnostics.Stopwatch.StartNew(); var plots = map.villages.Where(v => v.built).SelectMany(v => VillagePlanner.Plots(map, v)).ToList(); var painted = MapPainter.Make(map, plots, 4096); Console.WriteLine($"map picture {clock.ElapsedMilliseconds} ms");
         string mapFile = Path.GetTempFileName(); using (var s = new BinaryWriter(File.Create(mapFile))) { s.Write(4096); s.Write(4096); s.Write(painted); }
-        var inks = new Dictionary<Ink, Picture> { [Ink.Map] = Picture.Raw(mapFile, 3), [Ink.Start] = Picture.Raw(raw + "/start.raw", 3), [Ink.Clothes] = Picture.Raw(raw + "/clothes.raw", 4) };
+        var inks = new Dictionary<Ink, Picture> { [Ink.Map] = Picture.Raw(mapFile, 3), [Ink.Start] = Picture.Raw(raw + "/start.raw", 3), [Ink.Clothes] = Picture.Raw(raw + "/clothes.raw", 4), [Ink.Rims] = File.Exists(raw + "/rims.raw") ? Picture.Raw(raw + "/rims.raw", 4) : null };
         var clothes = JsonDocument.Parse(File.ReadAllText(art + "clothes.json")).RootElement; var spots = clothes.GetProperty("pictures").EnumerateArray().ToDictionary(e => e.GetProperty("id").GetString(), e => new[] { e.GetProperty("u0").GetSingle(), e.GetProperty("v0").GetSingle(), e.GetProperty("u1").GetSingle(), e.GetProperty("v1").GetSingle() });
-        var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m panjabi_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m white_salwar_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
+        var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m cream_sweater_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m brown_trousers_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
         var credits = File.ReadAllLines(art + "credits.txt");
         var only = a.Skip(3).ToHashSet();
         void Shot(string name, string under, Action<Show, Hand> set, int W = 1604, int H = 720)     // the test phone (NIC-LX2)
@@ -115,9 +118,22 @@ static class Program
         game.Open = true; game.State = Company.Here; Shot("friends-open", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends));
         Shot("friends-choices", "play", (s, h) => { s.Jump(Show.Page.Play, Show.Paper.Friends); game.Blocked = 2; Press(s, h, 300, 630); Press(s, h, 300, 970); }); game.Owner = false; Shot("friends-guest", "play", (s, h) => { s.Jump(Show.Page.Play, Show.Paper.Friends); Press(s, h, 300, 630); }); game.Owner = true; game.Blocked = 0;
         game.State = Company.Alone; Shot("friends-alone", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
+        game.Open = true; game.Gone = 2;
+        foreach (var (name, news) in new[] { ("online-came", "Amina is here"), ("online-dropped", "The internet dropped. Coming back...") })
+        { game.News = news; Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }
+        game.News = ""; game.Open = true; game.State = Company.Here; Shot("online-friend-away", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Gone = -1;
+        foreach (var (name, why) in new[] { ("online-no-internet", "Your phone has no internet"), ("online-slow", "Slow internet. Still trying...") })
+        {
+            Shot(name, "join", (s, h) => { game.State = Company.Alone; game.Why = why; s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9, 3, 12 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); game.State = why[0] == 'Y' ? Company.CantReach : Company.Joining; Step(s, .03f); });
+        }
+        game.Why = ""; game.State = Company.Alone; game.Open = false;
         Shot("clothes", "clothesbg", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Clothes)); Shot("faces", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 220, 250); }); Shot("trousers", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 620, 250); });
+        for (int k = 0; k < 4; k++) { int t = k; Shot("garage-" + t, "garage" + (t == 3 ? "-hurt" : ""), (s, h) => { s.Jump(Show.Page.Garage); Press(s, h, 176 + new[] { 60, 260, 440, 640 }[t], 250); }); }
         Shot("settings", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Settings)); Shot("credits", "join", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Credits));
-        Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = false; Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = false;
+        Wheel.Driving = true; Wheel.HasHorn = true; Wheel.CanGetOut = true; Wheel.Speed = 11.7f; Deed.Fuel = .62f; Shot("drive", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); 
+        Deed.Fuel = .08f; Deed.Offer("pump", "Fill it up"); Shot("drive-fill", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Deed.Fuel = .55f; Deed.Offer("wash", "Washing", .4f); Shot("drive-wash", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Deed.Nothing(); Deed.Fuel = -1f;
+        Wheel.Driving = false; Deed.Offer("hose", "Take the washer"); Shot("play-deed", "play", (s, h) => s.Jump(Show.Page.Play)); Deed.Nothing(); Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanRide = true; Shot("beside-car-friends", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = Wheel.CanRide = false;
+        Wheel.Driving = Wheel.Passenger = Wheel.CanGetOut = true; Wheel.Speed = 0f; Shot("ride-along", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = Wheel.Passenger = false;
         Wheel.CanGetIn = false; Shot("buttons-walking", "menu", (s, h) => s.Jump(Show.Page.Buttons)); Shot("buttons-driving", "menu", (s, h) => { s.Jump(Show.Page.Buttons); now.Begin(nowW, nowH); Step(s, .03f); Press(s, h, 760, 75); });
         // The way from the start picture to the menu, over the film's single pictures (raw/film/0000.raw ... from EveningPictures.Film), 30 a second.
         if (only.Contains("glide"))

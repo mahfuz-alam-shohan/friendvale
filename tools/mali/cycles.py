@@ -55,7 +55,8 @@ def translate(text, out, defines):
         p = subprocess.run(['glslangValidator', '-D', '-V', '--target-env', 'vulkan1.1', '-S', stage, '-e', entry, '--auto-map-bindings', '--auto-map-locations', '-Os'] + ['-D' + d for d in defines]
                            + ['-o', f'{out}.{stage}.spv', f'{out}.{stage}.hlsl'], capture_output=True, text=True)
         if p.returncode: raise SystemExit(f'{os.path.basename(out)}: a stand-in is missing in tools/mali/urp.hlsl, or the shader has a fault:\n' + '\n'.join(l for l in p.stdout.splitlines() if 'ERROR' in l)[:1500])
-        p = subprocess.run(['spirv-cross', f'{out}.{stage}.spv', '--es', '--version', '320', '--entry', entry, '--stage', stage], capture_output=True, text=True)
+        # Numbers that are the same for a whole draw stand in a store of their own, as with Arm's compiler, instead of taking up room among a dot's own values.
+        p = subprocess.run(['spirv-cross', f'{out}.{stage}.spv', '--es', '--glsl-emit-ubo-as-plain-uniforms', '--version', '320', '--entry', entry, '--stage', stage], capture_output=True, text=True)
         if p.returncode: raise SystemExit(f'{os.path.basename(out)}: {p.stderr[:800]}')
         g = p.stdout
         if stage == 'frag': g = re.sub(r'(layout\([^)]*std140\) uniform )(\w+)', r'\1F_\2', g)       # both stages number their uniforms on their own

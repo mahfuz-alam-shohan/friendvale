@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Refusal } from "../src/protocol";
-import type { Host, Link, LinkMemory, Saved, SavedPlace, SavedWorld } from "../src/room/ports";
+import type { Host, Link, LinkMemory, Saved, SavedCar, SavedPlace, SavedWorld } from "../src/room/ports";
 import { Room } from "../src/room/room";
 import * as rules from "../src/room/settings";
 import * as phone from "./phone";
@@ -14,6 +14,8 @@ class FakeHost implements Host {
   world: SavedWorld | null = null;
   places = new Map<number, SavedPlace>();
   removed = new Set<string>();
+  cars = new Map<number, SavedCar>();
+  carSaves = 0;
   ticking = false;
   alarm: number | null = null;
   ticks = 0;
@@ -25,7 +27,12 @@ class FakeHost implements Host {
   savePlace = (p: SavedPlace): void => void this.places.set(p.number, structuredClone(p));
   deletePlace = (n: number): void => void this.places.delete(n);
   saveRemoved = (k: string): void => void this.removed.add(k);
+  saveCar = (c: SavedCar): void => {
+    this.carSaves++;
+    this.cars.set(c.car, structuredClone(c));
+  };
   deleteAll = (): void => {
+    this.cars.clear();
     this.world = null;
     this.places.clear();
     this.removed.clear();
@@ -35,7 +42,7 @@ class FakeHost implements Host {
   stopTicking = (): void => void (this.ticking = false);
   wakeAt = (time: number | null): void => void (this.alarm = time);
 
-  saved = (): Saved => structuredClone({ world: this.world, places: [...this.places.values()], removed: [...this.removed] });
+  saved = (): Saved => structuredClone({ world: this.world, places: [...this.places.values()], removed: [...this.removed], cars: [...this.cars.values()] });
 
   /** A full stop: every connection is lost, only storage is left. */
   restart(): Room {
@@ -454,9 +461,82 @@ describe("movement", () => {
   });
 });
 
+describe("cars", () => {
+  const seats = (p: FakePhone): Record<number, number[]> => Object.assign({}, ...p.all("seats").map((s) => s.cars));
+  const cars = (p: FakePhone): Record<number, number[]> => Object.assign({}, ...p.all("cars").map((s) => s.cars));
+
+  it("one seat takes one player, the first who asks", () => {
+    const b = join(2);
+    const c = join(3);
+    b.say(phone.sit(5, 0));
+    c.say(phone.sit(5, 0));
+    expect(seats(c)).toEqual({ 5: [2, 0, 0, 0] });
+    c.say(phone.sit(5, 1));
+    for (const p of [owner, b, c]) expect(seats(p)).toEqual({ 5: [2, 3, 0, 0] });
+  });
+
+  it("somebody who gets into another car isn't in the old one", () => {
+    const b = join(2);
+    b.say(phone.sit(5, 0)).say(phone.sit(6, 1));
+    expect(seats(owner)).toEqual({ 5: [0, 0, 0, 0], 6: [0, 2, 0, 0] });
+    b.say(phone.sit(0, 255));
+    expect(seats(owner)[6]).toEqual([0, 0, 0, 0]);
+  });
+
+  it("the seat of somebody who left is free, and one whose connection dropped can be taken", () => {
+    const b = join(2);
+    b.say(phone.sit(5, 0)).say(phone.leave);
+    expect(seats(owner)).toEqual({ 5: [0, 0, 0, 0] });
+    const c = join(3);
+    c.say(phone.sit(5, 0));
+    host.room.closed(c);
+    expect(seats(owner)).toEqual({ 5: [3, 0, 0, 0] });
+    owner.say(phone.sit(5, 0));
+    expect(seats(owner)).toEqual({ 5: [1, 0, 0, 0] });
+  });
+
+  it("only the driver says how a car is, and whoever comes later hears it", () => {
+    const b = join(2);
+    b.say(phone.sit(5, 0)).say(phone.carState(5, 1, 2, 3));
+    owner.say(phone.carState(5, 9, 9));
+    owner.say(phone.carState(7, 8));
+    expect(cars(owner)).toEqual({ 5: [1, 2, 3] });
+    expect(cars(b)).toEqual({ 7: [8] });
+    const c = join(3);
+    expect([cars(c), seats(c)]).toEqual([{ 5: [1, 2, 3], 7: [8] }, { 5: [2, 0, 0, 0] }]);
+  });
+
+  it("stay as they are through a sleep and a full stop, and driving writes nothing", () => {
+    const b = join(2);
+    b.say(phone.sit(5, 0));
+    const before = host.carSaves;
+    for (let i = 0; i < 50; i++) {
+      b.say(move({ x: i })).say(phone.carState(5, i + 1));
+      host.pass(200);
+    }
+    expect(host.carSaves).toBe(before);
+    host.pass(2000);
+    expect(host.carSaves).toBe(before + 1);
+    host.sleep([owner, b]);
+    expect([cars(join(3)), seats(join(3))]).toEqual([{ 5: [50] }, { 5: [2, 0, 0, 0] }]);
+    host.restart();
+    expect(cars(join(4))).toEqual({ 5: [50] });
+  });
+
+  it("go with the world", () => {
+    owner.say(phone.sit(5, 0)).say(phone.carState(5, 1)).say(phone.deleteWorld);
+    expect(host.cars.size).toBe(0);
+  });
+
+  it("that no town has are ignored", () => {
+    owner.say(phone.sit(200, 0)).say(phone.carState(200, 1));
+    expect([host.cars.size, owner.closedWith]).toEqual([0, null]);
+  });
+});
+
 describe("phones that can't be trusted", () => {
   it("are disconnected for a message that isn't one, and only they are", () => {
-    for (const bad of [Uint8Array.of(99), new Uint8Array(0), new Uint8Array(5000), move({}).slice(0, 6), "text", phone.hello(keyOf(2), "Twice")]) {
+    for (const bad of [Uint8Array.of(99), new Uint8Array(0), new Uint8Array(5000), move({}).slice(0, 6), phone.sit(5, 4), phone.sit(0, 0), phone.carState(5), new Uint8Array(103).fill(9), "text", phone.hello(keyOf(2), "Twice")]) {
       const b = join(2);
       b.say(bad);
       expect([b.refusal, b.closedWith]).toEqual([Refusal.BadMessage, 4007]);

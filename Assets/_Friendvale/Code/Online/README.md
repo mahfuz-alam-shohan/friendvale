@@ -31,14 +31,21 @@ game sends nothing and the screens say that playing together isn't open yet.
 There are no accounts yet, so anyone with the address can make worlds. A change to the live server needs Mahfuz's yes.
 
 `ScreensLink.cs` connects the Join and Friends screens: making a town, its code, joining, who is here, and for the owner closing the
-town and removing a friend. When nothing answers within 12 seconds (no internet, or an error
-from the server) it stops, the screens say so and offer to try again, and the player goes on alone. Android's Internet Access is set to Require (`ProjectSetup`).
+town and removing a friend. The room keeps trying by itself; the player hears after 5 seconds that it is slow, after 20 that it doesn't work
+(at once when the phone has no internet), and after a minute it stops and the player goes on alone. A number in the message is the `Trouble` in
+`ILink.cs`. Android's Internet Access is set to Require (`ProjectSetup`).
 
 ## What is where
 
 - `Room/` is plain C# with no Unity code, so it is also tested outside Unity against the real server (`server/game-check`).
   `OnlineRoom` is the start. `FriendTrack` makes movement smooth, `MoveSender` decides what is worth sending.
 - `Wire.cs` and `Movement.cs` follow `server/protocol/README.md`. Change them together.
+- **Getting and staying connected** (why it is made this way: `docs/online-steady.md`). `FastestWay` tries all of the server's addresses, each
+  a quarter of a second after the last, and takes the first that answers. `WebSocketLink` is our own small WebSocket on it, because the ready-made
+  one waits for ever on a dead address and holds small messages back. `OnlineRoom` makes a new connection as soon as the old one goes quiet or the
+  phone changes to another internet, and changes over only once the new one is let in, so the player notices nothing.
+- `Remembered.cs`: the phone's secret (kept out of Android's backups, or two phones would push each other out) and the world to come back to
+  when the app was ended less than half an hour ago.
 - The network has its own threads. `OnlineRoom.Step` runs on the game loop, once per frame, and makes no memory
   while nobody joins or leaves.
 

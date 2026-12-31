@@ -18,7 +18,7 @@ namespace Friendvale.Online
     [AddComponentMenu("")]
     public sealed class OnlinePlay : MonoBehaviour
     {
-        const string KeyName = "online.key", BlockedName = "online.blocked";
+        const string BlockedName = "online.blocked";
 
         static OnlinePlay instance;
 
@@ -35,6 +35,7 @@ namespace Friendvale.Online
         public static Func<Friend, FriendLook> MakeLook { get; set; } = SimpleFriendLook.Make;
 
         OnlineRoom room;
+        readonly OnlineCars cars = new OnlineCars();
         readonly Dictionary<Friend, FriendLook> looks = new Dictionary<Friend, FriendLook>();
         WorldSeed seedAlone;
         bool usesWorldSeed;
@@ -64,12 +65,15 @@ namespace Friendvale.Online
         void Begin(Uri server)
         {
             seedAlone = WorldTime.Seed;
-            room = new OnlineRoom(server, LoadKey(), WorldTime.Clock, address => new WebSocketLink(address, () => WorldTime.Tick));
+            internet = Application.internetReachability;
+            room = new OnlineRoom(server, Remembered.Key(), WorldTime.Clock, (address, hello, patience) => new WebSocketLink(address, hello, patience, () => WorldTime.Tick));
             LoadBlocked();
+            cars.Begin(room);
             room.Arrived += () =>
             {
                 WorldTime.Seed = room.Seed;
                 usesWorldSeed = true;
+                Remembered.World(room.Code);
             };
             room.TimeJumped += WorldTime.NewFrame;
             room.FriendCame += friend => looks.Add(friend, MakeLook(friend));
@@ -82,6 +86,7 @@ namespace Friendvale.Online
 
         void OnDestroy()
         {
+            cars.End();
             room.Leave();
             BackToOwnSeed();
             foreach (var look in looks.Values)
@@ -93,6 +98,20 @@ namespace Friendvale.Online
         void OnApplicationPause(bool paused)
         {
             if (!paused) room?.Woke();
+            else if (room != null && (room.State == RoomState.Here || room.State == RoomState.ComingBack)) Remembered.World(room.Code);
+        }
+
+        NetworkReachability internet;
+        float nextLook;
+
+        /// <summary>Notices when the phone goes from Wi-Fi to mobile internet, back, or gets internet again.</summary>
+        void LookAtInternet()
+        {
+            if (Time.unscaledTime < nextLook) return;
+            nextLook = Time.unscaledTime + 0.5f;
+            var before = internet;
+            internet = Application.internetReachability;
+            if (internet != before && internet != NetworkReachability.NotReachable) room.InternetChanged();
         }
 
         void Update()
@@ -100,8 +119,10 @@ namespace Friendvale.Online
             if (room.State == RoomState.Off || room.State == RoomState.Refused)
             {
                 BackToOwnSeed();
+                cars.Leave();
                 return;
             }
+            LookAtInternet();
             var me = Me;
             if (me == null) me = FindPlayer();
             var movement = new Movement { Action = Action != 0 ? Action : PlayerDoing.Now() };
@@ -114,6 +135,7 @@ namespace Friendvale.Online
                 movement.Direction = me.eulerAngles.y / 360f;
             }
             room.Step(WorldTime.Tick, WorldTime.Now, movement);
+            cars.Step(Time.deltaTime);
             foreach (var pair in looks) pair.Value.Show(pair.Key);
         }
 
@@ -151,28 +173,6 @@ namespace Friendvale.Online
             {
                 if (ulong.TryParse(word, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out ulong mark)) room.Blocked.Add(mark);
             }
-        }
-
-        /// <summary>
-        /// This phone's secret, made once. The server knows the player by it, so it is never shown or logged.
-        /// Accounts will take its place later.
-        /// </summary>
-        static byte[] LoadKey()
-        {
-            try
-            {
-                var saved = Convert.FromBase64String(PlayerPrefs.GetString(KeyName, ""));
-                if (saved.Length == Wire.KeyBytes) return saved;
-            }
-            catch (FormatException)
-            {
-                // broken: make a new one
-            }
-            var key = new byte[Wire.KeyBytes];
-            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(key);
-            PlayerPrefs.SetString(KeyName, Convert.ToBase64String(key));
-            PlayerPrefs.Save();
-            return key;
         }
     }
 }

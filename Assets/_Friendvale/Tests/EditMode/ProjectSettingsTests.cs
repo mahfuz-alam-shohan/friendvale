@@ -138,7 +138,7 @@ namespace Friendvale.Tests
             }
             var surfaces = AssetDatabase.LoadAssetAtPath<Texture2DArray>("Assets/_Friendvale/Art/Building/buildings_albedo.jpg");
             Assert.IsNotNull(surfaces, "The building sheet must be cut into layers");
-            Assert.AreEqual(20, surfaces.depth);
+            Assert.AreEqual(24, surfaces.depth);
             Assert.AreEqual(1024, surfaces.width);
         }
 
