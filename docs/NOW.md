@@ -31,7 +31,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Pictures of all this from the real game: `PeopleCloseBy.cs` (`sun-people-*`, `sun-view-beside-house-*`).
   - The square's fountain has water that falls and ripples (`Fountains.cs`, `Water.shader`, 2.5 of 4 cycles, one draw, no code in play). Seen only in our own
     drawing yet; the film shows the real one. It has no sound: sound waits.
-  - Still weak in the first ten minutes: the big lawns are plain; nobody walks about yet (branch `townsfolk`).
+  - Lawns were one flat green: the mower's lanes are in the ground's picture now (`pack_land.py`, no cost in play) and the patches of tone reach lawns too (`Land.shader`, `wild`).
+    Not seen in the real game yet.
+  - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
 

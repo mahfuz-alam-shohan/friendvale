@@ -9,6 +9,7 @@ from PIL import Image
 
 src, out, building = sys.argv[1:4]
 S = 1024
+LANES = .2
 lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
 srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 0, 1) ** (1 / 2.4) - .055)
 
@@ -32,6 +33,9 @@ def ground(d, mean, keep, contrast=1.0, flatten=0.0):
 # The lawn is the very layer the streets' verges use, so both meet without a line. Layer 16 of a 4 x 5 sheet.
 sheet = Image.open(building + "/buildings_albedo.jpg"); w = sheet.width // 4; h = sheet.height // 5
 lawn = np.asarray(sheet.crop((0, 4 * h, w, 5 * h)).resize((S, S), Image.LANCZOS)).astype(float) / 255
+# The mower's lanes, two metres wide, the blades laid away and back: in the picture, so they cost the phone nothing and melt away far off by themselves.
+lane = np.clip(np.abs((np.arange(S) + .5) / S - .5) * 7 - 1.25, 0, 1) - .5
+lawn = srgb(lin(lawn) * (1 + lane * LANES)[None, :, None])
 meadow = ground("Grass004", (79, 112, 33), .40, .9, .75)
 wood = ground("winter_leaves", (112, 92, 62), .8, 1.0, .8) * .62 + ground("forrest_ground_01", (82, 104, 36), .7, 1.0, .8) * .38
 stone = ground("gravel_ground_01", (134, 128, 112), .5, 1.1, .8) * .7 + ground("rocky_terrain_02", (110, 112, 72), .7, 1, .8) * .3

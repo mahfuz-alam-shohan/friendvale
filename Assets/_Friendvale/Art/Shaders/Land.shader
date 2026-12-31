@@ -76,7 +76,7 @@ Shader "Friendvale/Land"
                 }
                 half wide = SAMPLE_TEXTURE2D_ARRAY(_Grounds, sampler_fv_linear_repeat, p * 0.071 + 0.37, 1).g;
                 half vary = (wide + i.shadow.w) * 3.3h;      // about 1 on average
-                half wild = 1.0h - m.r * 0.55h;      // lawns are kept, but never one even green
+                half wild = 1.0h - m.r * 0.2h;       // lawns are kept, but never one even green
                 float far2 = dot(i.view, i.view);
                 // Past the grass the ground itself keeps the light and dark of tufts, or it would lie there like a carpet.
                 half far = saturate(sqrt(far2) * 0.04 - 0.3);
