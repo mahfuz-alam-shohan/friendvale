@@ -26,6 +26,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     and gives the shine uneven strands. Run it on the sheets from before (git 1ca4f7b), never on its own output. No shader change.
   - *Street lamps at night* lit nothing but a faint red rim: the picture holds no more than plain white, so their single strong layer could only double the ground. Now three gentle
     warm layers (`TownAssembler.Glows`, `LampLight.shader`), still one draw a cell. *Speed and stop signs:* the post came through the plate (`civic.py`, `pole_sign`).
+  - *Green at night:* lawns, trees, verges and hedges kept their daylight green under the moon. `SkyMood` now sets `_FvGreen` (1 by day), the light that whatever grows takes;
+    worked out at the corners, so no dot costs more. Tried on real pictures first, the real ones follow.
   - Pictures of all this from the real game: `PeopleCloseBy.cs` (`sun-people-*`, `sun-view-beside-house-*`).
   - Still weak in the first ten minutes: no water moves in the square's fountain; the big lawns are plain; nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.

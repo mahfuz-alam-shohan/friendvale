@@ -17,6 +17,7 @@ half4 _FvFogColor;   // rgb: far haze (as shown, linear)
 float4 _FvFog;       // x: start, y: 1 / (end - start), z: most haze (0..1)
 half4 _FvGrade;      // rgb: warmth of the picture, a: exposure
 half4 _FvNight;      // x: 0 by day, 1 at night; y: saturation
+half4 _FvGreen;      // rgb: the light that whatever grows and the ground under it take; 1 by day, calmer at night so that the lamps stand out
 
 // The wind's time: the game's clock, or in a film taken picture by picture the film's own (x when y is 1).
 float4 _FvWindClock;

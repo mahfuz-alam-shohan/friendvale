@@ -49,7 +49,7 @@ Shader "Friendvale/Land"
                 half wider = SAMPLE_TEXTURE2D_ARRAY_LOD(_Grounds, sampler_fv_linear_repeat, w.xz * 0.003425, 1, 4).g;
                 // The ground turns so gently from corner to corner that its light can be worked out there too.
                 half3 n = TransformObjectToWorldNormal(v.normalOS);
-                o.sky = half4(FvAmbient(n), dot(n, GetMainLight().direction));
+                o.sky = half4(FvAmbient(n) * _FvGreen.rgb, dot(n, GetMainLight().direction));
                 o.shadow = float4(FvShadowCoord(w).xyz, wider);
                 return o;
             }
@@ -87,7 +87,7 @@ Shader "Friendvale/Land"
                 c *= (tone + (tone * dry) * half3(0.17h, 0.09h, -0.10h)) * (1.0h + wild * (half3(0.09h, 0.03h, -0.10h) - deep * half3(0.25h, 0.08h, 0.0h)));
                 half shadow = FvShadowAt(i.shadow.xyz, far2);
                 half dim = saturate(1.0h - m.a * 2.0h);         // crowns above take sky and sun away, also past the real shadows
-                half3 light = _MainLightColor.rgb * (saturate(i.sky.w) * min(shadow, 1.0h - dim * 0.8h)) + i.sky.rgb * (1.0h - dim * 0.7h);
+                half3 light = (_MainLightColor.rgb * _FvGreen.rgb) * (saturate(i.sky.w) * min(shadow, 1.0h - dim * 0.8h)) + i.sky.rgb * (1.0h - dim * 0.7h);
                 return half4(FvFinish(c * light, i.worldFog.w), 1);
             }
             ENDHLSL

@@ -32,7 +32,7 @@ Shader "Friendvale/FarLand"
                 o.uv = v.uv;
                 half3 n = TransformObjectToWorldNormal(v.normalOS);
                 Light sun = GetMainLight();
-                o.light = half4((sun.color * saturate(dot(n, sun.direction)) + FvAmbient(n)) * v.color.rgb * v.color.rgb, FvFogAmount(w));
+                o.light = half4((sun.color * saturate(dot(n, sun.direction)) + FvAmbient(n)) * v.color.rgb * v.color.rgb * _FvGreen.rgb, FvFogAmount(w));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

@@ -83,7 +83,8 @@ namespace Friendvale
         public bool followWorldClock = true;
 
         static readonly int SkyId = Shader.PropertyToID("_FvSky"), HorizonId = Shader.PropertyToID("_FvHorizon"), GroundId = Shader.PropertyToID("_FvGround"), UpId = Shader.PropertyToID("_FvUp"), DownId = Shader.PropertyToID("_FvDown"),
-            FogColorId = Shader.PropertyToID("_FvFogColor"), FogId = Shader.PropertyToID("_FvFog"), GradeId = Shader.PropertyToID("_FvGrade"), NightId = Shader.PropertyToID("_FvNight");
+            FogColorId = Shader.PropertyToID("_FvFogColor"), FogId = Shader.PropertyToID("_FvFog"), GradeId = Shader.PropertyToID("_FvGrade"), NightId = Shader.PropertyToID("_FvNight"),
+            GreenId = Shader.PropertyToID("_FvGreen");
 
         Mood current;
         Mood from;
@@ -259,6 +260,9 @@ namespace Friendvale
             Shader.SetGlobalVector(FogId, new Vector4(m.fogStart, 1f / Mathf.Max(1f, m.fogEnd - m.fogStart), 1f, 0f));
             Shader.SetGlobalVector(GradeId, new Vector4(m.grade.r, m.grade.g, m.grade.b, m.grade.a));
             Shader.SetGlobalVector(NightId, new Vector4(m.night, m.saturation, 0f, 0f));
+            // By moonlight eyes hardly see green: grass and leaves go calm and dusky, so that the warm lamps and windows stand out. Still light enough to
+            // walk by on a small screen. Only what grows, so houses, roads and people keep their light.
+            Shader.SetGlobalVector(GreenId, Vector4.Lerp(Vector4.one, new Vector4(0.84f, 0.68f, 1.2f, 1f), m.night));
 
             // The sky photo swaps halfway through a fade, while the light and fog blend.
             var skybox = SkyboxOf(fade < 0.5f ? fromTime : time);

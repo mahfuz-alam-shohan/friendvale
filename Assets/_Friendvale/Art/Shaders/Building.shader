@@ -94,7 +94,9 @@ Shader "Friendvale/Building"
                 float3 along = normalize(cross(g, float3(0, 1, 0)) + float3(1e-5, 0, 0));
                 // Leaves gather along the kerb, where the road is shaded a little; wheels keep its middle clear.
                 o.wear = (abs(g.y) > 0.6 ? w.xz : float2(dot(w, along), w.y)) * 0.125;
-                o.lies = half2(IS(9.0h) ? to.y : road ? saturate((1.0h - shade) * 3.4h) : stones ? 1.0h : grass ? 0.8h : 0.0h, grass ? (0.80h - shade) * 3.4h + 0.4h : -9.0h);
+                o.lies = half2(IS(9.0h) ? to.y : road ? saturate((1.0h - shade) * 3.4h) : stones ? 1.0h : grass ? 0.8h : 0.0h, grass ? (0.80h - shade) * 3.4h - 0.1h + 0.5h * _FvGreen.g : -9.0h);
+                // Verges and hedges in the same light as the lawns beside them; the half above keeps a verge's bare earth where it is by day.
+                if (s > 14.5h && s < 16.5h) o.paint.rgb *= _FvGreen.rgb;
                 o.sun = half4(dot(g, d), dot(t, d) * _Bump, dot(b, d) * _Bump, stones ? 0.58h : IS(9.0h) ? 0.0h : 1.0h);
                 o.shadow = float4(FvShadowCoord(w).xyz, wall ? 1.0 - 9.2 * v.kind.z : 1.0);
                 o.stain = half4(0, 0, 0.20h + (paved ? 0.22h : 0.0h) + (roof ? 0.30h : 0.0h), stones ? 0.35h : 0.0h);
