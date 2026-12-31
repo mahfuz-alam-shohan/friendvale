@@ -2,7 +2,7 @@
 word which shapes stand where. Bangla letters join and move round each other, which takes a shaping library; the phone only looks words up.
 Run last, after sheet.js and more_icons.py, and again whenever a Bangla text changes:
 
-  python tools/menu/bangla.py <folder with anek-bangla-bengali-600-normal.woff2>        needs numpy, pillow, scipy, fonttools, brotli, uharfbuzz
+  python tools/menu/bangla.py <folder with anek-bangla-bengali-500, 600 and 800-normal.woff2> needs numpy, pillow, scipy, fonttools, brotli, uharfbuzz
 
 The font is Anek Bangla (SIL Open Font License 1.1), from the npm package @fontsource/anek-bangla."""
 import io, json, os, re, sys
@@ -19,11 +19,16 @@ OUT = GAME + "Art/Screens/Resources/Screens/"
 UP, SPREAD, PAD, GAP, OWN = 8, 6, 7, 1, 0xE000
 WORD = re.compile("[\u0980-\u09e5\u09f0-\u09ff\u200c\u200d]+")       # as Pen.Joins
 SINGLE = [chr(c) for c in range(0x9e6, 0x9f0)] + ["\u0964", "\u0965", "\u09f3"]
-WEIGHTS = {"600": 600}      # face of the sheet: weight of the font
+WEIGHTS = {"800": 800, "600": 600, "500": 500}      # face of the sheet: weight of the font. Every word is in 600; the others have what words_bn.txt marks H or P
 
 
-def texts():
-    """Everything written in Bangla in the game: words of the talks (last on their rows)."""
+def texts(face):
+    """Everything written in Bangla in the game: the screens' words, and the words of the talks (last on their rows)."""
+    mark = {"800": "H", "500": "P"}.get(face, "")
+    for row in open(OUT + "words_bn.txt", encoding="utf-8"):
+        if " = " in row and row[0] != "#" and mark in row.split(" ")[0]: yield row.split(" = ", 1)[1]
+    if mark: return
+    yield "\u09ac\u09be\u0982\u09b2\u09be"          # the language's own name, in the settings
     for f in ("talks_bn",):
         for row in open(GAME + f"Data/Townsfolk/Resources/Townsfolk/{f}.txt", encoding="utf-8"):
             if row[0] in "AB": yield row.rstrip("\n").split(" ", 5)[5]
@@ -67,12 +72,11 @@ def main(fonts):
     j = json.load(open(OUT + "sheet.json")); a = np.asarray(Image.open(OUT + "sheet.png")).copy()
     if j.get("bangla"): a = a[:j["bangla"]]                     # made before: take the old shelf off
     j["bangla"] = int(a.shape[0])
-    words = sorted({w for t in texts() for w in WORD.findall(t)}, key=lambda w: [ord(c) for c in w])
     todo = []
     for face in j["faces"]:
         face["glyphs"] = [g for g in face["glyphs"] if not (OWN <= g["c"] < OWN + 4096 or 0x964 <= g["c"] <= 0x9ff)]
         face["words"] = []
-        if face["name"] not in WEIGHTS: continue
+        words = sorted({w for t in texts(face["name"]) for w in WORD.findall(t)}, key=lambda w: [ord(c) for c in w])
         tt = TTFont(os.path.join(fonts, f"anek-bangla-bengali-{WEIGHTS[face['name']]}-normal.woff2")); tt.flavor = None
         raw = io.BytesIO(); tt.save(raw)
         font = hb.Font(hb.Face(raw.getvalue())); order = tt.getGlyphOrder(); glyphs = tt.getGlyphSet(); k = face["size"] / tt["head"].unitsPerEm

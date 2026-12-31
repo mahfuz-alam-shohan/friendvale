@@ -37,6 +37,7 @@ namespace Friendvale.EditorTools
             u0 = p.u0; v0 = p.v0; u1 = p.u1; v1 = p.v1;
             return true;
         }
+        public int Tongue { get => Language.Now; set => Language.Now = value; }
         public int Quality { get; set; } = 1;
         public int Frames { get; set; } = 30;
         public float LookSpeed { get; set; } = 0.5f;

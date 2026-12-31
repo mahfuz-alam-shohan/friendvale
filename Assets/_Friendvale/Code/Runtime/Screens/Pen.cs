@@ -263,6 +263,16 @@ namespace Friendvale
         static bool Joins(char c) => c >= '\u0980' && c <= '\u09ff' && !(c >= '\u09e6' && c <= '\u09ef') || c == '\u200c' || c == '\u200d';
         static int WordEnd(string text, int i) { while (i < text.Length && Joins(text[i])) i++; return i; }
 
+        /// <summary>A word in these letters, or else in the middle ones, which have every word.</summary>
+        Sheet.Word WordOf(string text, int from, int to, Sheet.Face face, out Sheet.Face found)
+        {
+            found = face;
+            var word = face.FindWord(text, from, to);
+            if (word != null) return word;
+            found = sheet.faces[(int)Weight.Strong];
+            return found.FindWord(text, from, to);
+        }
+
         public float Width(string text, float size, Weight weight)
         {
             var f = sheet.faces[(int)weight];
@@ -273,7 +283,8 @@ namespace Friendvale
                 if (Joins(text[i]))
                 {
                     int end = WordEnd(text, i);
-                    w += f.FindWord(text, i, end)?.a ?? 0f;
+                    var word = WordOf(text, i, end, f, out var from);
+                    if (word != null) w += word.a * f.size / from.size;
                     i = end - 1;
                     before = 0;
                     continue;
@@ -297,27 +308,28 @@ namespace Friendvale
                 if (Joins(text[i]))
                 {
                     int end = WordEnd(text, i);
-                    var word = f.FindWord(text, i, end);
+                    var word = WordOf(text, i, end, f, out var from2);
                     i = end - 1;
                     before = 0;
                     if (word == null) continue;     // bangla.py has to run again; a test finds these
-                    for (int n = 0; n < word.c.Length; n++) Letter(f.Find(word.c[n]), at + word.x[n] * k, y + word.y[n] * k);
-                    at += word.a * k;
+                    float s = size / from2.size;
+                    for (int n = 0; n < word.c.Length; n++) Letter(from2.Find(word.c[n]), at + word.x[n] * s, y + word.y[n] * s, s);
+                    at += word.a * s;
                     continue;
                 }
                 var g = f.Find(text[i]);
                 if (g == null) continue;    // a letter the sheet doesn't have
                 at += f.Pair(before, text[i]) * k;
                 before = text[i];
-                Letter(g, at, y);
+                Letter(g, at, y, k);
                 at += g.a * k;
             }
             return at - from;
 
-            void Letter(Sheet.Glyph g, float gx, float gy)
+            void Letter(Sheet.Glyph g, float gx, float gy, float s)
             {
                 if (g.w > 0)
-                    Stamp(gx + g.ox * k, gy + g.oy * k, g.w * k, g.h * k, (float)g.x / sheet.w, 1f - (float)g.y / sheet.h, (float)(g.x + g.w) / sheet.w, 1f - (float)(g.y + g.h) / sheet.h, c, bolder, turn, x, y - size * 0.35f);
+                    Stamp(gx + g.ox * s, gy + g.oy * s, g.w * s, g.h * s, (float)g.x / sheet.w, 1f - (float)g.y / sheet.h, (float)(g.x + g.w) / sheet.w, 1f - (float)(g.y + g.h) / sheet.h, c, bolder, turn, x, y - size * 0.35f);
             }
         }
 
@@ -336,7 +348,7 @@ namespace Friendvale
             {
                 if (!Joins(text[i])) { if (f.Find(text[i]) == null) return false; continue; }
                 int end = WordEnd(text, i);
-                if (f.FindWord(text, i, end) == null) return false;
+                if (WordOf(text, i, end, f, out _) == null) return false;
                 i = end - 1;
             }
             return true;

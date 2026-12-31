@@ -8,7 +8,7 @@ namespace Friendvale
     {
         /// <summary>Where the white sheet's cut edge meets the top of the screen.</summary>
         public const float SheetTop = 1740f;
-        const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122, KeySound = 123, KeyCamera = 124, KeyButtons = 125, KeyMusic = 126,
+        const int KeyErase = 10, KeyLetters = 20, KeyTabs = 60, KeyTiles = 70, KeyQuality = 100, KeyFrames = 110, KeyLook = 120, KeyRename = 121, KeyCredits = 122, KeySound = 123, KeyCamera = 124, KeyButtons = 125, KeyMusic = 126, KeyTongue = 130,
             KeySend = 130, KeyLock = 131, KeyLeave = 132, KeyDelete = 133, KeyReport = 134, KeyBlock = 135, KeyRemove = 136, KeyMore = 137, KeyUnblock = 138, KeyFriend = 140, KeyPrivacy = 150, KeyTerms = 151, KeyScroll = 190;
 
         void Opened(Paper paper)
@@ -276,6 +276,9 @@ namespace Friendvale
         void DrawSettings(float x)
         {
             const float second = 470f;
+            // Beside the heading, each in its own letters, so that whoever can't read the one finds the other.
+            int t = Pick(KeyTongue, x + 130f, 122f, "", tongues, Language.Now, second);
+            if (t >= 0) game.Tongue = t;
             pen.Text(words.YourName, x, 262f, 54f, Weight.Strong, Style.Ink);
             string name = game.PlayerName;
             float w = pen.Text(name, x + second, 262f, 54f, Weight.Strong, Style.Ink);

@@ -106,11 +106,11 @@ namespace Friendvale
         {
             labels = new List<Label>();
             var map = game.Map;
-            if (map.town.built) labels.Add(new Label { Text = "Town square", X = map.town.square.x, Z = map.town.square.z + 10f, Size = 40f, From = 1.3f, Place = true });
-            if (map.town.built) labels.Add(new Label { Text = map.town.name, X = map.town.x, Z = map.town.z, Size = 44f, From = -1.3f, Place = true });
-            foreach (var v in map.villages) if (v.built) labels.Add(new Label { Text = v.name, X = v.x, Z = v.z + 50f, Size = 44f, Place = true });
-            foreach (var m in map.landmarks) if (m.built) labels.Add(new Label { Text = m.name, X = m.x, Z = m.z, Size = 40f, Place = true });
-            foreach (var l in map.lands) labels.Add(new Label { Text = l.name, X = l.x, Z = l.z, Size = 33f, From = 1.4f });
+            if (map.town.built) labels.Add(new Label { Text = Language.Say("Town square"), X = map.town.square.x, Z = map.town.square.z + 10f, Size = 40f, From = 1.3f, Place = true });
+            if (map.town.built) labels.Add(new Label { Text = Language.Say(map.town.name), X = map.town.x, Z = map.town.z, Size = 44f, From = -1.3f, Place = true });
+            foreach (var v in map.villages) if (v.built) labels.Add(new Label { Text = Language.Say(v.name), X = v.x, Z = v.z + 50f, Size = 44f, Place = true });
+            foreach (var m in map.landmarks) if (m.built) labels.Add(new Label { Text = Language.Say(m.name), X = m.x, Z = m.z, Size = 40f, Place = true });
+            foreach (var l in map.lands) labels.Add(new Label { Text = Language.Say(l.name), X = l.x, Z = l.z, Size = 33f, From = 1.4f });
             foreach (var r in map.roads)
             {
                 if (!r.built || string.IsNullOrEmpty(r.name) || r.kind == "flyover") continue;
@@ -127,7 +127,7 @@ namespace Friendvale
                 float turn = -(float)System.Math.Atan2(b.z - a.z, b.x - a.x);
                 if (turn > Mathf.PI * 0.45f) turn -= Mathf.PI;
                 if (turn < -Mathf.PI * 0.55f) turn += Mathf.PI;
-                labels.Add(new Label { Text = r.name, X = (a.x + b.x) * 0.5f, Z = (a.z + b.z) * 0.5f, Size = 30f, From = 2.9f, Turn = turn });
+                labels.Add(new Label { Text = Language.Say(r.name), X = (a.x + b.x) * 0.5f, Z = (a.z + b.z) * 0.5f, Size = 30f, From = 2.9f, Turn = turn });
             }
         }
 
@@ -153,8 +153,8 @@ namespace Friendvale
         {
             var map = game.Map;
             var s = map.town.square;
-            if (Mathf.Abs(x - s.x) < s.width * 0.5f && Mathf.Abs(z - s.z) < s.depth * 0.5f) return "Town square";
-            foreach (var v in map.villages) if (v.built && MapLayout.Distance(x, z, v.x, v.z) < v.radius) return v.name;
+            if (Mathf.Abs(x - s.x) < s.width * 0.5f && Mathf.Abs(z - s.z) < s.depth * 0.5f) return Language.Say("Town square");
+            foreach (var v in map.villages) if (v.built && MapLayout.Distance(x, z, v.x, v.z) < v.radius) return Language.Say(v.name);
             string name = null;
             float best = 40f;
             foreach (var r in map.roads)
@@ -163,9 +163,9 @@ namespace Friendvale
                 float d = MapLayout.NearestOnRoad(r, x, z, best, out _, out _);
                 if (d < best) { best = d; name = r.name; }
             }
-            if (name != null) return name;
-            foreach (var l in map.lands) if (MapLayout.Distance(x, z, l.x, l.z) < l.radius) return l.name;
-            return "On a walk";
+            if (name != null) return Language.Say(name);
+            foreach (var l in map.lands) if (MapLayout.Distance(x, z, l.x, l.z) < l.radius) return Language.Say(l.name);
+            return Language.Say("On a walk");
         }
     }
 }

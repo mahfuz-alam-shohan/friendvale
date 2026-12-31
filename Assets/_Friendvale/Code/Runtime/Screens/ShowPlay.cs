@@ -242,7 +242,8 @@ namespace Friendvale
         {
             if (Deed.Icon == null) return;
             const float tall = 104f, size = 46f;
-            float wide = pen.Width(Deed.Words, size, Weight.Strong) + 168f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 296f : 190f), d = 4f * hand.Down(KeyDeed);
+            string says = Language.Say(Deed.Words);
+            float wide = pen.Width(says, size, Weight.Strong) + 168f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 296f : 190f), d = 4f * hand.Down(KeyDeed);
             pen.Round(x + d, y + d, wide - 2f * d, tall - 2f * d, tall * 0.5f - d, Style.Dark(0.62f));
             if (Deed.Share >= 0f)
             {
@@ -252,7 +253,7 @@ namespace Friendvale
             }
             pen.Disc(x + tall * 0.5f, y + tall * 0.5f, 40f, Style.Sun);
             pen.Icon(Deed.Icon, x + tall * 0.5f, y + tall * 0.5f, 54f, Style.Ink);
-            pen.Text(Deed.Words, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
+            pen.Text(says, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
             if (hand.Tap(KeyDeed, x - 10f, y - 14f, wide + 20f, tall + 28f) && free) Deed.Press();
         }
 

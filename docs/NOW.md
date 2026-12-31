@@ -27,7 +27,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *After the fight film* (owner, 21:36 Dhaka): talks were jumbled and robotic; wants very funny lines in English and in Bangla, and the whole game in both. **First a sample to judge**: one
     scene in each language, filmed (`film` = `talks`). Cause of the jumble: everybody drew random sentences and two pairs could talk at once. Now a talk is one written and recorded
     piece (`Dialogue.cs`, texts in `tools/voices/talks/<language>.txt`, packed by `tools/voices/talks.py`), only the pair that has the floor is heard (`Crowd.Floor`), a joke may end in a fall.
-    `Language.Now` (0 English, 1 Bangla, kept by `Choices.Tongue`; no switch in the settings yet). What is said stands at the foot of the screen (`Captions`, `ShowCaptions`).
+    `Language.Now` (0 English, 1 Bangla, kept by `Choices.Tongue`; the switch is beside the heading of the settings). English words stand in the code, Bangla ones in `Art/Screens/Resources/Screens/words_bn.txt`; new text goes through `Language.Say("English")` and gets a row there. What is said stands at the foot of the screen (`Captions`, `ShowCaptions`).
     Bangla letters join: `tools/menu/bangla.py` works out every word the game uses and puts its shapes on the sheet; run it again after any new Bangla text (a test finds missing words).
     The 24 sample lines were made with the owner's ElevenLabs credits; the old 896 (Kokoro, free) can't act. Whether all lines are made that way is the owner's choice. Recordings: ask the owner's
     project folder `friendvale/townsfolk/sample-voices`.
