@@ -17,8 +17,13 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Each phone has its own townspeople: friends in the same town see different ones. Nobody has listened to the voices, punches and squelches yet.
   - *First run* (52979794198): all 260 editor tests passed; no play test started, from one mistake (`Application.isBatchMode` read while `Crowd` was being made; now in `Awake`).
     After its pictures: fists come within 0.85 m, drops smaller and stretched, the splat starts from the fist, shade under splats on pale paving, one skin over shirt buttons. The shader costs 5.0 of 5.0.
-  - *Film*: Unity check with `film` ticked runs the real game for 25 s (`Code/Editor/People/StreetFilm.cs`, two fall out, the rest is their own doing) and leaves `street.mp4` and `sound.txt` on
-    the branch `street-film`; `python3 tools/sound/film.py sound.txt out.wav` mixes the game's own sounds and voices to it.
+  - *Second run* (52983703872): 278 of 278 editor tests. In the running game eight people walked, chatted and phoned for 50 s (37 lines), a fight had 11 blows and 2 falls in 26 s,
+    the player's fists knocked one out in 14 s, a car at 50 km/h threw one 14 m. The four play tests that failed had only a wrong check on the log in them; taken out.
+  - *After the first film*: people part under 0.6 m and go round whoever lies (`Crowd.Room`), helpers kneel beside the chest and stand up before they leave, nobody new is dressed like
+    somebody present (`Crowd.Unlike`), a slip on mayonnaise needs 1.7 m of room. Not run yet when this was written.
+  - *Film*: Unity check with `film` ticked runs the real game (`Code/Editor/People/StreetFilm.cs`): a walk and a bump with the player's own camera, then a fight seen close; two fall out,
+    the rest is their own doing. It leaves `street.mp4` and `sound.txt` on the branch `street-film`; `python3 tools/sound/film.py sound.txt out.wav` mixes the game's own sounds to it.
+    The owner wants to see each step as a film with sound, not as pictures.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
