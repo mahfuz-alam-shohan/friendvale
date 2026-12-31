@@ -125,7 +125,7 @@ Shader "Friendvale/Foliage"
                 // Wood has no corners to spread, so its two numbers tint it instead: earth and moss at a trunk's foot.
                 own = lerp(half3(v.color.b, 0.502h, v.color.a) * 1.992h, own * _FvGreen.rgb, leaf);
                 // Roses and lavender (third row of the leaf sheet, its first two): pale blossoms would glow in the moonlight.
-                if (leaf > 0.5h && v.uv.x < 0.5 && v.uv.y < 0.5) own *= 1.0h - _FvNight.x * half3(0.34h, 0.24h, 0.46h);
+                if (leaf > 0.5h && v.uv.x < 0.5 && v.uv.y < 0.5) own *= 1.0h - _FvNight.x * half3(0.55h, 0.48h, 0.68h);
                 half3 view = normalize(_WorldSpaceCameraPos - w);
                 half wrap = lerp(saturate(dot(n, sun.direction)), saturate(dot(n, sun.direction) * 0.80h + 0.20h), leaf);
                 half through = leaf * pow(saturate(dot(-sun.direction, view)), 3.0h) * 0.55h;   // sun shining through the leaves
