@@ -18,7 +18,13 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     motions still hold 33). `Gaze.Feel`: brows lift and mostly a small smile when they see somebody. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
   - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
   - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
-  - Still weak: the smile is only corners and brows, lips don't part; hair is very dark in shade; a thick open jacket can still take in a little of a crossed arm.
+  - *Dark hair:* seven heads' sheets held nearly pure black. `python3 tools/people/hair.py . <folder with the sheets as downloaded>` lifts them to real dark brown and black, parts strands
+    and gives the shine uneven strands. Run it on the sheets from before (git 1ca4f7b), never on its own output. No shader change.
+  - *Street lamps at night* lit nothing but a faint red rim: the picture holds no more than plain white, so their single strong layer could only double the ground. Now three gentle
+    warm layers (`TownAssembler.Glows`, `LampLight.shader`), still one draw a cell. *Speed and stop signs:* the post came through the plate (`civic.py`, `pole_sign`).
+  - Pictures of all this from the real game: `PeopleCloseBy.cs` (`sun-people-*`, `sun-view-beside-house-*`).
+  - Still weak in the first ten minutes: no water moves in the square's fountain; the big lawns are plain; nobody walks about yet (branch `townsfolk`).
+  - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding

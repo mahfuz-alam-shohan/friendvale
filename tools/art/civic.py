@@ -212,8 +212,9 @@ def mailbox():
 
 def pole_sign(name, sign, size, h, w=None):
     m = Model(name)
-    m.tube(V(0, 0, 0.03), V(0, h + size / 2, 0.03), 0.035, 0.035, 6, "metal")
-    m.box(V(0, h / 2, 0.03), (0.07, h, 0.07), "metal", NONE, skip="yY") if m.detail else None
+    # Behind the plate: at 0.03 the post came through the numbers.
+    m.tube(V(0, 0, 0.055), V(0, h + size / 2 - 0.03, 0.055), 0.035, 0.035, 6, "metal")
+    m.box(V(0, h / 2, 0.055), (0.07, h, 0.07), "metal", NONE, skip="yY") if m.detail else None
     c = V(0, h, 0)
     col, row, cw, ch = SIGNS[sign]
     k = 8 if sign == "stop" else 14
