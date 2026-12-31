@@ -119,6 +119,30 @@ namespace Friendvale.Tests
             Assert.Greater(moved, frames / 6, "frames in another stance than the first");
         }
 
+        /// <summary>Whatever the recorded movement does with the head: who greets somebody has them before the eyes, but for short glances aside.</summary>
+        [Test]
+        public void EyesMeetWhoeverComesNear([Values(1, 2, 3, 4, 5, 6)] int number, [Values(-0.7f, 0f, 0.7f)] float aside)
+        {
+            string sex = (number & 1) == 0 ? "m" : "f";
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), (uint)number * 13u) { Ground = new Yard(), Fine = true };
+            const float dt = 1f / 30f;
+            int met = 0, all = 0, first = 0;
+            for (int f = 0; f < 1500; f++)
+            {
+                var other = new Vec(aside, Yard.At(20f) + 1.6f, 21.8f);
+                bool near = f % 300 >= 150;
+                m.Step(dt, new MoveInput { Place = new Vec(0f, Yard.At(20f), 20f), OnGround = true, LookAt = near ? other : (Vec?)null });
+                if (f % 300 < 180) continue;      // a second to turn to them
+                var eye = m.World[Bone.EyeL] * new Vec(0f, 0f, 1f);
+                var to = other - m.ShownPlace - m.At[Bone.EyeL];
+                float off = Bend.Wrap((float)(System.Math.Atan2(eye.X, eye.Z) - System.Math.Atan2(to.X, to.Z)));
+                all++;
+                if (System.Math.Abs(off) < 0.14f) { met++; if (f % 300 < 190) first++; }
+            }
+            Assert.Greater(met, all * 0.6f, $"looked at them {met} of {all}");
+            Assert.GreaterOrEqual(first, 40, $"right after they came: {first} of 50 (a hand at the face may miss one of five)");
+        }
+
         /// <summary>A small smile for somebody who comes near, nearly none before and after, and an angry face stays angry.</summary>
         [Test]
         public void AFaceSmilesAtSomebody([Values(3, 4, 5, 6, 7, 8)] int number)
