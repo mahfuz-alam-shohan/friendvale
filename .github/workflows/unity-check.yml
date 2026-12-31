@@ -13,6 +13,10 @@ on:
         description: "Take new pictures of the world"
         type: boolean
         default: false
+      film:
+        description: "Only film people in the town; the film goes to the branch film-pictures"
+        type: boolean
+        default: false
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -39,11 +43,12 @@ jobs:
   check:
     if: (github.event_name == 'workflow_dispatch' && inputs.sign_run == '') || contains(github.event.head_commit.message, '[unity-check]')
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.build_store && 90 || 45 }}
+    timeout-minutes: ${{ inputs.build_store && 90 || inputs.film && 70 || 45 }}
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
       BUILD_STORE: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_store) && '1' || '0' }}
       REBUILD_WORLD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.world) || contains(github.event.head_commit.message, '[world]')) && '1' || '0' }}
+      FILM: ${{ (github.event_name == 'workflow_dispatch' && inputs.film) && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -173,6 +178,8 @@ jobs:
           FRIENDVALE_BUILD_STORE: ${{ env.BUILD_STORE }}
           FRIENDVALE_REBUILD: ${{ env.REBUILD }}
           FRIENDVALE_REBUILD_WORLD: ${{ env.REBUILD_WORLD }}
+          FRIENDVALE_FILM: ${{ env.FILM }}
+          FRIENDVALE_SKIP_PICTURE: ${{ env.FILM }}
         run: |
           set -uo pipefail
           run_unity() {
@@ -185,10 +192,29 @@ jobs:
             exit 0
           fi
           if grep -q "Store build failed" "$RUNNER_TEMP/unity.log"; then echo "The store build failed; not trying it a second time."; exit 1; fi
+          if [ "$FILM" = 1 ]; then echo "The film failed; without graphics there is none."; exit 1; fi
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
+      # The film goes to a branch of its own (always just one commit). tools/sound/film.py mixes its sound.
+      - name: Hand over the film
+        if: ${{ success() && env.FILM == '1' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
+          ffmpeg -v error -framerate 30 -i Builds/film-%04d.jpg -c:v libx264 -preset medium -crf 15 -pix_fmt yuv420p "$dir/film.mp4"
+          cp Builds/film-sound.txt "$dir/"; ls -l "$dir"
+          url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
+          cd "$dir"
+          git init -q -b film-pictures
+          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Film pictures"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" film-pictures
+
       - name: Run code tests (EditMode and PlayMode)
+        if: ${{ success() && env.FILM != '1' }}
         shell: bash
         run: |
           set +e -uo pipefail   # a failing test run must not stop the loop before it reports
@@ -255,7 +281,7 @@ jobs:
       # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
       - name: Save generated project files and pictures
         # On a work branch the pictures are saved even when a test fails; main only takes finished work.
-        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.FILM != '1' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}
