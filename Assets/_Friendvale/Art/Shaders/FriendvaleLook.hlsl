@@ -33,10 +33,15 @@ half3 FvAmbientUp(half up)
 // sets it: middle and 1 / reach; its light, none by day.
 float4 _FvLampAt;
 half4 _FvLampLight;
+// The four street lamps nearest the player, side by side (StreetLamps.cs): where east, where north, and how strong; nothing when unset.
+float4 _FvLampsX, _FvLampsZ;
+half4 _FvLampsOn;
 half FvLampNear(float3 positionWS, half up)
 {
     float3 d = (positionWS - _FvLampAt.xyz) * _FvLampAt.w;
-    return saturate(1.0 - dot(d, d)) * (0.7h + 0.3h * up);
+    float4 x = _FvLampsX - positionWS.x, z = _FvLampsZ - positionWS.z;
+    half street = dot(saturate(_FvLampsOn - (x * x + z * z) * 0.0178), half4(1.0h, 1.0h, 1.0h, 1.0h));    // 7.5 m from the post there is none left
+    return saturate(max(saturate(1.0 - dot(d, d)), street)) * (0.7h + 0.3h * up);
 }
 
 half3 FvAmbient(half3 n) { return FvAmbientUp(n.y); }

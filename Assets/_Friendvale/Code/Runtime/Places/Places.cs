@@ -178,7 +178,7 @@ namespace Friendvale.Places
             shade?.Hide();
         }
 
-        static readonly int LampAt = Shader.PropertyToID("_FvLampAt"), LampLight = Shader.PropertyToID("_FvLampLight"), NightId = Shader.PropertyToID("_FvNight");
+        internal static readonly int LampAt = Shader.PropertyToID("_FvLampAt"), LampLight = Shader.PropertyToID("_FvLampLight"), NightId = Shader.PropertyToID("_FvNight");
 
         /// <summary>At night the lamps of the nearest place light cars and people there as well.</summary>
         internal void Light(Vector3 eye)
@@ -186,7 +186,13 @@ namespace Friendvale.Places
             float night = Shader.GetGlobalVector(NightId).x, best = 60f;
             Place near = null;
             if (night > 0.02f) foreach (var p in All) { float far = Flat(eye, p.Home.position); if (far < best) { best = far; near = p; } }
-            if (near == null) { Shader.SetGlobalVector(LampLight, Vector4.zero); return; }
+            StreetLamps.Light(eye, night);
+            if (near == null)
+            {
+                Shader.SetGlobalVector(LampAt, new Vector4(0f, -9999f, 0f, 1f));
+                Shader.SetGlobalVector(LampLight, StreetLamps.Colour * night);
+                return;
+            }
             var at = near.Lamps;
             Shader.SetGlobalVector(LampAt, new Vector4(at.x, at.y, at.z, 1f / at.w));
             Shader.SetGlobalVector(LampLight, new Vector4(1.05f, 0.92f, 0.70f, 0f) * night);

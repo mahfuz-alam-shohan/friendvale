@@ -185,6 +185,10 @@ namespace Friendvale.EditorTools
 
         static void Shoot()
         {
+            var lamps = Object.FindObjectsByType<StreetLamps>(FindObjectsInactive.Exclude);
+            float night = Shader.GetGlobalVector("_FvNight").x;
+            Shader.SetGlobalVector("_FvLampAt", new Vector4(0f, -9999f, 0f, 1f)); Shader.SetGlobalVector("_FvLampLight", StreetLamps.Colour * night);
+            StreetLamps.Light(lamps, cam.transform.position + cam.transform.forward * 4f, night);
             // The wind goes by the film's time, not by how long a picture takes to draw.
             Shader.SetGlobalVector(WindId, new Vector4(picture * Each, 1f, 0f, 0f));
             stage.Step(Each, false);

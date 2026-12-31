@@ -186,12 +186,13 @@ namespace Friendvale.EditorTools
             foreach (var pair in byCell)
             {
                 var origin = new Vector3((pair.Key.Item1 + 0.5f) * MapLayout.CellSize, 0f, (pair.Key.Item2 + 0.5f) * MapLayout.CellSize);
-                var pos = new List<Vector3>(); var uv = new List<Vector3>(); var tris = new List<int>();
+                var pos = new List<Vector3>(); var uv = new List<Vector3>(); var tris = new List<int>(); var spots = new List<Vector2>();
                 foreach (var g in pair.Value)
                 {
                     int k = pos.Count;
                     pos.Add(g.a - origin); pos.Add(g.b - origin); pos.Add(g.c - origin); pos.Add(g.d - origin);
                     float kind = g.street ? 0f : 1f;
+                    if (g.street) { var middle = (g.a + g.c) * 0.5f; spots.Add(new Vector2(middle.x, middle.z)); }
                     foreach (var u in new[] { g.ua, g.ub, g.uc, g.ud }) uv.Add(new Vector3(u.x, u.y, kind));
                     for (int l = Mathf.Max(1, g.layers); l > 0; l--) tris.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
                 }
@@ -203,6 +204,7 @@ namespace Friendvale.EditorTools
                 go.transform.position = origin;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 LandBuilder.Quiet(go.AddComponent<MeshRenderer>(), mat);
+                if (spots.Count > 0) go.AddComponent<Friendvale.StreetLamps>().spots = spots.ToArray();
                 place(go);
             }
         }

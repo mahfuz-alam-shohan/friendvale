@@ -112,5 +112,31 @@ namespace Friendvale.Tests
                 Assert.Greater(Vector3.Cross(P(i + 1) - P(i), P(i + 2) - P(i)).y, 0f, "Every piece of ground faces up");
             }
         }
+
+        [Test]
+        public void StreetLamps_LightWhoeverIsNear_AndNeverJump()
+        {
+            var lamps = new List<Vector2>();
+            for (int i = 0; i < 12; i++) lamps.Add(new Vector2(i % 2 * 9f, i * 13f));
+            // The very sum the shaders make (FvLampNear), for somebody at this spot while the player stands at that one.
+            float At(Vector2 who, float walked)
+            {
+                StreetLamps.Choose(lamps, new Vector3(3f, 0f, walked), out var x, out var z, out var on);
+                float sum = 0f;
+                for (int k = 0; k < 4; k++) sum += Mathf.Clamp01(on[k] - ((x[k] - who.x) * (x[k] - who.x) + (z[k] - who.y) * (z[k] - who.y)) * 0.0178f);
+                return Mathf.Min(sum, 1f);
+            }
+            Assert.Greater(At(new Vector2(0f, 26f), 26f), 0.95f, "Right under a lamp");
+            Assert.AreEqual(0f, At(new Vector2(40f, 26f), 26f), 1e-4f, "Far from any lamp");
+            float last = At(new Vector2(2f, 52f), 0f);
+            for (float w = 0.1f; w < 120f; w += 0.1f)
+            {
+                float now = At(new Vector2(2f, 52f), w);
+                Assert.Less(Mathf.Abs(now - last), 0.04f, "Somebody by a lamp flickers while the player walks past");
+                last = now;
+            }
+            StreetLamps.Choose(new List<Vector2>(), Vector3.zero, out _, out _, out var none);
+            Assert.AreEqual(Vector4.zero, none, "No lamps, no light");
+        }
     }
 }

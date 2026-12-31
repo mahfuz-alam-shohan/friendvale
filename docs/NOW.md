@@ -33,6 +33,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     drawing yet; the film shows the real one. It has no sound: sound waits.
   - Lawns were one flat green: the mower's lanes are in the ground's picture now (`pack_land.py`, no cost in play) and the patches of tone reach lawns too (`Land.shader`, `wild`).
     Not seen in the real game yet.
+  - *Street lamps lit the ground but nobody on it.* Each cell now knows where its lamps are (`StreetLamps.cs`); the four nearest light people and cars at the corners
+    (`FvLampNear`), no more work a dot. Not seen in the real game yet.
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
