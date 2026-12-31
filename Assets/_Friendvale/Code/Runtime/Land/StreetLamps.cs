@@ -11,12 +11,16 @@ namespace Friendvale
         const float Melt = 6f;      // metres in which a lamp fades while another comes nearer than it
         const int Lit = 4;
 
+        /// <summary>From the middle of the cell, east and north.</summary>
         [SerializeField] internal Vector2[] spots;
 
         static readonly List<StreetLamps> all = new List<StreetLamps>();
         static readonly int XId = Shader.PropertyToID("_FvLampsX"), ZId = Shader.PropertyToID("_FvLampsZ"), OnId = Shader.PropertyToID("_FvLampsOn");
         static readonly float[] far = new float[Lit + 1];
         static readonly Vector2[] near = new Vector2[Lit + 1];
+
+        /// <summary>For the tests: how far from the middle of the cell its furthest lamp is.</summary>
+        public float Reach { get { float far = 0f; if (spots != null) foreach (var s in spots) far = Mathf.Max(far, s.magnitude); return far; } }
 
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);

@@ -31,6 +31,10 @@ namespace Friendvale.Tests
             Assert.AreEqual(MapLayout.HeightAt(p.x, p.z), p.y, 0.6f, "Player should stand on the ground");
             Assert.AreEqual(30, Application.targetFrameRate);
 
+            var lamps = Object.FindObjectsByType<StreetLamps>(FindObjectsSortMode.None);
+            Assert.Greater(lamps.Length, 0, "No street lamps in the town square's cells");
+            foreach (var l in lamps) Assert.Less(l.Reach, MapLayout.CellSize * 0.72f, $"{l.name}: a lamp lights far outside its own cell");
+
             var sky = Object.FindFirstObjectByType<SkyMood>();
             Assert.IsNotNull(sky, "SkyMood missing");
             Assert.AreEqual(Friendvale.World.DayCycle.At(WorldTime.Now).Time, sky.time, "Sky should follow the shared clock");

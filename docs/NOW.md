@@ -29,12 +29,13 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Green at night:* lawns, trees, verges and hedges kept their daylight green under the moon. `SkyMood` now sets `_FvGreen` (1 by day), the light that whatever grows takes;
     worked out at the corners, so no dot costs more. Tried on real pictures first, the real ones follow.
   - Pictures of all this from the real game: `PeopleCloseBy.cs` (`sun-people-*`, `sun-view-beside-house-*`).
-  - The square's fountain has water that falls and ripples (`Fountains.cs`, `Water.shader`, 2.5 of 4 cycles, one draw, no code in play). Seen only in our own
-    drawing yet; the film shows the real one. It has no sound: sound waits.
+  - The square's fountain has water that falls and ripples (`Fountains.cs`, `Water.shader`, 2.5 of 4 cycles, one draw, no code in play). Seen in the real
+    game's film. It has no sound: sound waits.
   - Lawns were one flat green: the mower's lanes are in the ground's picture now (`pack_land.py`, no cost in play) and the patches of tone reach lawns too (`Land.shader`, `wild`).
-    Not seen in the real game yet.
+    Seen in the real game's film, faint.
   - *Street lamps lit the ground but nobody on it.* Each cell now knows where its lamps are (`StreetLamps.cs`); the four nearest light people and cars at the corners
-    (`FvLampNear`), no more work a dot. Not seen in the real game yet.
+    (`FvLampNear`), no more work a dot. The first film showed people still dark: the lamps' places held the cell's own place twice. Corrected, with a check in
+    `WorldPlayTests`; not seen in the real game since.
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
