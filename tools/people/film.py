@@ -2,10 +2,11 @@
 import sys, struct, numpy as np, dressed, stage, skeleton as sk
 from dressed import skin
 def load(path):
-    d = open(path, "rb").read(); n, fps = struct.unpack_from("<if", d); a = np.frombuffer(d, "<f4", offset=8).reshape(n, 3 + 33 * 7); return fps, a[:, :3], a[:, 3:].reshape(n, 33, 7)
+    d = open(path, "rb").read(); n, fps = struct.unpack_from("<if", d); a = np.frombuffer(d, "<f4", offset=8).reshape(n, -1); b = a[:, 3:].reshape(n, -1, 7)
+    return fps, a[:, :3], b if b.shape[1] > 33 else np.concatenate([b, b[:, [5, 5, 5]]], 1)      # older films know no face
 def matrices(at, bones, rest):
     from motions import from_quat
-    M = np.zeros((33, 4, 4)); R = from_quat(bones[:, :4].astype(float)); M[:, :3, :3] = R; M[:, :3, 3] = bones[:, 4:] + at - np.einsum("nij,nj->ni", R, rest); M[:, 3, 3] = 1; return M
+    M = np.zeros((36, 4, 4)); R = from_quat(bones[:, :4].astype(float)); M[:, :3, :3] = R; M[:, :3, 3] = bones[:, 4:] + at - np.einsum("nij,nj->ni", R, rest); M[:, 3, 3] = 1; return M
 LOOKS = {"m": ("m03", "red_henley", "indigo_jeans"), "f": ("f04", "green_tee", "sky_jeans")}
 class Film:
     def __init__(s, repo, size): s.w = dressed.Wardrobe(repo); s.st = stage.Stage(s.w, size)

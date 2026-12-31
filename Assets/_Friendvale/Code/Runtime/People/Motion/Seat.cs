@@ -37,6 +37,7 @@ namespace Friendvale.People
         Vec stoodHips;
         bool stands;
         readonly Gaze gaze;
+        public Face Face => gaze.Face;
         float time = -1f;
 
         public SeatedBody(uint seed = 1) { gaze = new Gaze(seed); }

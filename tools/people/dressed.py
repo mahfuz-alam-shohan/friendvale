@@ -26,7 +26,7 @@ class Wardrobe:
         s.dir = repo + "/Assets/_Friendvale/Art/People/Resources/People"; s.cat = json.load(open(s.dir + "/people.json")); s.models = {}
     def find(s, kind, id, g): return next(x for x in s.cat[kind] if x["id"] == id and x["sex"] == g)
     def model(s, f): return s.models.setdefault(f, read(f"{s.dir}/Models/{f}.bytes"))
-    def rest(s, g): return np.array(next(r for r in s.cat["rest"] if r["sex"] == g)["places"]).reshape(-1, 3)
+    def rest(s, g): r = np.array(next(r for r in s.cat["rest"] if r["sex"] == g)["places"]).reshape(-1, 3); return np.concatenate([r, r[[5, 5, 5]]])      # mouth and brows hang on the head
     def dress(s, g, head, top, bottom, lod=0):
         h, t, b = s.find("heads", head, g), s.find("tops", top, g), s.find("bottoms", bottom, g); o = 0; q = Part(); q.parts = []
         for e, f in ((h, head), (t, f"{top}_{g}"), (b, f"{bottom}_{g}")):
@@ -39,11 +39,12 @@ class Wardrobe:
         c = lambda f: np.concatenate([f(p) for p in q.parts]); q.P = c(lambda p: p[4]); q.N = c(lambda p: p[0].N); q.UV = c(lambda p: p[0].UV); q.B = c(lambda p: p[0].B); q.W = c(lambda p: p[0].W); q.slice = c(lambda p: p[0].slice); q.ao = c(lambda p: p[0].ao); q.skin = c(lambda p: p[0].skin); q.Tn = c(lambda p: p[0].Tn); q.tint = c(lambda p: p[2]); q.T = c(lambda p: p[1] + p[3])
         q.sheets = [head, t["sheet"], b["sheet"], head]; q.g = g; q.count = [len(p[1]) for p in q.parts]; return q
 def skin(q, M):
-    """M: 33 world matrices (4x4) that carry the rest pose to the pose."""
+    """M: 36 (or 33: a calm face) world matrices (4x4) that carry the rest pose to the pose."""
+    if len(M) == 33: M = np.concatenate([M, M[[5, 5, 5]]])
     A = (M[q.B] * q.W[..., None, None]).sum(1); P = np.einsum("vij,vj->vi", A[:, :3, :3], q.P) + A[:, :3, 3]; N = np.einsum("vij,vj->vi", A[:, :3, :3], q.N); q.Tskin = np.c_[np.einsum("vij,vj->vi", A[:, :3, :3], q.Tn[:, :3]), q.Tn[:, 3]]; return P, N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
 def pose_from_source(npz, frame, g, w):
     """Source motion frame -> the 33 matrices."""
-    a = npz; nm = a["names"].tolist(); G = a["G"][frame % len(a["G"])]; R0 = w.restrot[g]; rest = w.rest(g); n = len(sk.BONES); D = np.zeros((n, 3, 3)); at = np.zeros((n, 3))
+    a = npz; nm = a["names"].tolist(); G = a["G"][frame % len(a["G"])]; R0 = w.restrot[g]; n = len(sk.BONES); rest = w.rest(g)[:n]; D = np.zeros((n, 3, 3)); at = np.zeros((n, 3))
     for i in range(n):
         rs = []
         for b in sk.members(i):

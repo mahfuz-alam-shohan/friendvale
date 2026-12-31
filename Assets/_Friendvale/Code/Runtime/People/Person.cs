@@ -36,7 +36,7 @@ namespace Friendvale.People
         /// <summary>True once there is something to see.</summary>
         public bool Dressed => outfit != null;
 
-        readonly Vector4[] rows = new Vector4[Bone.Count * 3];
+        readonly Vector4[] rows = new Vector4[Bone.Drawn * 3];
         Outfit outfit;
         Material material;
         MaterialPropertyBlock pose;
@@ -254,7 +254,7 @@ namespace Friendvale.People
             if (shade != null && shade.activeSelf) shade.SetActive(false);
             if (Application.isPlaying && inside >= 1f && !drawn.isVisible && !shadow.isVisible) return;
             seated.Make(Mover.Skeleton, seat, inside);
-            Show(seated.World, seated.At);
+            Show(seated.World, seated.At, seated.Face);
             PickLevel();
         }
 
@@ -264,10 +264,10 @@ namespace Friendvale.People
             Mover.Step(Mathf.Min(dt, 0.25f), now);
             var at = Mover.ShownPlace;
             transform.SetPositionAndRotation(new Vector3(at.X, at.Y, at.Z), Quaternion.identity);
-            Show(Mover.World, Mover.At);
+            Show(Mover.World, Mover.At, Mover.Face);
         }
 
-        void Show(Turn[] world, Vec[] at)
+        void Show(Turn[] world, Vec[] at, Face face)
         {
             var rest = Mover.Skeleton.Rest;
             for (int i = 0, k = 0; i < Bone.Count; i++, k += 3)
@@ -282,12 +282,24 @@ namespace Friendvale.People
                 rows[k + 1] = new Vector4(d, e, f, p.Y - d * r.X - e * r.Y - f * r.Z);
                 rows[k + 2] = new Vector4(g, h, j, p.Z - g * r.X - h * r.Y - j * r.Z);
             }
+            Shift(Bone.MouthL, world[Bone.Head] * face.Mouth(-1f));
+            Shift(Bone.MouthR, world[Bone.Head] * face.Mouth(1f));
+            Shift(Bone.Brow, world[Bone.Head] * face.Brow);
             // Not on the material: Unity draws neighbours that wear the same shader in one go and hands the list over once for all of
             // them, and then everybody sits or stands as the first one does. Lists on the renderer itself are handed over each time.
             pose ??= new MaterialPropertyBlock();
             pose.SetVectorArray(BonesId, rows);
             drawn.SetPropertyBlock(pose);
             shadow.SetPropertyBlock(pose);
+        }
+
+        /// <summary>A part of the face: where the head has it, and a little beside.</summary>
+        void Shift(int bone, Vec by)
+        {
+            int from = Bone.Head * 3, to = bone * 3;
+            rows[to] = rows[from]; rows[to].w += by.X;
+            rows[to + 1] = rows[from + 1]; rows[to + 1].w += by.Y;
+            rows[to + 2] = rows[from + 2]; rows[to + 2].w += by.Z;
         }
 
         static Camera view;

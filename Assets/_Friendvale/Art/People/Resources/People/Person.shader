@@ -1,5 +1,5 @@
 // A whole person in one draw: head, top, bottom and hair are layers of one texture array, the corner says which.
-// The body is bent here, in the vertex stage, from 33 bone matrices (Person.cs sets them), so nothing is uploaded per frame but those.
+// The body is bent here, in the vertex stage, from 36 bone matrices (Person.cs sets them), so nothing is uploaded per frame but those.
 // Light, haze and grading are the world's own (Art/Shaders/FriendvaleLook.hlsl). tools/people/stage.py draws with the same sums.
 Shader "Friendvale/Person"
 {
@@ -20,7 +20,7 @@ Shader "Friendvale/Person"
         TEXTURE2D_ARRAY(_Surfaces); SAMPLER(sampler_Surfaces);
         // Outside the material block on purpose: set anew every frame, and lists in that block are not safe on every phone. It has to come
         // from the renderer's own property block (Person.cs), or neighbours drawn in one go all get the pose of the first.
-        float4 _Bones[99];
+        float4 _Bones[108];
         CBUFFER_START(UnityPerMaterial)
             half _Detail;
         CBUFFER_END
@@ -98,8 +98,8 @@ Shader "Friendvale/Person"
                 float layer = floor(i.uv.z + 0.5);
                 half4 a = SAMPLE_TEXTURE2D_ARRAY(_Sheets, sampler_Sheets, i.uv.xy, layer);
                 half hair = layer > 2.5 ? 1.0h : 0.0h;
-                // The edge of a hair card stays one pixel wide at any distance.
-                half cover = saturate((a.a - 0.45h) * rcp(max(fwidth(a.a), 0.0001h)) + 0.5h) * hair + (1.0h - hair);
+                // Hair ends in the sheet's own fine wisps; the four samples of a pixel show how thick they are. A cut at one height made them jagged.
+                half cover = saturate(a.a * 1.3h - 0.05h) * hair + (1.0h - hair);
                 clip(cover - 0.02h);
 
                 half skin = i.paint.a;
