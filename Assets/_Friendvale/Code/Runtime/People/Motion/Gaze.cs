@@ -29,7 +29,7 @@ namespace Friendvale.People
         public float Mood;
 
         uint dice;
-        float smile, smileFor, greeting;
+        float smile, smileFor, smileIn = -1f, greeting;
         bool sawSomebody;
         float glanceYaw, glancePitch, glanceIn, dartYaw, dartPitch, dartIn;
         float pointYaw, pointPitch, shownYaw, shownPitch, headYawSpeed, headPitchSpeed;
@@ -159,10 +159,16 @@ namespace Friendvale.People
         {
             if (looksAt && !sawSomebody)
             {
-                // Seeing somebody: the brows go up for a moment and most people smile a little.
-                greeting = 0.55f;
-                smile = Chance() < 0.8f ? 0.45f + Chance() * 0.5f : 0.16f;
-                smileFor = 1.6f + Chance() * 2.6f;
+                // Seeing somebody: the brows go up for a moment. About every second one smiles, each in their own time; a smile the
+                // whole street puts on at once is a mask. The others stay as they are: at ease.
+                greeting = 0.45f;
+                smileIn = Chance() < 0.55f ? 0.25f + Chance() * 1.9f : -1f;
+            }
+            if (!looksAt) smileIn = -1f;
+            else if (smileIn >= 0f && (smileIn -= dt) < 0f)
+            {
+                smile = 0.5f + Chance() * 0.45f;
+                smileFor = 1.5f + Chance() * 2.2f;
             }
             sawSomebody = looksAt;
             greeting -= dt;
@@ -170,13 +176,13 @@ namespace Friendvale.People
             if (smileFor <= 0f)
             {
                 // Then it fades to nearly nothing, and a face is never quite the same for long.
-                smile = (looksAt ? 0.15f : -0.05f) + Chance() * 0.2f;
+                smile = (looksAt ? 0.05f : -0.05f) + Chance() * 0.17f;
                 smileFor = 2f + Chance() * 4f;
             }
             var f = Face;
             float feel = Bend.Clamp(Mood, -1f, 1f), calm = 1f - Math.Abs(feel);
             f.Smile = Bend.Lerp(f.Smile, smile * calm + feel, Bend.Ease(dt, 0.28f));
-            float brows = (greeting > 0f ? 0.6f : 0f) + Bend.Clamp(-Pitch * 1.5f, -0.2f, 0.35f);
+            float brows = (greeting > 0f ? 0.5f : 0f) + Bend.Clamp(-Pitch * 1.5f, -0.2f, 0.35f);
             f.Brows = Bend.Lerp(f.Brows, brows * calm + Math.Min(0f, feel), Bend.Ease(dt, 0.12f));
             Face = f;
         }

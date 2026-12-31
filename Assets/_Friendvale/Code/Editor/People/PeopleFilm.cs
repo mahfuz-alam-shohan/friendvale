@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Friendvale.People;
 using Friendvale.Sound;
@@ -12,12 +13,14 @@ namespace Friendvale.EditorTools
 {
     /// <summary>
     /// A short film of people in the finished town, drawn picture by picture ("film-0000.jpg", 30 a second), with the list of sounds
-    /// for tools/sound/film.py ("film-sound.txt"). Up to a small group on the square, round behind them,
-    /// then along with somebody who walks from lamp to lamp at night. Only when asked: "film" on the Unity check, which then hands over the film and does nothing else.
+    /// for tools/sound/film.py ("film-sound.txt"). Which scenes: `Scenes`. Only when asked: "film" on the Unity check, which then hands over the film and does nothing else.
     /// </summary>
     static class PeopleFilm
     {
         internal static bool Asked => System.Environment.GetEnvironmentVariable("FRIENDVALE_FILM") == "1";
+
+        /// <summary>"faces": past all eight heads, near enough to see them notice you. "group": up to four people and round behind them. "night": from lamp to lamp.</summary>
+        static readonly string[] Scenes = { "faces" };
 
         const float Each = 1f / 30f;
         const int W = 1280, H = 720;
@@ -73,12 +76,15 @@ namespace Friendvale.EditorTools
             cam.transform.position = middle + new Vector3(0f, 2f, -7.6f);
             Begin(town, TimeOfDay.Noon, middle, 11f);
             Object.DestroyImmediate(SunPictures.Draw(W, H, cam.transform.position));     // the first drawing of all warms up
-            Group(middle);
-
-            var street = new Vector3(966.25f, 0f, 972f);
-            cam.transform.position = street + new Vector3(0f, 2f, -4f);
-            Begin(town, TimeOfDay.Night, street + Vector3.forward * 5f, 12f);
-            Along(street, 0f, 1.45f, 11f, 4.2f, -24f, new Look("m", "m01", "denim_jacket", "light_jeans"));
+            if (Scenes.Contains("faces")) Faces(middle);
+            if (Scenes.Contains("group")) Group(middle);
+            if (Scenes.Contains("night"))
+            {
+                var street = new Vector3(966.25f, 0f, 972f);
+                cam.transform.position = street + new Vector3(0f, 2f, -4f);
+                Begin(town, TimeOfDay.Night, street + Vector3.forward * 5f, 12f);
+                Along(street, 0f, 1.45f, 11f, 4.2f, -24f, new Look("m", "m01", "denim_jacket", "light_jeans"));
+            }
             File.WriteAllText(Path.Combine(ProjectSetup.OutputDir, "film-sound.txt"), log.ToString());
         }
 
@@ -92,6 +98,46 @@ namespace Friendvale.EditorTools
             for (int i = 0; i < 450; i++) stage.Step(Each, false);
             quiet = false;
         }
+
+        /// <summary>A stroll past a row of all eight heads, near enough to see each one notice whoever comes, and some of them smile.</summary>
+        static void Faces(Vector3 middle)
+        {
+            var looks = new[]
+            {
+                new Look("f", "f01", "green_tee", "sky_jeans"), new Look("m", "m03", "blue_shirt", "chinos"), new Look("f", "f02", "pink_blazer", "worn_jeans"), new Look("m", "m01", "denim_jacket", "light_jeans"),
+                new Look("f", "f04", "zip_hoodie", "dark_jeans"), new Look("m", "m02", "striped_polo", "indigo_jeans"), new Look("f", "f03", "leather_jacket", "dark_jeans"), new Look("m", "m04", "track_jacket", "blue_jeans"),
+            };
+            const float apart = 1.5f, pace = 0.6f, first = -6.5f, aside = 1.45f, before = 1.05f;
+            var people = new Person[looks.Length];
+            var at = new Vector3[looks.Length];
+            for (int i = 0; i < looks.Length; i++)
+            {
+                people[i] = New(looks[i]);
+                at[i] = middle + new Vector3(0.85f + (i % 3 - 1) * 0.12f, 0f, first + i * apart);
+                at[i].y = PeoplePictures.Ground(at[i]);
+                for (int f = 0; f < 200 + i * 97; f++) people[i].Move(at[i], Turned(i), true, 0f, false);
+            }
+            cam.fieldOfView = 34f;
+            int frames = Mathf.RoundToInt(((looks.Length - 1) * apart + 2.4f) / pace / Each);
+            for (int f = 0; f < frames; f++)
+            {
+                float t = f * Each, z = first - before - 1.5f + pace * t;
+                var eye = middle + new Vector3(0.85f - aside, 0f, z);
+                eye.y = PeoplePictures.Ground(eye) + 1.6f + Mathf.Sin(t * 5.2f) * 0.006f;
+                cam.transform.position = eye;
+                cam.transform.rotation = Quaternion.Euler(3.5f, Mathf.Atan2(aside, before) * Mathf.Rad2Deg, 0f);
+                for (int i = 0; i < people.Length; i++)
+                {
+                    float far = Vector3.Distance(eye, at[i] + Vector3.up * 1.6f);
+                    people[i].Move(at[i], Turned(i), true, 0f, false, far < 2.9f + i * 5 % 4 * 0.25f && z < at[i].z - middle.z + 0.6f ? eye : (Vector3?)null);
+                }
+                Shoot();
+            }
+            foreach (var p in people) Object.DestroyImmediate(p.gameObject);
+            cam.fieldOfView = 58f;
+        }
+
+        static float Turned(int i) => 228f + (i * 37 % 30 - 15);
 
         /// <summary>Up to four people who stand about, a moment before them, then round to their backs.</summary>
         static void Group(Vector3 middle)

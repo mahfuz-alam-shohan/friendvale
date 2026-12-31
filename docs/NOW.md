@@ -15,7 +15,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     aside as wide as the camera is, further the faster the view turns (40 to 80 degrees), finds where a wall begins, and comes in evenly: 0.4 to 0.9 m a frame at up to 250 degrees a second.
     Its picture also begins nearer (0.15 m) close to a wall, whose corner it could see through before. Tried in numbers and in our own drawing.
   - *Expression:* `tools/people/faces.py` gave the 8 heads a kinder rest and three bones that only the drawing knows (`Bone.MouthL`, `MouthR`, `Brow`; `Bone.Drawn` = 36,
-    motions still hold 33). `Gaze.Feel`: brows lift and mostly a small smile when they see somebody. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
+    motions still hold 33). The first rest was still stern in the real game; now mouth, cheeks, lower lids and brows rest softer (`CALM`, each head its own share in `UNKNIT`), and a smile
+    lifts cheeks and lower lids. `Gaze.Feel`: brows lift, and about every second one smiles when they see somebody, each 0.25 to 2.2 s later and for a few seconds. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
   - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
   - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
   - *Locks lit from the wrong side:* the people's triangles run the other way round than Unity's, so `Person.shader` turned every lock's back to the sun: flat blue-black patches on the head,
@@ -35,11 +36,12 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     Seen in the real game's film, faint.
   - *Street lamps lit the ground but nobody on it.* Each cell now knows where its lamps are (`StreetLamps.cs`); the four nearest light people and cars at the corners
     (`FvLampNear`), no more work a dot. The first film showed people still dark: the lamps' places held the cell's own place twice. Corrected, with a check in
-    `WorldPlayTests`; not seen in the real game since.
+    `WorldPlayTests`; seen in the second film: the man is lit.
   - *Shop dummies:* everybody began in one plain stance, arms straight and off the body, hands flat. `tools/people/arms.py` (`hang`) brings idle arms to the thigh with loose hands,
     `motions.py` (`lean`) puts the weight on one leg; `Mover` starts most people in the middle of a small move and mirrors half of them. The feet are in the same place in every idle move.
   - *Hands that snapped when somebody walked off:* a small move was left by skipping to its end. Now it fades from where it is, and arms join the walk over the first step.
-  - Paving is dusky at night (`Building.shader`, at the corners) so that each lamp has its own pool. Both not seen in the real game yet; `PeopleFilm` films the group and the lamps.
+  - Paving is dusky at night (`Building.shader`, at the corners) so that each lamp has its own pool. Arms, lamps and paving are seen in the real game's film.
+  - The fountain's water added a draw to far views; it fades out by 150 m now. Roses and lavender glowed at night; dimmed (`Foliage.shader`). `PeopleFilm.Scenes` picks what a film shows.
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.

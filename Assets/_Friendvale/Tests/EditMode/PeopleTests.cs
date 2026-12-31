@@ -143,29 +143,39 @@ namespace Friendvale.Tests
             Assert.GreaterOrEqual(first, 40, $"right after they came: {first} of 50 (a hand at the face may miss one of five)");
         }
 
-        /// <summary>A small smile for somebody who comes near, nearly none before and after, and an angry face stays angry.</summary>
+        /// <summary>Somebody comes near: about every second one smiles, not all in the same moment, and lets go again. An angry face stays angry.</summary>
         [Test]
-        public void AFaceSmilesAtSomebody([Values(3, 4, 5, 6, 7, 8)] int number)
+        public void SomeSmileAtSomebodyWhoComesNear()
         {
-            var m = new Mover(Wardrobe.Skeleton("f"), Wardrobe.Motions("f"), (uint)number) { Ground = new Yard() };
             const float dt = 1f / 30f;
-            float alone = -1f, met = -1f, last = 0f, jump = 0f;
-            for (int f = 0; f < 420; f++)
+            const int people = 40;
+            int smiled = 0, most = 0;
+            var smiling = new int[420];
+            for (int n = 0; n < people; n++)
             {
-                bool near = f >= 150 && f < 270;
-                m.Mood = f >= 360 ? -1f : 0f;
-                m.Step(dt, new MoveInput { Place = new Vec(0f, Yard.At(20f), 20f), OnGround = true, LookAt = near ? new Vec(0.4f, Yard.At(20f) + 1.6f, 22f) : (Vec?)null });
-                float s = m.Face.Smile;
-                if (f < 150) alone = System.Math.Max(alone, s);
-                if (near) met = System.Math.Max(met, s);
-                jump = System.Math.Max(jump, System.Math.Abs(s - last));
-                last = s;
+                var m = new Mover(Wardrobe.Skeleton("f"), Wardrobe.Motions("f"), (uint)(n * 7 + 3)) { Ground = new Yard() };
+                float met = -1f, last = 0f;
+                int held = 0;
+                for (int f = 0; f < 420; f++)
+                {
+                    bool near = f >= 150 && f < 360;
+                    m.Mood = f >= 370 ? -1f : 0f;
+                    m.Step(dt, new MoveInput { Place = new Vec(0f, Yard.At(20f), 20f), OnGround = true, LookAt = near ? new Vec(0.4f, Yard.At(20f) + 1.6f, 22f) : (Vec?)null });
+                    float s = m.Face.Smile;
+                    if (f < 150) Assert.Less(s, 0.25f, $"person {n} grins alone");
+                    if (near) met = System.Math.Max(met, s);
+                    if (s > 0.4f) { smiling[f]++; held++; }
+                    Assert.Less(System.Math.Abs(s - last), 0.17f, $"person {n}: a face doesn't snap");
+                    last = s;
+                }
+                Assert.LessOrEqual(met, 1f);
+                Assert.Less(held, 150, $"person {n}: a grin that stays");
+                Assert.Less(last, -0.9f, $"person {n}: angry");
+                if (met > 0.4f) smiled++;
             }
-            Assert.Less(alone, 0.25f, "nobody grins alone");
-            Assert.Greater(met, 0.09f, "somebody is there");
-            Assert.LessOrEqual(met, 1f);
-            Assert.Less(jump, 0.17f, "a face doesn't snap");
-            Assert.Less(last, -0.9f, "angry");
+            foreach (int now in smiling) most = System.Math.Max(most, now);
+            Assert.That(smiled, Is.InRange(people * 35 / 100, people * 75 / 100), "people who smile");
+            Assert.Less(most, smiled, "all in the same moment");
         }
 
         [Test]

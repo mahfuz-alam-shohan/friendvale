@@ -23,11 +23,11 @@ namespace Friendvale.People
         /// <summary>How far (m) a corner of the mouth (`side`: -1 left, 1 right) and the brows are from where they rest, in the head's own axes.</summary>
         public Vec Mouth(float side)
         {
-            float up = Smile > 0f ? Smile * 0.005f : Smile * 0.0035f, wide = Smile > 0f ? Smile * 0.0032f : 0f;
+            float up = Smile > 0f ? Smile * 0.0046f : Smile * 0.006f, wide = Smile > 0f ? Smile * 0.0032f : 0f;
             return new Vec(side * wide, up, Math.Max(0f, Smile) * -0.002f);
         }
 
-        public Vec Brow => new Vec(0f, Brows * 0.0028f, 0f);
+        public Vec Brow => new Vec(0f, Brows * (Brows > 0f ? 0.0028f : 0.0058f), 0f);
     }
 
     /// <summary>Lengths and joints of one body (all men share one, all women another): places of the bones when standing with arms out.</summary>
