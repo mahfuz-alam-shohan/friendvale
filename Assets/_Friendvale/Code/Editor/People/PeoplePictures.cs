@@ -123,6 +123,8 @@ namespace Friendvale.EditorTools
                 for (int i = 0; i < at1.Length; i++) if (Far(at1[i], at2[i]) > 24) other++;
                 Debug.Log($"[Friendvale] New clothes: {other} pixels differ between the first and the second picture.");
                 Motion(cam, middle, people);
+                foreach (var p in people) p.gameObject.SetActive(false);
+                PeopleCloseBy.Take(cam, mood, trees, grass, town, middle);
                 Debug.Log("[Friendvale] Pictures of people taken.");
             }
             finally

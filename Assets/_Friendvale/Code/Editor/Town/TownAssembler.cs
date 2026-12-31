@@ -165,7 +165,8 @@ namespace Friendvale.EditorTools
                 Vector3 P(float u, float v) => g.at + new Vector3(u * g.radius, StreetMesher.WalkHeight + RoadNet.Lift + 0.03f, v * g.radius);
                 all.Add(new TownBuilder.Gleam
                 {
-                    street = true,
+                    // The picture holds no more than plain white, so one layer can only double the ground. One strong layer lit nothing but its own red rim.
+                    street = true, layers = 3,
                     a = P(-1f, -1f), b = P(1f, -1f), c = P(1f, 1f), d = P(-1f, 1f),
                     ua = new Vector2(-1f, -1f), ub = new Vector2(1f, -1f), uc = new Vector2(1f, 1f), ud = new Vector2(-1f, 1f),
                 });
