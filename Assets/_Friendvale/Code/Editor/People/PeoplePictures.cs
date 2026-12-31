@@ -25,12 +25,6 @@ namespace Friendvale.EditorTools
 
         internal static void TryTake(string path)
         {
-            if (PeopleFilm.Asked && !done && Application.isBatchMode && path.Replace('\\', '/').Contains("/Cells/"))
-            {
-                done = true;
-                PeopleFilm.Take();
-                return;
-            }
             if (done || !Application.isBatchMode || System.Environment.GetEnvironmentVariable("FRIENDVALE_SKIP_PICTURE") == "1") return;
             if (!path.Replace('\\', '/').Contains("/Cells/")) return;
             // The town's own pictures and costs are written just before this moment. Without them there is nothing to draw on.
