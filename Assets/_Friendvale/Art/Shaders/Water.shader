@@ -29,6 +29,7 @@ Shader "Friendvale/Water"
                 half4 body : TEXCOORD1;      // the water's own colour, a: how much there is
                 half4 shine : TEXCOORD2;     // what it mirrors, a: 1 still
                 half4 haze : TEXCOORD3;
+                half near : TEXCOORD4;       // gone at 150 m, where it stops being drawn (Fountains.cs)
             };
 
             Varyings vert(Attributes v)
@@ -44,7 +45,9 @@ Shader "Friendvale/Water"
                 o.uv = v.kind.x > 0.5 ? lies : fall;
                 Light sun = GetMainLight();
                 half3 day = sun.color * 0.36h + FvAmbient(half3(0, 1, 0)) * 0.75h;
-                half3 look = normalize(_WorldSpaceCameraPos - w);
+                float3 to = _WorldSpaceCameraPos - w;
+                half3 look = normalize(to);
+                o.near = saturate((150.0 - length(to)) / 40.0);
                 half flat1 = 1.0h - saturate(look.y);
                 half mirror = 0.10h + 0.75h * flat1 * flat1 * flat1;
                 o.body = half4(day * lerp(half3(0.80h, 0.90h, 0.94h), half3(0.045h, 0.115h, 0.125h) * (1.0h - mirror), still), (half)v.kind.y);
@@ -63,7 +66,7 @@ Shader "Friendvale/Water"
                 // Still: the lean of the ripples shifts what is mirrored; foam where the falling water lands.
                 half lean = (a.r + b.g - 1.0h) * 0.95h + 1.0h;
                 half foam = saturate((a.b + b.a) * 0.7h - 1.0h + i.body.a * 0.95h) * i.body.a;
-                half cover = lerp(falls * 0.72h, 0.93h, still);
+                half cover = lerp(falls * 0.72h, 0.93h, still) * i.near;
                 half3 c = i.body.rgb * (1.0h + still * foam * half3(15.0h, 6.5h, 6.2h)) + i.shine.rgb * max(lean, 0.0h) * still;
                 return half4(lerp(FvTone(c), i.haze.rgb, i.haze.a) * cover, cover);
             }

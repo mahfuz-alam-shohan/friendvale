@@ -12,7 +12,7 @@ namespace Friendvale.EditorTools
     static class Fountains
     {
         const string Picture = "Assets/_Friendvale/Art/Effects/Water/water.png";
-        const float Pull = 9.8f;
+        const float Pull = 9.8f, Reach = 150f;   // it has faded out by then (Water.shader)
 
         public static void Assemble(List<Vector3> spots, string dir, Action<GameObject> place)
         {
@@ -29,7 +29,13 @@ namespace Friendvale.EditorTools
                 var go = new GameObject("Fountain water");
                 go.transform.position = at;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                LandBuilder.Quiet(go.AddComponent<MeshRenderer>(), mat);
+                var r = go.AddComponent<MeshRenderer>();
+                LandBuilder.Quiet(r, mat);
+                // Not drawn at all past its reach. 58 degree view, and Low's LOD bias: the others draw it further than need be, never less.
+                var group = go.AddComponent<LODGroup>();
+                group.localReferencePoint = mesh.bounds.center;
+                group.size = Mathf.Max(mesh.bounds.size.x, mesh.bounds.size.y, mesh.bounds.size.z);
+                group.SetLODs(new[] { new LOD(group.size / (2f * (Reach + group.size) * 0.5543f) * 0.6f, new Renderer[] { r }) });
                 place(go);
             }
         }
