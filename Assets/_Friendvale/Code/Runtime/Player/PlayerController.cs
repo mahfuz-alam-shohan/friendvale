@@ -1,3 +1,4 @@
+using System;
 using Friendvale.World.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -241,8 +242,15 @@ namespace Friendvale
             float want = arm.magnitude;
             var way = arm / want;
             Look(focus, way, want, out float wall, out float thin);
-            float reach = follow.Back(wall, thin, Mathf.Min(Beside(focus, way, want, 1f), Beside(focus, way, want, -1f)), Time.deltaTime);
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            from = focus; back = way; far = want;
+            float beside = follow.Beside(freeAt ??= FreeAt, want, wall, Mathf.DeltaAngle(lastYaw, yaw) / dt, going.magnitude, dt);
+            lastYaw = yaw;
+            float reach = follow.Back(wall, thin, beside, dt);
             cameraTransform.position = focus + way * reach;
+            // Close to a wall the picture has to begin nearer than usual, or its corner looks through the wall.
+            if (eyes == null) eyes = cameraTransform.GetComponent<Camera>();
+            if (eyes != null) eyes.nearClipPlane = reach < want - 0.05f ? 0.15f : 0.3f;
             Shader.SetGlobalVector(WatchId, new Vector4(focus.x, focus.y - 0.4f, focus.z, 1f));
             cameraTransform.rotation = Quaternion.LookRotation(-way);
         }
@@ -255,14 +263,7 @@ namespace Friendvale
         {
             wall = thin = want;
             const int all = ~(1 << LooseThings.Layer);
-            int n = Physics.SphereCastNonAlloc(focus, Eye, way, inTheWay, want, all, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-            {
-                var hit = inTheWay[i];
-                if (hit.distance <= 0f) continue;       // already touching it, such as the player's own body
-                if (hit.collider is CapsuleCollider) continue;   // a trunk
-                wall = Mathf.Min(wall, Mathf.Max(0.6f, hit.distance));
-            }
+            wall = Open(focus, way, want);
             if (wall >= want) return;
             // A post: the view is free on both sides of it, above and below, all the way from beside the player to beside the camera.
             var side = Vector3.Cross(Vector3.up, way).normalized * 0.5f;
@@ -279,17 +280,26 @@ namespace Friendvale
 
         static readonly int WatchId = Shader.PropertyToID("_FvWatch");
 
-        /// <summary>A wall that is about to come between: three looks to one side, and only what fills two of them counts, so posts don't.</summary>
-        static float Beside(Vector3 focus, Vector3 way, float want, float side)
-        {
-            float a = Clear(focus, Quaternion.Euler(0f, 10f * side, 0f) * way, want), b = Clear(focus, Quaternion.Euler(0f, 20f * side, 0f) * way, want);
-            float c = Clear(focus, Quaternion.Euler(0f, 30f * side, 0f) * way, want);
-            return Follow.Beside(want, Mathf.Max(a, b), Mathf.Max(b, c));
-        }
+        Vector3 from, back;     // the view of this frame, for the looks beside it
+        float far, lastYaw;
+        Func<float, float> freeAt;
+        Camera eyes;
 
-        static float Clear(Vector3 focus, Vector3 way, float want) =>
-            Physics.Raycast(focus, way, out var hit, want, ~(1 << LooseThings.Layer), QueryTriggerInteraction.Ignore) && !(hit.collider is CapsuleCollider)
-                ? Mathf.Max(0.6f, hit.distance - Eye) : want;
+        float FreeAt(float degrees) => Open(from, Quaternion.Euler(0f, degrees, 0f) * back, far);
+
+        /// <summary>How far the camera could go this way, its whole width.</summary>
+        static float Open(Vector3 focus, Vector3 way, float want)
+        {
+            int n = Physics.SphereCastNonAlloc(focus, Eye, way, inTheWay, want, ~(1 << LooseThings.Layer), QueryTriggerInteraction.Ignore);
+            float open = want;
+            for (int i = 0; i < n; i++)
+            {
+                var hit = inTheWay[i];
+                if (hit.distance <= 0f || hit.collider is CapsuleCollider) continue;    // already touching it, such as the player's own body; a trunk
+                open = Mathf.Min(open, Mathf.Max(0.6f, hit.distance));
+            }
+            return open;
+        }
 
         static bool Free(Vector3 a, Vector3 b, int layers) =>
             !Physics.Linecast(a, b, out var hit, layers, QueryTriggerInteraction.Ignore) || hit.collider is CapsuleCollider;

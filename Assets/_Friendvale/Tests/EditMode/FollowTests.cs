@@ -30,21 +30,40 @@ namespace Friendvale.Tests
             Assert.AreEqual(2.5f, last, 0.02f);
         }
 
+        /// <summary>The most the view moves in one frame while it swings, from the edge of a wall that leaves 2 m, over it, and on.</summary>
+        static float Swing(float rate, float wide, float side = 1f)
+        {
+            var view = new Follow(6.5f);
+            float last = 6.5f, most = 0f, nearest = 6.5f, at = -100f;
+            for (int i = -20; i < 200 && at < wide + 60f; i++)
+            {
+                float turn = i < 0 ? 0f : rate * System.Math.Min(1f, i / 3f);
+                at += turn * Dt;
+                System.Func<float, float> free = d => at + side * d > 0f && at + side * d < wide ? 2f : 6.5f;
+                float now = view.Back(free(0f), 6.5f, view.Beside(free, 6.5f, free(0f), side * turn, 0f, Dt), Dt);
+                Assert.LessOrEqual(now, free(0f) + 1e-4f, "never behind a wall");
+                most = System.Math.Max(most, System.Math.Abs(last - now));
+                nearest = System.Math.Min(nearest, last = now);
+            }
+            Assert.AreEqual(2f, nearest, 0.05f);
+            return most;
+        }
+
         [Test]
         public void AWallThatComesNear_IsMetSoftly()
         {
-            // The thumb swings the view 90 degrees a second toward a wall that will leave 2 m.
+            // 4.5 m at once without looking ahead.
+            foreach (float rate in new[] { 60f, 150f, 250f }) Assert.Less(Swing(rate, 120f), 0.95f, rate + " degrees a second");
+            Assert.AreEqual(Swing(150f, 120f), Swing(150f, 120f, -1f), 0.01f, "the same to the left");
+            Assert.Less(Swing(400f, 160f), 1.1f, "a hard flick");
+        }
+
+        [Test]
+        public void APostBeside_DoesNotMoveIt()
+        {
             var view = new Follow(6.5f);
-            float last = 6.5f, most = 0f;
-            for (float left = 45f; left > -10f; left -= 3f)
-            {
-                float a = left < 10f ? 2f : 6.5f, b = left < 20f ? 2f : 6.5f, c = left < 30f ? 2f : 6.5f;
-                float now = view.Back(left < 0f ? 2f : 6.5f, 6.5f, Follow.Beside(6.5f, System.Math.Max(a, b), System.Math.Max(b, c)), Dt);
-                most = System.Math.Max(most, last - now);
-                last = now;
-            }
-            Assert.Less(most, 1.6f, "4.5 m without looking ahead");
-            Assert.AreEqual(2f, last, 0.01f);
+            for (float at = 45f; at > 8f; at -= 1f)
+                Assert.Greater(view.Beside(d => System.Math.Abs(d - at) < 3f ? 2f : 6.5f, 6.5f, 6.5f, 30f, 0f, Dt), 6.4f);
         }
 
         [Test]

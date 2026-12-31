@@ -11,6 +11,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).
   - *Standing:* it was one stance with 1 to 3 cm of movement. Six more per body from the same free library (weight on one leg, hands on the hips, arms crossed, a hand at the face,
     hair, wrist): `STANDING` in `tools/people/motions.py`, made alone with `motions.py <repo> standing`. Feet stay put, the upright limits hold. Every `idle_*` movement longer than 4 s joins by itself.
+  - *View beside walls* (`Follow.Beside`, `PlayerController`): it looked only 30 degrees aside with thin rays, so a fast turn past a corner moved it up to 2.9 m in a frame. Now it looks
+    aside as wide as the camera is, further the faster the view turns (40 to 80 degrees), finds where a wall begins, and comes in evenly: 0.4 to 0.9 m a frame at up to 250 degrees a second.
+    Its picture also begins nearer (0.15 m) close to a wall, whose corner it could see through before. Tried in numbers and in our own drawing.
   - Still weak: faces have no expression, m03 looks stern. Seen only in our own drawing so far, not in Unity.
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
