@@ -84,6 +84,6 @@ Why these answers:
 | Financial features | None |
 | Health features | None |
 | News app | No |
-| Sensitive permissions | None. The project asks only for internet [CHECK: the finished build's permission list] |
+| Sensitive permissions | None. Build 0.1.134 asks only for internet and for whether the phone is online (`ACCESS_NETWORK_STATE`), which Android gives without asking |
 
 **You** declare each of them.

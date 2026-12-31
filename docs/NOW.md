@@ -7,7 +7,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 ## Newest first
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
-  along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. The live server, a store file and main wait for the owner's yes.
+  along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. With the owner's yes it is in main (pull request 3), on the live server and, since Dec 31, on Google Play internal testing as 0.1.134 (run 52867391782: 240 of 243 editor tests passed, 3 left out, and 18 of 18 play tests). That run is red only because the store check did not know the permission `ACCESS_NETWORK_STATE` yet; it does now. The download is 149.6 MB, our own limit is 150. The shader cost check on main is red: grass is a hair over its limit of 2.2. Not tried on a phone.
 - **Store build for Google Play** (branch `store-build`, draft pull request 1): how it is made and checked is in `docs/store/store-build.md`. Run 52759878301 made the file but
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
@@ -113,7 +113,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Online
 
-- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account. Last deploy Dec 30, 16:34 UTC, commit `272ea3b` (deleting a town, marks for blocking); games from before go on working. Its `SUPPORT_KEY` secret deletes a town on request, see `server/README.md`. The app's address is in `Code/Online/ServerAddress.cs`.
+- Test server live since Dec 29, 17:29 UTC: `friendvale-server` on the owner's Cloudflare account. Last deploy Dec 31, 00:08 UTC, commit `fc2eba6` (steady connection, shared cars; before it: deleting a town, marks for blocking); games from before go on working. Its `SUPPORT_KEY` secret deletes a town on request, see `server/README.md`. The app's address is in `Code/Online/ServerAddress.cs`.
 - Tested with two simulated players live and eight locally, not with real phones. No accounts yet, so anyone with the address can make worlds.
 - Rate-limit ids are 7201 and 7202. Never go back to 1001 and 1002: other workers on that account use them.
 
