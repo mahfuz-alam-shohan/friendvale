@@ -151,6 +151,23 @@ namespace Friendvale.Townsfolk
             if (feet.enabled) feet.Move(to - Place); else transform.position = to;
         }
 
+        /// <summary>A small push sideways, whatever they are doing.</summary>
+        internal void Aside(Vector3 by)
+        {
+            if (Out) return;
+            if (act != null) act.Place = new Vec(act.Place.X + by.x, act.Place.Y, act.Place.Z + by.z);
+            else if (feet.enabled) feet.Move(by);
+        }
+
+        /// <summary>From head to foot, as somebody lies there.</summary>
+        internal void Lying(out Vector3 head, out Vector3 foot)
+        {
+            head = foot = Place;
+            if (Mover == null) return;
+            Body.BonePlace(Bone.Head, out head, out _);
+            Body.BonePlace(Bone.FootL, out foot, out _);
+        }
+
         static Vec At(Vector3 p) => new Vec(p.x, p.y, p.z);
 
         // ---------------------------------------------------------------- on foot
@@ -425,7 +442,9 @@ namespace Friendvale.Townsfolk
             if (slipSoon <= 0f && !acting && speed > 0.9f && Mayo.Slick(Place))
             {
                 slipSoon = 25f;
-                if (Chance(speed > 2.5f ? 0.6f : 0.28f)) { Slips(); return; }
+                // Only where there is room to fall, and to be seen falling.
+                if (!Crowd.Clear(this, 1.7f)) slipSoon = 0.5f;
+                else if (Chance(speed > 2.5f ? 0.6f : 0.28f)) { Slips(); return; }
             }
             var p = Crowd.Player;
             if (p == null || Crowd.PlayerAway || Does == Doing.Fight || Does == Doing.Flee || Does == Doing.Dodge) return;
@@ -600,16 +619,19 @@ namespace Friendvale.Townsfolk
         float cools;
 
         Citizen patient;
+        int beside;
+        internal bool KneelsAt(Citizen who) => Does == Doing.Help && patient == who && Body.Crouching;
 
         void Helps(Citizen who)
         {
             EndAct();
             Does = Doing.Help;
             patient = who;
+            beside = 0;
             clock = 12f;
             var d = Place - who.Place;
             d.y = 0f;
-            Head(who.Place + d.normalized * 1.15f, 2.7f);
+            Head(who.Place + d.normalized * 1.3f, 2.7f);
             Says("help_out", 1.15f);
         }
 
@@ -619,12 +641,30 @@ namespace Friendvale.Townsfolk
             {
                 Body.Crouching = false;
                 if (patient != null && patient.Does == Doing.Dead && clock > 0f) { Mourns(new News { What = Happening.Death, At = patient.Place, By = patient }); return; }
-                Stroll();
+                // Up from their knees first, then on.
+                Does = Doing.Stand;
+                goes = false;
+                facing = patient;
+                clock = 1.8f;
                 return;
             }
             patient.BodyPlace(out var p);
             look = p;
             if (goes) return;
+            if (!Body.Crouching)
+            {
+                // Beside the chest; the second who comes takes the other side.
+                patient.Lying(out var head, out var foot);
+                var along = head - foot;
+                along.y = 0f;
+                if (along.magnitude < 0.9f) { Face(p, Time.deltaTime); return; }        // still falling
+                var side = new Vector3(along.z, 0f, -along.x).normalized;
+                if (Vector3.Dot(Place - p, side) < 0f) side = -side;
+                if (Crowd.Kneels(patient, p, side, this)) side = -side;
+                var to = Vector3.Lerp(foot, head, 0.66f) + side * 0.72f;
+                to.y = Place.y;
+                if ((to - Place).magnitude > 0.5f && beside < 3) { beside++; Head(to, 1.6f); return; }
+            }
             Face(p, Time.deltaTime);
             Body.Crouching = true;
             if (Chance(Time.deltaTime * 0.25f)) Says("help_out");

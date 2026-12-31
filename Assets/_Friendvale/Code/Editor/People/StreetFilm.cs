@@ -22,7 +22,7 @@ namespace Friendvale.EditorTools
     public static class StreetFilm
     {
         const int Rate = 30, Wide = 960, High = 540;
-        const float Walks = 10.5f, Quarrels = 4.5f, Lasts = 24f;
+        const float Walks = 10.5f, Quarrels = 3.5f, Lasts = 31f;
 
         /// <summary>late: runs what it is given at the very end of every frame, when everything has moved and is ready to be drawn.</summary>
         public static IEnumerator Run(GameObject player, Action<Action> late)
@@ -51,14 +51,33 @@ namespace Friendvale.EditorTools
                 walks.Face(0f);
             }
             float fov = cam.fieldOfView;
-            void Eye(float t)
+            // Close to the two it is about, about as near as the game's own camera; follows them softly, and looks down to whoever lies there.
+            Vector3 eyes = default, aim = default, back = new Vector3(0.25f, 0f, -1f).normalized;
+            void Eye(Citizen a, Citizen b, float dt)
             {
-                // Slowly closer; a little to the side when the first fist flies.
-                float near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 6f, t)), round = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 11f, t));
+                a.BodyPlace(out var p); b.BodyPlace(out var q);
+                var hurt = a.Out ? p : q;
+                bool low = a.Out || b.Out;
+                // Whoever leaves is let go.
+                var mid = (p - q).magnitude > 3f ? hurt : (p + q) * 0.5f;
+                var line = p - q;
+                line.y = 0f;
+                if (!low && line.magnitude > 0.5f && line.magnitude < 3f)
+                {
+                    // From the side of the two, so that a fist is seen to land.
+                    var side = new Vector3(line.z, 0f, -line.x).normalized;
+                    if (Vector3.Dot(side, back) < 0f) side = -side;
+                    back = Vector3.Slerp(back, side, dt < 0f ? 1f : 1f - Mathf.Exp(-0.8f * dt));
+                }
+                var at = mid + back * (low ? 3.1f : 2.55f) + Vector3.up * (low ? 1.75f : 1.6f);
+                var on = mid + Vector3.up * (low ? 0.55f : 1.2f);
+                float soft = dt < 0f ? 1f : 1f - Mathf.Exp(-2.4f * dt);
+                eyes = Vector3.Lerp(eyes, at, soft);
+                aim = Vector3.Lerp(aim, on, soft);
                 cam.fieldOfView = 46f;
                 cam.nearClipPlane = 0.15f;
-                cam.transform.position = On(0.5f + 0.7f * round, 1.65f, Mathf.Lerp(-5.6f, -4.3f, near));
-                cam.transform.LookAt(On(0.05f, 1.02f, 0f));
+                cam.transform.position = eyes;
+                cam.transform.LookAt(aim);
             }
             Stand(-2f, -9.4f);
             walks.HasCamera = true;
@@ -71,10 +90,10 @@ namespace Friendvale.EditorTools
             Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
 
             var all = new List<Citizen>();
-            Citizen One(float x, float z, int number, float turn)
+            Citizen One(float x, float z, string sex, float turn)
             {
                 var p = On(x, 0f, z);
-                var one = crowd.Put(p, crowd.Map.Nearest(p), number, turn);
+                var one = crowd.Put(p, crowd.Map.Nearest(p), crowd.Unlike(sex), turn);
                 if (one == null) Debug.LogError($"[Friendvale] No room for the film at {x}, {z}.");
                 else all.Add(one);
                 return one;
@@ -84,7 +103,7 @@ namespace Friendvale.EditorTools
                 for (float t = 0f; t < 60f && all.Exists(p => !p.Body.Dressed); t += Time.unscaledDeltaTime) yield return null;
             }
             crowd.Begin(21);
-            Citizen d = One(-1.95f, -3.2f, 14, 90f), e = One(-0.55f, -3.2f, 27, 270f), g = One(-3.3f, -4.6f, 41, 160f), f = One(2.6f, 1.5f, 35, 200f), a = One(0.9f, 4f, 3, 90f), b = One(2.3f, 4f, 8, 270f);
+            Citizen d = One(-1.95f, -3.2f, "m", 90f), e = One(-0.55f, -3.2f, "f", 270f), g = One(-3.3f, -4.6f, "f", 160f), f = One(2.6f, 1.5f, "m", 200f), a = One(0.9f, 4f, "f", 90f), b = One(2.3f, 4f, "m", 270f);
             if (all.Count < 6) yield break;
             d.Chats(e);
             a.Chats(b);
@@ -156,18 +175,18 @@ namespace Friendvale.EditorTools
                 Stand(1.2f, -7.5f);
                 crowd.Clear();
                 all.Clear();
-                Eye(0f);
                 yield return null;
-                a = One(-0.75f, 0.1f, 3, 90f); b = One(0.75f, 0.1f, 8, 270f); d = One(-2.3f, 3.2f, 14, 120f); e = One(-1.1f, 3.8f, 27, 250f); f = One(3.4f, 4.5f, 35, 200f); g = One(5.5f, 1.8f, 41, 270f);
+                a = One(-0.75f, 0.1f, "m", 90f); b = One(0.75f, 0.1f, "m", 270f); d = One(-2.3f, 3.2f, "f", 120f); e = One(-1.1f, 3.8f, "m", 250f); f = One(3.4f, 4.5f, "f", 200f); g = One(3.6f, 2.2f, "f", 270f);
                 if (all.Count < 6) yield break;
-                a.Hot = b.Hot = 0.95f; a.Brave = 0.95f; b.Brave = 0.9f; b.Health = 0.62f; d.Kind = 0.9f; d.Brave = 0.35f; e.Brave = 0.15f; f.Brave = 0.2f;
+                a.Hot = b.Hot = 0.95f; a.Brave = 0.95f; b.Brave = 0.9f; b.Health = 0.48f; d.Kind = 0.9f; d.Brave = 0.58f; e.Brave = 0.15f; f.Kind = 0.8f; f.Brave = 0.55f; g.Brave = 0.45f;
                 a.Chats(b);
                 d.Chats(e);
                 for (var w = Dress(); w.MoveNext();) yield return null;
                 Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
+                Eye(a, b, -1f);
                 for (var s = Shot(Lasts, t =>
                 {
-                    Eye(t);
+                    Eye(a, b, 1f / Rate);
                     if (!quarrelled && t > Quarrels && a.Does == Citizen.Doing.Chat && b.Does == Citizen.Doing.Chat) { quarrelled = true; a.Quarrel(b); }
                 }); s.MoveNext();) yield return null;
             }
@@ -184,7 +203,7 @@ namespace Friendvale.EditorTools
                 cam.fieldOfView = fov;
             }
             if (wrong != null) Debug.LogError("[Friendvale] The film stopped: " + wrong);
-            Debug.Log($"[Friendvale] Film: {picture + 1} pictures in {watch.Elapsed.TotalSeconds:0} s, words {crowd.Words}, blows {crowd.Blows}, deaths {crowd.Deaths}; {string.Join(" ", did)}.");
+            Debug.Log($"[Friendvale] Film: {picture + 1} pictures in {watch.Elapsed.TotalSeconds:0} s, words {crowd.Words}, blows {crowd.Blows}, deaths {crowd.Deaths}, slips {crowd.Slips}; {string.Join(" ", did)}.");
         }
     }
 }

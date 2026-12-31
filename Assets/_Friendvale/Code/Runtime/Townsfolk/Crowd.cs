@@ -89,6 +89,7 @@ namespace Friendvale.Townsfolk
             messy -= dt; quarrel -= dt; hornFor -= dt;
             if (Wheel.Horn && Wheel.Driving && hornFor <= 0f) { hornFor = 2f; Street.Tell(Happening.Horn, at, 16f); }
 
+            Room(dt);
             for (int i = All.Count - 1; i >= 0; i--)
             {
                 var c = All[i];
@@ -105,6 +106,69 @@ namespace Friendvale.Townsfolk
             if (!Fills || All.Count >= StreetRules.Now.many || (nextTry -= dt) > 0f) return;
             nextTry = 0.4f;
             Appear(at);
+        }
+
+        /// <summary>Nobody stands in somebody else: two who stand too near part, and whoever stands makes room for one who lies there.</summary>
+        void Room(float dt)
+        {
+            for (int i = 0; i < All.Count; i++)
+                for (int j = i + 1; j < All.Count; j++)
+                {
+                    Citizen a = All[i], b = All[j];
+                    if (a.Out && b.Out || (a.Place - b.Place).sqrMagnitude > 9f) continue;
+                    if (a.Out || b.Out)
+                    {
+                        if (b.Out) (a, b) = (b, a);
+                        a.Lying(out var head, out var foot);
+                        var along = foot - head;
+                        along.y = 0f;
+                        var from = b.Place - head;
+                        from.y = 0f;
+                        var off = from - along * Mathf.Clamp01(Vector3.Dot(from, along) / Mathf.Max(0.01f, along.sqrMagnitude));
+                        Part(b, off, 0.46f, along, dt, 1f);
+                    }
+                    else
+                    {
+                        var off = b.Place - a.Place;
+                        off.y = 0f;
+                        var side = new Vector3(off.z + 0.01f, 0f, -off.x);
+                        Part(b, off, 0.6f, side, dt, 0.5f);
+                        Part(a, -off, 0.6f, -side, dt, 0.5f);
+                    }
+                }
+        }
+
+        static void Part(Citizen who, Vector3 off, float room, Vector3 side, float dt, float share)
+        {
+            float far = off.magnitude;
+            if (far >= room) return;
+            var way = far > 0.02f ? off / far : new Vector3(side.z, 0f, -side.x).normalized;
+            who.Aside(way * (Mathf.Min((room - far) * 6f, 1.3f) * share * dt));
+        }
+
+        /// <summary>A number for somebody new who isn't dressed like anybody here and, if it can be, has another face.</summary>
+        internal int Unlike(string sex = null)
+        {
+            int best = 0, least = int.MaxValue;
+            for (int tries = 0; tries < 14; tries++)
+            {
+                int n = dice.Next(1 << 20);
+                var look = Wardrobe.Catalog.FromNumber(n);
+                if (sex != null && look.Sex != sex) continue;
+                int same = 0;
+                foreach (var o in All)
+                {
+                    var l = o.Body.Look;
+                    if (l.Top == look.Top) same += 3;
+                    if (l.Head == look.Head) same += 2;
+                    if (l.Bottom == look.Bottom) same++;
+                }
+                if (same >= least) continue;
+                least = same;
+                best = n;
+                if (same == 0) break;
+            }
+            return best;
         }
 
         static float Flat(Vector3 d) => Mathf.Sqrt(d.x * d.x + d.z * d.z);
@@ -132,7 +196,7 @@ namespace Friendvale.Townsfolk
             p = hit.point;
             if (Physics.CheckCapsule(p + Vector3.up * 0.45f, p + Vector3.up * 1.45f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) return null;
             foreach (var o in All) if (Flat(o.Place - p) < (number < 0 ? 4f : 0.5f)) return null;
-            var c = Citizen.Make(this, number >= 0 ? number : dice.Next(1 << 20), p + Vector3.up * 0.02f, float.IsNaN(turn) ? dice.Next(360) : turn, dice);
+            var c = Citizen.Make(this, number >= 0 ? number : Unlike(), p + Vector3.up * 0.02f, float.IsNaN(turn) ? dice.Next(360) : turn, dice);
             if (node >= 0) c.Node = node;
             All.Add(c);
             return c;
@@ -163,6 +227,21 @@ namespace Friendvale.Townsfolk
         }
 
         /// <summary>Only words somebody could hear are said, and no more than two at once; a cry comes through one more.</summary>
+        /// <summary>Nobody, the player included, is that near to them.</summary>
+        internal bool Clear(Citizen who, float round)
+        {
+            if (Flat(transform.position - who.Place) < 1f) return false;
+            foreach (var o in All) if (o != who && Flat(o.Place - who.Place) < round) return false;
+            return true;
+        }
+
+        /// <summary>Somebody else kneels on that side of one who lies there.</summary>
+        internal bool Kneels(Citizen patient, Vector3 middle, Vector3 side, Citizen but)
+        {
+            foreach (var o in All) if (o != but && o.KneelsAt(patient) && Vector3.Dot(o.Place - middle, side) > 0f) return true;
+            return false;
+        }
+
         internal bool MaySpeak(Citizen who, bool cry)
         {
             if (Flat(who.Place - transform.position) > (cry ? 45f : 26f)) return false;
