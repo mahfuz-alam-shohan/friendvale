@@ -41,10 +41,23 @@ def loudness(x, r):
     return "".join(chr(65 + int(round(v * 25))) for v in l)
 
 
+def outdoors(x, r):
+    """Takes the studio out of a voice: less of the chest that only a near microphone hears, a little less air, and two faint, dull answers from the houses."""
+    from scipy.signal import butter, sosfilt
+    x = sosfilt(butter(2, 130, "high", fs=r, output="sos"), x)
+    x = 0.75 * x + 0.25 * sosfilt(butter(1, 5000, "low", fs=r, output="sos"), x)
+    dull = sosfilt(butter(2, [250, 2400], "band", fs=r, output="sos"), x)
+    y = x.copy()
+    for wait, loud in (0.043, 0.11), (0.097, 0.07):
+        n = int(wait * r)
+        if n < len(x): y[n:] += loud * dull[:-n]
+    return y
+
+
 def clip(wav, to, name):
     """One recording into the game; its seconds and loudness."""
     x, r = sf.read(wav)
-    x = level(x if x.ndim == 1 else x.mean(1), r)
+    x = level(outdoors(x if x.ndim == 1 else x.mean(1), r), r)
     out = os.path.join(to, name + ".ogg")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(r), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
                     "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", out], input=x.astype("<f4").tobytes(), check=True)
