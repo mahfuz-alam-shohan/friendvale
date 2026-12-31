@@ -17,10 +17,6 @@ on:
         description: "Only film people in the town; the film goes to the branch film-pictures"
         type: boolean
         default: false
-      film_and_tests:
-        description: "After the film also run all code tests, in the same run (saves setting up twice)"
-        type: boolean
-        default: false
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -218,7 +214,7 @@ jobs:
           git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" film-pictures
 
       - name: Run code tests (EditMode and PlayMode)
-        if: ${{ success() && (env.FILM != '1' || inputs.film_and_tests) }}
+        if: ${{ success() && env.FILM != '1' }}
         shell: bash
         run: |
           set +e -uo pipefail   # a failing test run must not stop the loop before it reports
