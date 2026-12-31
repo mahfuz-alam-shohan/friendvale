@@ -51,6 +51,7 @@ namespace Friendvale.EditorTools
         public Vector2 StickCentre => new Vector2(400f, 300f);
         public Vector2 StickMove => new Vector2(0.2f, 0.8f);
         public bool JumpHeld => false;
+        public bool HitHeld => false;
         public bool Crouching => false;
         public ITogether Together => this;
         public bool OnScreen(Vector3 place, out Vector2 at) { at = new Vector2(place.x, place.y); return true; }

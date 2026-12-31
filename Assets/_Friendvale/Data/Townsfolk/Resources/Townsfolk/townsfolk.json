@@ -1,0 +1,14 @@
+{
+  "about": "The people in the street. Metres and seconds; shares of somebody's health from 0 to 1.",
+  "many": 8,
+  "nearest": 22.0,
+  "furthest": 48.0,
+  "gone": 72.0,
+  "punch": 0.11,
+  "heavyPunch": 0.18,
+  "playerPunch": 0.14,
+  "punchOnPlayer": 0.07,
+  "carHurtsFrom": 2.5,
+  "carTakesAll": 15.0,
+  "liesDead": 45.0
+}

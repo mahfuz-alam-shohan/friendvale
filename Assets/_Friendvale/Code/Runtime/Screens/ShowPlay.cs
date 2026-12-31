@@ -126,6 +126,7 @@ namespace Friendvale
         {
             var frame = Frame;
             var mine = Controls.Now;
+            mine.Settle(frame);
             pen.Fade *= mine.Cover;
             // The stick shows where the thumb went down. Before that it waits in its place.
             var stick = mine.At(Controls.Part.Stick, frame);
@@ -141,9 +142,10 @@ namespace Friendvale
             pen.Disc(x + push.x * 96f * k, y - push.y * 96f * k, 64f * k, new Color32(255, 255, 255, 240));
             pen.Fade = fade;
 
-            // The player's own code reads these two; here they are only drawn.
+            // The player's own code reads these three; here they are only drawn.
             Press("jump", mine.At(Controls.Part.Jump, frame), 136f, game.JumpHeld && !still);
             Press("crouch", mine.At(Controls.Part.Crouch, frame), 96f, game.Crouching && !still);
+            Press("fist", mine.At(Controls.Part.Hit, frame), 112f, game.HitHeld && !still);
             var door = mine.At(Controls.Part.GetIn, frame);
             if (still) Face("car", door, 96f, 0f);
             else if (Wheel.CanGetIn && Round(KeyDoor, "car", door.X, door.Y, door.Corner, 96f * door.Size)) Wheel.PressDoor();

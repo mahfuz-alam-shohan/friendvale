@@ -1,0 +1,1057 @@
+using System;
+using System.Collections.Generic;
+using Friendvale.Cars;
+using Friendvale.People;
+using Friendvale.World.Map;
+using UnityEngine;
+
+namespace Friendvale.Townsfolk
+{
+    /// <summary>
+    /// One of the townspeople: walks the streets, talks, telephones, greets, and answers what happens. Everybody has a temper of their
+    /// own (brave, hot, kind), so the same blow makes one run, one hide and one hit back. Stepped by Crowd; nothing runs by itself.
+    /// </summary>
+    public sealed class Citizen : MonoBehaviour, IFighter
+    {
+        public enum Doing { Walk, Stand, Phone, Chat, Dodge, Flee, Cower, Fight, Thrown, Down, Dead, Watch, Help, Mourn }
+
+        public Person Body { get; private set; }
+        public Doing Does { get; private set; }
+        public float Health { get; private set; } = 1f;
+        /// <summary>0 to 1 each: stands up to things; quick to anger; cares for others.</summary>
+        public float Brave, Hot, Kind;
+        /// <summary>Which of the recorded voices, "m1" to "f3".</summary>
+        public string Voice { get; private set; }
+        public Talk Talk { get; } = new Talk();
+        /// <summary>Seconds since dying.</summary>
+        public float DeadFor { get; private set; }
+
+        public Vector3 Place => transform.position;
+        public bool Out => Does == Doing.Down || Does == Doing.Dead || Does == Doing.Thrown;
+        public bool Swings => punching && !met;
+        public bool Free => Does == Doing.Walk || Does == Doing.Stand || Does == Doing.Phone;
+        public IFighter Foe => foe;
+
+        internal Crowd Crowd;
+        internal int Node = -1;     // the point they walk to
+        int from = -1;
+
+        CharacterController feet;
+        System.Random dice;
+        Mover Mover => Body.Mover;
+
+        float turn, speed, fall, clock, wants;        // degrees; m/s; until the next idea
+        Vector3 goal;
+        bool goes;
+
+        public static Citizen Make(Crowd crowd, int number, Vector3 at, float turn, System.Random dice)
+        {
+            var go = new GameObject("Citizen") { layer = LooseThings.Layer };     // the camera looks past them; a car knows how to push such things aside
+            go.transform.position = at;
+            var c = go.AddComponent<Citizen>();
+            c.Crowd = crowd;
+            c.dice = new System.Random(dice.Next());
+            c.feet = go.AddComponent<CharacterController>();
+            c.feet.height = 1.75f; c.feet.radius = 0.28f; c.feet.center = new Vector3(0f, 0.875f + c.feet.skinWidth, 0f); c.feet.stepOffset = 0.4f; c.feet.slopeLimit = 50f;
+            c.turn = turn;
+            c.Body = new GameObject("Citizen's person").AddComponent<Person>();
+            c.Body.Wear(Wardrobe.Catalog.FromNumber(number));
+            var look = c.Body.Look;
+            int head = look.Head.Length > 0 ? look.Head[look.Head.Length - 1] - '0' : 1;
+            c.Voice = look.Sex + (1 + (head - 1) % 3);
+            // The fourth face borrows the first one's voice, a little deeper; nobody sounds quite like the next with the same voice.
+            c.Talk.Pitch = (head > 3 ? 0.92f : 1f) * c.Roll(0.97f, 1.04f);
+            c.Brave = c.Roll(0f, 1f); c.Hot = c.Roll(0f, 1f); c.Kind = c.Roll(0f, 1f);
+            c.Body.Move(at, turn, true, 0f, false);
+            c.Stroll();
+            return c;
+        }
+
+        void OnDestroy() { if (Body != null) Destroy(Body.gameObject); }
+
+        float Roll(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        bool Chance(float share) => dice.NextDouble() < share;
+
+        // ---------------------------------------------------------------- every frame
+
+        internal void Step(float dt)
+        {
+            if (Mover == null) { Body.Move(Place, turn, true, 0f, false); return; }
+            greeted -= dt; bumpedFor -= dt; calm -= dt; carSoon -= dt; slipSoon -= dt;
+            Talk.Place = Place + Vector3.up * 1.6f;
+            Talk.Step(dt);
+            Mover.JawOpen = Talk.Jaw;
+
+            if (Does != Doing.Dead && Does != Doing.Thrown) Cars(dt);
+            if (!Out) { Meets(); Hears(dt); }
+
+            clock -= dt;
+            look = null;
+            switch (Does)
+            {
+                case Doing.Walk: StepWalk(); break;
+                case Doing.Stand: if (clock <= 0f) Stroll(); break;
+                case Doing.Phone: StepPhone(); break;
+                case Doing.Chat: StepChat(); break;
+                case Doing.Dodge: if (clock <= 0f || !goes) DodgeDone(); break;
+                case Doing.Flee: StepFlee(); break;
+                case Doing.Cower: if (clock <= 0f) { EndAct(); Stroll(); } break;
+                case Doing.Fight: StepFight(dt); break;
+                case Doing.Thrown: StepThrown(dt); break;
+                case Doing.Down: StepDown(); break;
+                case Doing.Dead: StepDead(dt); break;
+                case Doing.Watch: StepWatch(); break;
+                case Doing.Help: StepHelp(); break;
+                case Doing.Mourn: if (clock <= 0f) { EndAct(); Stroll(); } break;
+            }
+            Go(dt);
+            Mover.EyesClosed = Mathf.MoveTowards(Mover.EyesClosed, Does == Doing.Dead || Does == Doing.Down && clock > 0f ? 1f : 0f, dt * 5f);
+            Mover.Mood = Mathf.MoveTowards(Mover.Mood, Does == Doing.Fight ? -1f : Does == Doing.Flee || Does == Doing.Cower || Does == Doing.Mourn ? -0.6f : glad, dt * 2f);
+            Body.Move(Place, turn, true, 0f, false, look);
+        }
+
+        float glad;
+        Vector3? look;
+
+        // ---------------------------------------------------------------- moves that are played
+
+        StoryMove act;
+        Action after;
+        bool acting => act != null;
+
+        /// <summary>Plays a recorded move. A loop goes on until EndAct; anything else ends by itself and then does `then`.</summary>
+        void Act(string move, Action then = null, bool looks = true, float fade = 0.25f, bool hold = false, float quick = 1f, float at = 0f)
+        {
+            if (!Mover.Motions.Has(move)) { then?.Invoke(); return; }
+            speed = 0f;
+            goes = false;
+            after = then;
+            act = new StoryMove { Motion = Mover.Motions[move], Place = At(Place), Turn = turn * Mathf.Deg2Rad, Looks = looks, FadeIn = fade, Hold = hold, Speed = quick, Time = at };
+            Mover.Play(act);
+        }
+
+        bool Acts(string move) => act != null && act.Motion.Name == move;
+
+        void EndAct()
+        {
+            if (act == null) return;
+            var was = act;
+            act = null;
+            after = null;
+            if (Mover.Story == was) Mover.StopStory();
+            StandWhereShown();
+        }
+
+        /// <summary>The body follows where a move has carried it.</summary>
+        void StandWhereShown()
+        {
+            var shown = Mover.ShownPlace;
+            turn = Mover.ShownTurn * Mathf.Rad2Deg;
+            var to = new Vector3(shown.X, Place.y, shown.Z);
+            if (feet.enabled) feet.Move(to - Place); else transform.position = to;
+        }
+
+        static Vec At(Vector3 p) => new Vec(p.x, p.y, p.z);
+
+        // ---------------------------------------------------------------- on foot
+
+        void Go(float dt)
+        {
+            if (act != null)
+            {
+                if (Mover.Story != act)
+                {
+                    // It has ended by itself.
+                    act = null;
+                    StandWhereShown();
+                    var then = after;
+                    after = null;
+                    then?.Invoke();
+                    return;
+                }
+                act.Turn = turn * Mathf.Deg2Rad;
+                if (feet.enabled)
+                {
+                    var shown = Mover.ShownPlace;
+                    feet.Move(new Vector3(0f, -2f * dt, 0f));
+                    act.Place = new Vec(act.Place.X, Place.y, act.Place.Z);
+                    if (new Vector2(shown.X - Place.x, shown.Z - Place.z).sqrMagnitude > 0.04f) feet.Move(new Vector3(shown.X - Place.x, 0f, shown.Z - Place.z));
+                }
+                return;
+            }
+            if (!feet.enabled) return;
+            float want = 0f;
+            if (goes)
+            {
+                var to = goal - Place;
+                to.y = 0f;
+                float far = to.magnitude;
+                if (far < 0.35f) goes = false;
+                else
+                {
+                    to = Around(to / far, far);
+                    float way = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, off = Mathf.Abs(Mathf.DeltaAngle(turn, way));
+                    turn = Mathf.MoveTowardsAngle(turn, way, (wants > 2.5f ? 420f : 210f) * dt);
+                    want = off > 100f ? 0f : wants * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(25f, 100f, off));
+                }
+            }
+            speed = Mathf.MoveTowards(speed, want, (want > 2.5f || speed > 2.5f ? 9f : 3.2f) * dt);
+            fall = feet.isGrounded ? -2f : Mathf.Max(fall - 12.5f * dt, -20f);
+            float rad = turn * Mathf.Deg2Rad;
+            var before = Place;
+            feet.Move(new Vector3(Mathf.Sin(rad) * speed, fall, Mathf.Cos(rad) * speed) * dt);
+            // Against a wall or a bench: try another way.
+            var went = Place - before;
+            went.y = 0f;
+            stuck = speed > 0.5f && went.magnitude < speed * dt * 0.25f ? stuck + dt : Mathf.Max(0f, stuck - dt * 2f);
+            if (stuck > 0.9f) { stuck = 0f; Blocked(); }
+            if (Place.y < MapLayout.HeightAt(Place.x, Place.z) - 4f) Lost = true;
+        }
+        float stuck;
+        /// <summary>Fell out of the world or can't get anywhere: Crowd takes them away when nobody looks.</summary>
+        public bool Lost { get; private set; }
+
+        /// <summary>People pass each other on the right.</summary>
+        Vector3 Around(Vector3 way, float far)
+        {
+            var side = new Vector3(way.z, 0f, -way.x);
+            float push = 0f;
+            foreach (var o in Crowd.All) if (o != this && !o.Out) push += Beside(o.Place - Place, way, side, far);
+            if (Crowd.Player != null) push += Beside(Crowd.Player.position - Place, way, side, far);
+            return push == 0f ? way : (way + side * Mathf.Clamp(push, -0.9f, 0.9f)).normalized;
+        }
+
+        static float Beside(Vector3 d, Vector3 way, Vector3 side, float far)
+        {
+            float ahead = d.x * way.x + d.z * way.z, across = d.x * side.x + d.z * side.z;
+            if (ahead < 0f || ahead > 2.4f || ahead > far + 0.3f || Mathf.Abs(across) > 0.75f) return 0f;
+            return (across > 0.12f ? -1f : 1f) * (0.75f - Mathf.Abs(across)) * (1.4f - ahead * 0.45f);
+        }
+
+        void Head(Vector3 to, float pace) { goal = to; wants = pace; goes = true; }
+
+        void Face(Vector3 at, float dt, float quick = 300f)
+        {
+            var d = at - Place;
+            if (d.x * d.x + d.z * d.z > 0.01f) turn = Mathf.MoveTowardsAngle(turn, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, quick * dt);
+        }
+
+        void LookAt(IFighter who) { if (who?.Body != null && who.Body.Mover != null) { who.Body.BonePlace(Bone.Head, out var p, out _); look = p; } }
+
+        void Blocked()
+        {
+            if (Does == Doing.Walk || Does == Doing.Flee) { if (from >= 0) { (Node, from) = (from, Node); Aim(); } else Lost = true; }
+            else goes = false;
+        }
+
+        // ---------------------------------------------------------------- the everyday
+
+        /// <summary>On the way again, from wherever they are.</summary>
+        internal void Stroll()
+        {
+            EndAct();
+            Does = Doing.Walk;
+            foe = null;
+            other = null;
+            glad = Roll(-0.1f, 0.5f);
+            pace = Roll(1.15f, 1.6f);
+            clock = Roll(7f, 26f);
+            int near = Crowd.Map.Nearest(Place);
+            if (near < 0) { Lost = true; return; }
+            if (Node < 0 || (Crowd.Map.At[Node] - Place).sqrMagnitude > 400f) { from = -1; Node = near; }
+            Aim();
+        }
+        float pace;
+
+        void Aim()
+        {
+            // Not all in one line: everybody keeps to a way of their own, a step beside the middle.
+            var at = Crowd.Map.At[Node];
+            Head(new Vector3(at.x + Roll(-0.6f, 0.6f), Place.y, at.z + Roll(-0.6f, 0.6f)), Does == Doing.Flee ? wants : pace);
+        }
+
+        void Onward()
+        {
+            int next = Crowd.Map.Onward(Node, from, dice);
+            if (next < 0) { Lost = true; return; }
+            from = Node;
+            Node = next;
+            Aim();
+        }
+
+        void StepWalk()
+        {
+            if (!goes) Onward();
+            if (clock > 0f) return;
+            // Time for something else: a word with somebody near, the phone, or a look round.
+            clock = Roll(8f, 30f);
+            var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free);
+            if (near != null && Chance(0.75f)) { Chats(near); return; }
+            if (Chance(0.4f)) { Phones(); return; }
+            Does = Doing.Stand;
+            goes = false;
+            clock = Roll(4f, 12f);
+        }
+
+        void Phones()
+        {
+            Does = Doing.Phone;
+            goes = false;
+            clock = Roll(9f, 22f);
+            words = Roll(0.5f, 2f);
+            Act("phone", looks: false, fade: 0.45f);
+        }
+        float words;
+
+        void StepPhone()
+        {
+            if (clock <= 0f && !Talk.Now) { EndAct(); Stroll(); return; }
+            Pause(ref words, () => { Says("phone", 0.85f); return Roll(1.4f, 3.5f); });      // listens between the sentences
+        }
+
+        void Pause(ref float left, Func<float> then) { if (Talk.Now) return; left -= Time.deltaTime; if (left <= 0f) left = then(); }
+
+        // ---------------------------------------------------------------- a chat of two
+
+        Citizen other;
+        bool myTurn, opens;
+        int said;
+
+        void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
+
+        void Meet(Citizen with, bool first)
+        {
+            EndAct();
+            Does = Doing.Chat;
+            other = with;
+            opens = myTurn = first;
+            said = 0;
+            clock = 14f;        // to get there
+            words = 0.4f;
+            // Both go to the middle, a step apart.
+            var between = (Place + with.Place) * 0.5f;
+            var way = Place - between;
+            way.y = 0f;
+            Head(between + way.normalized * 0.62f, 1.35f);
+        }
+
+        static readonly string[] Talks = { "talk_calm", "talk_easy", "talk_tell", "talk_excited" };
+
+        void StepChat()
+        {
+            if (other == null || other.Does != Doing.Chat || other.other != this) { EndAct(); Stroll(); return; }
+            LookAt(other);
+            var d = other.Place - Place;
+            d.y = 0f;
+            if (!acting)
+            {
+                if (goes && d.magnitude > 1.35f) { if (clock <= 0f) { Stroll(); } return; }
+                goes = false;
+                Face(other.Place, Time.deltaTime);
+                if (d.magnitude > 2.2f) { Stroll(); return; }
+                if (speed > 0.1f) return;
+                Act(myTurn && other.acting ? Talks[dice.Next(Talks.Length)] : "listen", fade: 0.4f);
+                return;
+            }
+            Face(other.Place, Time.deltaTime, 120f);
+            if (!myTurn || !other.acting) return;
+            if (Acts("listen")) { Act(Hot > 0.75f && other.Hot > 0.6f ? "talk_angry" : Talks[dice.Next(Talks.Length)], fade: 0.4f); return; }
+            Pause(ref words, () =>
+            {
+                if (said > 0)
+                {
+                    // Said it: now the other one.
+                    myTurn = false; said = 0;
+                    Act("listen", fade: 0.45f);
+                    other.Answers();
+                    return 0.3f;
+                }
+                said++;
+                Crowd.Words++;
+                turns++;
+                if (turns > 3 && Crowd.MayQuarrel && Hot + other.Hot > 1.25f && Chance(0.3f)) { Quarrel(other); return 9f; }
+                if (turns > 4 && Chance(0.35f)) { Says("chat_3", 1f); Parts(); return 9f; }
+                Says(opens && turns % 2 == 1 ? "chat_1" : "chat_2", 1f);
+                if (Chance(0.16f)) other.Laughs();
+                return 0.35f;
+            });
+        }
+        int turns;
+
+        void Answers() { myTurn = true; said = 0; words = Roll(0.15f, 0.6f); }
+
+        void Laughs() { if (Does == Doing.Chat && acting) { Act("laugh", fade: 0.35f); glad = 1f; } }
+
+        void Parts()
+        {
+            var with = other;
+            turns = with.turns = 0;
+            Act("wave", Stroll);
+            Does = Doing.Stand;
+            clock = 9f;
+            with.Act(Chance(0.5f) ? "wave" : "shrug", with.Stroll);
+            with.Does = Doing.Stand;
+            with.clock = 9f;
+        }
+
+        /// <summary>From words to blows.</summary>
+        void Quarrel(Citizen with)
+        {
+            turns = with.turns = 0;
+            Crowd.Quarrelled();
+            Says("provoke", 1.4f);
+            Act("talk_rage", fade: 0.25f);
+            with.Fights(this, 2.2f);
+            Fights(with, 1.6f);
+        }
+
+        // ---------------------------------------------------------------- words
+
+        /// <summary>Says a line that fits, if somebody would hear it and not three others are talking already.</summary>
+        float Says(string situation, float loud = 1f, bool over = false)
+        {
+            if (Talk.Now && !over) return 0f;
+            if (!Crowd.MaySpeak(this, over)) return 0f;
+            return Talk.Say(Voice, situation, loud, dice);
+        }
+
+        // ---------------------------------------------------------------- the player and others near
+
+        float greeted, bumpedFor, slipSoon;
+        int bumps;
+
+        void Meets()
+        {
+            if (slipSoon <= 0f && !acting && speed > 0.9f && Mayo.Slick(Place))
+            {
+                slipSoon = 25f;
+                if (Chance(speed > 2.5f ? 0.6f : 0.28f)) { Slips(); return; }
+            }
+            var p = Crowd.Player;
+            if (p == null || Crowd.PlayerAway || Does == Doing.Fight || Does == Doing.Flee || Does == Doing.Dodge) return;
+            var d = p.position - Place;
+            if (Mathf.Abs(d.y) > 1.4f) return;
+            d.y = 0f;
+            float far = d.magnitude;
+            var goingAt = Crowd.PlayerGoing;
+            if (far < 0.78f && bumpedFor <= 0f && Vector3.Dot(goingAt, -d) > 0.9f * far) { Bumped(d / Mathf.Max(0.01f, far), goingAt.magnitude); return; }
+            if (greeted > 0f || far > 3.4f || !Free) return;
+            float ahead = Vector3.Dot(d / Mathf.Max(0.01f, far), new Vector3(Mathf.Sin(turn * Mathf.Deg2Rad), 0f, Mathf.Cos(turn * Mathf.Deg2Rad)));
+            if (ahead < 0.3f) return;
+            greeted = Roll(50f, 110f);
+            if (Crowd.PlayerMessy && Chance(0.8f)) { Greets("mayo_seen", d); return; }
+            if (Chance(0.65f)) Greets(Hot > 0.72f && Kind < 0.5f ? "greet_grumpy" : "greet", d);
+        }
+
+        void Greets(string how, Vector3 d)
+        {
+            glad = how == "greet_grumpy" ? -0.5f : 0.9f;
+            Says(how);
+            if (Does == Doing.Phone) return;
+            EndAct();
+            Does = Doing.Stand;
+            goes = false;
+            clock = Roll(2.2f, 3.8f);
+            facing = Crowd.PlayerFighter;
+            if (how == "greet" && Chance(0.45f)) Act("wave", quick: 1.2f);
+        }
+        IFighter facing;
+
+        void Bumped(Vector3 way, float fast)
+        {
+            bumpedFor = 1.6f;
+            bumps++;
+            Mover.Jolt(At(-way), Mathf.Clamp01(0.25f + fast * 0.09f), Chance(0.5f) ? 0.4f : -0.4f);
+            Noises.Say("knock_soft", Place + Vector3.up, 0.25f);
+            facing = Crowd.PlayerFighter;
+            glad = -0.4f;
+            if (bumps >= 3 && Hot * 0.7f + Brave * 0.5f > 0.62f) { Says("provoke", 1.3f, true); Fights(Crowd.PlayerFighter, 0.8f); return; }
+            if (bumps >= 4 && Brave < 0.4f) { Says("scared", 1.2f, true); Flees(Place + way); return; }
+            Says(bumps > 1 ? "bump_again" : "bump", 1f, true);
+            if (Does == Doing.Phone) return;
+            EndAct();
+            Does = Doing.Stand;
+            goes = false;
+            clock = Roll(1.8f, 3.2f);
+            if (bumps > 1 && Chance(0.6f)) Act("refuse", quick: 1.15f);
+        }
+
+        void Slips()
+        {
+            Crowd.Slips++;
+            Says("slip", 1.5f, true);
+            goes = false;
+            Does = Doing.Down;
+            feet.enabled = false;
+            clock = 0f;
+            Act("slip", null, looks: false, fade: 0.12f, hold: true);
+            downFor = act != null ? act.Motion.Seconds + Roll(0.4f, 1.4f) : 1f;
+            clock = downFor;
+            Street.Tell(Happening.Slip, Place, 12f, this);
+        }
+
+        // ---------------------------------------------------------------- what others do
+
+        struct News { public Happening What; public Vector3 At; public IFighter By, To; public float Wait; }
+        News news;
+        bool any;
+        float calm;
+
+        internal void Hear(Happening what, Vector3 at, float reach, IFighter by, IFighter to)
+        {
+            if (Out || by == (IFighter)this || to == (IFighter)this || Does == Doing.Fight) return;
+            float far = Vector3.Distance(at, Place);
+            if (far > reach || any && news.What >= what) return;
+            if (calm > 0f && what < Happening.Down) return;
+            news = new News { What = what, At = at, By = by, To = to, Wait = Roll(0.12f, 0.55f) + far * 0.012f };
+            any = true;
+        }
+
+        void Hears(float dt)
+        {
+            if (!any || (news.Wait -= dt) > 0f) return;
+            any = false;
+            var n = news;
+            float far = Vector3.Distance(n.At, Place);
+            calm = Roll(3f, 6f);
+            switch (n.What)
+            {
+                case Happening.Slip:
+                    if (Does == Doing.Flee) return;
+                    Watches(n, "laugh", Roll(3f, 5f));
+                    Says("laugh_line");
+                    glad = 1f;
+                    return;
+                case Happening.NearMiss:
+                case Happening.Horn:
+                    if (Free && far < 14f) Watches(n, null, Roll(1.2f, 2.4f));
+                    return;
+                case Happening.Crash:
+                    if (Does == Doing.Flee) return;
+                    Watches(n, null, Roll(4f, 8f));
+                    Says("crash_seen", 1.1f);
+                    return;
+                case Happening.Punch:
+                case Happening.Fight:
+                case Happening.Shout:
+                    if (Does == Doing.Watch && watched.By == n.By) { clock = Mathf.Max(clock, 3f); return; }
+                    if (Brave < 0.34f && far < 9f) { Says(Chance(0.5f) ? "scared" : "call_help", 1.4f, true); if (Chance(0.3f)) Cowers(); else Flees(n.At); return; }
+                    if (Kind > 0.55f && Brave > 0.6f && Chance(0.5f) && !(n.By is Citizen a && a.Does != Doing.Fight)) { StepsIn(n); return; }
+                    Watches(n, null, Roll(6f, 11f));
+                    Says(Kind > 0.6f ? "call_help" : "watch", 1.2f);
+                    return;
+                case Happening.Down:
+                    if (Does == Doing.Flee) return;
+                    if (Kind > 0.45f && n.To is Citizen hurt) { Helps(hurt); return; }
+                    Watches(n, null, Roll(4f, 8f));
+                    Says("watch", 1.1f);
+                    return;
+                case Happening.Death:
+                    if (Brave < 0.3f || far < 5f && Brave < 0.5f) { Says("death_seen", 1.5f, true); Flees(n.At); return; }
+                    if (Kind > 0.5f) { Mourns(n); return; }
+                    Watches(n, "talk_worried", Roll(6f, 12f));
+                    Says("death_seen", 1.3f, true);
+                    return;
+            }
+        }
+
+        News watched;
+        string watchMove;
+        Vector3 spot;
+
+        /// <summary>Goes near enough to see and stays a while.</summary>
+        void Watches(News n, string move, float seconds)
+        {
+            EndAct();
+            Does = Doing.Watch;
+            watched = n;
+            watchMove = move;
+            clock = seconds + 4f;
+            var d = Place - n.At;
+            d.y = 0f;
+            float far = d.magnitude, want = Roll(4.2f, 6.5f);
+            goes = false;
+            if (far > want + 1.5f && far < 22f && n.What >= Happening.Punch == n.What <= Happening.Crash) Head(n.At + d / far * want, n.What == Happening.Crash ? 1.7f : 2.2f);
+            else if (far < 3f && far > 0.1f) Head(Place + d / far * (3.4f - far), 1.8f);
+        }
+
+        void StepWatch()
+        {
+            var at = watched.By != null && !(watched.By is Citizen gone && gone == null) && watched.What != Happening.Crash ? watched.By.Place : watched.At;
+            look = at + Vector3.up * 1.4f;
+            if (goes) return;
+            Face(at, Time.deltaTime, 240f);
+            if (!acting && watchMove != null && speed < 0.1f) Act(watchMove, fade: 0.35f);
+            if (clock <= 0f) { EndAct(); Stroll(); }
+        }
+
+        /// <summary>Goes between two who fight and talks to them until they stop.</summary>
+        void StepsIn(News n)
+        {
+            Watches(n, "talk_worried", Roll(5f, 9f));
+            Head(n.At + (Place - n.At).normalized * 1.9f, 2.6f);
+            Says("call_help", 1.4f, true);
+            if (n.By is Citizen a) a.CoolsDown(Roll(3f, 5f));
+            if (n.To is Citizen b) b.CoolsDown(Roll(3f, 5f));
+        }
+
+        void CoolsDown(float soon) { if (cools <= 0f) cools = soon; }
+        float cools;
+
+        Citizen patient;
+
+        void Helps(Citizen who)
+        {
+            EndAct();
+            Does = Doing.Help;
+            patient = who;
+            clock = 12f;
+            var d = Place - who.Place;
+            d.y = 0f;
+            Head(who.Place + d.normalized * 1.15f, 2.7f);
+            Says("help_out", 1.15f);
+        }
+
+        void StepHelp()
+        {
+            if (patient == null || patient.Does != Doing.Down && patient.Does != Doing.Dead || clock <= 0f)
+            {
+                Body.Crouching = false;
+                if (patient != null && patient.Does == Doing.Dead && clock > 0f) { Mourns(new News { What = Happening.Death, At = patient.Place, By = patient }); return; }
+                Stroll();
+                return;
+            }
+            patient.BodyPlace(out var p);
+            look = p;
+            if (goes) return;
+            Face(p, Time.deltaTime);
+            Body.Crouching = true;
+            if (Chance(Time.deltaTime * 0.25f)) Says("help_out");
+        }
+
+        void Mourns(News n)
+        {
+            EndAct();
+            Does = Doing.Mourn;
+            Says("death_seen", 1.4f, true);
+            clock = Roll(9f, 16f);
+            var d = Place - n.At;
+            d.y = 0f;
+            Head(n.At + d.normalized * Roll(1.6f, 2.8f), 2.6f);
+            mourned = n.At;
+        }
+        Vector3 mourned;
+
+        // ---------------------------------------------------------------- fear
+
+        void Flees(Vector3 what)
+        {
+            EndAct();
+            Body.Crouching = false;
+            Does = Doing.Flee;
+            fears = what;
+            clock = Roll(7f, 12f);
+            wants = Roll(3.6f, 5f);
+            int near = Crowd.Map.Nearest(Place);
+            if (near < 0) { Cowers(); return; }
+            // To a point that leads away from it, not past it.
+            int away = Crowd.Map.Away(near, what);
+            from = near;
+            Node = away >= 0 ? away : near;
+            Aim();
+        }
+        Vector3 fears;
+
+        void StepFlee()
+        {
+            if (!goes)
+            {
+                if (clock <= 0f) { if (Chance(0.35f)) { Phones(); Says("call_help"); } else Stroll(); return; }
+                int next = Crowd.Map.Away(Node, fears);
+                if (next < 0) { Stroll(); return; }
+                from = Node;
+                Node = next;
+                Aim();
+            }
+            if (Chance(Time.deltaTime * 0.18f)) Says("scared", 1.4f);
+        }
+
+        void Cowers()
+        {
+            EndAct();
+            Does = Doing.Cower;
+            clock = Roll(4f, 8f);
+            Act("scared", looks: false, fade: 0.2f);
+            Says("cower", 1f, true);
+        }
+
+        // ---------------------------------------------------------------- cars
+
+        float carSoon;
+        Vector3 carWay;
+
+        void Cars(float dt)
+        {
+            var park = CarPark.Current;
+            if (park == null) return;
+            foreach (var car in park.Cars)
+            {
+                if (car == null) continue;
+                var going = car.Going;
+                going.y = 0f;
+                float fast = going.magnitude;
+                if (fast < 1.6f) continue;
+                BodyPlace(out var me);
+                var d = me - car.transform.position;
+                if (Mathf.Abs(d.y) > 1.8f) continue;
+                var way = going / fast;
+                float ahead = d.x * way.x + d.z * way.z, across = d.x * way.z - d.z * way.x, beside = Mathf.Abs(across);
+                if (ahead < -2.4f || ahead > 3f + fast * 1.35f || beside > 3.4f) continue;
+                if (beside < 1.18f && ahead < 2.45f + fast * dt * 1.6f)
+                {
+                    if (fast >= StreetRules.Now.carHurtsFrom && !(Does == Doing.Down && ahead < 0f)) { HitBy(car, way, fast, across); return; }
+                    // Slowly rolling: they step out of its way, pushed along.
+                    if (!Out && feet.enabled) feet.Move(new Vector3(way.z, 0f, -way.x) * ((across >= 0f ? 1f : -1f) * 1.8f * dt) + way * (fast * dt));
+                }
+                if (Out || carSoon > 0f || ahead < 2f) continue;
+                if (beside < 2f && fast > 3.5f)
+                {
+                    carSoon = 3f;
+                    if (!Chance(0.86f)) continue;       // somebody dreams along
+                    EndAct();
+                    Body.Crouching = false;
+                    Does = Doing.Dodge;
+                    foe = null;
+                    clock = 1.1f;
+                    carWay = way;
+                    Head(Place + new Vector3(way.z, 0f, -way.x) * ((across >= 0f ? 1f : -1f) * (3.1f - beside)) + way * 0.4f, 5f);
+                    speed = Mathf.Max(speed, 2.4f);     // a leap, not a start
+                    Says("near_miss", 1.5f, true);
+                    Street.Tell(Happening.NearMiss, Place, 14f, this);
+                    return;
+                }
+            }
+        }
+
+        void DodgeDone()
+        {
+            Does = Doing.Stand;
+            goes = false;
+            facing = null;
+            turn = Mathf.Atan2(carWay.x, carWay.z) * Mathf.Rad2Deg;      // looks after it
+            clock = Roll(2f, 3.5f);
+            glad = -0.8f;
+            if (Hot > 0.45f) Act("talk_rage", null, looks: false); else if (Brave < 0.4f) { Cowers(); clock = 3f; }
+        }
+
+        void HitBy(CarBody car, Vector3 way, float fast, float across)
+        {
+            float takes = StreetRules.Now.Car(fast);
+            BodyPlace(out var me);
+            var hit = me + Vector3.up * 0.9f;
+            Mayo.Hit(hit, way, Mathf.Clamp01(0.35f + fast * 0.045f), Body);
+            Noises.Say("knock_soft", hit, 1f);
+            Mayo.Heard(hit, 1f);
+            if (car.Rigid != null && !car.Rigid.isKinematic) car.Rigid.linearVelocity *= 0.94f;
+            bool lay = Out;
+            Health -= lay ? takes * 0.6f : takes;
+            Says("hit", 1.6f, true);
+            var side = new Vector3(way.z, 0f, -way.x) * (across >= 0f ? 1f : -1f);
+            flies = way * (fast * 0.72f) + side * Mathf.Min(2.4f, fast * 0.16f) + Vector3.up * Mathf.Min(5.2f, 1.3f + fast * 0.24f);
+            if (lay) flies.y *= 0.3f;
+            goes = false;
+            Does = Doing.Thrown;
+            feet.enabled = false;
+            Body.Crouching = false;
+            transform.position = me;
+            turn = Mathf.Atan2(-way.x, -way.z) * Mathf.Rad2Deg;
+            if (!lay || act == null) { act = null; Act("fall_back", null, looks: false, fade: 0.08f, hold: true, quick: 1.35f); }
+            carHits++;
+            Crowd.CarHits++;
+        }
+        Vector3 flies;
+        int carHits;
+
+        void StepThrown(float dt)
+        {
+            flies.y -= 9.8f * dt;
+            var step = flies * dt;
+            var at = act != null ? new Vector3(act.Place.X, act.Place.Y, act.Place.Z) : Place;
+            var flat = new Vector3(step.x, 0f, step.z);
+            if (flat.sqrMagnitude > 1e-6f && Physics.Raycast(at + Vector3.up * 0.7f, flat.normalized, out var wall, flat.magnitude + 0.45f, ~(1 << LooseThings.Layer | 1 << CarBody.Layer), QueryTriggerInteraction.Ignore))
+            {
+                // Against a wall: slides down it.
+                if (new Vector2(flies.x, flies.z).magnitude > 2f) { Mayo.Lay(wall.point, wall.normal, 0.42f, 0); Mayo.Heard(at, 0.8f); }
+                flies.x = flies.z = 0f;
+                step.x = step.z = 0f;
+            }
+            at += step;
+            float land = Ground(at);
+            if (at.y <= land)
+            {
+                at.y = land;
+                float drag = Mathf.Exp(-3.6f * dt);
+                if (flies.y < -2.5f) { Noises.Say("knock_soft", at, 0.7f); Mayo.Hit(at + Vector3.up * 0.15f, Vector3.up, 0.35f); }
+                flies = new Vector3(flies.x * drag, flies.y < -4f ? -flies.y * 0.22f : 0f, flies.z * drag);
+            }
+            transform.position = at;
+            if (act != null) act.Place = At(at);
+            if (at.y > land + 0.03f || new Vector2(flies.x, flies.z).magnitude > 0.35f) return;
+            if (Health <= 0f) Dies(true); else Lies(Roll(2.5f, 5f));
+        }
+
+        static float Ground(Vector3 at) =>
+            Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out var hit, 6f, ~(1 << LooseThings.Layer | 1 << CarBody.Layer), QueryTriggerInteraction.Ignore) && !(hit.collider is CharacterController)
+                ? hit.point.y : MapLayout.HeightAt(at.x, at.z);
+
+        /// <summary>Where the body itself is: somebody lying has their middle beside where they stood.</summary>
+        public void BodyPlace(out Vector3 at)
+        {
+            at = Place;
+            if (Mover == null || act == null) return;
+            var hips = Mover.ShownPlace + Mover.At[Bone.Hips];
+            at = new Vector3(hips.X, Place.y, hips.Z);
+        }
+
+        // ---------------------------------------------------------------- a fight
+
+        IFighter foe;
+        bool punching, met, ducks;
+        Punch punch;
+        float hitAt, winded;
+        int falls;
+
+        /// <summary>Squares up to somebody; the first blow comes after some seconds.</summary>
+        public void Fights(IFighter who, float soon)
+        {
+            if (Out || who == null) return;
+            if (Does != Doing.Fight || foe != who) Crowd.Fights++;
+            Does = Doing.Fight;
+            Body.Crouching = false;
+            foe = who;
+            other = null;
+            punching = ducks = false;
+            cools = 0f;
+            goes = false;
+            clock = soon;
+            if (!Acts("talk_rage")) EndAct();
+            Street.Tell(Happening.Fight, Place, 20f, this, who);
+        }
+
+        void StepFight(float dt)
+        {
+            if (foe == null || foe is Citizen c && c == null) { Stroll(); return; }
+            LookAt(foe);
+            var d = foe.Place - Place;
+            d.y = 0f;
+            float far = d.magnitude;
+            if (foe.Out)
+            {
+                if (punching && acting) return;
+                // Won. Nobody goes on hitting somebody who lies there.
+                var won = foe;
+                EndAct();
+                Does = Doing.Stand;
+                foe = null;
+                facing = won;
+                clock = 4f;
+                Says(won is Citizen dead && dead.Does == Doing.Dead ? "sorry" : "win", 1.2f, true);
+                if (won is Citizen dead2 && dead2.Does == Doing.Dead) { Flees(Place + d); return; }
+                Act(Chance(0.5f) ? "cheer" : "talk_rage", null);
+                return;
+            }
+            if (cools > 0f && (cools -= dt) <= 0f && !punching) { Says("give_up"); EndAct(); Act("refuse", Stroll); Does = Doing.Stand; clock = 5f; foe = null; return; }
+            if (far > 13f) { Says("taunt", 1.5f); Stroll(); return; }
+            if (punching || ducks)
+            {
+                if (!acting) { punching = ducks = false; return; }
+                Face(foe.Place, dt, met ? 60f : 360f);
+                if (punching && !met && act.Time >= hitAt)
+                {
+                    met = true;
+                    var rules = StreetRules.Now;
+                    if (punch.Meet(this, foe, foe == Crowd.PlayerFighter ? rules.punchOnPlayer * (0.6f + punch.Hard) : punch.Hard > 0.7f ? rules.heavyPunch : rules.punch))
+                        Street.Tell(Happening.Punch, Place, 16f, this, foe);
+                    else if (Chance(0.3f)) Says("taunt");
+                }
+                return;
+            }
+            if (far > 1.75f)
+            {
+                if (acting && !Acts("talk_rage")) EndAct();
+                if (Acts("talk_rage") && clock > 0f) { Face(foe.Place, dt); return; }
+                EndAct();
+                Head(foe.Place - d / far * 1.05f, far > 3.5f ? 3.9f : 1.7f);
+                return;
+            }
+            goes = false;
+            Face(foe.Place, dt, 400f);
+            if (Acts("talk_rage")) { if (clock > 0f) return; EndAct(); }
+            if (!acting) { Act("guard", fade: 0.2f); clock = Mathf.Max(clock, Roll(0.25f, 0.9f)); }
+            // Small steps to the right distance.
+            if (acting && (far > 1.2f || far < 0.85f))
+            {
+                var step = d / Mathf.Max(0.01f, far) * (Mathf.Sign(far - 1.05f) * 0.75f * dt);
+                act.Place = new Vec(act.Place.X + step.x, act.Place.Y, act.Place.Z + step.z);
+            }
+            if (foe.Swings && !saw)
+            {
+                saw = true;
+                if (Chance(0.12f + 0.3f * Brave)) { ducks = true; Act("duck", null, fade: 0.1f, quick: 1.5f); return; }
+            }
+            else if (!foe.Swings) saw = false;
+            if (clock > 0f || foe is Citizen o && o.Swings) return;
+            punch = Punch.All[dice.Next(Punch.All.Length)];
+            Act(punch.Move, null, fade: 0.12f, quick: Roll(0.95f, 1.15f));
+            if (!acting) { clock = 1f; return; }
+            punching = true;
+            met = false;
+            hitAt = act.Motion.Land / act.Motion.Fps;
+            clock = Roll(0.5f, 1.7f) - 0.4f * Hot;
+            if (Chance(0.2f)) Says("taunt", 1.3f);
+        }
+        bool saw;
+
+        /// <summary>A blow meets them.</summary>
+        public void Struck(in Blow blow)
+        {
+            if (Out || Mover == null) return;
+            // Ducked under it; or both arms were up.
+            if (ducks && act != null && act.Time > 0.3f && act.Time < 1.4f && !blow.Low) { Says("taunt"); return; }
+            float share = 1f;
+            if (Does == Doing.Fight && Acts("guard") && Chance(0.12f + 0.22f * Brave)) share = 0.3f;
+            Body.BonePlace(blow.Low ? Bone.Spine : Bone.Head, out var at, out _);
+            if (!blow.Low) at += Vector3.up * 0.06f;
+            Mover.Jolt(At(blow.Low ? -blow.Way : blow.Way), (0.45f + 0.55f * blow.Strong) * share, -blow.Side * 0.9f * share);
+            Noises.Say(share < 1f ? "knock_ball" : "punch_" + (1 + dice.Next(3)), at, 0.5f + 0.4f * blow.Strong);
+            if (share == 1f) { Mayo.Hit(at, blow.Way, 0.12f + 0.3f * blow.Strong, Body); Mayo.Heard(at, 0.35f + 0.4f * blow.Strong); }
+            Health -= blow.Takes * share;
+            Crowd.Blows++;
+            var from = blow.From;
+            if (Health <= 0f) { if (Chance(0.35f)) Says("last_words", 1f, true); turn = Mathf.Atan2(-blow.Way.x, -blow.Way.z) * Mathf.Rad2Deg; goes = false; Dies(false); Crowd.Death(this, from); return; }
+            if (share == 1f && (blow.Strong > 0.8f && Chance(0.45f) || Health < 0.42f && falls == 0)) { falls++; Says("hit", 1.4f, true); Falls(blow.Way); revenge = from; return; }
+            if (Chance(0.75f)) Says("hit", 1.3f, true);
+            if (Does == Doing.Fight)
+            {
+                if (Health < 0.32f && Brave < 0.72f) { Says("give_up", 1.3f, true); Flees(from.Place); return; }
+                foe = from;
+                if (punching && !met && blow.Strong > 0.5f) { EndAct(); punching = false; clock = Roll(0.3f, 0.8f); }
+                return;
+            }
+            Answer(from);
+        }
+        IFighter revenge;
+
+        /// <summary>Somebody has hit them out of nowhere: back, away, or hands over the head.</summary>
+        void Answer(IFighter from)
+        {
+            if (from == null) { Stroll(); return; }
+            float nerve = Brave * 0.65f + Hot * 0.5f;
+            if (nerve > Roll(0.3f, 0.75f)) { if (Chance(0.5f)) Says("provoke", 1.4f); Fights(from, Roll(0.1f, 0.6f)); }
+            else if (Chance(0.25f)) Cowers();
+            else { Flees(from.Place); Says("scared", 1.4f); }
+        }
+
+        // ---------------------------------------------------------------- down and dead
+
+        float downFor;
+
+        void Falls(Vector3 way)
+        {
+            punching = ducks = false;
+            goes = false;
+            Does = Doing.Down;
+            feet.enabled = false;
+            turn = Mathf.Atan2(-way.x, -way.z) * Mathf.Rad2Deg;
+            Act("fall_back", null, looks: false, fade: 0.1f, hold: true, quick: 1.15f);
+            clock = downFor = (act != null ? act.Motion.Seconds : 0f) + Roll(1.5f, 4f);
+            thud = false;
+            Street.Tell(Happening.Down, Place, 14f, this, this);
+        }
+        bool thud = true;
+
+        void Lies(float seconds)
+        {
+            Does = Doing.Down;
+            clock = downFor = seconds;
+            thud = true;
+            Street.Tell(Happening.Down, Place, 20f, this, this);
+        }
+
+        void StepDown()
+        {
+            if (act == null) { feet.enabled = true; Stroll(); return; }
+            if (!thud && act.Motion.Land > 0 && act.Time > act.Motion.Land / act.Motion.Fps)
+            {
+                thud = true;
+                BodyPlace(out var p);
+                Noises.Say("knock_soft", p, 0.6f);
+                Mayo.Hit(p + Vector3.up * 0.15f, Vector3.up, 0.3f);
+            }
+            if (clock > 0f) { if (clock < 1.2f && Chance(Time.deltaTime)) Says("down", 0.8f); return; }
+            if (Acts("get_up_back")) return;        // its end is Rises
+            // From where they lie: the move begins under the hips.
+            Says("get_up", 0.9f);
+            var lay = Mover.ShownPlace;
+            transform.position = new Vector3(lay.X, Place.y, lay.Z);
+            turn = Mover.ShownTurn * Mathf.Rad2Deg;
+            act = null;
+            Act("get_up_back", Rises, looks: false, fade: 0.45f, quick: 1.1f);
+        }
+
+        void Rises()
+        {
+            feet.enabled = true;
+            Does = Doing.Stand;
+            clock = 1.5f;
+            var at = revenge;
+            revenge = null;
+            if (at != null && !(at is Citizen c && c == null) && !at.Out)
+            {
+                if (Health > 0.25f && Brave + Hot > 0.95f) Fights(at, 0.5f); else { Says("give_up", 1.2f, true); Flees(at.Place); }
+            }
+            else if (carHits > 0 && Hot > 0.5f) { carHits = 0; Act("talk_rage"); clock = 4f; Says("provoke", 1.4f, true); }
+        }
+
+        void Dies(bool lies)
+        {
+            Does = Doing.Dead;
+            punching = ducks = false;
+            Health = 0f;
+            DeadFor = 0f;
+            foe = null;
+            feet.enabled = false;
+            if (!lies) { act = null; Act("crumple", null, looks: false, fade: 0.15f, hold: true); }
+            if (lies) Crowd.Death(this, null);
+            pooled = false;
+        }
+        bool pooled;
+
+        void StepDead(float dt)
+        {
+            DeadFor += dt;
+            if (!pooled && DeadFor > 1.6f)
+            {
+                pooled = true;
+                if (Mover != null)
+                {
+                    Body.BonePlace(Bone.Chest, out var p, out _);
+                    p.y = Ground(p + Vector3.up * 0.3f);
+                    Mayo.Pool(p, 0.62f);
+                }
+            }
+        }
+
+        internal void Stand(float dt)
+        {
+            // Whoever stands looks at whom they talk to.
+            if (Does == Doing.Stand && facing != null && !(facing is Citizen c && c == null)) { LookAt(facing); Face(facing.Place, dt, 200f); }
+            if (Does == Doing.Mourn && !goes)
+            {
+                look = mourned;
+                Face(mourned, dt);
+                if (!acting && speed < 0.1f) { Act(Chance(0.5f) ? "weep" : "talk_worried", fade: 0.4f); Says("sad", 0.9f); }
+            }
+        }
+    }
+}

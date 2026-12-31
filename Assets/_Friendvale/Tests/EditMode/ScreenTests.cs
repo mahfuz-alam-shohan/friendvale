@@ -373,6 +373,20 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void PlacesKeptBeforeTheFistButton_StayAndMakeRoomForIt()
+        {
+            var f = new Controls.Frame(2412f, 1080f, 0f, 0f);
+            // The crouch button (third) was put where the fist's usual place now is; the horn (eighth of nine) moved 40 to the left.
+            var c = Controls.Read("1 0 0 0 1 0 0 1 16 -190 1 0 0 1 0 0 1 0 0 1 0 0 1 -40 0 1 0 0 1");
+            Assert.IsTrue(c.Moved);
+            Assert.AreEqual(new Controls().At(Controls.Part.Horn, f).X - 40f, c.At(Controls.Part.Horn, f).X, 0.1f);
+            Assert.AreEqual(new Controls().At(Controls.Part.Crouch, f).Y - 190f, c.At(Controls.Part.Crouch, f).Y, 0.1f);
+            c.Settle(f);
+            for (int i = 0; i < Controls.Driving; i++)
+                if (i != (int)Controls.Part.Hit) Assert.Greater(Controls.Between(c.At(Controls.Part.Hit, f), c.At((Controls.Part)i, f)), Controls.Gap - 1f, ((Controls.Part)i).ToString());
+        }
+
+        [Test]
         public void ButtonsCanBeDraggedFromSettings_AndTheGameFollows()
         {
             show.Jump(Show.Page.Menu, Show.Paper.Settings);
@@ -381,9 +395,9 @@ namespace Friendvale.Tests
             Assert.AreEqual(Show.Page.Buttons, show.On);
             var frame = new Controls.Frame(2412f, 1080f, 0f, 0f);
             var was = Controls.Now.At(Controls.Part.Jump, frame);
-            Drag(new Vector2(was.X + 30f, was.Y - 20f), new Vector2(was.X - 270f, was.Y - 220f));
+            Drag(new Vector2(was.X + 30f, was.Y - 20f), new Vector2(was.X - 570f, was.Y - 220f));
             var isNow = Controls.Now.At(Controls.Part.Jump, frame);
-            Assert.AreEqual(was.X - 300f, isNow.X, 1f);
+            Assert.AreEqual(was.X - 600f, isNow.X, 1f);
             Assert.AreEqual(was.Y - 200f, isNow.Y, 1f);
             show.Back();
             Frame();

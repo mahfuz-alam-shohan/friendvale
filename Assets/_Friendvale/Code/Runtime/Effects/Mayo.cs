@@ -203,6 +203,24 @@ namespace Friendvale
             return true;
         }
 
+        /// <summary>The wet slap of it.</summary>
+        public static void Heard(Vector3 at, float loud) => Noises.Say("mayo_splat_" + UnityEngine.Random.Range(1, 4), at, loud);
+
+        /// <summary>Whether somebody who steps here treads into a fresh splat.</summary>
+        public static bool Slick(Vector3 at)
+        {
+            if (here == null) return false;
+            for (int i = 0; i < here.splatCount; i++)
+            {
+                ref var s = ref here.splats[i];
+                if (s.age > 20f || s.up.y < 0.7f) continue;
+                var d = s.middle - at;
+                float half = (s.a - s.c).sqrMagnitude * 0.08f;      // the middle of it; half its corners' way apart squared, and a little less
+                if (Mathf.Abs(d.y) < 0.3f && d.x * d.x + d.z * d.z < half) return true;
+            }
+            return false;
+        }
+
         /// <summary>Puts a stain on somebody's clothes or skin, where a blow from `way` meets them near `at`.</summary>
         public static bool Smear(Person who, Vector3 at, Vector3 way, float size, byte shape)
         {

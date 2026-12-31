@@ -51,6 +51,7 @@ namespace Friendvale
         Vector2 StickCentre { get; }
         Vector2 StickMove { get; }
         bool JumpHeld { get; }
+        bool HitHeld { get; }
         bool Crouching { get; }
 
         /// <summary>The car on the garage's lift; null when there is none.</summary>

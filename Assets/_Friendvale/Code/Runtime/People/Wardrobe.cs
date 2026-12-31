@@ -57,6 +57,9 @@ namespace Friendvale.People
                 var file = Resources.Load<TextAsset>(Folder + "Motions/" + sex);
                 motions[sex] = set = new MotionSet(file.bytes);
                 Resources.UnloadAsset(file);
+                // How people talk, fight, fall and cheer (tools/people/town.py).
+                var town = Resources.Load<TextAsset>(Folder + "Motions/" + sex + "_town");
+                if (town != null) { set.Add(town.bytes); Resources.UnloadAsset(town); }
             }
             return set;
         }

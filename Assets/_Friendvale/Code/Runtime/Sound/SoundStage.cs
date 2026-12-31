@@ -19,6 +19,7 @@ namespace Friendvale.Sound
         Knocks knocks;
         Around around;
         PlaceSound places;
+        Voices voices;
         AudioSource taps;
         AudioClip[] tapClips;
         int tapped;
@@ -53,6 +54,7 @@ namespace Friendvale.Sound
             knocks = new Knocks(this);
             around = new Around(this);
             places = new PlaceSound(this);
+            voices = new Voices(this);
             taps = Voice(null, false);
             tapClips = new[] { Clip("tap_1"), Clip("tap_2") };
             tapped = Hand.Taps;
@@ -69,6 +71,7 @@ namespace Friendvale.Sound
             Wheel.HasHorn = false;
             knocks?.Close();
             places?.Close();
+            voices?.Close();
         }
 
         void Update()
@@ -92,6 +95,7 @@ namespace Friendvale.Sound
             knocks.Step();
             around.Step(dt, car.Inside, !menu);
             places.Step(dt, car.Inside);
+            voices.Step(dt, car.Inside);
             call.Step(dt);
             deck.Held = call.Now;
             tunes.Step(menu ? Place.Menu : around.Music, dt);

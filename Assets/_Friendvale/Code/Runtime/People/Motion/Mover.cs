@@ -47,6 +47,8 @@ namespace Friendvale.People
         public float FadeIn = 0.3f, FadeOut = 0.35f;
         /// <summary>The body in the game moves by itself and the move only shows on it (a roll that a wall can stop).</summary>
         public bool OnTheBody;
+        /// <summary>Head and eyes follow LookAt during the move: somebody who talks or fights keeps an eye on the other.</summary>
+        public bool Looks;
         /// <summary>For climbs: how high this edge is. The recorded move is fitted to it.</summary>
         public float Height;
     }
@@ -630,6 +632,7 @@ namespace Friendvale.People
             if (mode == Mode.Ladder) left = right = 1f;
             if (left > 0f) Grip(Bone.ThumbL, left, 1f);
             if (right > 0f) Grip(Bone.ThumbR, right, -1f);
+            Shake(dt);
             if (JawOpen > 0f) pose.Local[Bone.Jaw] = pose.Local[Bone.Jaw] * Turn.About(new Vec(1, 0, 0), JawOpen * 0.35f);
 
             var parent = Skeleton.Parent;
@@ -661,10 +664,50 @@ namespace Friendvale.People
             pose.Local[thumb + 2] = Turn.Mix(pose.Local[thumb + 2], Turn.About(new Vec(0, 0, 1), side * k * 1.5f), k);
         }
 
+        // ---------------------------------------------------------------- a blow
+
+        float bowed, bowing, tipped, tipping, twisted, twisting;     // forward, sideways, round; and how fast
+
+        /// <summary>
+        /// Something hits the upper body: it gives way and springs back, whatever else it is doing. `way` in the world, strong 0 to 1;
+        /// `twist` turns the head and shoulders, 1 to the right.
+        /// </summary>
+        public void Jolt(Vec way, float strong, float twist = 0f)
+        {
+            var w = Turn.AboutUp(ShownTurn).Back * way;
+            float far = Math.Max(0.001f, (float)Math.Sqrt(w.X * w.X + w.Z * w.Z));
+            bowing += w.Z / far * strong * 9f;
+            tipping -= w.X / far * strong * 9f;
+            twisting += twist * strong * 11f;
+        }
+
+        void Shake(float dt)
+        {
+            if (bowed == 0f && bowing == 0f && tipped == 0f && tipping == 0f && twisted == 0f && twisting == 0f) return;
+            // A loose spring: out within a tenth of a second, back in half a second, hardly beyond.
+            for (float left = Math.Min(dt, 0.1f); left > 0f; left -= 0.01f)
+            {
+                float t = Math.Min(left, 0.01f);
+                bowing += (-150f * bowed - 15f * bowing) * t; bowed += bowing * t;
+                tipping += (-150f * tipped - 15f * tipping) * t; tipped += tipping * t;
+                twisting += (-150f * twisted - 15f * twisting) * t; twisted += twisting * t;
+            }
+            if (Math.Abs(bowed) + Math.Abs(tipped) + Math.Abs(twisted) < 0.002f && Math.Abs(bowing) + Math.Abs(tipping) + Math.Abs(twisting) < 0.02f)
+                bowed = bowing = tipped = tipping = twisted = twisting = 0f;
+            float bow = Bend.Clamp(bowed, -0.5f, 0.5f), tip = Bend.Clamp(tipped, -0.5f, 0.5f), twist = Bend.Clamp(twisted, -0.7f, 0.7f);
+            Bent(Bone.Spine, bow * 0.35f, tip * 0.35f, twist * 0.15f);
+            Bent(Bone.Chest, bow * 0.35f, tip * 0.35f, twist * 0.25f);
+            Bent(Bone.Neck, bow * 0.45f, tip * 0.4f, twist * 0.4f);
+            Bent(Bone.Head, bow * 0.5f, tip * 0.4f, twist * 0.6f);
+        }
+
+        void Bent(int bone, float bow, float tip, float twist) =>
+            pose.Local[bone] = Turn.AboutUp(twist) * (Turn.About(new Vec(1, 0, 0), bow) * Turn.About(new Vec(0, 0, 1), tip)) * pose.Local[bone];
+
         void Look(float dt, in MoveInput now, in Turn face)
         {
             // In a story, on a ladder or in the air the recorded movement knows best where the head goes; the eyes live all the same.
-            bool free = mode == Mode.Ground || mode == Mode.Turning || mode == Mode.Sit, looksAt = false;
+            bool free = mode == Mode.Ground || mode == Mode.Turning || mode == Mode.Sit || mode == Mode.Story && Story.Looks, looksAt = false;
             float yaw = 0f, pitch = 0f;
             if (now.LookAt is Vec target && mode != Mode.Air)
             {
