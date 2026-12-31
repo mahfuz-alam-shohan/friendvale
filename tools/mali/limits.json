@@ -231,5 +231,10 @@
   "name": "Spray, foam and smoke",
   "shader": "Assets/_Friendvale/Art/Effects/Resources/Effects/Puffs.shader",
   "limit": 4
+ },
+ {
+  "name": "Fountain",
+  "shader": "Assets/_Friendvale/Art/Shaders/Water.shader",
+  "limit": 4
  }
 ]

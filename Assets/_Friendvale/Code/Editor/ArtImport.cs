@@ -21,6 +21,7 @@ namespace Friendvale.EditorTools
         {
             if (assetPath.StartsWith(SkyRoot)) { SkyTexture(); return; }
             if (assetPath == BuildingRoot + "wear.png") { Wear(); return; }
+            if (assetPath == "Assets/_Friendvale/Art/Effects/Water/water.png") { Wear(); return; }   // plain numbers too
             if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 6, 8192, assetPath.Contains("albedo")); return; }
             if (assetPath == EffectRoot + "puffs.png") { Puffs(); return; }
             if (assetPath == NatureRoot + "land.jpg") { Sheet(2, 2, 2048, true); return; }
@@ -58,7 +59,7 @@ namespace Friendvale.EditorTools
             });
         }
 
-        /// <summary>The town's wear: four plain numbers in one picture (tools/art/wear.py), no colours.</summary>
+        /// <summary>The town's wear (tools/art/wear.py) and the fountain's water (tools/effects/water.py): four plain numbers in one picture, no colours.</summary>
         void Wear()
         {
             var importer = (TextureImporter)assetImporter;

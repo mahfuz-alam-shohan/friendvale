@@ -50,6 +50,8 @@ namespace Friendvale.EditorTools
         /// <summary>Where a street lamp lights the ground at night, and how far.</summary>
         public struct Glow { public Vector3 at; public float radius; }
         public readonly List<Glow> glows = new List<Glow>();
+        /// <summary>Where a fountain stands; its water is laid over it (Fountains.cs).</summary>
+        public readonly List<Vector3> fountains = new List<Vector3>();
         /// <summary>A four-cornered piece of lamplight on anything else: a yard, a wall. Each corner says where it lies in the pool; 0,0 is brightest, and
         /// there is none left at a distance of 1. Layers: each doubles what lies under it.</summary>
         public struct Gleam { public Vector3 a, b, c, d; public Vector2 ua, ub, uc, ud; public int layers; public bool street; }
@@ -593,6 +595,7 @@ namespace Friendvale.EditorTools
             Solid(d, 0f, (mid + hallBack) * 0.5f, 3.6f, (hallBack - mid) * 0.5f);
             Solid(d, 0f, mid, hw, 1.6f);
             Put(p, "fountain", 0f, mid, 0f, Street, true, false, h);
+            fountains.Add(p.origin + Local(d, 0f, mid, h));
 
             // Benches look at the fountain; lamps and planters between them.
             for (int i = 0; i < 4; i++)

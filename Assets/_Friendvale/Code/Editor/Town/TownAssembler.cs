@@ -111,6 +111,7 @@ namespace Friendvale.EditorTools
             farTown.blocks = distant.ToArray();
             farTown.half = TownBuilder.BlockSize * 0.5f;
             Glows(town, dir, place);
+            Fountains.Assemble(town.fountains, dir, place);
         }
 
         /// <summary>A block's loose things: one more mesh, shown near and far, whose pieces come out of it when they are hit.</summary>

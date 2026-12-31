@@ -29,7 +29,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Green at night:* lawns, trees, verges and hedges kept their daylight green under the moon. `SkyMood` now sets `_FvGreen` (1 by day), the light that whatever grows takes;
     worked out at the corners, so no dot costs more. Tried on real pictures first, the real ones follow.
   - Pictures of all this from the real game: `PeopleCloseBy.cs` (`sun-people-*`, `sun-view-beside-house-*`).
-  - Still weak in the first ten minutes: no water moves in the square's fountain; the big lawns are plain; nobody walks about yet (branch `townsfolk`).
+  - The square's fountain has water that falls and ripples (`Fountains.cs`, `Water.shader`, 2.5 of 4 cycles, one draw, no code in play). Seen only in our own
+    drawing yet; the film shows the real one. It has no sound: sound waits.
+  - Still weak in the first ten minutes: the big lawns are plain; nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
 
