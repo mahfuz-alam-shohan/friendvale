@@ -185,6 +185,9 @@ namespace Friendvale.Townsfolk
             if (at != null && step != 0f) Steps(at, step, 0.1f);
         }
 
+        /// <summary>Still shouting and pointing: the fists come after that.</summary>
+        bool Threatens => Acts("talk_rage") || ranted != null && Acts(ranted);
+
         Vector3 carry;
         float carryIn, carryLeft;
         const float StepTakes = 0.42f;
@@ -774,7 +777,7 @@ namespace Friendvale.Townsfolk
             Noises.Say("knock_soft", Place + Vector3.up, 0.25f);
             facing = Crowd.PlayerFighter;
             glad = -0.4f;
-            if (bumps >= 3 && Hot * 0.7f + Brave * 0.5f > 0.62f) { Says("provoke", 1.3f, true); Fights(Crowd.PlayerFighter, 0.8f); return; }
+            if (bumps >= 3 && Hot * 0.7f + Brave * 0.5f > 0.62f) { Says("provoke", 1.3f, true); Rages("rant_jab", facing, 0.3f); Fights(Crowd.PlayerFighter, 1.2f); return; }
             if (bumps >= 4 && Brave < 0.4f) { Says("scared", 1.2f, true); Flees(Place + way); return; }
             float says = Says(bumps > 1 ? "bump_again" : "bump", 1f, true);
             if (Does == Doing.Phone) return;
@@ -1076,7 +1079,7 @@ namespace Friendvale.Townsfolk
             turn = Mathf.Atan2(carWay.x, carWay.z) * Mathf.Rad2Deg;      // looks after it
             clock = Roll(2f, 3.5f);
             glad = -0.8f;
-            if (Hot > 0.45f) Act("talk_rage", null, looks: false); else if (Brave < 0.4f) { Cowers(); clock = 3f; }
+            if (Hot > 0.45f) Act("rant_up", null, looks: false); else if (Brave < 0.4f) { Cowers(); clock = 3f; }
         }
 
         void HitBy(CarBody car, Vector3 way, float fast, float across)
@@ -1169,7 +1172,7 @@ namespace Friendvale.Townsfolk
             cools = 0f;
             goes = false;
             clock = soon;
-            if (!Acts("talk_rage")) EndAct();
+            if (!Threatens) EndAct();
             Street.Tell(Happening.Fight, Place, 20f, this, who);
         }
 
@@ -1192,10 +1195,10 @@ namespace Friendvale.Townsfolk
                 clock = 4f;
                 Says(won is Citizen dead && dead.Does == Doing.Dead ? "sorry" : "win", 1.2f, true);
                 if (won is Citizen dead2 && dead2.Does == Doing.Dead) { Flees(Place + d); return; }
-                Act(Chance(0.5f) ? "cheer" : "talk_rage", null);
+                Act(Chance(0.5f) ? "cheer" : "rant_up", null);
                 return;
             }
-            if (cools > 0f && (cools -= dt) <= 0f && !punching) { Says("give_up"); EndAct(); Act("refuse", Stroll); Does = Doing.Stand; clock = 5f; foe = null; return; }
+            if (cools > 0f && (cools -= dt) <= 0f && !punching) { Says("give_up"); EndAct(); Act("rant_away", Stroll); Does = Doing.Stand; clock = 5f; foe = null; return; }
             if (far > 13f) { Says("taunt", 1.5f); Stroll(); return; }
             if (punching || ducks)
             {
@@ -1218,15 +1221,15 @@ namespace Friendvale.Townsfolk
             }
             if (far > 1.75f)
             {
-                if (acting && !Acts("talk_rage")) EndAct();
-                if (Acts("talk_rage") && clock > 0f) { Face(foe.Place, dt); return; }
+                if (acting && !Threatens) EndAct();
+                if (Threatens && clock > 0f) { Face(foe.Place, dt); return; }
                 EndAct();
                 Head(foe.Place - d / far * 1.05f, far > 3.5f ? 3.9f : 1.7f);
                 return;
             }
             goes = false;
             Face(foe.Place, dt, 400f);
-            if (Acts("talk_rage")) { if (clock > 0f) return; EndAct(); }
+            if (Threatens) { if (clock > 0f) return; EndAct(); }
             if (!acting) { Act("guard", fade: 0.2f); clock = Mathf.Max(clock, Roll(0.25f, 0.9f)); }
             // Small steps to the right distance.
             if (acting && (far > 1.2f || far < 0.85f))
@@ -1350,7 +1353,7 @@ namespace Friendvale.Townsfolk
             {
                 if (Health > 0.25f && Brave + Hot > 0.95f) Fights(at, 0.5f); else { Says("give_up", 1.2f, true); Flees(at.Place); }
             }
-            else if (carHits > 0 && Hot > 0.5f) { carHits = 0; Act("talk_rage"); clock = 4f; Says("provoke", 1.4f, true); }
+            else if (carHits > 0 && Hot > 0.5f) { carHits = 0; Rages(); clock = 4f; Says("provoke", 1.4f, true); }
         }
 
         void Dies(bool lies)
