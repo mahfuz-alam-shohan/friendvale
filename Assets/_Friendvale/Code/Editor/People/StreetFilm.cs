@@ -163,7 +163,7 @@ namespace Friendvale.EditorTools
                 float met = -1f;
                 for (var s = Shot(Walks, t =>
                 {
-                    if (met < 0f && Vector3.Distance(player.transform.position, d.Place) < 0.72f) met = t;
+                    if (met < 0f && Vector3.Distance(player.transform.position, d.Place) < 0.8f) met = t;
                     float after = met < 0f ? -1f : t - met;
                     walks.LedMove = t < 0.4f ? Vector2.zero : after < 0.1f ? new Vector2(0f, 0.55f) : after < 2.6f ? Vector2.zero : after < 3.1f ? new Vector2(0f, 0.55f)
                         : after < 4.4f ? Vector2.zero : after < 5.2f ? new Vector2(-0.55f, 0.1f) : new Vector2(0f, 0.6f);
@@ -182,8 +182,8 @@ namespace Friendvale.EditorTools
                 a.Chats(b);
                 d.Chats(e);
                 for (var w = Dress(); w.MoveNext();) yield return null;
-                Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
                 Eye(a, b, -1f);
+                Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
                 for (var s = Shot(Lasts, t =>
                 {
                     Eye(a, b, 1f / Rate);
