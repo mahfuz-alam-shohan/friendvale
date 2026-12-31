@@ -5,7 +5,7 @@ namespace Friendvale
     /// <summary>What the player chose in the settings, kept on the phone.</summary>
     public static class Choices
     {
-        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound", MusicKey = "set.music", CameraKey = "set.camera";
+        const string NameKey = "player.name", QualityKey = "set.picture", FramesKey = "set.frames", LookKey = "set.look", SoundKey = "set.sound", MusicKey = "set.music", CameraKey = "set.camera", LanguageKey = "set.language";
         public const int LongestName = 14;
 
         public static string Name
@@ -72,8 +72,16 @@ namespace Friendvale
         /// <summary>How many times the usual speed a swipe turns the view.</summary>
         public static float LookTimes { get { float v = Look; return v < 0.5f ? Mathf.Lerp(0.4f, 1f, v * 2f) : Mathf.Lerp(1f, 2.2f, v * 2f - 1f); } }
 
+        /// <summary>The language of everything said and written (Language). English until something else is chosen, while not every word is there in both.</summary>
+        public static int Tongue
+        {
+            get => Language.Now;
+            set { Language.Now = value; PlayerPrefs.SetInt(LanguageKey, value); PlayerPrefs.Save(); }
+        }
+
         public static void Apply()
         {
+            Language.Now = Mathf.Clamp(PlayerPrefs.GetInt(LanguageKey, Language.English), 0, 1);
             if (PlayerPrefs.HasKey(QualityKey)) QualitySettings.SetQualityLevel(Mathf.Clamp(PlayerPrefs.GetInt(QualityKey), 0, QualitySettings.names.Length - 1), true);
             if (PlayerPrefs.HasKey(FramesKey)) Application.targetFrameRate = PlayerPrefs.GetInt(FramesKey) >= 60 ? 60 : 30;
         }

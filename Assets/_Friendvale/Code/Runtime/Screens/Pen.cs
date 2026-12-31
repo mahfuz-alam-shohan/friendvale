@@ -259,6 +259,10 @@ namespace Friendvale
             Stamp(x - w * 0.5f, y - h * 0.5f, w, h, (float)i.x / sheet.w, 1f - (float)i.y / sheet.h, (float)(i.x + i.w) / sheet.w, 1f - (float)(i.y + i.h) / sheet.h, c, 0f, turn, x, y);
         }
 
+        /// <summary>A Bangla letter: written word by word. Its figures and full stops stand alone like any other letter.</summary>
+        static bool Joins(char c) => c >= '\u0980' && c <= '\u09ff' && !(c >= '\u09e6' && c <= '\u09ef') || c == '\u200c' || c == '\u200d';
+        static int WordEnd(string text, int i) { while (i < text.Length && Joins(text[i])) i++; return i; }
+
         public float Width(string text, float size, Weight weight)
         {
             var f = sheet.faces[(int)weight];
@@ -266,6 +270,14 @@ namespace Friendvale
             int before = 0;
             for (int i = 0; i < text.Length; i++)
             {
+                if (Joins(text[i]))
+                {
+                    int end = WordEnd(text, i);
+                    w += f.FindWord(text, i, end)?.a ?? 0f;
+                    i = end - 1;
+                    before = 0;
+                    continue;
+                }
                 var g = f.Find(text[i]);
                 if (g == null) continue;
                 w += g.a + f.Pair(before, text[i]);
@@ -282,15 +294,31 @@ namespace Friendvale
             int before = 0;
             for (int i = 0; i < text.Length; i++)
             {
+                if (Joins(text[i]))
+                {
+                    int end = WordEnd(text, i);
+                    var word = f.FindWord(text, i, end);
+                    i = end - 1;
+                    before = 0;
+                    if (word == null) continue;     // bangla.py has to run again; a test finds these
+                    for (int n = 0; n < word.c.Length; n++) Letter(f.Find(word.c[n]), at + word.x[n] * k, y + word.y[n] * k);
+                    at += word.a * k;
+                    continue;
+                }
                 var g = f.Find(text[i]);
                 if (g == null) continue;    // a letter the sheet doesn't have
                 at += f.Pair(before, text[i]) * k;
                 before = text[i];
-                if (g.w > 0)
-                    Stamp(at + g.ox * k, y + g.oy * k, g.w * k, g.h * k, (float)g.x / sheet.w, 1f - (float)g.y / sheet.h, (float)(g.x + g.w) / sheet.w, 1f - (float)(g.y + g.h) / sheet.h, c, bolder, turn, x, y - size * 0.35f);
+                Letter(g, at, y);
                 at += g.a * k;
             }
             return at - from;
+
+            void Letter(Sheet.Glyph g, float gx, float gy)
+            {
+                if (g.w > 0)
+                    Stamp(gx + g.ox * k, gy + g.oy * k, g.w * k, g.h * k, (float)g.x / sheet.w, 1f - (float)g.y / sheet.h, (float)(g.x + g.w) / sheet.w, 1f - (float)(g.y + g.h) / sheet.h, c, bolder, turn, x, y - size * 0.35f);
+            }
         }
 
         /// <summary>Letters with a dark edge, for names and numbers straight on the world.</summary>
@@ -298,6 +326,20 @@ namespace Friendvale
         {
             Text(text, x, y, size, weight, edge, side, 0.40f, turn);
             Text(text, x, y, size, weight, c, side, 0f, turn);
+        }
+
+        /// <summary>Whether every letter and word of it is on the sheet.</summary>
+        public bool CanWrite(string text, Weight weight)
+        {
+            var f = sheet.faces[(int)weight];
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!Joins(text[i])) { if (f.Find(text[i]) == null) return false; continue; }
+                int end = WordEnd(text, i);
+                if (f.FindWord(text, i, end) == null) return false;
+                i = end - 1;
+            }
+            return true;
         }
 
         public bool CanWrite(char c) => sheet.faces[(int)Weight.Strong].Find(c) != null;

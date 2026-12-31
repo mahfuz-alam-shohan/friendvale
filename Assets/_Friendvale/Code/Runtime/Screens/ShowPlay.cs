@@ -60,6 +60,7 @@ namespace Friendvale
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = seen;
             DrawDeed(free);
+            DrawCaptions();
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
         }

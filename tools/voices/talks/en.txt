@@ -1,0 +1,16 @@
+# Talks of two, in English. "= name voiceA voiceB pace": pace is how fast A leaves in the end (m/s). Then a row a line, in the order they are said:
+# who (! after the fall), seconds of silence before it, the move (- for any talking move), the words.
+= gym m1 f1 1.5
+A 0.2 talk_excited Big news. I joined a gym!
+B 0.15 laugh You? When?
+A 0.35 talk_calm Eight months ago.
+B 0.45 talk_easy Ooh! And how's it going?
+A 0.2 talk_excited Amazing! I walk past it every single day.
+B 0.6 talk_calm Past it.
+A 0.3 talk_tell There's a bakery next door! It's a trap!
+B 0.35 talk_easy So you pay the gym... to visit a bakery.
+A 0.3 talk_excited It is the most expensive doughnut in town, and I earned it!
+B 0.45 talk_calm Did it come with sprinkles?
+A 0.35 talk_excited Fine! I'm going in. Right now. Watch me!
+A! 0 - Whoa, whoa, whoa, whoa! Oof!
+B! 0.1 laugh There it is! First sit-up of the year!

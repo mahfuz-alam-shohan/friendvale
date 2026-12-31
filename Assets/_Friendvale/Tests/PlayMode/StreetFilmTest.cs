@@ -9,13 +9,13 @@ using Object = UnityEngine.Object;
 
 namespace Friendvale.Tests
 {
-    /// <summary>Not a test: makes the short film of the street (Code/Editor/People/StreetFilm.cs) when FRIENDVALE_FILM is 1; needs graphics.</summary>
+    /// <summary>Not a test: makes the short film of the street (Code/Editor/People/StreetFilm.cs) when FRIENDVALE_FILM names one; needs graphics.</summary>
     public sealed class StreetFilmTest
     {
         [UnityTest, Timeout(2400000)]
         public IEnumerator Film()
         {
-            if (Environment.GetEnvironmentVariable("FRIENDVALE_FILM") != "1") Assert.Ignore("only when a film is asked for");
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FRIENDVALE_FILM"))) Assert.Ignore("only when a film is asked for");
             yield return SceneManager.LoadSceneAsync("World", LoadSceneMode.Single);
             var start = Object.FindFirstObjectByType<WorldStart>();
             for (float t = 0f; (!start.Ready || PlayerBody.Current == null || !PlayerBody.Current.Person.Dressed) && t < 90f; t += Time.unscaledDeltaTime) yield return null;

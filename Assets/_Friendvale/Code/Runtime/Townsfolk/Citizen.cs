@@ -13,7 +13,7 @@ namespace Friendvale.Townsfolk
     /// </summary>
     public sealed class Citizen : MonoBehaviour, IFighter
     {
-        public enum Doing { Walk, Stand, Phone, Chat, Dodge, Flee, Cower, Fight, Thrown, Down, Dead, Watch, Help, Mourn }
+        public enum Doing { Walk, Stand, Phone, Chat, Dodge, Flee, Cower, Fight, Thrown, Down, Dead, Watch, Help, Mourn, Leave }
 
         public Person Body { get; private set; }
         public Doing Does { get; private set; }
@@ -77,7 +77,7 @@ namespace Friendvale.Townsfolk
         internal void Step(float dt)
         {
             if (Mover == null) { Body.Move(Place, turn, true, 0f, false); return; }
-            greeted -= dt; bumpedFor -= dt; calm -= dt; carSoon -= dt; slipSoon -= dt;
+            hush -= dt; greeted -= dt; bumpedFor -= dt; calm -= dt; carSoon -= dt; slipSoon -= dt;
             Talk.Place = Place + Vector3.up * 1.6f;
             Talk.Step(dt);
             Mover.JawOpen = Talk.Jaw;
@@ -90,9 +90,10 @@ namespace Friendvale.Townsfolk
             switch (Does)
             {
                 case Doing.Walk: StepWalk(); break;
-                case Doing.Stand: if (clock <= 0f) Stroll(); break;
+                case Doing.Stand: if (laughsAt != null) StepLast(dt); if (clock <= 0f) Stroll(); break;
                 case Doing.Phone: StepPhone(); break;
-                case Doing.Chat: StepChat(); break;
+                case Doing.Chat: StepChat(dt); break;
+                case Doing.Leave: StepLeave(); break;
                 case Doing.Dodge: if (clock <= 0f || !goes) DodgeDone(); break;
                 case Doing.Flee: StepFlee(); break;
                 case Doing.Cower: if (clock <= 0f) { EndAct(); Stroll(); } break;
@@ -270,6 +271,7 @@ namespace Friendvale.Townsfolk
             Does = Doing.Walk;
             foe = null;
             other = null;
+            scene = laughsAt = null;
             glad = Roll(-0.1f, 0.5f);
             pace = Roll(1.15f, 1.6f);
             clock = Roll(7f, 26f);
@@ -332,7 +334,11 @@ namespace Friendvale.Townsfolk
 
         Citizen other;
         bool myTurn, opens;
-        int said;
+        Scene scene;            // the talk they play; the one who opened it leads
+        /// <summary>The one who answers, for the colour of their words.</summary>
+        internal bool Second => scene != null ? scene.B == this : laughsAt != null;
+        /// <summary>This talk is being heard, its end included.</summary>
+        internal bool Plays => scene != null && (Does == Doing.Chat || scene.B.laughsAt == scene);
 
         internal void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
 
@@ -341,8 +347,8 @@ namespace Friendvale.Townsfolk
             EndAct();
             Does = Doing.Chat;
             other = with;
+            scene = laughsAt = null;
             opens = myTurn = first;
-            said = 0;
             clock = 14f;        // to get there
             words = 0.4f;
             // Both go to the middle, a step apart.
@@ -354,7 +360,7 @@ namespace Friendvale.Townsfolk
 
         static readonly string[] Talks = { "talk_calm", "talk_easy", "talk_tell", "talk_excited" };
 
-        void StepChat()
+        void StepChat(float dt)
         {
             if (other == null || other.Does != Doing.Chat || other.other != this) { EndAct(); Stroll(); return; }
             LookAt(other);
@@ -364,45 +370,130 @@ namespace Friendvale.Townsfolk
             {
                 if (goes && d.magnitude > 1.35f) { if (clock <= 0f) { Stroll(); } return; }
                 goes = false;
-                Face(other.Place, Time.deltaTime);
+                Face(other.Place, dt);
                 if (d.magnitude > 2.2f) { Stroll(); return; }
                 if (speed > 0.1f) return;
-                Act(myTurn && other.acting ? Talks[dice.Next(Talks.Length)] : "listen", fade: 0.4f);
+                Act(Talk.Now ? Talks[dice.Next(Talks.Length)] : "listen", fade: 0.4f);
+                clock = 40f;
                 return;
             }
-            Face(other.Place, Time.deltaTime, 120f);
-            if (!myTurn || !other.acting) return;
-            if (Acts("listen")) { Act(Hot > 0.75f && other.Hot > 0.6f ? "talk_angry" : Talks[dice.Next(Talks.Length)], fade: 0.4f); return; }
-            Pause(ref words, () =>
+            Face(other.Place, dt, 120f);
+            if (!opens || !other.acting) return;
+            if (scene == null) { Waits(dt); return; }
+            // Nobody begins before the other has finished.
+            if (scene.A.Talk.Now || scene.B.Talk.Now || (scene.Wait -= dt) > 0f) return;
+            var what = scene.What;
+            if (scene.Next == what.Turns.Count)
             {
-                if (said > 0)
-                {
-                    // Said it: now the other one.
-                    myTurn = false; said = 0;
-                    Act("listen", fade: 0.45f);
-                    other.Answers();
-                    return 0.3f;
-                }
-                said++;
-                Crowd.Words++;
-                turns++;
-                if (turns > 3 && Crowd.MayQuarrel && Hot + other.Hot > 1.25f && Chance(0.3f)) { Quarrel(other); return 9f; }
-                if (turns > 4 && Chance(0.35f)) { Says("chat_3", 1f); Parts(); return 9f; }
-                Says(opens && turns % 2 == 1 ? "chat_1" : "chat_2", 1f);
-                if (Chance(0.16f)) other.Laughs();
-                return 0.35f;
-            });
+                if (what.Fall != null && scene.Spilt) scene.A.Leaves(scene);
+                else if (Crowd.MayQuarrel && Hot + other.Hot > 1.25f && Chance(0.4f)) Quarrel(other);
+                else Parts();
+                return;
+            }
+            var turn = what.Turns[scene.Next++];
+            scene.Wait = scene.Next < what.Turns.Count ? what.Turns[scene.Next].Pause : 0.15f;
+            Crowd.Words++;
+            var tells = turn.First ? scene.A : scene.B;
+            tells.Tells(turn);
+            tells.other.Listens();
         }
-        int turns;
 
-        void Answers() { myTurn = true; said = 0; words = Roll(0.15f, 0.6f); }
+        void Tells(Dialogue.Turn turn)
+        {
+            Talk.Say(turn.Line, 1f);
+            glad = turn.Move == "laugh" ? 1f : 0.3f;
+            Act(turn.Move.Length > 0 ? turn.Move : Talks[dice.Next(Talks.Length)], fade: 0.3f);
+        }
+
+        void Listens() { if (!Acts("listen")) Act("listen", fade: 0.4f); }
+
+        /// <summary>They stand together and wait until the street is theirs, with their hands talking.</summary>
+        void Waits(float dt)
+        {
+            var found = Crowd.Floor(this, other, out bool turned);
+            if (found != null)
+            {
+                scene = other.scene = new Scene { What = found, A = turned ? other : this, B = turned ? this : other, Wait = 0.2f + found.Turns[0].Pause };
+                if (found.Fall != null) scene.Spilt = scene.A.Spills(scene);
+                return;
+            }
+            if (clock <= 0f) { Parts(); return; }
+            if ((words -= dt) > 0f) return;
+            words = Roll(2.5f, 5f);
+            myTurn = !myTurn;
+            (myTurn ? this : other).Act(Talks[dice.Next(Talks.Length)], fade: 0.5f);
+            (myTurn ? other : this).Listens();
+        }
+
+        const float SpillAway = 2.7f;
+
+        /// <summary>A little mayonnaise lies behind them, where they will go. False when there is no room for it.</summary>
+        bool Spills(Scene s)
+        {
+            var way = Place - other.Place;
+            way.y = 0f;
+            way = way.normalized;
+            var on = ~(1 << LooseThings.Layer);
+            if (Physics.SphereCast(Place + Vector3.up * 0.8f, 0.3f, way, out _, SpillAway + 1.6f, on, QueryTriggerInteraction.Ignore)) return false;
+            var at = Place + way * SpillAway;
+            at.y = Ground(at);
+            if (Mathf.Abs(at.y - Place.y) > 0.12f) return false;
+            Mayo.Lay(at, Vector3.up, 0.42f, 1, stays: 70f);
+            s.Spill = at;
+            return true;
+        }
+
+        // The end of a talk with a fall: A goes, slips, and B has the last word.
+        Scene laughsAt;
+        float fallen;
+
+        void Leaves(Scene s)
+        {
+            var b = s.B;
+            EndAct();
+            Does = Doing.Leave;
+            clock = 6f;
+            hush = b.hush = 9f;
+            Head(s.Spill, s.What.Pace);
+            b.EndAct();
+            b.Does = Doing.Stand;
+            b.goes = false;
+            b.facing = this;
+            b.clock = 16f;
+            b.laughsAt = s;
+            b.fallen = 0f;
+            b.Act("listen", fade: 0.4f);
+        }
+
+        void StepLeave()
+        {
+            if (scene == null || clock <= 0f) { Stroll(); return; }
+            var d = scene.Spill - Place;
+            d.y = 0f;
+            if (goes && d.magnitude > 0.4f) return;
+            Slips(scene.What.Fall.Line);
+        }
+
+        void StepLast(float dt)
+        {
+            var s = laughsAt;
+            if (s.A == null || fallen == 0f && s.A.Does != Doing.Down && s.A.Does != Doing.Leave) { laughsAt = null; clock = Mathf.Min(clock, 1.5f); return; }
+            if (fallen == 0f && s.A.Does != Doing.Down) return;
+            glad = 1f;
+            fallen += dt;
+            if (fallen > 0.7f && !Acts("laugh")) Act("laugh", fade: 0.3f);
+            if (s.A.Talk.Now || fallen < s.What.Last.Pause + 0.7f || Talk.Now) return;
+            if (s.Next > s.What.Turns.Count) { laughsAt = null; clock = 1.5f; return; }
+            s.Next = s.What.Turns.Count + 1;
+            Talk.Say(s.What.Last.Line, 1.2f);
+        }
 
         void Laughs() { if (Does == Doing.Chat && acting) { Act("laugh", fade: 0.35f); glad = 1f; } }
 
         void Parts()
         {
             var with = other;
-            turns = with.turns = 0;
+            scene = with.scene = null;
             Act("wave", Stroll);
             Does = Doing.Stand;
             clock = 9f;
@@ -414,9 +505,10 @@ namespace Friendvale.Townsfolk
         /// <summary>From words to blows.</summary>
         internal void Quarrel(Citizen with)
         {
-            turns = with.turns = 0;
+            scene = with.scene = null;
+            with.Talk.Hush();
             Crowd.Quarrelled();
-            Says("provoke", 1.4f);
+            Says("provoke", 1.4f, true);
             Act("talk_rage", fade: 0.25f);
             with.Fights(this, 2.2f);
             Fights(with, 1.6f);
@@ -424,10 +516,13 @@ namespace Friendvale.Townsfolk
 
         // ---------------------------------------------------------------- words
 
-        /// <summary>Says a line that fits, if somebody would hear it and not three others are talking already.</summary>
+        /// <summary>Seconds in which they say nothing of their own accord.</summary>
+        internal float hush;
+
+        /// <summary>Says a line that fits, if somebody would hear it and nobody else is talking already.</summary>
         float Says(string situation, float loud = 1f, bool over = false)
         {
-            if (Talk.Now && !over) return 0f;
+            if (Talk.Now && !over || hush > 0f && Does != Doing.Thrown) return 0f;
             if (!Crowd.MaySpeak(this, over)) return 0f;
             return Talk.Say(Voice, situation, loud, dice);
         }
@@ -439,7 +534,7 @@ namespace Friendvale.Townsfolk
 
         void Meets()
         {
-            if (slipSoon <= 0f && !acting && speed > 0.9f && Mayo.Slick(Place))
+            if (Does != Doing.Leave && slipSoon <= 0f && !acting && speed > 0.9f && Mayo.Slick(Place))
             {
                 slipSoon = 25f;
                 // Only where there is room to fall, and to be seen falling.
@@ -495,10 +590,10 @@ namespace Friendvale.Townsfolk
             if (bumps > 1 && Chance(0.6f)) Act("refuse", quick: 1.15f);
         }
 
-        void Slips()
+        void Slips(Speech.Line own = null)
         {
             Crowd.Slips++;
-            Says("slip", 1.5f, true);
+            if (own != null) Talk.Say(own, 1.5f); else Says("slip", 1.5f, true);
             goes = false;
             Does = Doing.Down;
             feet.enabled = false;
@@ -518,7 +613,7 @@ namespace Friendvale.Townsfolk
 
         internal void Hear(Happening what, Vector3 at, float reach, IFighter by, IFighter to)
         {
-            if (Out || by == (IFighter)this || to == (IFighter)this || Does == Doing.Fight) return;
+            if (Out || by == (IFighter)this || to == (IFighter)this || Does == Doing.Fight || laughsAt != null && what == Happening.Slip) return;
             float far = Vector3.Distance(at, Place);
             if (far > reach || any && news.What >= what) return;
             if (calm > 0f && what < Happening.Down) return;

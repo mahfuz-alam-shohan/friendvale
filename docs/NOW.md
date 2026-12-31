@@ -24,6 +24,13 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Film*: Unity check with `film` ticked runs the real game (`Code/Editor/People/StreetFilm.cs`): a walk and a bump with the player's own camera, then a fight seen close; two fall out,
     the rest is their own doing. It leaves `street.mp4` and `sound.txt` on the branch `street-film`; `python3 tools/sound/film.py sound.txt out.wav` mixes the game's own sounds to it.
     The owner wants to see each step as a film with sound, not as pictures.
+  - *After the fight film* (owner, 21:36 Dhaka): talks were jumbled and robotic; wants very funny lines in English and in Bangla, and the whole game in both. **First a sample to judge**: one
+    scene in each language, filmed (`film` = `talks`). Cause of the jumble: everybody drew random sentences and two pairs could talk at once. Now a talk is one written and recorded
+    piece (`Dialogue.cs`, texts in `tools/voices/talks/<language>.txt`, packed by `tools/voices/talks.py`), only the pair that has the floor is heard (`Crowd.Floor`), a joke may end in a fall.
+    `Language.Now` (0 English, 1 Bangla, kept by `Choices.Tongue`; no switch in the settings yet). What is said stands at the foot of the screen (`Captions`, `ShowCaptions`).
+    Bangla letters join: `tools/menu/bangla.py` works out every word the game uses and puts its shapes on the sheet; run it again after any new Bangla text (a test finds missing words).
+    The 24 sample lines were made with the owner's ElevenLabs credits; the old 896 (Kokoro, free) can't act. Whether all lines are made that way is the owner's choice. Recordings: ask the owner's
+    project folder `friendvale/townsfolk/sample-voices`.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.

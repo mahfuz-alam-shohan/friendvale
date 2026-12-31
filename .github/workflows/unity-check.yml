@@ -14,9 +14,9 @@ on:
         type: boolean
         default: false
       film:
-        description: "Make a short film of the street (docs/people.md); it goes to the branch street-film"
-        type: boolean
-        default: false
+        description: "Make a short film (docs/people.md), street or talks; it goes to the branch street-film. Empty: none"
+        type: string
+        default: ""
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -220,7 +220,7 @@ jobs:
         if: ${{ !cancelled() && steps.world.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.film }}
         shell: bash
         env:
-          FRIENDVALE_FILM: "1"
+          FRIENDVALE_FILM: ${{ inputs.film }}
         run: |
           set -uo pipefail
           before="$(wc -l < "$RUNNER_TEMP/unity.log" 2>/dev/null || echo 0)"
@@ -233,7 +233,7 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg) >/dev/null
           dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
           ffmpeg -v error -y -framerate 30 -i Builds/film/%04d.jpg -c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p "$dir/street.mp4"
-          cp Builds/film/sound.txt "$dir/"; rm -rf Builds/film
+          cp Builds/film/*.txt "$dir/"; rm -rf Builds/film
           url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
           cd "$dir"
           git init -q -b street-film

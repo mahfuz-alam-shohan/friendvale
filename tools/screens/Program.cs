@@ -135,6 +135,17 @@ static class Program
         Wheel.Driving = false; Deed.Offer("hose", "Take the washer"); Shot("play-deed", "play", (s, h) => s.Jump(Show.Page.Play)); Deed.Nothing(); Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanRide = true; Shot("beside-car-friends", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = Wheel.CanRide = false;
         Wheel.Driving = Wheel.Passenger = Wheel.CanGetOut = true; Wheel.Speed = 0f; Shot("ride-along", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = Wheel.Passenger = false;
         Wheel.CanGetIn = false; Shot("buttons-walking", "menu", (s, h) => s.Jump(Show.Page.Buttons)); Shot("buttons-driving", "menu", (s, h) => { s.Jump(Show.Page.Buttons); now.Begin(nowW, nowH); Step(s, .03f); Press(s, h, 760, 75); });
+        Captions.Add("Amazing! I walk past it every single day.", false); Shot("captions-en", "play", (s, h) => s.Jump(Show.Page.Play)); Captions.Clear();
+        Captions.Add("সাতটা অ্যালার্ম বন্ধ করতে করতে এত টায়ার্ড হয়ে গেলাম... যে আবার ঘুমিয়ে পড়লাম।", true); Shot("captions-bn", "play", (s, h) => s.Jump(Show.Page.Play)); Captions.Clear();
+        // The words of a film (rows "seconds;0 or 1;words") as the game writes them, over black and over white, to be laid over its pictures.
+        if (only.Contains("words"))
+            foreach (var row in File.ReadAllLines(raw + "/words.txt"))
+            {
+                var p = row.Split(new[] { ';' }, 3); var pen = now = new Pen(sheet); var show = new Show(pen, new Hand(), game);
+                Captions.Clear(); Captions.Add(p[2], p[1] == "1"); pen.Begin(1280, 720); show.DrawCaptions();
+                foreach (var under in new[] { "black", "white" }) Print(pen, Picture.Raw(raw + "/" + under + ".raw", 3), 1280, 720, inks, $"{outDir}/words-{p[0]}-{under}.ppm");
+            }
+        Captions.Clear();
         // The way from the start picture to the menu, over the film's single pictures (raw/film/0000.raw ... from EveningPictures.Film), 30 a second.
         if (only.Contains("glide"))
         {

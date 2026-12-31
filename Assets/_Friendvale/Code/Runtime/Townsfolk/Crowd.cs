@@ -106,6 +106,10 @@ namespace Friendvale.Townsfolk
                     Destroy(c.gameObject);
                 }
             }
+            Captions.Clear();
+            foreach (var c in All) if (c.Talk.Words != null && Flat(c.Place - at) < 16f) Captions.Add(c.Talk.Words, c.Second);
+            if (floor == null) rests -= dt;
+            else if (!floor.Plays) { floor = null; rests = 2f + 4f * (float)dice.NextDouble(); }
             Took = (System.Diagnostics.Stopwatch.GetTimestamp() - begun) / (double)System.Diagnostics.Stopwatch.Frequency;
             if (!Fills || All.Count >= StreetRules.Now.many || (nextTry -= dt) > 0f) return;
             nextTry = 0.4f;
@@ -245,13 +249,41 @@ namespace Friendvale.Townsfolk
             return false;
         }
 
-        /// <summary>Only words somebody could hear are said, and no more than two at once; a cry comes through one more.</summary>
+        // One talk is heard at a time: the pair that has the floor. The others go on without a sound until it is theirs.
+        Citizen floor;
+        float rests;
+        readonly Dictionary<string, float> told = new Dictionary<string, float>();
+
+        /// <summary>A talk for these two that wasn't heard lately, when nobody else is talking. Null: not now.</summary>
+        internal Dialogue Floor(Citizen who, Citizen with, out bool turned)
+        {
+            turned = false;
+            if (floor != null || rests > 0f || Flat(who.Place - transform.position) > 18f) return null;
+            foreach (var c in All) if (c.Talk.Now) return null;
+            var from = Dialogue.All(Language.Now);
+            if (from.Count == 0) return null;
+            int start = dice.Next(from.Count);
+            for (int i = 0; i < from.Count; i++)
+            {
+                var d = from[(start + i) % from.Count];
+                if (told.TryGetValue(d.Name, out float when) && Time.time - when < 600f || !d.Fits(who.Voice, with.Voice, out turned)) continue;
+                told[d.Name] = Time.time;
+                floor = who;
+                return d;
+            }
+            return null;
+        }
+        /// <summary>For films and tests: everything may be told again, at once.</summary>
+        public void Afresh() { told.Clear(); floor = null; rests = 0f; }
+
+        /// <summary>Only words somebody could hear are said, one at a time, and none into a talk that is heard; a cry comes through.</summary>
         internal bool MaySpeak(Citizen who, bool cry)
         {
             if (Flat(who.Place - transform.position) > (cry ? 45f : 26f)) return false;
+            if (!cry && floor != null && floor.Plays) return false;
             int talking = 0;
             foreach (var c in All) if (c != who && c.Talk.Now) talking++;
-            return talking < (cry ? 3 : 2);
+            return talking < (cry ? 2 : 1);
         }
 
         internal bool MayQuarrel => quarrel <= 0f;

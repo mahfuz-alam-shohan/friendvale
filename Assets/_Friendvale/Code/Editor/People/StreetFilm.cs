@@ -17,11 +17,12 @@ namespace Friendvale.EditorTools
     /// <summary>
     /// A short film of the running game: first the player walks up to two people talking and bumps into one, seen as in play; then two others fall
     /// out. Who stands where, the player's steps and the quarrel are set, the rest people do by themselves. Pictures "film/0000.jpg" and "film/sound.txt" with all that the game's own sound code asks for; tools/sound/film.py mixes
-    /// that, since the build server has no loudspeaker. Started by the test StreetFilmTest when FRIENDVALE_FILM is 1.
+    /// that, since the build server has no loudspeaker. Started by the test StreetFilmTest when FRIENDVALE_FILM is "street", or "talks" for the
+    /// other film: a talk of two in English, then one in Bangla, each seen from beside whoever speaks; "film/shots.txt" says where each begins.
     /// </summary>
     public static class StreetFilm
     {
-        const int Rate = 30, Wide = 960, High = 540;
+        const int Rate = 30, Wide = 1280, High = 720;
         const float Walks = 10.5f, Quarrels = 3.5f, Lasts = 31f;
 
         /// <summary>late: runs what it is given at the very end of every frame, when everything has moved and is ready to be drawn.</summary>
@@ -103,17 +104,22 @@ namespace Friendvale.EditorTools
                 for (float t = 0f; t < 60f && all.Exists(p => !p.Body.Dressed); t += Time.unscaledDeltaTime) yield return null;
             }
             crowd.Begin(21);
-            Citizen d = One(-1.95f, -3.2f, "m", 90f), e = One(-0.55f, -3.2f, "f", 270f), g = One(-3.3f, -4.6f, "f", 160f), f = One(2.6f, 1.5f, "m", 200f), a = One(0.9f, 4f, "f", 90f), b = One(2.3f, 4f, "m", 270f);
+            bool talks = Environment.GetEnvironmentVariable("FRIENDVALE_FILM") == "talks";
+            Citizen a = null, b = null, d = null, e = null, f = null, g = null;
+            if (!talks)
+            {
+            d = One(-1.95f, -3.2f, "m", 90f); e = One(-0.55f, -3.2f, "f", 270f); g = One(-3.3f, -4.6f, "f", 160f); f = One(2.6f, 1.5f, "m", 200f); a = One(0.9f, 4f, "f", 90f); b = One(2.3f, 4f, "m", 270f);
             if (all.Count < 6) yield break;
             d.Chats(e);
             a.Chats(b);
+            }
             for (var w = Dress(); w.MoveNext();) yield return null;
 
             var log = new StringBuilder();
             var stage = new GameObject("Sound of the film").AddComponent<SoundStage>();
             stage.enabled = false;      // stepped here, by the film's own time
             int picture = -1;
-            bool rolls = false;
+            bool rolls = false, over = false;
             string Name(AudioClip clip)
             {
                 string path = AssetDatabase.GetAssetPath(clip);
@@ -132,7 +138,8 @@ namespace Friendvale.EditorTools
             IEnumerator Shot(float lasts, Action<float> each)
             {
                 rolls = true;
-                for (int n = 0; n < lasts * Rate && wrong == null; n++)
+                over = false;
+                for (int n = 0; n < lasts * Rate && wrong == null && !over; n++)
                 {
                     picture++;
                     each(n / (float)Rate);
@@ -159,6 +166,93 @@ namespace Friendvale.EditorTools
                     }
                     catch (Exception x) { wrong = x.ToString(); }
                 });
+                if (talks)
+                {
+                    walks.HasCamera = false;
+                    var shots = new StringBuilder();
+                    int spoken = Language.Now;
+                    foreach (int language in new[] { Language.English, Language.Bangla })
+                    {
+                        Language.Now = language;
+                        crowd.Clear();
+                        crowd.Afresh();
+                        Mayo.Clear();
+                        all.Clear();
+                        yield return null;
+                        // A way that is free for the one who will leave, with room for the camera beside it.
+                        Vector3 way = Vector3.left, side = Vector3.back;
+                        bool Free(Vector3 from, Vector3 to) => !Physics.SphereCast(from + Vector3.up * 1f, 0.35f, (to - from).normalized, out _, (to - from).magnitude, ~0, QueryTriggerInteraction.Ignore)
+                            && Mathf.Abs(MapLayout.HeightAt(to.x, to.z) - middle.y) < 0.1f;
+                        bool found = false;
+                        for (int i = 0; i < 24 && !found; i++)
+                        {
+                            way = Quaternion.Euler(0f, -90f + 30f * (i % 12), 0f) * Vector3.forward;
+                            side = Quaternion.Euler(0f, i < 12 ? 90f : -90f, 0f) * way;
+                            // The sun stands behind the camera, more or less, so that faces are bright.
+                            found = Vector3.Dot(side, sun.transform.forward) < -0.1f && Free(middle, middle + way * 6f) && Free(middle, middle - way * 2f) && Free(middle + way * 1.9f, middle + way * 1.9f + side * 5f) && Free(middle, middle + side * 3f);
+                        }
+                        Debug.Log($"[Friendvale] Film, {Language.Code}: way {way}, side {side}, found {found}.");
+                        Vector3 Local(Vector3 v) => v - middle;
+                        var pa = Local(middle + way * 1f); var pb = Local(middle - way * 1f);
+                        a = One(pa.x, pa.z, "m", Quaternion.LookRotation(-way).eulerAngles.y); b = One(pb.x, pb.z, "f", Quaternion.LookRotation(way).eulerAngles.y);
+                        pa = Local(middle - side * 6.5f - way * 1.2f); pb = Local(middle - side * 6.5f - way * 2.8f);
+                        d = One(pa.x, pa.z, "f", 0f); e = One(pb.x, pb.z, "m", 0f);
+                        if (a == null || b == null) break;
+                        a.Kind = b.Kind = 0.5f;
+                        for (var w = Dress(); w.MoveNext();) yield return null;
+                        feet.enabled = false;
+                        player.transform.position = middle + side * 11f + Vector3.up * 0.15f;
+                        feet.enabled = true;
+                        // Cuts, all from the same side of the two: everybody, over the one's shoulder, over the other's, the way out, the fall.
+                        void See(int from)
+                        {
+                            Vector3 at, on;
+                            float open = 40f;
+                            if (from == 0) { at = middle + side * 3.3f + way * 0.5f + Vector3.up * 1.5f; on = middle + way * 0.5f + Vector3.up * 1.12f; open = 46f; }
+                            else if (from == 1) { at = middle + side * 1.15f - way * 1.35f + Vector3.up * 1.62f; on = middle + way * 0.5f + Vector3.up * 1.45f; }
+                            else if (from == 2) { at = middle + side * 1.15f + way * 1.35f + Vector3.up * 1.62f; on = middle - way * 0.5f + Vector3.up * 1.42f; }
+                            else if (from == 3) { at = middle + side * 4.3f + way * 1.9f + Vector3.up * 1.5f; on = middle + way * 1.9f + Vector3.up * 0.95f; open = 44f; }
+                            else { at = middle + side * 1.9f + way * 4.3f + Vector3.up * 1.35f; on = middle + way * 1.6f + Vector3.up * 0.85f; open = 48f; }
+                            cam.fieldOfView = open;
+                            cam.nearClipPlane = 0.15f;
+                            cam.transform.position = at;
+                            cam.transform.LookAt(on);
+                        }
+                        See(0);
+                        Object.FindFirstObjectByType<GrassField>().FillNow(cam.transform.position);
+                        Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
+                        for (int i = 0; i < 20; i++) yield return null;
+                        a.Chats(b);
+                        int from = 0, turns = 0;
+                        string words = null;
+                        float fell = -1f, quiet = 0f;
+                        bool last = false;
+                        shots.AppendFormat(c, "{0};{1}\n", Language.Code, picture + 1);
+                        for (var s = Shot(60f, t =>
+                        {
+                            if (turns == 1 && d != null && e != null && d.Does == Citizen.Doing.Walk && e.Does == Citizen.Doing.Walk) d.Chats(e);
+                            var tells = a.Talk.Words != null ? a : b.Talk.Words != null ? b : null;
+                            if (tells != null && tells.Talk.Words != words)
+                            {
+                                words = tells.Talk.Words;
+                                turns++;
+                                if (fell >= 0f && tells == b) { last = true; from = 4; }
+                                else if (fell < 0f && a.Does == Citizen.Doing.Chat && turns > 1 && tells.Talk.Line.Seconds > 1.3f) from = tells == a ? 1 : 2;
+                            }
+                            if (a.Does == Citizen.Doing.Leave) from = 3;
+                            if (a.Does == Citizen.Doing.Down && fell < 0f) fell = t;
+                            See(from);
+                            quiet = tells != null || turns == 0 ? 0f : quiet + 1f / Rate;
+                            over = last && quiet > 1.4f || quiet > 8f;
+                        }); s.MoveNext();) yield return null;
+                        did.Add("|");
+                        Debug.Log($"[Friendvale] Film, {Language.Code}: {turns} lines, fell at {fell:0.0} s.");
+                    }
+                    Language.Now = spoken;
+                    File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
+                    yield break;
+                }
+
                 // Walks up, bumps into the one with their back in the way, waits for what they say, bumps again, goes round.
                 float met = -1f;
                 for (var s = Shot(Walks, t =>

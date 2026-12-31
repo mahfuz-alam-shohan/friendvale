@@ -101,6 +101,35 @@ namespace Friendvale.Tests
         }
 
         [UnityTest, Timeout(180000)]
+        public IEnumerator ATalkIsHeardInOrder_AndNobodyTalksIntoIt()
+        {
+            yield return Town(5);
+            crowd.Clear();
+            crowd.Afresh();
+            yield return null;
+            // Two pairs side by side: only one of them is heard.
+            Citizen One(float ahead, float side, string sex) { var c = crowd.Put(Beside(ahead, side), -1, crowd.Unlike(sex), 0f); Assert.IsNotNull(c, "no room"); return c; }
+            Citizen a = One(5f, -0.7f, "m"), b = One(5f, 0.7f, "f"), d = One(9f, -0.7f, "m"), e = One(9f, 0.7f, "f");
+            yield return Dressed();
+            a.Chats(b);
+            d.Chats(e);
+            var heard = new List<string>();
+            int most = 0;
+            for (float t = 0f; t < 60f && heard.Count < 13; t += Time.deltaTime)
+            {
+                yield return null;
+                int now = 0;
+                foreach (var c in crowd.All)
+                    if (c.Talk.Words != null) { now++; if (!heard.Contains(c.Talk.Words)) heard.Add(c.Talk.Words); }
+                most = Mathf.Max(most, now);
+            }
+            Debug.Log($"[Friendvale] Heard {heard.Count} lines in order: {string.Join(" / ", heard)}");
+            var turns = Dialogue.All(Language.Now)[0].Turns.Select(t => t.Line.Text).ToList();
+            CollectionAssert.AreEqual(turns, heard.Take(turns.Count).ToList());
+            Assert.AreEqual(1, most, "two talked at once");
+        }
+
+        [UnityTest, Timeout(180000)]
         public IEnumerator TwoFight_BlowsLand_AndItEnds()
         {
             yield return Town(5);

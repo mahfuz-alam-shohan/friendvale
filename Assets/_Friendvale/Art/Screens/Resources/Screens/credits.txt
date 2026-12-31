@@ -48,7 +48,7 @@ CC BY 4.0 (creativecommons.org/licenses/by/4.0),
 each changed by us.
 
 # Letters
-Anek, copyright 2021 The Anek Project Authors
+Anek and Anek Bangla, copyright 2021 The Anek Project Authors
 (github.com/EkType/Anek). Crimson Pro and Inter on signs
 in the town. SIL Open Font License 1.1
 (openfontlicense.org).

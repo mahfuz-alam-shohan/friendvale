@@ -18,6 +18,8 @@ namespace Friendvale.Townsfolk
             public float Seconds;
             /// <summary>25 a second, 'A' silent to 'Z' loud.</summary>
             public string Loud;
+            /// <summary>The words, for the foot of the screen. Null where nobody wrote them down.</summary>
+            public string Text;
         }
 
         const string Folder = "Townsfolk/speech";
@@ -83,13 +85,20 @@ namespace Friendvale.Townsfolk
         public float Loudness { get; private set; }
         public Vector3 Place;
         public bool Now => Line != null;
+        /// <summary>The words that are heard right now, or null.</summary>
+        public string Words => Line != null && At >= 0f ? Line.Text : null;
         /// <summary>How far the jaw drops now, 0 to 1.</summary>
         public float Jaw { get; private set; }
 
         public float Say(string speaker, string situation, float loudness, System.Random dice)
         {
             var line = Speech.Pick(speaker, situation, dice);
-            if (line == null) return 0f;
+            return line == null ? 0f : Say(line, loudness);
+        }
+
+        /// <summary>One line and no other.</summary>
+        public float Say(Speech.Line line, float loudness)
+        {
             Line = line;
             Loudness = loudness;
             At = Speech.Listens ? -0.6f : 0f;

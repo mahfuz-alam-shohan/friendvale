@@ -70,6 +70,31 @@ namespace Friendvale.Tests
         }
 
         [Test]
+        public void TalksAreWhole_InBothLanguages()
+        {
+            var pen = new Pen(JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("Screens/sheet").text));
+            foreach (int language in new[] { Language.English, Language.Bangla })
+            {
+                var all = Dialogue.All(language);
+                Assert.IsNotEmpty(all, "no talks in language " + language);
+                foreach (var d in all)
+                {
+                    Assert.GreaterOrEqual(d.Turns.Count, 4, d.Name);
+                    Assert.AreEqual(d.Fall == null, d.Last == null, d.Name + ": a fall and the words to it come together");
+                    Assert.IsTrue(d.Fits(d.VoiceB, d.VoiceA, out bool turned) && (turned || d.VoiceA[0] == d.VoiceB[0]), d.Name);
+                    foreach (var t in d.Fall == null ? d.Turns : d.Turns.Concat(new[] { d.Fall, d.Last }))
+                    {
+                        var clip = Resources.Load<AudioClip>("Say/" + t.Line.Name);
+                        Assert.IsNotNull(clip, t.Line.Name);
+                        Assert.AreEqual(t.Line.Seconds, clip.length, 0.1f, t.Line.Name);
+                        // A Bangla word that isn't on the sheet: tools/menu/bangla.py has to run again.
+                        Assert.IsTrue(pen.CanWrite(t.Line.Text, Weight.Strong), t.Line.Text);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void EverySpeakerHasWordsForEverything()
         {
             foreach (string who in Speakers)
