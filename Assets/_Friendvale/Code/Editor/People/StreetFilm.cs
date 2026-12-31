@@ -132,6 +132,8 @@ namespace Friendvale.EditorTools
             SoundStage.Started = (s, clip, loud) => { if (!dry) log.AppendFormat(c, "start;{0};{1};{2};{3:0.0000};{4:0.000};{5:0.000}\n", Mathf.Max(0, picture), Array.IndexOf(stage.GetComponents<AudioSource>(), s), Name(clip), loud * s.volume, s.panStereo, s.pitch); };
             Time.captureFramerate = Rate;
             SunPictures.Begin(cam, Object.FindFirstObjectByType<TreeField>(), Object.FindFirstObjectByType<GrassField>(), Object.FindFirstObjectByType<TownFar>());
+            bool followed = mood.followWorldClock;
+            mood.followWorldClock = false;      // drawing takes an hour, and it got dark meanwhile
             mood.SetTime(TimeOfDay.Noon, true);
             var did = new HashSet<string>();
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -242,6 +244,10 @@ namespace Friendvale.EditorTools
                             Citizen about = part == 0 ? b : part == 1 ? tired : part == 2 ? phones : part == 3 ? stared : bumped;
                             var see = about.Place - at;
                             float want = see.z < 0.4f ? 0f : Mathf.Clamp(Mathf.Atan2(see.x, see.z) * Mathf.Rad2Deg, -62f, 35f) * Mathf.InverseLerp(11f, 4f, see.magnitude);
+                            // Face to face, the view goes round a little and closer: the player's back would hide who is angry.
+                            bool faces = part >= 3 && see.magnitude < 2.4f;
+                            if (faces) want = Mathf.Atan2(see.x, see.z) * Mathf.Rad2Deg + 38f;
+                            walks.cameraDistance = Mathf.MoveTowards(walks.cameraDistance, faces ? 2.5f : 3.6f, 1.2f / Rate);
                             yaw = Mathf.MoveTowards(yaw, Mathf.Lerp(yaw, want, 1f - Mathf.Exp(-3f / Rate)), 75f / Rate);
                             walks.Face(yaw);
                             if (part == 3 && stared.Talk.Words != null) heard.Add(stared.Talk.Words);
@@ -271,7 +277,7 @@ namespace Friendvale.EditorTools
                                 var to = stared.Place;
                                 bool near = (to - at).magnitude < 1.9f;
                                 Goes(to, near ? 0f : 0.42f);
-                                if (heard.Count > 1 && quiet > 0.4f || past > 14f) { if (heard.Count < 2) missed++; Then(t); }
+                                if (heard.Count > 1 && !stared.Talk.Now || past > 14f) { if (heard.Count < 2) missed++; Then(t); }
                             }
                             else if (part == 4 || part == 6)
                             {
@@ -413,6 +419,7 @@ namespace Friendvale.EditorTools
             finally
             {
                 late(null);
+                mood.followWorldClock = followed;
                 Time.captureFramerate = 0;
                 SoundStage.Started = null;
                 SunPictures.End();
