@@ -44,18 +44,33 @@ def move(name, path, g, a, b, hands, hit=None, ahead=None, lying=False, speed=1.
     if lying: s = np.linspace(0, 1, n); yaw = end * s * s * (3 - 2 * s)
     root = M.smooth(h[:, [0, 2]], 7); root -= root[0]; h = h - np.r_[h[0, 0], 0, h[0, 2]]; down = M.feet_down(R, h, g, False, 30); down &= (M.places(R, h, g)[:, I["Head"], 1] > .9)[:, None]
     return M.finish(name, R, h, root, yaw, 30, down, False, marks=dict(land=0 if hit is None else int(round((hit - a) / speed))))
-TALK = (  # name, recording (men, women), from and to in seconds, speeds as recorded; 12 pictures a second are enough for hands that talk
+TALK = (  # name, recording (men, women), from and to in seconds (a pair: men, women), speeds as recorded; 12 pictures a second are enough for hands that talk
     ("talk_calm", ("gestic_talk_neutral_01",) * 2, 1, 7), ("talk_easy", ("gestic_talk_relaxed_01",) * 2, 1, 7), ("talk_tell", ("gestic_talk_neutral_03",) * 2, 1, 7), ("talk_excited", ("gestic_talk_excited_01",) * 2, 1, 7),
-    ("talk_angry", ("gestic_talk_angry_01",) * 2, 1, 7), ("talk_rage", ("gestic_talk_angry_02",) * 2, 1, 6), ("talk_worried", ("gestic_talk_nervous_01",) * 2, 1, 6), ("listen", ("gestic_listen_accept_01",) * 2, 0, 6), ("refuse", ("gestic_listen_deny_01",) * 2, 0, 4),
-    ("laugh", ("gestic_laugh_loud",) * 2, 1, 5), ("shrug", ("gestic_shrug_01",) * 2, 0, 4), ("wave", ("wave_01",) * 2, 0, 4), ("cheer", ("cheer_02", "cheer_04"), 0, 5), ("phone", ("cell_phone_talk_01",) * 2, 3, 9))
+    ("talk_angry", ("gestic_talk_angry_01",) * 2, (1, 21), (7, 27)), ("talk_rage", ("gestic_talk_angry_02",) * 2, (15, 4), (20, 10)), ("talk_worried", ("gestic_talk_nervous_01",) * 2, 1, 6), ("listen", ("gestic_listen_accept_01",) * 2, 0, 6), ("refuse", ("gestic_listen_deny_01",) * 2, 0, 4),
+    ("listen_angry", ("gestic_listen_angry_01", "idle_angry_01"), (2, 8.6), (9, 13.6)),
+    ("laugh", ("gestic_laugh_loud",) * 2, 1, 5), ("shrug", ("gestic_shrug_02",) * 2, (.8, .7), (3.2, 3.6)), ("wave", ("wave_01",) * 2, 0, 4), ("cheer", ("cheer_02", "cheer_04"), 0, 5), ("phone", ("cell_phone_talk_01",) * 2, 3, 9))
+# One big gesture of anger each, for a short line: the strongest seconds of the recordings, with the chest carried forward (degrees). 20 pictures a second: these arms are fast.
+RANT = (("rant_up", ("gestic_talk_angry_01", "gestic_talk_angry_02"), (21.4, 5.3), (24.2, 7.5), 9), ("rant_away", ("gestic_talk_angry_01", "gestic_talk_angry_02"), (28.6, 9.9), (30.4, 12.1), 4),
+        ("rant_jab", ("gestic_talk_angry_01", "gestic_talk_femalestressed_01"), (19.9, 10.7), (21.5, 12.5), 11), ("rant_what", ("gestic_talk_angry_02", "gestic_talk_angry_02"), (15.6, 24.6), (17.9, 26.2), 6))
 ONCE = ("refuse", "shrug", "wave")
+def leaning(R, h, g, most, fps):
+    """The chest carried forward from the hips, in and out again; the head stays up."""
+    n = len(R); t = np.arange(n) / fps; k = np.clip(np.minimum(t / .3, (t[-1] - t) / .45), 0, 1); k = np.radians(most) * k * k * (3 - 2 * k); R = R.copy()
+    for i in range(1, len(sk.BONES)):
+        up, p = [], i
+        while p > 0: up.append(sk.NAMES[p]); p = sk.PARENT[p]
+        if "Spine" not in up: continue
+        share = (.35 if sk.NAMES[i] == "Spine" else .7 if sk.NAMES[i] == "Chest" else .45 if "Head" in up else 1) * k; c, s = np.cos(share), np.sin(share); o, z = np.ones(n), np.zeros(n)
+        R[:, i] = np.stack([np.stack([o, z, z], -1), np.stack([z, c, -s], -1), np.stack([z, s, c], -1)], -2) @ R[:, i]
+    return R, h
 def talking(g, hands):
-    out = []
-    for name, src, lo, hi in TALK:
-        R, h = M.captured(f"{g}_{src[g == 'f']}", g); hi = min(hi, (len(R) - 1) / 30); R, h = R[int(lo * 30):int(hi * 30) + 1], h[int(lo * 30):int(hi * 30) + 1]; t = np.linspace(0, len(R) - 1, int((len(R) - 1) / 30 * 12) + 1); R, h = M.sample_turns(R, t), M.sample(h, t)
-        R, h = M.face(R, h, M.yaw_of(R).mean(), h.mean(0)); n = len(R); loop = name not in ONCE
+    out = []; own = lambda x: x[g == "f"] if isinstance(x, tuple) else x
+    for name, src, lo, hi, *lean in TALK + RANT:
+        R, h = M.captured(f"{g}_{own(src)}", g); lo = own(lo); hi = min(own(hi), (len(R) - 1) / 30); fps = 20 if lean else 12; way = np.median(M.yaw_of(R)); R, h = R[int(lo * 30):int(hi * 30) + 1], h[int(lo * 30):int(hi * 30) + 1]; t = np.linspace(0, len(R) - 1, int((len(R) - 1) / 30 * fps) + 1); R, h = M.sample_turns(R, t), M.sample(h, t)
+        R, h = M.face(R, h, way if lean else M.yaw_of(R).mean(), h.mean(0)); n = len(R); loop = name not in ONCE and not lean
         if loop: R, h = closed(M.locals_of(R), h)
-        out.append(M.finish(name, R, M.settle(R, h, g), ZERO(n), np.zeros(n), 12, np.ones((n, 2), bool), loop))
+        if lean: R, h = leaning(R, h, g, lean[0], fps)
+        out.append(M.finish(name, R, M.settle(R, h, g), ZERO(n), np.zeros(n), fps, np.ones((n, 2), bool), loop))
     return out
 def everything(g):
     hands = M.relaxed(g); f = fist(g, hands); out = talking(g, hands)

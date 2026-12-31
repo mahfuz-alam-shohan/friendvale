@@ -49,6 +49,8 @@ namespace Friendvale.People
         public bool OnTheBody;
         /// <summary>Head and eyes follow LookAt during the move: somebody who talks or fights keeps an eye on the other.</summary>
         public bool Looks;
+        /// <summary>Stands and talks: when the body is carried a step, the feet follow one after the other instead of trailing.</summary>
+        public bool Stands;
         /// <summary>For climbs: how high this edge is. The recorded move is fitted to it.</summary>
         public float Height;
     }
@@ -812,6 +814,7 @@ namespace Friendvale.People
                     float far = (float)Math.Sqrt(foot.X * foot.X + foot.Z * foot.Z), most = still ? 0.45f : 0.30f;
                     // Too far to reach (a hard stop, a sharp turn): lift it and set it down again, never drag it.
                     bool must = far > most || Math.Abs(foot.Yaw) > 0.85f;
+                    if (mode == Mode.Story && Story.Stands && far > 0.11f && !feet[1 - f].Stepping) must = true;
                     if (must || (still && !feet[1 - f].Stepping && (far > 0.035f || Math.Abs(foot.Yaw) > 0.16f))) { foot.Stepping = true; foot.StepTime = 0f; }
                 }
                 else

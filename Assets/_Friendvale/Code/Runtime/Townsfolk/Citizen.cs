@@ -76,7 +76,7 @@ namespace Friendvale.Townsfolk
         internal void Step(float dt)
         {
             if (Mover == null) { Body.Move(Place, turn, true, 0f, false); return; }
-            hush -= dt; greeted -= dt; bumpedFor -= dt; calm -= dt; carSoon -= dt; slipSoon -= dt;
+            hush -= dt; greeted -= dt; bumpedFor -= dt; calm -= dt; carSoon -= dt; slipSoon -= dt; stareQuiet -= dt;
             Talk.Place = Place + Vector3.up * 1.6f;
             Talk.Step(dt);
             Mover.JawOpen = Talk.Jaw;
@@ -89,7 +89,7 @@ namespace Friendvale.Townsfolk
             switch (Does)
             {
                 case Doing.Walk: StepWalk(); break;
-                case Doing.Stand: if (laughsAt != null) StepLast(dt); if (clock <= 0f) { if (kept) clock = 60f; else Stroll(); } break;
+                case Doing.Stand: if (laughsAt != null) StepLast(dt); if (clock <= 0f && ends != null) { var then = ends; ends = null; then(); } else if (clock <= 0f) { if (kept) clock = 60f; else Stroll(); } break;
                 case Doing.Phone: StepPhone(); break;
                 case Doing.Chat: StepChat(dt); break;
                 case Doing.Leave: StepLeave(); break;
@@ -104,6 +104,7 @@ namespace Friendvale.Townsfolk
                 case Doing.Help: StepHelp(); break;
                 case Doing.Mourn: if (clock <= 0f) { EndAct(); Stroll(); } break;
             }
+            Carried(dt);
             Go(dt);
             Mover.EyesClosed = Mathf.MoveTowards(Mover.EyesClosed, Does == Doing.Dead || Does == Doing.Down && clock > 0f ? 1f : 0f, dt * 5f);
             Mover.Mood = Mathf.MoveTowards(Mover.Mood, Does == Doing.Fight ? -1f : Does == Doing.Flee || Does == Doing.Cower || Does == Doing.Mourn ? -0.6f : glad, dt * 2f);
@@ -166,6 +167,52 @@ namespace Friendvale.Townsfolk
             if (Mover == null) return;
             Body.BonePlace(Bone.Head, out head, out _);
             Body.BonePlace(Bone.FootL, out foot, out _);
+        }
+
+        static readonly string[] Rants = { "rant_up", "rant_away", "rant_jab", "rant_what" };
+        string ranted;
+
+        /// <summary>Moves that somebody angry makes while they speak.</summary>
+        internal static bool InAnger(string move) => move.StartsWith("rant_") || move == "talk_angry" || move == "talk_rage";
+
+        /// <summary>One big gesture of anger, never the same twice running, and a step towards who it is meant for, or back from them (below 0).</summary>
+        void Rages(string how = null, IFighter at = null, float step = 0f, Action then = null)
+        {
+            while (how == null || how == ranted) how = Rants[dice.Next(Rants.Length)];
+            ranted = how;
+            glad = -0.9f;
+            Act(how, then, fade: 0.2f);
+            if (at != null && step != 0f) Steps(at, step, 0.1f);
+        }
+
+        Vector3 carry;
+        float carryIn, carryLeft;
+        const float StepTakes = 0.42f;
+
+        /// <summary>A step towards somebody or back, talking on; never nearer than an arm.</summary>
+        void Steps(IFighter from, float far, float soon)
+        {
+            var d = from.Place - Place;
+            d.y = 0f;
+            float now = d.magnitude;
+            if (now < 0.05f) return;
+            if (far > 0f) far = Mathf.Min(far, now - 0.92f);
+            if (Mathf.Abs(far) < 0.08f) return;
+            carry = d / now * (far / StepTakes);
+            carryIn = soon;
+            carryLeft = StepTakes;
+        }
+
+        void Carried(float dt)
+        {
+            if (carryLeft <= 0f || (carryIn -= dt) > 0f) return;
+            if (act == null || !feet.enabled) { carryLeft = 0f; return; }
+            float share = Mathf.Min(dt, carryLeft);
+            carryLeft -= share;
+            var was = Place;
+            feet.Move(carry * share);
+            act.Stands = true;
+            act.Place = new Vec(act.Place.X + Place.x - was.x, act.Place.Y, act.Place.Z + Place.z - was.z);
         }
 
         static Vec At(Vector3 p) => new Vec(p.x, p.y, p.z);
@@ -270,6 +317,8 @@ namespace Friendvale.Townsfolk
             Does = Doing.Walk;
             foe = null;
             other = null;
+            backTo = null;
+            ends = null;
             scene = laughsAt = null;
             glad = Roll(-0.1f, 0.5f);
             pace = Roll(1.15f, 1.6f);
@@ -387,7 +436,8 @@ namespace Friendvale.Townsfolk
                 Face(other.Place, dt);
                 if (d.magnitude > 2.2f) { Stroll(); return; }
                 if (speed > 0.1f) return;
-                Act(Talk.Now ? Talks[dice.Next(Talks.Length)] : "listen", fade: 0.4f);
+                bool angry = scene != null && scene.What.Angry;
+                if (angry && Talk.Left > 0.9f) Rages(); else Act(Talk.Now && !angry ? Talks[dice.Next(Talks.Length)] : angry ? "listen_angry" : "listen", fade: 0.4f);
                 clock = 40f;
                 return;
             }
@@ -418,11 +468,23 @@ namespace Friendvale.Townsfolk
         void Tells(Dialogue.Turn turn)
         {
             Talk.Say(turn.Line, 1f);
-            glad = turn.Move == "laugh" ? 1f : 0.3f;
+            if (turn.Move.StartsWith("rant_"))
+            {
+                Rages(turn.Move, other, 0.26f);
+                other.Steps(this, -0.24f, 0.4f);
+                return;
+            }
+            glad = turn.Move == "laugh" ? 1f : InAnger(turn.Move) ? -0.8f : 0.3f;
             Act(turn.Move.Length > 0 ? turn.Move : Talks[dice.Next(Talks.Length)], fade: 0.3f);
         }
 
-        void Listens() { if (!Acts("listen")) Act("listen", fade: 0.4f); }
+        void Listens()
+        {
+            bool angry = scene != null && scene.What.Angry;
+            if (angry) glad = -0.7f;
+            string how = angry ? "listen_angry" : "listen";
+            if (!Acts(how)) Act(how, fade: 0.4f);
+        }
 
         /// <summary>They stand together and wait until the street is theirs, with their hands talking.</summary>
         void Waits(float dt)
@@ -544,7 +606,7 @@ namespace Friendvale.Townsfolk
             with.Talk.Hush();
             Crowd.Quarrelled();
             Says("provoke", 1.4f, true);
-            Act("talk_rage", fade: 0.25f);
+            Rages("rant_jab", with, 0.2f);
             with.Fights(this, 2.2f);
             Fights(with, 1.6f);
         }
@@ -569,7 +631,7 @@ namespace Friendvale.Townsfolk
         /// <summary>For films and tests: that voice and no other.</summary>
         public void SpeaksAs(string voice) => Voice = voice;
         /// <summary>For films and tests: stands here for so long.</summary>
-        public void Stays(float seconds) { kept = true; EndAct(); Does = Doing.Stand; goes = false; facing = null; clock = greeted = seconds; }
+        public void Stays(float seconds) { kept = true; ends = null; backTo = null; EndAct(); Does = Doing.Stand; goes = false; facing = null; clock = greeted = seconds; }
         /// <summary>For films and tests: walks there, and on from there as they like.</summary>
         public void Heads(Vector3 to, float fast)
         {
@@ -609,7 +671,7 @@ namespace Friendvale.Townsfolk
             Followed(d, far, goingAt);
             // Somebody stands there and looks at them: they bear it for a moment.
             var eyes = p.forward;
-            bool stares = far < 3f && Does != Doing.Chat && Does != Doing.Phone && goingAt.sqrMagnitude < 0.1f && Vector3.Dot(eyes, -d) > 0.9f * far;
+            bool stares = far < 3f && stareQuiet <= 0f && ends == null && Does != Doing.Chat && Does != Doing.Phone && goingAt.sqrMagnitude < 0.1f && Vector3.Dot(eyes, -d) > 0.9f * far;
             stared = stares || stared < 0f ? stared + Time.deltaTime : Mathf.Max(0f, stared - Time.deltaTime);
             if (stares && Free && stared > (stares2 ? 3f : 2f) && !Talk.Now)
             {
@@ -623,7 +685,7 @@ namespace Friendvale.Townsfolk
                 goes = false;
                 glad = -0.6f;
                 clock = took + 1.6f;       // stared at still, they soon say it again, and worse
-                if (stares2) Act("refuse", quick: 1.1f);
+                if (stares2) { Rages(null, facing, 0.2f); ends = StaredEnough; clock = took + 0.3f; } else Rages("rant_what");
                 stares2 = !stares2;
                 return;
             }
@@ -635,7 +697,40 @@ namespace Friendvale.Townsfolk
             if (Chance(0.65f)) Greets(Hot > 0.72f && Kind < 0.5f ? "greet_grumpy" : "greet", d);
         }
 
-        float stared, followed;
+        float stared, followed, stareQuiet;
+        Action ends;        // what comes when they have stood there long enough
+
+        /// <summary>Said twice, and still those eyes: now they do something, each in their own way, and say no more about it for a good while.</summary>
+        void StaredEnough()
+        {
+            stareQuiet = 60f;
+            stared = 0f;
+            greeted = 90f;
+            kept = false;
+            var p = Crowd.PlayerFighter;
+            // Right up to them, chin first; then off.
+            if (p != null && Hot > 0.6f && Brave > 0.5f) { Rages("rant_jab", p, 0.9f); clock = 3f; ends = WalksOff; return; }
+            // Turns their back and stays.
+            if (p != null && Hot < 0.4f && Brave > 0.4f) { facing = null; EndAct(); backTo = p; clock = Roll(6f, 9f); return; }
+            // The timid are gone at once; anybody else throws up an arm first.
+            if (p == null || Brave < 0.35f) { WalksOff(); return; }
+            Rages("rant_away", p, -0.25f, WalksOff);
+            clock = 6f;
+        }
+        IFighter backTo;
+
+        /// <summary>Off, and away from the player.</summary>
+        void WalksOff()
+        {
+            var p = Crowd.Player;
+            Stroll();
+            glad = -0.7f;
+            pace = Brave < 0.35f ? 2.1f : 1.8f;
+            if (p == null || Lost) return;
+            int next = Crowd.Map.Away(Node, p.position);
+            if (next >= 0 && (Crowd.Map.At[next] - p.position).sqrMagnitude > (Crowd.Map.At[Node] - p.position).sqrMagnitude) { from = Node; Node = next; }
+            Aim();
+        }
         bool stares2;       // it has been said once
         Vector3 Before => new Vector3(Mathf.Sin(turn * Mathf.Deg2Rad), 0f, Mathf.Cos(turn * Mathf.Deg2Rad));
 
@@ -652,6 +747,7 @@ namespace Friendvale.Townsfolk
             goes = false;
             glad = -0.5f;
             clock = Roll(2.5f, 4f);
+            Rages("rant_what");
         }
 
         void Greets(string how, Vector3 d)
@@ -680,13 +776,17 @@ namespace Friendvale.Townsfolk
             glad = -0.4f;
             if (bumps >= 3 && Hot * 0.7f + Brave * 0.5f > 0.62f) { Says("provoke", 1.3f, true); Fights(Crowd.PlayerFighter, 0.8f); return; }
             if (bumps >= 4 && Brave < 0.4f) { Says("scared", 1.2f, true); Flees(Place + way); return; }
-            Says(bumps > 1 ? "bump_again" : "bump", 1f, true);
+            float says = Says(bumps > 1 ? "bump_again" : "bump", 1f, true);
             if (Does == Doing.Phone) return;
             EndAct();
             Does = Doing.Stand;
             goes = false;
-            clock = Roll(1.8f, 3.2f);
-            if (bumps > 1 && Chance(0.6f)) Act("refuse", quick: 1.15f);
+            ends = null;
+            backTo = null;
+            clock = Mathf.Max(Roll(1.8f, 3.2f), says + 0.5f);
+            // Thrown back half a step with open arms; the second time the bold come back at them.
+            if (bumps == 1) Rages("rant_what", facing, -0.3f);
+            else Rages(null, facing, Hot * 0.6f + Brave * 0.5f > 0.5f ? 0.35f : -0.35f);
         }
 
         void Slips(Speech.Line own = null)
@@ -1285,7 +1385,8 @@ namespace Friendvale.Townsfolk
         internal void Stand(float dt)
         {
             // Whoever stands looks at whom they talk to.
-            if (Does == Doing.Stand && facing != null && !(facing is Citizen c && c == null)) { LookAt(facing); Face(facing.Place, dt, 200f); }
+            if (Does == Doing.Stand && backTo != null && !(backTo is Citizen k && k == null)) Face(Place * 2f - backTo.Place, dt, 260f);
+            else if (Does == Doing.Stand && facing != null && !(facing is Citizen c && c == null)) { LookAt(facing); Face(facing.Place, dt, 200f); }
             if (Does == Doing.Mourn && !goes)
             {
                 look = mourned;

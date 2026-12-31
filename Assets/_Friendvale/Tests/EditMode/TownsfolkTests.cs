@@ -148,7 +148,7 @@ namespace Friendvale.Tests
             foreach (string sex in new[] { "m", "f" })
             {
                 var moves = Wardrobe.Motions(sex);
-                foreach (string m in new[] { "talk_calm", "talk_easy", "talk_tell", "talk_excited", "talk_angry", "talk_rage", "talk_worried", "listen", "laugh", "cheer", "phone", "guard", "scared", "weep", "refuse", "shrug", "wave", "back_off", "duck", "fall_back", "slip", "crumple", "get_up_back", "get_up_front" })
+                foreach (string m in new[] { "talk_calm", "talk_easy", "talk_tell", "talk_excited", "talk_angry", "talk_rage", "talk_worried", "listen", "listen_angry", "rant_up", "rant_away", "rant_jab", "rant_what", "laugh", "cheer", "phone", "guard", "scared", "weep", "refuse", "shrug", "wave", "back_off", "duck", "fall_back", "slip", "crumple", "get_up_back", "get_up_front" })
                     Assert.IsTrue(moves.Has(m), sex + " " + m);
                 foreach (var p in Punch.All) { Assert.IsTrue(moves.Has(p.Move), p.Move); Assert.Greater(moves[p.Move].Land, 0, p.Move + " never lands"); }
             }

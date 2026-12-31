@@ -29,6 +29,8 @@ namespace Friendvale.Townsfolk
         public readonly List<Turn> Turns = new List<Turn>();
         /// <summary>What A cries while slipping, and what B says to that. Null where the talk ends in peace.</summary>
         public Turn Fall, Last;
+        /// <summary>A quarrel: they stand with their hands on their hips and throw their arms about.</summary>
+        public bool Angry;
 
         static readonly List<Dialogue>[] all = new List<Dialogue>[2];
 
@@ -59,6 +61,7 @@ namespace Friendvale.Townsfolk
                     First = p[0][0] == 'A', Pause = Number(p[1]), Move = p[3] == "-" ? "" : p[3],
                     Line = new Speech.Line { Name = $"talks_{code}/{now.Name}_{++n:00}", Seconds = Number(p[2]), Loud = p[4], Text = p[5] },
                 };
+                now.Angry |= Citizen.InAnger(turn.Move);
                 if (!p[0].EndsWith("!")) now.Turns.Add(turn); else if (now.Fall == null) now.Fall = turn; else now.Last = turn;
             }
             return list;

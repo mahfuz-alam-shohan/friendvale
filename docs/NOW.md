@@ -12,7 +12,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     `Citizen` is one of them (walk, phone, chat, dodge, flee, cower, fight, down, dead, watch, help, mourn); `Street.Tell` is how they hear of things. Numbers: `Data/Townsfolk/.../townsfolk.json`.
   - *Fists* (`Fists.cs`): a fist button and F; people step in, run, call for help or hit back. Friends can't hurt each other online: the owner's choice, not asked yet.
   - *Mayonnaise* (`Effects/Mayo.cs`, `Mayo.shader`): drops, splats, stains cut out of the person's own clothes; thick in the middle, creeps down on upright cloth, dries away. One draw.
-  - *Moves*: `tools/people/town.py`, 29 a body. *Voices*: `tools/voices`, see `docs/sound.md`. *Pictures from the game*: `StreetPictures.cs` (`sun-street-*`).
+  - *Moves*: `tools/people/town.py`, 34 a body. *Voices*: `tools/voices`, see `docs/sound.md`. *Pictures from the game*: `StreetPictures.cs` (`sun-street-*`).
   - *Store drafts* (`docs/store`): listing and age rating answers now say what the fights are. Sending the forms is the owner's.
   - Each phone has its own townspeople: friends in the same town see different ones. Nobody has listened to the voices, punches and squelches yet.
   - *First run* (52979794198): all 260 editor tests passed; no play test started, from one mistake (`Application.isBatchMode` read while `Crowd` was being made; now in `Awake`).
@@ -36,6 +36,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     sexual threats. One sample first (`film` = `walk`, Park Row, once in each language, `StreetFilm.cs`); record nothing more until it is judged. New in the game for it: `Speech.Street` (a bank for
     each language), calls for one (`Dialogue`, voiceB `-`), lines that cut in (pause below 0), `Citizen`: stared at, followed, pushed, muttering, shy or hot-headed variants (`_shy`, `_hot`).
     Store drafts say strong language and adults only now; what is live still says 13.
+  - *After the walk films* (Jan 1): the man stared at said his two lines for ever, and angry people hardly moved. Now `Citizen.StaredEnough`: after the second line he comes right up, turns his back or
+    throws up an arm and leaves, by character, and is quiet about it for a minute. `Citizen.Rages`: big one-off gestures (`rant_*` in `town.py`) for every angry line, with a step in or back (`Steps`).
+    `film` = `fight`: three bumps, a fight with the player and a death, in both languages. **Record nothing more (ElevenLabs) until the owner answers about the next 64 lines**; blows have no voices till then.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
