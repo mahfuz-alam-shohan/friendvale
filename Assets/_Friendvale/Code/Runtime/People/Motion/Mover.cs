@@ -721,7 +721,15 @@ namespace Friendvale.People
             float held = fidget >= 0 && Motions.Fidgets[fidget].HandAtHead ? fidgetMix : 0f;
             if (held > 0.2f) looksAt = false;
             calm *= 1f - held;
-            gaze.Turn(dt, looksAt, yaw, pitch, Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), calm, held);
+            // Where the recorded movement points the head by itself: somebody who greets turns back from there.
+            var own = Turn.None;
+            if (looksAt)
+            {
+                own = pose.Local[Bone.Hips];
+                for (int i = Bone.Spine; i <= Bone.Head; i++) own = own * pose.Local[i];
+            }
+            var led = own * new Vec(0f, 0f, 1f);
+            gaze.Turn(dt, looksAt, yaw, pitch, Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), calm, held, (float)Math.Atan2(led.X, led.Z), -(float)Math.Atan2(led.Y, led.Flat));
             var part = Turn.AboutUp(gaze.HeadYaw * 0.5f) * Turn.About(new Vec(1, 0, 0), gaze.HeadPitch * 0.5f);
             pose.Local[Bone.Neck] = part * pose.Local[Bone.Neck];
             pose.Local[Bone.Head] = part * pose.Local[Bone.Head];

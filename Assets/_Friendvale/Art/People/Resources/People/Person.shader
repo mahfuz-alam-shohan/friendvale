@@ -103,7 +103,9 @@ Shader "Friendvale/Person"
                 clip(cover - 0.02h);
 
                 half skin = i.paint.a;
-                half3 n = i.normal * (1.0h - 2.0h * hair * (front ? 0.0h : 1.0h));
+                // The people's triangles run the other way round than Unity's, so what Unity calls the front is the inside of a lock of hair.
+                // Taken the wrong way, every lock turned its back to the sun and stood there as a flat blue-black patch.
+                half3 n = i.normal * (1.0h - 2.0h * hair * (front ? 1.0h : 0.0h));
                 half gloss = 0.10h;
                 UNITY_BRANCH
                 if (_Detail > 0.01h)

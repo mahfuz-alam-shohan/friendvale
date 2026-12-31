@@ -54,10 +54,18 @@ namespace Friendvale.People
         /// <summary>
         /// The first half: decides on what to look at and turns the head. `onto`: something to look at (yaw, pitch), or null.
         /// `ahead`: where the way leads when turning. `calm`: 1 standing, less the faster one goes, 0 for looking only ahead. `held`: 1 keeps the head still, for a hand that lies on it.
+        /// `ledYaw`, `ledPitch`: where the recorded movement points the head already.
         /// </summary>
-        public void Turn(float dt, bool looksAt, float yaw, float pitch, float ahead, float calm, float held = 0f)
+        public void Turn(float dt, bool looksAt, float yaw, float pitch, float ahead, float calm, float held = 0f, float ledYaw = 0f, float ledPitch = 0f)
         {
             glanceIn -= dt;
+            if (looksAt && !sawSomebody)
+            {
+                // Somebody new: the look comes back from wherever it was and stays on them first.
+                away = false;
+                glanceIn = 1.6f + Chance() * 2.5f;
+                Glance(0f, 0f);
+            }
             if (glanceIn <= 0f)
             {
                 away = !away;
@@ -81,10 +89,9 @@ namespace Friendvale.People
                 wantYaw = ahead + glanceYaw * (Math.Abs(glanceYaw) > 0.2f ? 0.72f : 0.3f);
                 wantPitch = glancePitch * 0.45f;
             }
-            wantYaw *= 1f - held; wantPitch *= 1f - held;
             float headYaw = HeadYaw, headPitch = HeadPitch;
-            Spring(ref headYaw, ref headYawSpeed, looksAt ? wantYaw * 0.85f : wantYaw, dt);
-            Spring(ref headPitch, ref headPitchSpeed, wantPitch * 0.8f, dt);
+            Spring(ref headYaw, ref headYawSpeed, (looksAt ? wantYaw * 0.85f - ledYaw : wantYaw) * (1f - held), dt);
+            Spring(ref headPitch, ref headPitchSpeed, (looksAt ? wantPitch * 0.8f - ledPitch : wantPitch * 0.8f) * (1f - held), dt);
             HeadYaw = headYaw; HeadPitch = headPitch;
         }
 
@@ -154,7 +161,7 @@ namespace Friendvale.People
             {
                 // Seeing somebody: the brows go up for a moment and most people smile a little.
                 greeting = 0.55f;
-                smile = Chance() < 0.8f ? 0.45f + Chance() * 0.5f : 0.1f;
+                smile = Chance() < 0.8f ? 0.45f + Chance() * 0.5f : 0.16f;
                 smileFor = 1.6f + Chance() * 2.6f;
             }
             sawSomebody = looksAt;

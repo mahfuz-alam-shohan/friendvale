@@ -29,6 +29,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     motions still hold 33). `Gaze.Feel`: brows lift and mostly a small smile when they see somebody. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
   - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
   - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
+  - *Locks lit from the wrong side:* the people's triangles run the other way round than Unity's, so `Person.shader` turned every lock's back to the sun: flat blue-black patches on the head,
+    in every version so far. Seen only in pictures from the real game; our own drawing had it right. Fixed in the shader, no cost.
+  - *Greeting:* whoever saw somebody new kept the idle glance they were in and looked past them; now the look goes to them first (`Gaze.Turn`, test `EyesMeetWhoeverComesNear`),
+    and the head makes up for where the recorded stance points it.
   - *Dark hair:* seven heads' sheets held nearly pure black. `python3 tools/people/hair.py . <folder with the sheets as downloaded>` lifts them to real dark brown and black, parts strands
     and gives the shine uneven strands. Run it on the sheets from before (git 1ca4f7b), never on its own output. No shader change.
   - *Street lamps at night* lit nothing but a faint red rim: the picture holds no more than plain white, so their single strong layer could only double the ground. Now three gentle
