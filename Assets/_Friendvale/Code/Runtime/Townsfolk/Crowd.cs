@@ -155,7 +155,7 @@ namespace Friendvale.Townsfolk
         }
 
         /// <summary>A number for somebody new who isn't dressed like anybody here and, if it can be, has another face.</summary>
-        internal int Unlike(string sex = null)
+        public int Unlike(string sex = null)
         {
             int best = 0, least = int.MaxValue;
             for (int tries = 0; tries < 14; tries++)

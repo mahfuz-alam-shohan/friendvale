@@ -340,7 +340,7 @@ namespace Friendvale.Townsfolk
         /// <summary>This talk is being heard, its end included.</summary>
         internal bool Plays => scene != null && (Does == Doing.Chat || scene.B.laughsAt == scene);
 
-        internal void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
+        public void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
 
         void Meet(Citizen with, bool first)
         {
