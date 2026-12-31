@@ -36,6 +36,10 @@ namespace Friendvale.People
         readonly Turn[] stood = new Turn[Bone.Count];
         Vec stoodHips;
         bool stands;
+        readonly Gaze gaze;
+        float time = -1f;
+
+        public SeatedBody(uint seed = 1) { gaze = new Gaze(seed); }
 
         static Turn Nod(float radians) => new Turn((float)Math.Sin(radians * 0.5f), 0f, 0f, (float)Math.Cos(radians * 0.5f));   // forward
 
@@ -53,8 +57,20 @@ namespace Friendvale.People
         /// <summary>The body at a moment of getting in: 0 stands beside the car, 1 sits.</summary>
         public void Make(Skeleton s, in Seat seat, float inside = 1f)
         {
+            // The road ahead gets most of the looks; whoever only rides along looks about more.
+            float dt = time < 0f ? 0f : Bend.Clamp(seat.Time - time, 0f, 0.1f);
+            time = seat.Time;
+            gaze.Turn(dt, false, 0f, 0f, 0f, seat.Drives ? 0.35f : 0.9f);
+            gaze.Rest(dt, false, 0f, 0f, gaze.HeadYaw, gaze.HeadPitch, 0f);
             Sit(s, seat);
-            if (inside >= 1f || !stands) return;
+            if (inside < 1f && stands) GetIn(s, inside);
+            var down = World[Bone.Head] * new Vec(0f, -gaze.Lids, 0.14f * gaze.Lids);
+            At[Bone.LidL] += down;
+            At[Bone.LidR] += down;
+        }
+
+        void GetIn(Skeleton s, float inside)
+        {
             // Bend down, slide in sideways, sit up. Bones keep their length: only turns and the place of the hips are mixed.
             float t = Bend.Clamp01(inside), go = Bend.Smooth(t), low = Bend.Smooth(t * 1.45f), duck = (float)Math.Sin(Math.PI * Bend.Smooth(t));
             var hips = new Vec(Bend.Lerp(stoodHips.X, At[0].X, Bend.Smooth((t - 0.12f) / 0.8f)), Bend.Lerp(stoodHips.Y, At[0].Y, low), Bend.Lerp(stoodHips.Z, At[0].Z, go));
@@ -149,8 +165,9 @@ namespace Friendvale.People
                     case Bone.Spine: t = Nod(-back); break;
                     case Bone.Chest: t = Nod(-back * 0.86f); break;
                     case Bone.UpperChest: t = Nod(-back * 0.62f - breath); break;
-                    case Bone.Neck: t = Turn.AboutUp(seat.Look * 0.4f) * Nod(-back * 0.2f); break;
-                    case Bone.Head: t = Turn.AboutUp(seat.Look) * Nod(0.03f); break;
+                    case Bone.Neck: t = Turn.AboutUp((seat.Look + gaze.HeadYaw) * 0.4f) * Nod(-back * 0.2f); break;
+                    case Bone.Head: t = Turn.AboutUp(seat.Look + gaze.HeadYaw) * Nod(0.03f + gaze.HeadPitch); break;
+                    case Bone.EyeL: case Bone.EyeR: t = World[p] * Turn.AboutUp(gaze.Yaw) * Nod(gaze.Pitch); break;
                     case Bone.ThighL: case Bone.ThighR: t = Turn.None; break;
                     // Shoulders come forward with the hands.
                     case Bone.ShoulderL: if (seat.Drives) t = Turn.AboutUp(0.3f) * t; break;

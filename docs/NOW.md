@@ -1,10 +1,17 @@
-# Friendvale: where things stand (Dec 30, 2026)
+# Friendvale: where things stand (Dec 31, 2026)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
 - Before a run: `bash tools/check/code.sh /tmp/work` and `python3 tools/check/shaders.py` find typing mistakes in code and shaders in a minute, without Unity.
 
 ## Newest first
+
+- **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
+  - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
+    stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).
+  - *Standing:* it was one stance with 1 to 3 cm of movement. Six more per body from the same free library (weight on one leg, hands on the hips, arms crossed, a hand at the face,
+    hair, wrist): `STANDING` in `tools/people/motions.py`, made alone with `motions.py <repo> standing`. Feet stay put, the upright limits hold. Every `idle_*` movement longer than 4 s joins by itself.
+  - Still weak: faces have no expression, m03 looks stern. Seen only in our own drawing so far, not in Unity.
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
   along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. The live server, a store file and main wait for the owner's yes.
@@ -32,14 +39,14 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Next step: merge `cars` into main, but only when the owner says so (his phone's speed test was to come first). Main may have moved on: bring it in here first and run the tests.
   - Still weak: car insides dark (the maker's own, the owner's choice), torn chrome a little jagged close up. Not tried on a real phone.
   - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
-- **Branch `fixes`** (from the owner's first try of the Play version, Dec 30: "why do all things moves with me", "Check characters"). Not in main; merging and a new store
-  file wait for the owner's yes. Online play is another job on another branch: nothing in `Code/Online` or `server/` is touched here.
+- **Branch `fixes`** (from the owner's first try of the Play version, Dec 30: "why do all things moves with me", "Check characters"). In main since pull request 3
+  and in 0.1.134 on internal testing. Online play is another job on another branch: nothing in `Code/Online` or `server/` is touched here.
   - *Leaves and grass stood in a different place at every step.* They turned toward the player's place, so all of them moved as one walked: 4.2 cm a metre for leaves, 1.9 cm
     for grass turning, 2.8 to 6.6 cm for grass growing. Now 0 (`tools/art/walk.py` measures it and draws it). Measured on a computer; that this is all the owner saw is a guess.
     Still true: tufts are flat cards that turn when the camera turns; far trees face the camera; trees change model at 17 to 20 m on Low.
   - *People:* m02 and f03 are new people with everyday clothes; the long shirts and the scarf are gone. Necks and chests are one skin, hands and arms take the face's colour, cloth
     of a skin-like colour is no longer tinted (`tools/people/parts.py`: `hand_tone`, `chest`, "bare" in `make_body`). `tools/people/check.py` finds clothes that poke
-    through when sitting: worst is the wrap cardigan, about 3 cm, as before. Still weak: faces stare a little, the stance is stiff.
+    through when sitting: worst is the wrap cardigan, about 3 cm, as before. 
   - *The walking camera* (`Runtime/Player/Follow.cs`, `PlayerController.Look` and `Beside`): a trunk or post that passed behind the player pulled the view in at once, up to 5 m
     in one frame, so the whole world jumped forward. Trees don't move it any more: what stands between view and player thins out (`Foliage.shader`, `Thin`, given by the global
     `_FvWatch`; through MSAA, no see-through layer; 2.8 cycles a dot as before, 20.3 a corner, was 18.9). A post that stays 0.18 s brings the view in softly. Walls are felt up to

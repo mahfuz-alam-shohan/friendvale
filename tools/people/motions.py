@@ -144,28 +144,39 @@ def climb(g, hands):
     hand = [P[:, I["Fingers" + x], :] for x in "LR"]; on = np.where(hips < hips[0] - .12)[0]; low = int(np.argmin(hips)); edge = P[low, [I["ToeL"], I["ToeR"]], 2].max() + .09; print("   climb: top %.2f, hands on from %d of %d, edge %.2f" % (top, on[0], n, edge))
     return carried("climb", R, h, g, hands, lift=lift, marks=dict(off=int(on[0]), land=n - 1, top=float(top - .012), edge=float(edge)))
 def turn_z(a): c, s = np.cos(a), np.sin(a); z, o = np.zeros_like(c), np.ones_like(c); return np.stack([np.stack([c, -s, z], -1), np.stack([s, c, z], -1), np.stack([z, z, o], -1)], -2)
-def upright(R, h, g, sway=.55, most=np.radians(50)):
+def upright(R, h, g, sway=.55, most=np.radians(50), planted=False):
     """Takes the lean out of a standing pose: level hips and shoulders, back and head straight up on average, a little less sway, and no looking further round than is natural. The feet stay where they are."""
-    P = places(R, h, g); R0 = R; R = R.copy(); h = h.copy(); head = R0[:, I["Head"]] @ np.array([0, 0, 1.]); y = np.unwrap(np.arctan2(head[:, 0], head[:, 2])); calm = min(1., most / np.abs(y - np.median(y)).max()); fix = {}
+    P = places(R, h, g); P0 = P
+    if planted:                                                             # small steps in the recording would ask for steps in the game: both feet stay where they start
+        P = P.copy(); R = R.copy()
+        for x in "LR":
+            for b in ("Foot", "Toe"): P[:, I[b + x]] = P[0, I[b + x]]; R[:, I[b + x]] = R[0, I[b + x]]
+    R0 = R; R = R.copy(); h = h.copy(); head = R0[:, I["Head"]] @ np.array([0, 0, 1.]); y = np.unwrap(np.arctan2(head[:, 0], head[:, 2])); calm = min(1., most / np.abs(y - np.median(y)).max()); fix = {}
     for b in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"):
         A = R0[:, I[b]]; f = A[:, :, 2]; yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 2])); mid = np.median(yaw); T = turn_y((yaw - mid) * calm - yaw); A = T @ A
         Y = turn_y((yaw - mid) * calm); D = np.einsum("nji,njk->nik", Y, A); side = np.arctan2(D[:, 1, 0], D[:, 0, 0]) if b in ("Hips", "UpperChest") else np.arctan2(-D[:, 0, 1], D[:, 1, 1])
         if b == "UpperChest": u = P[:, I["ArmR"]] - P[:, I["ArmL"]]; side = np.arctan2(u[:, 1], np.hypot(u[:, 0], u[:, 2]))
-        lim = np.radians(6 if b == "Head" else 3)
+        lim = np.radians(6 if b == "Head" else 2.6 if b == "Hips" and planted else 3)
         fix[b] = Y @ turn_z(lim * np.tanh((side - side.mean()) * sway / lim) - side) @ np.swapaxes(Y, 1, 2) @ T
     for i, n in enumerate(sk.NAMES):
         if any(k in n for k in ("Thigh", "Calf", "Foot", "Toe")): continue
         b = n if n in fix else "Head" if n in ("Jaw", "EyeL", "EyeR", "LidL", "LidR") else "UpperChest"; R[:, i] = fix[b] @ R0[:, i]
     rest = bones(g)[0]; N = places(R, h, g)[:, I["Neck"]]; h[:, 0] += (P[:, I["FootL"], 0] + P[:, I["FootR"], 0]).mean() / 2 - N[:, 0].mean()
+    if planted: off = (places(R, h, g)[:, I["Neck"]] - (P[:, I["FootL"]] + P[:, I["FootR"]]) / 2)[:, [0, 2]]; far = np.linalg.norm(off, axis=1); h[:, [0, 2]] += off * (np.tanh(far / .075) * .075 / np.maximum(far, 1e-6) - 1)[:, None]      # weight on one leg, never leaning over
+    if planted:                                                             # and low enough for both legs to reach the ground
+        for x in "LR": t, c, a = I["Thigh" + x], I["Calf" + x], I["Foot" + x]; v = P[:, a] - h - np.einsum("nij,j->ni", R[:, 0], rest[t] - rest[0]); most = np.linalg.norm(rest[c] - rest[t]) + np.linalg.norm(rest[a] - rest[c]) - .004; h[:, 1] -= np.maximum(0, -v[:, 1] - np.sqrt(most ** 2 - v[:, 0] ** 2 - v[:, 2] ** 2))
     for x in "LR":                                                         # legs reach from the levelled hips to the same ankles
         t, c, a = I["Thigh" + x], I["Calf" + x], I["Foot" + x]; top = h + np.einsum("nij,j->ni", R[:, 0], rest[t] - rest[0]); la, lb = np.linalg.norm(rest[c] - rest[t]), np.linalg.norm(rest[a] - rest[c]); v = P[:, a] - top; d = np.linalg.norm(v, axis=1); e = np.minimum(d, la + lb - .002); v = v / d[:, None]
         side = P[:, c] - P[:, t]; side = side - (side * v).sum(1, keepdims=True) * v; w = R0[:, a] @ np.array([0, 0, 1.]); w = w - (w * v).sum(1, keepdims=True) * v; side = side + w * .02; side /= np.linalg.norm(side, axis=1, keepdims=True); k = (la * la + e * e - lb * lb) / (2 * e); knee = top + v * k[:, None] + side * np.sqrt(np.maximum(la * la - k * k, 0))[:, None]; end = top + v * e[:, None]
-        for b, u0, u1 in ((t, P[:, c] - P[:, t], knee - top), (c, P[:, a] - P[:, c], end - knee)): R[:, b] = between(u0, u1) @ R0[:, b]
+        for b, u0, u1 in ((t, P[:, c] - P[:, t], knee - top), (c, P0[:, a] - P0[:, c], end - knee)): R[:, b] = between(u0, u1) @ R0[:, b]
     return R, h
 def between(a, b):
     a = a / np.linalg.norm(a, axis=1, keepdims=True); b = b / np.linalg.norm(b, axis=1, keepdims=True); v = np.cross(a, b); c = (a * b).sum(1); K = np.zeros((len(a), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -v[:, 2], v[:, 1], v[:, 2], -v[:, 0], -v[:, 1], v[:, 0]; return np.eye(3) + K + K @ K / (1 + c)[:, None, None]
-def still(src, name, g, hands, fps=15):
-    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); R, h = upright(R, h, g); return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
+STANDING = {   # what people do while they stand about: name, recording, from and to (seconds), how much of the recorded sway is kept
+    "m": (("idle_weight", "gestic_listen_relaxed_01", 2, 25, 1.), ("idle_hips", "idle_waiting_01", 9.5, 28, 1.), ("idle_arms", "idle_neutral_08", 19.5, 29, 1.), ("idle_wrist", "idle_neutral_07", 5, 12.5, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_scratch", "idle_scratch_head_01", 0, 99, 1.)),
+    "f": (("idle_weight", "idle_neutral_08", 1.5, 22, 1.), ("idle_hips", "idle_waiting_01", 15.5, 34, 1.), ("idle_hip", "idle_neutral_09", 0, 99, 1.), ("idle_think", "gestic_thoughtful_01", 0, 99, 1.), ("idle_face", "idle_touch_face_01", 0, 99, 1.), ("idle_hair", "idle_touch_hair_01", 0, 99, 1.))}
+def still(src, name, g, hands, fps=15, lo=0, hi=1e9, sway=.55):
+    R, h = captured(src, g); set_fingers(R, hands); t = np.linspace(0, len(R) - 1, int(round((len(R) - 1) / 30 * fps)) + 1); R, h = sample_turns(R, t), sample(h, t); R, h = upright(R, h, g, sway, planted=sway == 1.); s = slice(int(lo * fps), int(min(hi * fps, len(R))) + 1); R, h = R[s], h[s]; return finish(name, R, h, np.zeros((len(R), 2)), np.zeros(len(R)), fps, np.ones((len(R), 2), bool), True)
 def smooth(a, n):
     if n < 2: return a
     k = np.hanning(n + 2)[1:-1]; k /= k.sum(); p = n // 2; b = np.concatenate([np.repeat(a[:1], p, 0), a, np.repeat(a[-1:], n - 1 - p, 0)]); return np.stack([np.convolve(b[:, i], k, "valid") for i in range(a.shape[1])], 1)
@@ -186,6 +197,7 @@ def jump(path, name, g, a, off, land, b, hands, facing=0.):
     root = h[:, [0, 2]].copy(); up = np.zeros(len(R)); k = np.arange(len(R)); air = (k >= off) & (k <= land); x = (k - off) / (land - off); peak = max(.12, (P[off:land + 1, I["Hips"], 1]).max() - max(P[off, 0, 1], P[land, 0, 1])); up[air] = 4 * peak * (x * (1 - x))[air]
     root = smooth(root, 5); h = h - np.c_[np.zeros(len(R)), up, np.zeros(len(R))]; d = np.repeat(~air[:, None], 2, 1); s = slice(a, b + 1)
     return finish(name, R[s], h[s], root[s], np.zeros(b - a + 1), 30, d[s], False, marks=dict(off=off - a, land=land - a, apex=a * 0 + int(off + np.argmax(up[off:land + 1])) - a))
+def standing(g): hands = relaxed(g); return [still(f"{g}_{src}", name, g, hands, 15, lo, hi, sway) for name, src, lo, hi, sway in STANDING[g]]
 def everything(g):
     hands = relaxed(g); fists = loose_fist(g, hands); out = [stride(s, n, g, hands if "walk" in s else fists) for s, n in zip(SPEEDS[g], NAMES)]
     out += [still(f"{g}_idle_neutral_01", "idle", g, hands), still(f"{g}_idle_look_around_01", "idle_look", g, hands), still(f"{g}_idle_breathe_01", "idle_breathe", g, hands), still(f"{g}_idle_neutral_03", "idle_shift", g, hands)]
@@ -193,9 +205,13 @@ def everything(g):
     down = sitting(f"{g}_sit_down_chair_01", "sit_down", g, hands, False); out += [down, seated(f"{g}_sit_chair_idle_neutral_01", "sit", g, hands, down.hips[-1]), sitting(f"{g}_sit_stand_up_chair_01", "stand_up", g, hands, True)]
     out += [crouched(g, hands), crouch_still(g, hands), balancing(g, hands), roll(g, hands), land_hard(g, hands), climb(g, hands), ladder(g, hands)]
     out += [jump("013/13_39", "jump", g, 30, 41, 56, 76, hands), jump("075/75_03", "leap", g, 14, 23, 30, 40, hands)]
-    return out
-def write(path, ms):
+    return out + standing(g)
+def kept(path, but):
+    """The movements already in a file, as they are, without the named ones."""
+    d = open(path, "rb").read(); n = struct.unpack("<I", d[4:8])[0]; head = json.loads(d[8:8 + n])["motions"]; ends = [m["at"] for m in head[1:]] + [len(d) - 8 - n]; return [(m, d[8 + n + m["at"]:8 + n + e]) for m, e in zip(head, ends) if m["name"] not in but]
+def write(path, ms, before=()):
     head = []; blob = []; at = 0
+    for m, d in before: head.append(dict(m, at=at)); blob.append(d); at += len(d)
     for m in ms:
         n = len(m.q); d = np.round(m.q * 32767).astype("<i2").tobytes() + np.round(np.c_[m.hips, m.root] * 4000).clip(-32767, 32767).astype("<i2").tobytes() + (m.down[:, 0] + 2 * m.down[:, 1]).astype("u1").tobytes(); d += b"\0" * (-len(d) % 2)
         lift = getattr(m, "lift", None); d += b"" if lift is None else np.round(lift * 4000).astype("<i2").tobytes()
@@ -205,5 +221,7 @@ if __name__ == "__main__":
     import sys
     out = sys.argv[1] + "/Assets/_Friendvale/Art/People/Resources/People/Motions"; os.makedirs(out, exist_ok=True)
     for g in "mf":
-        ms = everything(g); print(g, write(f"{out}/{g}.bytes", ms), "bytes"); 
+        some = "standing" in sys.argv[2:]; ms = standing(g) if some else everything(g); f = f"{out}/{g}.bytes"      # "standing": only the standing-about moves are made again, the rest stays as it is
+        print(g, write(f, ms, kept(f, {m.name for m in ms}) if some else ()), "bytes")
+
         for m in ms: print("  ", m.name, len(m.q), "frames", round((len(m.q) - 1) / m.fps, 2), "s", "travel", round(m.travel, 2), "down L/R", m.down.mean(0).round(2), "hips", m.hips[:, 1].min().round(2), m.hips[:, 1].max().round(2), m.marks)

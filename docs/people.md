@@ -48,4 +48,4 @@ frame with where the body is; the rest follows from that.
 - `tools/people/closeup.py` proves that the same heads carry all the source's bones: jaw, lips, corners of the mouth, cheeks, eyebrows, lids,
   eyes and every finger (picture: `docs/pictures/people-feelings-check.jpg`). A close-up version with these bones and full-size sheets gets its own
   files and is loaded only for a scene; everyday people stay as light as they are.
-- Already there: looking at something, blinking, opening the jaw, moves on a shared clock, holding things.
+- Already there: looking at something and at each other, living eyes (`Gaze.cs`), blinking, opening the jaw, moves on a shared clock, holding things.

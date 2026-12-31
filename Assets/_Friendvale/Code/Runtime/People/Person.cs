@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -156,6 +157,7 @@ namespace Friendvale.People
         {
             float dt = Application.isPlaying ? Time.deltaTime : 1f / 30f;
             if (dt <= 0f) return;
+            rides = false;
             float off = place.y - height;
             if (!onGround || !standing || Mathf.Abs(off) > 1.2f) height = place.y;
             else height += off * (1f - Mathf.Exp(-16f * dt));
@@ -163,7 +165,7 @@ namespace Friendvale.People
             now = new MoveInput
             {
                 Place = new Vec(place.x, height, place.z), Turn = turn * Mathf.Deg2Rad, OnGround = onGround, Rise = rise, Sitting = sitting, Crouching = Crouching, Balancing = Balancing, Ladder = OnLadder,
-                LookAt = lookAt is Vector3 l ? new Vec(l.x, l.y, l.z) : (Vec?)null
+                LookAt = lookAt is Vector3 l ? new Vec(l.x, l.y, l.z) : Somebody(dt, turn)
             };
             if (outfit == null) return;
 
@@ -182,13 +184,50 @@ namespace Friendvale.People
             FootShade();
         }
 
+        static readonly List<Person> everybody = new List<Person>();
+        Person sees;
+        float seesFor;
+        bool rides;
+
+        void OnEnable() => everybody.Add(this);
+        void OnDisable() => everybody.Remove(this);
+
+        /// <summary>People notice who stands near them: every now and then somebody in front gets a look in the face.</summary>
+        Vec? Somebody(float dt, float turn)
+        {
+            seesFor -= dt;
+            if (seesFor <= 0f)
+            {
+                bool rest = sees != null;
+                sees = null;
+                seesFor = rest ? 1.5f + Random.value * 5f : 0.7f;       // not all the time, and with nobody there try again soon
+                float nearest = 4.5f;
+                var here = transform.position;
+                float way = turn * Mathf.Deg2Rad, x = Mathf.Sin(way), z = Mathf.Cos(way);
+                if (!rest)
+                    foreach (var other in everybody)
+                    {
+                        if (other == this || other.hidden || other.rides || other.outfit == null || other.Mover == null) continue;
+                        var d = other.transform.position - here;
+                        float far = new Vector2(d.x, d.z).magnitude;
+                        if (far < 0.4f || far > nearest || Mathf.Abs(d.y) > 1.5f || d.x * x + d.z * z < far * 0.35f) continue;
+                        nearest = far;
+                        sees = other;
+                    }
+                if (sees != null) seesFor = 2f + Random.value * 4f;
+            }
+            if (sees == null || sees.outfit == null || sees.hidden || sees.rides) return null;
+            sees.BonePlace(Bone.EyeL, out var eye, out _);
+            return new Vec(eye.x, eye.y, eye.z);
+        }
+
         SeatedBody seated;
 
         /// <summary>Remembers how the body stands now beside something with a seat, to go from there into it (SitIn below).</summary>
         public void Board(Transform on)
         {
             if (outfit == null) return;
-            seated ??= new SeatedBody();
+            seated ??= new SeatedBody((uint)(number * 7919 + 17));
             var turn = Quaternion.Inverse(on.rotation);
             var q = new Turn(turn.x, turn.y, turn.z, turn.w);
             var world = new Turn[Bone.Count];
@@ -209,7 +248,8 @@ namespace Friendvale.People
         public void SitIn(Transform on, in Seat seat, float inside = 1f)
         {
             if (outfit == null) return;
-            seated ??= new SeatedBody();
+            seated ??= new SeatedBody((uint)(number * 7919 + 17));
+            rides = true;
             transform.SetPositionAndRotation(on.position, on.rotation);
             if (shade != null && shade.activeSelf) shade.SetActive(false);
             if (Application.isPlaying && inside >= 1f && !drawn.isVisible && !shadow.isVisible) return;

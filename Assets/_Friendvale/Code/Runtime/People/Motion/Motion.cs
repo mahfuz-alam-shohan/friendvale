@@ -19,6 +19,9 @@ namespace Friendvale.People
         /// <summary>For climbs: how high the edge was in the recording, and how far in front of the start. 0 for everything else.</summary>
         public float Top, Edge;
 
+        /// <summary>A hand is at the face or in the hair: the head mustn't turn away from it.</summary>
+        public bool HandAtHead => Name == "idle_face" || Name == "idle_hair" || Name == "idle_scratch" || Name == "idle_think";
+
         internal short[] Lift;    // how far the ground under the body has come up, 1/4000 m; null when it stays
         internal short[] Turns;   // frames x bones x 4
         internal short[] Places;  // frames x (hips x y z, root x z, root turn), 1/4000
@@ -93,6 +96,7 @@ namespace Friendvale.People
         /// <summary>Walks and runs, slowest first.</summary>
         public readonly Motion[] Gaits;
         public readonly Motion Idle, SitDown, Sit, StandUp, Jump, Leap, Crouch, CrouchWalk, Balance, Roll, LandHard, Climb, Ladder;
+        /// <summary>What people do while they stand about: weight on one leg, hands on the hips, a hand through the hair...</summary>
         public readonly Motion[] Fidgets;
 
         public Motion this[string name] => all[name];
@@ -109,7 +113,9 @@ namespace Friendvale.People
             Add(file);
             Gaits = new[] { all["walk_slow"], all["walk"], all["walk_fast"], all["jog"], all["run"], all["sprint"] };
             Idle = all["idle"];
-            Fidgets = new[] { all["idle_look"], all["idle_shift"], all["idle_breathe"] };
+            var small = new List<Motion>();
+            foreach (var m in all.Values) if (m.Name.StartsWith("idle_", StringComparison.Ordinal) && m.Seconds > 4f) small.Add(m);
+            Fidgets = small.ToArray();
             SitDown = all["sit_down"];
             Sit = all["sit"];
             StandUp = all["stand_up"];

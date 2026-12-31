@@ -91,6 +91,34 @@ namespace Friendvale.Tests
             }
         }
 
+        /// <summary>A face that stares: eyes fixed in the head, or lids that never come down. Eyes hop, people blink, and the body doesn't stand like a post.</summary>
+        [Test]
+        public void NobodyStares([Values("m", "f")] string sex)
+        {
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 5u) { Ground = new Yard() };
+            const float dt = 1f / 30f;
+            int blinks = 0, hops = 0, moved = 0, frames = 60 * 30;
+            bool shut = false;
+            var lastEye = m.World[Bone.EyeL];
+            var start = m.At[Bone.HandL];
+            for (int f = 0; f < frames; f++)
+            {
+                m.Step(dt, new MoveInput { Place = new Vec(0f, Yard.At(20f), 20f), OnGround = true });
+                var up = m.World[Bone.Head].Back * (m.At[Bone.LidL] - m.At[Bone.Head]);
+                if (f == 0) start = m.At[Bone.HandL];
+                float down = m.Skeleton.Rest[Bone.LidL].Y - m.Skeleton.Rest[Bone.Head].Y - up.Y;
+                if (down > 0.008f && !shut) blinks++;
+                shut = down > 0.008f || shut && down > 0.005f;
+                var ahead = m.World[Bone.EyeL] * new Vec(0f, 0f, 1f);
+                if ((ahead - lastEye * new Vec(0f, 0f, 1f)).Length > 0.05f) hops++;
+                lastEye = m.World[Bone.EyeL];
+                if ((m.At[Bone.HandL] - start).Length > 0.06f || (m.At[Bone.HandR] - m.At[Bone.HandL]).Length < 0.3f) moved++;
+            }
+            Assert.That(blinks, Is.InRange(10, 34), "blinks in a minute");
+            Assert.Greater(hops, 15, "hops of the eyes in a minute");
+            Assert.Greater(moved, frames / 6, "frames in another stance than the first");
+        }
+
         [Test]
         public void EverybodyStandsUpright([Values(1, 2, 3, 4, 5, 6, 7, 8)] int number)
         {

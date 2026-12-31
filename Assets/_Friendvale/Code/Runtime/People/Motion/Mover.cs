@@ -128,15 +128,16 @@ namespace Friendvale.People
         Mode mode = Mode.Ground;
         MoveInput last;
         Vec velocity;
-        float gait, walking, phase, turnRate, leanSide, leanFront, lookYaw, lookPitch;
+        float gait, walking, phase, turnRate, leanSide, leanFront;
         float idleTime, stillTime, fidgetIn = 7f, fidgetTime, fidgetMix;
-        int fidget = -1;
+        int fidget = -1, lastFidget;
+        const float FidgetFade = 1.1f;
         float modeTime, riseStart = 4f, impact, landTime = 9f, landShare, dip, hipDrop;
         bool leaping, footTurn;
         readonly float ownStride;
         Motion turning, landing;
         float turnFrom, turnScale;
-        float blinkIn = 2f, blink;
+        readonly Gaze gaze;
         uint dice;
         readonly Foot[] feet = new Foot[2];
 
@@ -145,9 +146,10 @@ namespace Friendvale.People
             Skeleton = skeleton;
             Motions = motions;
             dice = seed * 2654435761u + 1u;
+            gaze = new Gaze(seed);
             idleTime = Chance() * motions.Idle.Seconds;
-            fidgetIn = 4f + Chance() * 10f;
-            blinkIn = Chance() * 4f;
+            fidgetIn = 0.8f + Chance() * 4f;
+            lastFidget = (int)(Chance() * motions.Fidgets.Length);
             // Everybody has a rhythm of their own, so a group never walks in step.
             footTurn = Chance() < 0.5f;
             ownStride = 0.95f + Chance() * 0.1f;
@@ -430,15 +432,22 @@ namespace Friendvale.People
             if (mode == Mode.Ground && walking < 0.05f)
             {
                 fidgetIn -= dt;
-                if (fidget < 0 && fidgetIn <= 0f) { fidget = Math.Min(Motions.Fidgets.Length - 1, (int)(Chance() * Motions.Fidgets.Length)); fidgetTime = 0f; }
+                if (fidget < 0 && fidgetIn <= 0f) 
+                {
+                    // Something else than last time.
+                    int all = Motions.Fidgets.Length, next = Math.Min(all - 2, (int)(Chance() * (all - 1)));
+                    fidget = next >= lastFidget ? next + 1 : next;
+                    lastFidget = fidget;
+                    fidgetTime = 0f;
+                }
             }
-            else if (fidget >= 0) fidgetTime = Math.Max(fidgetTime, Motions.Fidgets[fidget].Seconds - 0.4f);
+            else if (fidget >= 0) fidgetTime = Math.Max(fidgetTime, Motions.Fidgets[fidget].Seconds - 0.45f);
             if (fidget >= 0)
             {
                 fidgetTime += dt;
                 float left = Motions.Fidgets[fidget].Seconds - fidgetTime;
-                fidgetMix = Bend.Smooth(Math.Min(fidgetTime / 0.8f, left / 0.8f));
-                if (left <= 0f) { fidget = -1; fidgetMix = 0f; fidgetIn = 6f + Chance() * 12f; }
+                fidgetMix = Bend.Smooth(Math.Min(fidgetTime, left) / FidgetFade);
+                if (left <= 0f) { fidget = -1; fidgetMix = 0f; fidgetIn = 1.5f + Chance() * 5f; }
             }
         }
 
@@ -638,7 +647,7 @@ namespace Friendvale.People
                 FitFeet(dt, now);
             }
             else climbed = true;    // far away feet aren't fitted; coming nearer they begin afresh
-            Blink(dt);
+            Lids();
         }
 
         void Grip(int thumb, float k, float side)
@@ -651,32 +660,36 @@ namespace Friendvale.People
 
         void Look(float dt, in MoveInput now, in Turn face)
         {
-            float yaw = Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), pitch = 0f;
+            // In a story, on a ladder or in the air the recorded movement knows best where the head goes; the eyes live all the same.
+            bool free = mode == Mode.Ground || mode == Mode.Turning || mode == Mode.Sit, looksAt = false;
+            float yaw = 0f, pitch = 0f;
             if (now.LookAt is Vec target && mode != Mode.Air)
             {
-                var d = face.Back * (target - ShownPlace - new Vec(0f, Skeleton.Rest[Bone.Head].Y + 0.08f, 0f));
-                yaw = Bend.Clamp((float)Math.Atan2(d.X, d.Z), -1.15f, 1.15f);
+                var d = face.Back * (target - ShownPlace - new Vec(0f, pose.Hips.Y + Skeleton.Rest[Bone.Head].Y - Skeleton.Rest[Bone.Hips].Y + 0.08f, 0f));
+                yaw = (float)Math.Atan2(d.X, d.Z);
                 pitch = Bend.Clamp(-(float)Math.Atan2(d.Y, d.Flat), -0.5f, 0.5f);
+                looksAt = Math.Abs(yaw) < 1.35f;     // further round than a neck goes: let it be
             }
-            float e = Bend.Ease(dt, 0.12f);
-            lookYaw = Bend.Lerp(lookYaw, yaw, e);
-            lookPitch = Bend.Lerp(lookPitch, pitch, e);
-            if (Math.Abs(lookYaw) + Math.Abs(lookPitch) < 1e-3f) return;
-            var part = Turn.AboutUp(lookYaw * 0.4f) * Turn.About(new Vec(1, 0, 0), lookPitch * 0.4f);
+            float calm = !free ? 0f : gait * walking < 0.1f ? 1f : Bend.Clamp01(1.05f - gait * walking * 0.32f) * 0.75f;
+            // With a hand at the face the head stays with the hand.
+            float held = fidget >= 0 && Motions.Fidgets[fidget].HandAtHead ? fidgetMix : 0f;
+            if (held > 0.2f) looksAt = false;
+            calm *= 1f - held;
+            gaze.Turn(dt, looksAt, yaw, pitch, Bend.Clamp(turnRate * 0.10f, -0.35f, 0.35f), calm);
+            var part = Turn.AboutUp(gaze.HeadYaw * 0.5f) * Turn.About(new Vec(1, 0, 0), gaze.HeadPitch * 0.5f);
             pose.Local[Bone.Neck] = part * pose.Local[Bone.Neck];
             pose.Local[Bone.Head] = part * pose.Local[Bone.Head];
-            var eyes = Turn.AboutUp(lookYaw * 0.2f) * Turn.About(new Vec(1, 0, 0), lookPitch * 0.2f);
-            pose.Local[Bone.EyeL] = pose.Local[Bone.EyeR] = eyes;
+            if (!Fine) return;
+            var head = pose.Local[Bone.Hips];
+            for (int i = Bone.Spine; i <= Bone.Head; i++) head = head * pose.Local[i];
+            var ahead = head * new Vec(0f, 0f, 1f);
+            gaze.Rest(dt, looksAt, yaw, pitch, (float)Math.Atan2(ahead.X, ahead.Z), -(float)Math.Atan2(ahead.Y, ahead.Flat), EyesClosed);
+            pose.Local[Bone.EyeL] = pose.Local[Bone.EyeR] = Turn.AboutUp(gaze.Yaw) * Turn.About(new Vec(1, 0, 0), gaze.Pitch);
         }
 
-        void Blink(float dt)
+        void Lids()
         {
-            blinkIn -= dt;
-            if (blinkIn <= 0f) { blink = 1f; blinkIn = 1.8f + Chance() * 4.5f; }
-            blink = Math.Max(0f, blink - dt / 0.17f);
-            float shut = Math.Max(EyesClosed, blink > 0f ? 1f - Math.Abs(blink * 2f - 1f) : 0f);
-            if (shut <= 0f) return;
-            var down = World[Bone.Head] * new Vec(0f, -0.0105f * shut, 0.0015f * shut);
+            var down = World[Bone.Head] * new Vec(0f, -gaze.Lids, 0.14f * gaze.Lids);
             At[Bone.LidL] += down;
             At[Bone.LidR] += down;
         }
