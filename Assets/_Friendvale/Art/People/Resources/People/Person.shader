@@ -132,7 +132,7 @@ Shader "Friendvale/Person"
                 half round_ = min(1.0h, i.shade.x * 1.5h);
                 half3 lit = soft * (soft * 0.35h + 0.65h) * (skin * round_ * shadow) + direct * (1.0h - skin) * round_;
                 // In shade a dark face would be one flat shape on a phone's screen: like a photographer, give it more of the light from all round.
-                half fill = i.shade.x * (1.0h + skin * saturate(0.75h - a.g * 2.4h));
+                half fill = i.shade.x * (1.0h + skin * 1.4h * saturate(1.0h - a.g * 4.0h));
                 half3 c = (a.rgb * i.paint.rgb) * (_MainLightColor.rgb * lit + (FvAmbientUp(up) + _FvLampLight.rgb * i.shade.y) * fill);
                 c += _MainLightColor.rgb * spark + FvAmbientUp(back) * rim;
                 return half4(FvFinish(c, i.view.w), cover);

@@ -17,8 +17,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Expression:* `tools/people/faces.py` gave the 8 heads a kinder rest and three bones that only the drawing knows (`Bone.MouthL`, `MouthR`, `Brow`; `Bone.Drawn` = 36,
     motions still hold 33). The first rest was still stern in the real game; now mouth, cheeks, lower lids and brows rest softer (`CALM`, each head its own share in `UNKNIT`), and a smile
     lifts cheeks and lower lids. `Gaze.Feel`: brows lift, and about every second one smiles when they see somebody, each 0.25 to 2.2 s later and for a few seconds. `Mover.Mood` (-1 angry to 1 glad) is there for scenes and fights.
-    `m01` still looked stern in shade: more of the mouth's share (`SMILE`). Skin beside the eyes went red with the sun from the side: `Person.shader` lets red creep half as far round.
-    Dark skin gets up to half more of the light from all round (`fill`), or a face in shade is one flat shape. People now cost 9.0 cycles a dot (limit 9.3).
+    `m01` (the man in the denim jacket) still looked stern in shade, twice: he has a rest face of his own now (`OWN`). Skin beside the eyes went red with the sun from the side: `Person.shader` lets red creep half as far round.
+    Dark skin gets up to 1.4 times more of the light from all round (`fill`), or a face in shade is one flat shape. People now cost 9.0 cycles a dot (limit 9.3).
   - *Neighbours:* whoever stands within 6 m of somebody with hands on the hips, arms folded or a hand at the head does something else (`Mover.Taken`, `Motion.Stance`, set by `Person`). Test `NeighboursStandDifferently`.
   - *Hair:* the shader cut the sheet's soft wisps at one height, which made them jagged; now the four samples of a pixel carry them (`Person.shader`, 0.3 cycles cheaper).
   - *Arms:* recorded on another body, so forearms sank up to 6 cm into ours. `tools/people/arms.py` lays them on the body and on each other, and hands at the face touch it.
@@ -46,8 +46,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Paving is dusky at night (`Building.shader`, at the corners) so that each lamp has its own pool. Arms, lamps and paving are seen in the real game's film.
   - The fountain's water added a draw to far views; it fades out by 150 m now. Roses and lavender glowed at night; dimmed (`Foliage.shader`). `PeopleFilm.Scenes` picks what a film shows.
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
-  - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
-    Seen only in our own drawing so far, not in Unity.
+  - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm; dark faces in full shade are
+    readable but still dark; the mown lanes on lawns are faint; the car's inside is dark; the fountain is silent.
+  - Faces, shade and mixed poses are seen in the real game's film (run 53038776544). A filming run can't also run the tests: it skips the world they need. Two runs it is.
+  - The download was not measured with this branch: 149.6 MB was the last size, our own limit is 150, and this adds roughly 0.4 MB before packing. Measure with the store build.
+  - Merging `townsfolk` after this: only `unity-check.yml`, `tools/mali/limits.json` and pictures clash; the code goes together by itself (tried Dec 31).
 
 - **Online, steady and shared** (branch `claude/online-steady`, draft pull request 3): joining, staying connected and coming back; friends' cars and riding
   along. Everything about it is in `docs/online-steady.md`. It holds pull request 2, `cars` and `fixes`. The live server, a store file and main wait for the owner's yes.
