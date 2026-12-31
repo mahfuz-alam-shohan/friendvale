@@ -48,6 +48,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm; dark faces in full shade are
     readable but still dark; the mown lanes on lawns are faint; the car's inside is dark; the fountain is silent.
+  - *Last full check:* run 53055288886 (Dec 31, 23:47 UTC): 276 of 276 editor tests, 18 of 18 play tests. Up to date with main (fc2eba6). Ready for a next version, once the owner says yes.
   - Faces, shade and mixed poses are seen in the real game's film (run 53038776544). A filming run can't also run the tests: it skips the world they need. Two runs it is.
   - The download was not measured with this branch: 149.6 MB was the last size, our own limit is 150, and this adds roughly 0.4 MB before packing. Measure with the store build.
   - Merging `townsfolk` after this: only `unity-check.yml`, `tools/mali/limits.json` and pictures clash; the code goes together by itself (tried Dec 31).
