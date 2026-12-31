@@ -122,7 +122,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   as a full sample with uneven edges, trodden paths, leaning posts, things people leave about and homes in different states; before and after pictures; then the rest.
 - River, lake and sea: sketches and a map were sent on Dec 29. Not built. They wait until the owner has seen the street.
 
-- **Films of people:** the owner wants films, not pictures. Start the Unity check with `film` and `world`: it only films (`PeopleFilm.cs`), runs no tests
+- **Films of people:** the owner wants films, not pictures. Start the Unity check with `film` and `world` (`film_and_tests` too: all code tests after it in the same run): it only films (`PeopleFilm.cs`), runs no tests
   and puts `film.mp4` and `film-sound.txt` on `film-pictures` (one commit, replaced each time). `tools/sound/film.py` mixes the sound; join them with ffmpeg.
 - **Wind in films:** pictures taken one by one must set `_FvWindClock` (`FvWindTime` in `FriendvaleLook.hlsl`), or leaves jump between them.
 
