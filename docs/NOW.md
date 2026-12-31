@@ -6,6 +6,17 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Branch `townsfolk`** (Dec 31; holds `people-alive`; not in main): people in the streets who talk, react, fight and can die. The owner's words: "a lots of variants and reactions
+  and real feeling situations and we need fightings and also death"; "There will be fun, instead of blood, we will drop mayonnaise"; about the look: "Yes, I like it".
+  - *Crowd* (`Code/Runtime/Townsfolk`): `WalkMap` makes pavements, crossings and park paths from the map (612 joined points); `Crowd` keeps 8 people within 22 to 48 m of the player;
+    `Citizen` is one of them (walk, phone, chat, dodge, flee, cower, fight, down, dead, watch, help, mourn); `Street.Tell` is how they hear of things. Numbers: `Data/Townsfolk/.../townsfolk.json`.
+  - *Fists* (`Fists.cs`): a fist button and F; people step in, run, call for help or hit back. Friends can't hurt each other online: the owner's choice, not asked yet.
+  - *Mayonnaise* (`Effects/Mayo.cs`, `Mayo.shader`): drops, splats, stains cut out of the person's own clothes; thick in the middle, creeps down on upright cloth, dries away. One draw.
+  - *Moves*: `tools/people/town.py`, 29 a body. *Voices*: `tools/voices`, see `docs/sound.md`. *Pictures from the game*: `StreetPictures.cs` (`sun-street-*`).
+  - *Store drafts* (`docs/store`): listing and age rating answers now say what the fights are. Sending the forms is the owner's.
+  - Each phone has its own townspeople: friends in the same town see different ones. Nobody has listened to the voices, punches and squelches yet.
+  - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
+
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
   - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).

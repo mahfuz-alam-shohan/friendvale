@@ -13,6 +13,8 @@ judged by measurements only, so the owner's ear decides.
 | Car door opening and shutting | made in code; the shut has a real thud in it |
 | Engine: 4 speeds, each with and without gas; electric car; tyres; horn | made in code |
 | Wind, leaves, button taps | made in code |
+| Townspeople's words: 896 lines, 6 speakers | computer-made speech (Kokoro, on our own computer), checked by a speech recogniser, not by an ear |
+| Punches (3), mayonnaise squelches (3) | made in code (`tools/sound/fights.py`) |
 
 Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is made again with `python3 tools/sound/make.py SOURCES sample.wav`
 (the top of the file says what SOURCES holds); the second file is a sample with every sound.
@@ -42,6 +44,12 @@ Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is m
 `Spots`: a songbird in a grown tree 9 to 30 m away in the morning (three calls, often two from the same tree, then 10 to 24 s of quiet), and chimes on
 porches (bungalow, craftsman, gablefront; none within 64 m of another, 8 in the town). Loudness falls with distance, left and right follow
 the camera. While a bird sings near by, the birds all around go down to half.
+
+## The townspeople's voices
+
+`Resources/Say/<speaker>/<situation>_<nn>.ogg`, named with their length and loudness by `Townsfolk/speech.txt`; the mouth follows those letters. `Speech` picks a line
+that wasn't heard lately, `Voices` plays it where the speaker stands. To add lines: `tools/voices/lines.py`, then `make.py`, `check.py` (a speech recogniser listens to every
+one), `pack.py`. `left_out.txt` holds the unclear ones.
 
 ## A film with sound
 

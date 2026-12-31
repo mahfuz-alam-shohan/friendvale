@@ -125,6 +125,7 @@ namespace Friendvale.EditorTools
                 Motion(cam, middle, people);
                 foreach (var p in people) p.gameObject.SetActive(false);
                 PeopleCloseBy.Take(cam, mood, trees, grass, town, middle);
+                StreetPictures.Take(cam, mood, trees, grass, town, middle);
                 Debug.Log("[Friendvale] Pictures of people taken.");
             }
             finally

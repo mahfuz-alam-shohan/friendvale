@@ -40,7 +40,8 @@ namespace Friendvale
             public Outfit on;
             public int corners, triangles;
             public readonly ushort[] of = new ushort[StainCorners], tri = new ushort[StainTriangles * 3];
-            public readonly Vector2[] uv = new Vector2[StainCorners];
+            public readonly Vector2[] uv = new Vector2[StainCorners], creeps = new Vector2[StainCorners];     // where it hit; how much further down it has crept in the end
+            public readonly float[] thick = new float[StainCorners];
             public float age;
             public byte shape;
             public Vector3 along;       // the shape's own right hand, as the bone that carries it holds it
@@ -277,7 +278,10 @@ namespace Friendvale
             float roll = Roll(0f, 6.28f);
             var side = Vector3.Cross(up, Mathf.Abs(up.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
             Vector3 x = Quaternion.AngleAxis(roll * Mathf.Rad2Deg, up) * side, y = Vector3.Cross(up, x);
-            float whole = size * 1.45f;
+            // On something upright the middle of it creeps down as a tongue (the same sums as in mayo_look.py).
+            var low = Vector3.Cross(up, side);
+            if (low.y > 0f) low = -low;
+            float sags = Mathf.Clamp01(-low.y * 1.6f - 0.6f), whole = size * (1.45f + 0.5f * sags);
             got.bone = Carries(skin.Places[t[first]].Bones, skin.Places[t[first]].Weights);
             int m = got.bone * 3;
             got.along = new Vector3(rows[m].x * x.x + rows[m + 1].x * x.y + rows[m + 2].x * x.z, rows[m].y * x.x + rows[m + 1].y * x.y + rows[m + 2].y * x.z, rows[m].z * x.x + rows[m + 1].z * x.y + rows[m + 2].z * x.z);
@@ -302,6 +306,10 @@ namespace Friendvale
                         got.of[at1] = (ushort)of;
                         var d = bent[of] - spot;
                         got.uv[at1] = new Vector2(Vector3.Dot(d, x), Vector3.Dot(d, y)) / (2f * size) + new Vector2(0.5f, 0.5f);
+                        float down = Vector3.Dot(d, low), wide = Vector3.Dot(d, side) / size, thin = 1f - Mathf.Min(1f, d.sqrMagnitude / (size * size * 0.55f));
+                        float creep = down > 0f ? down * (1f - 1f / (1f + sags * Mathf.Exp(-5f * wide * wide))) : 0f;
+                        got.creeps[at1] = new Vector2(Vector3.Dot(low, x), Vector3.Dot(low, y)) * (-creep / (2f * size));
+                        got.thick[at1] = size * 0.11f * thin * thin;
                     }
                     got.tri[got.triangles * 3 + k] = (ushort)at1;
                 }
@@ -452,9 +460,11 @@ namespace Friendvale
                 var toEye = from - body.position;
                 if (toEye.sqrMagnitude > 45f * 45f) continue;
                 var rows = s.who.Rows;
-                var state = new Color32(Part((StainStays - s.age) / Dries), Part(1.1f - s.age / StainStays), 90, (byte)(s.shape * 85));
+                var state = new Color32(Part((StainStays - s.age) / Dries), Part(1.1f - s.age / StainStays), 158, (byte)(s.shape * 85));
                 bool turned = body.rotation != Quaternion.identity;
                 int start = c;
+                float crept = Mathf.Clamp01(s.age / 9f), left = Mathf.Clamp01((StainStays - s.age) / Dries);
+                crept *= 2f - crept;
                 var right1 = Turned(s.along, s.bone, rows);
                 if (turned) right1 = body.rotation * right1;
                 for (int k = 0; k < s.corners; k++)
@@ -464,12 +474,12 @@ namespace Friendvale
                     var p = Bent(place, rows);
                     var up = Turned(Numbers(s.on.Skin.Paints[of].Normal), Carries(place.Bones, place.Weights), rows).normalized;
                     if (turned) up = body.rotation * up;
-                    p = body.TransformPoint(p) + up * 0.003f;
+                    p = body.TransformPoint(p) + up * (0.003f + s.thick[k] * left);
                     // A little towards the eye, so that the folds of the finer mesh don't come through.
                     var way = from - p;
                     p += way * (0.012f / Mathf.Max(0.2f, way.magnitude));
                     var along = right1 - up * Vector3.Dot(right1, up);
-                    corners[c++] = new Corner { at = p, normal = Bytes(up), tangent = Bytes(along.normalized), state = state, uv = s.uv[k] };
+                    corners[c++] = new Corner { at = p, normal = Bytes(up), tangent = Bytes(along.normalized), state = state, uv = s.uv[k] + s.creeps[k] * crept };
                 }
                 for (int k = 0; k < s.triangles * 3; k++) triangles[t++] = (ushort)(start + s.tri[k]);
             }

@@ -525,6 +525,7 @@ namespace Friendvale.Townsfolk
                 case Happening.NearMiss:
                 case Happening.Horn:
                     if (Free && far < 14f) Watches(n, null, Roll(1.2f, 2.4f));
+                    if (n.What == Happening.Horn && far < 9f && Chance(0.7f)) Says("horn", 1.2f);
                     return;
                 case Happening.Crash:
                     if (Does == Doing.Flee) return;
@@ -930,7 +931,7 @@ namespace Friendvale.Townsfolk
             var from = blow.From;
             if (Health <= 0f) { if (Chance(0.35f)) Says("last_words", 1f, true); turn = Mathf.Atan2(-blow.Way.x, -blow.Way.z) * Mathf.Rad2Deg; goes = false; Dies(false); Crowd.Death(this, from); return; }
             if (share == 1f && (blow.Strong > 0.8f && Chance(0.45f) || Health < 0.42f && falls == 0)) { falls++; Says("hit", 1.4f, true); Falls(blow.Way); revenge = from; return; }
-            if (Chance(0.75f)) Says("hit", 1.3f, true);
+            if (Chance(0.75f)) Says(share == 1f && Chance(0.35f) ? "mayo_me" : "hit", 1.3f, true);
             if (Does == Doing.Fight)
             {
                 if (Health < 0.32f && Brave < 0.72f) { Says("give_up", 1.3f, true); Flees(from.Place); return; }

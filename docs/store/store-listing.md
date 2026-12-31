@@ -1,6 +1,7 @@
 # Store listing, English
 
-Every line here is about something in the game's branch `all` on 29 December 2026. Compare it with the build you upload, and take out what isn't in it.
+Every line here is about something in the game's branch `all` on 29 December 2026; townspeople, sound and fist fights are from branch `townsfolk` (31 December 2026) and
+belong in the store only with a build that holds that branch. Compare it with the build you upload, and take out what isn't in it.
 
 ## Name (30 characters at most)
 
@@ -12,10 +13,13 @@ Walk, climb and drive through a realistic open town, alone or with friends.
 
 ## Full description (4,000 characters at most)
 
-Friendvale is a realistic open town on your phone, with green land all around it. There is no clock to beat and nobody to fight. Go where you like.
+Friendvale is a realistic open town on your phone, with green land all around it. There is no clock to beat. Go where you like.
 
 EXPLORE ON FOOT
 Walk or run past shops and homes, cross the square, and follow the road up onto the flyover. Jump, crouch, climb over low walls and wander out into meadows, woods and hills.
+
+THE TOWN TALKS BACK
+Townspeople walk, chat, phone, greet you and complain when you bump into them. Push your luck and it can end in a fist fight, and not everybody gets up again. There is no blood in Friendvale: what flies is mayonnaise.
 
 GET INTO A CAR
 Six kinds of cars wait around the town, among them a hatchback, an SUV and a sport sedan. Open the door, get in and drive.
@@ -46,6 +50,7 @@ Cars by vinish.dev, CC BY 4.0, changed. All credits are in the game under Settin
 
 The first version of Friendvale:
 - A town to walk, climb and drive through
+- Townspeople who talk, react and fight back, with mayonnaise instead of blood
 - Eight faces, with clothes to mix
 - Six kinds of cars
 - Morning, noon, evening and night
@@ -64,7 +69,7 @@ The first version of Friendvale:
 ## Left out on purpose
 
 - Friends in cars, and friends in the clothes they picked: the messages between phones don't carry these yet.
-- Sound, story, chat: not in the game.
+- Story, chat: not in the game.
 - Weather, and any number of villages: not checked in a finished build.
 - "Smooth on a 2 GB phone" or any other speed claim: not measured there yet.
 - A number of friends: 8 at once is what the server's tests cover.

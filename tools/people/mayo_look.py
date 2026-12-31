@@ -20,15 +20,21 @@ def quads(splats):
     return out
 def limb(b): return 5 if 25 <= b < 29 else 6 if b >= 29 else 1 if b == 12 else 2 if b == 19 else 3 if 12 < b < 18 else 4 if 19 < b < 25 else 0
 def apart(a, b): p, q = sorted((limb(a), limb(b))); return p != q and (p != 0 or q in (3, 4)) and (p, q) not in ((1, 3), (2, 4))
-def stain(q, P, N, at, way, size, shape, roll):
+def stain(q, P, N, at, way, size, shape, roll, sag=0.):
     """The same cut as Mayo.Smear, out of the finest mesh."""
     at, way = np.array(at, float), np.array(way, float); way /= np.linalg.norm(way); o = at - way * .6; A, B, C = (P[q.T[:, i]] for i in range(3)); e1, e2 = B - A, C - A; h = np.cross(way, e2); d = (e1 * h).sum(1); d[abs(d) < 1e-9] = 1e9; s = o - A; u = (s * h).sum(1) / d; k = np.cross(s, e1); v = (k @ way) / d; f = (e2 * k).sum(1) / d
-    f[(u < 0) | (v < 0) | (u + v > 1) | (f < 0)] = 9; i = f.argmin(); assert f[i] < 2, "past"; spot = o + way * f[i]; n = np.cross(e1[i], e2[i]); n /= np.linalg.norm(n); side = np.cross(n, [0, 1, 0]); side /= np.linalg.norm(side); x = np.cos(roll) * side + np.sin(roll) * np.cross(n, side); y = np.cross(n, x); out = []
-    most = np.take_along_axis(q.B, q.W.argmax(1)[:, None], 1)[:, 0]; part = np.searchsorted([p[3] for p in q.parts], np.arange(len(P)), 'right'); fn = np.cross(e1, e2); fn /= np.maximum(1e-12, np.linalg.norm(fn, axis=1, keepdims=True)); near = np.minimum.reduce([np.linalg.norm(X - spot, axis=1) for X in (A, B, C)]) < size * 1.45
+    f[(u < 0) | (v < 0) | (u + v > 1) | (f < 0)] = 9; i = f.argmin(); assert f[i] < 2, "past"; spot = o + way * f[i]; n = np.cross(e1[i], e2[i]); n /= np.linalg.norm(n); side = np.cross(n, [0, 1, 0]); side /= np.linalg.norm(side); x = np.cos(roll) * side + np.sin(roll) * np.cross(n, side); y = np.cross(n, x); out = []; low = np.cross(n, side); low *= -np.sign(low[1] or 1); sag *= np.clip(-low[1] * 1.6 - .6, 0, 1)
+    most = np.take_along_axis(q.B, q.W.argmax(1)[:, None], 1)[:, 0]; part = np.searchsorted([p[3] for p in q.parts], np.arange(len(P)), 'right'); fn = np.cross(e1, e2); fn /= np.maximum(1e-12, np.linalg.norm(fn, axis=1, keepdims=True)); near = np.minimum.reduce([np.linalg.norm(X - spot, axis=1) for X in (A, B, C)]) < size * (1.45 + .5 * sag)
     for tri in q.T[near & (fn @ n > -.1)]:
         if part[tri[0]] != part[q.T[i, 0]] or most[tri[0]] in (7, 8) or apart(most[q.T[i, 0]], most[tri[0]]): continue
-        for c in tri: m = N[c]; t = x - m * (x @ m); out.append(np.r_[P[c] + m * .004, m, t, (P[c] - spot) @ x / (2 * size) + .5, (P[c] - spot) @ y / (2 * size) + .5, 1, 1, .35, shape / 3])
+        for c in tri:
+            m = N[c]; t = x - m * (x @ m); d, thick = sagged(P[c] - spot, low, side, size, sag); out.append(np.r_[P[c] + m * (.004 + thick), m, t, d @ x / (2 * size) + .5, d @ y / (2 * size) + .5, 1, 1, .62, shape / 3])
     return out
+def sagged(d, low, side, size, sag):
+    """It hangs on the body's own shape with some thickness, and its middle creeps down as a tongue (Mayo.Sag)."""
+    down, wide = d @ low, d @ side / size
+    if down > 0: d = d - low * (down * (1 - 1 / (1 + sag * np.exp(-5 * wide * wide))))
+    r = min(1, d @ d / (size * size * .55)); return d, size * .11 * (1 - r) ** 2
 def pen(repo, rows):
     sheet = np.asarray(Image.open(repo + "/Assets/_Friendvale/Art/Effects/Resources/Effects/mayo.png").transpose(Image.FLIP_TOP_BOTTOM))
     def over(s, VP, SV, d, m, eye):
@@ -42,12 +48,14 @@ if __name__ == "__main__":
     repo, d, out = sys.argv[1:4]; F = film.Film(repo, (1100, 1400)); f = film.load(d + "/m_idle.film"); g = film.load(d + "/f_idle.film"); r = np.random.default_rng(4)
     who = F.people([(f, "m", ("m02", "blue_shirt", "indigo_jeans"), np.zeros(3)), (g, "f", ("f04", "green_tee", "sky_jeans"), np.array([.75, 0, -.35]))], 3.)
     rows = []; q, P, N = who[0]
-    for at, way, size, sh in (((-.03, 1.32, 0), (.1, -.1, -1), .15, 0), ((.13, 1.05, 0), (-.2, 0, -1), .09, 2), ((-.1, .75, 0), (0, 0, -1), .08, 1), ((.03, 1.62, .0), (-.1, 0, -1), .055, 0)): rows += stain(q, P, N, at, way, size, sh, r.uniform(0, 6))
-    q, P, N = who[1]; rows += stain(q, P, N, (.78, 1.15, -.3), (.3, 0, -1), .085, 1, 1.)
+    for at, way, size, sh in (((-.03, 1.32, 0), (.1, -.1, -1), .15, 0), ((.13, 1.05, 0), (-.2, 0, -1), .09, 2), ((-.1, .75, 0), (0, 0, -1), .08, 1), ((.03, 1.62, .0), (-.1, 0, -1), .055, 0)): rows += stain(q, P, N, at, way, size, sh, r.uniform(0, 6), 1.)
+    q, P, N = who[1]; rows += stain(q, P, N, (.78, 1.15, -.3), (.3, 0, -1), .085, 1, 1., 1.)
     fresh = (1, 1, 1); S = [((.05, .006, .62), (0, 1, 0), .30, 0, 1., fresh), ((-.45, .006, .45), (0, 1, 0), .2, 2, 2., fresh), ((.62, .006, .95), (0, 1, 0), .17, 1, 3., fresh)]
     S += [((r.uniform(-1, 1), .006, r.uniform(.3, 1.6)), (0, 1, 0), r.uniform(.025, .1), int(r.integers(0, 4)), r.uniform(0, 6), fresh) for _ in range(14)]
     def all_(eye):
         fly = []
         for _ in range(11): p = np.array([r.uniform(-.5, .4), r.uniform(.9, 1.7), r.uniform(.2, .8)]); z = eye - p; fly.append((p, z / np.linalg.norm(z), r.uniform(.014, .034), 3, r.uniform(0, 6), (1, 1, 0)))
         return quads(S) + rows + quads(fly)
+    if len(sys.argv) > 5:       # the face, close
+        Image.fromarray(F.st.draw(who, np.array([.38, 1.68, 1.0]), (0, 1.5, .05), 34, mood=sys.argv[4], over=pen(repo, all_), sun=(48, -150))).save(sys.argv[5], quality=92)
     Image.fromarray(F.st.draw(who, np.array([.55, 1.95, 3.5]), (.16, .72, .25), 38, mood=sys.argv[4] if len(sys.argv) > 4 else "noon", over=pen(repo, all_), sun=(48, -150))).save(out, quality=92)
