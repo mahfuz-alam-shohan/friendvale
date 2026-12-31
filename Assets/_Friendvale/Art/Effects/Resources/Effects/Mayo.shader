@@ -1,0 +1,80 @@
+// The mayonnaise that comes where another game shows blood (Code/Runtime/Effects/Mayo.cs): thick, pale yellow, softly shining. Splats on the
+// ground, stains that move with clothes and flying drops are one mesh and one draw. Two reads a dot: the shape itself, and the shape a
+// little further towards the light, which is the shade the thick edge throws. tools/art/mayo.py makes the sheet; mayo_look.py draws with the same sums.
+Shader "Friendvale/Mayo"
+{
+    Properties { [NoScaleOffset] _Sheet ("Leaning (rg), thickness (b), cover (a)", 2D) = "white" {} }
+    SubShader
+    {
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent+10" }
+        Pass
+        {
+            Tags { "LightMode" = "UniversalForward" }
+            Blend One OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            Offset -1, -1
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #include "Assets/_Friendvale/Art/Shaders/FriendvaleLook.hlsl"
+            TEXTURE2D(_Sheet); SAMPLER(sampler_Sheet);
+
+            // state: how much is left (1 fresh, 0 gone), wetness, how strong the edge's own shade is, which of the four shapes (/ 3).
+            struct Attributes { float3 positionOS : POSITION; half4 normal : NORMAL; half4 tangent : TANGENT; half4 state : COLOR; float2 uv : TEXCOORD0; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float4 uv : TEXCOORD0;          // here, and a little towards the light
+                half4 sun : TEXCOORD1;          // the light's way, in the splat's own directions; haze
+                half4 half_ : TEXCOORD2;        // between light and viewer, the same way; the light from all round
+                half4 state : TEXCOORD3;
+                float4 shadow : TEXCOORD4;
+                half4 cell : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                float3 w = v.positionOS;
+                o.positionCS = TransformWorldToHClip(w);
+                half3 n = normalize(v.normal.xyz), t = normalize(v.tangent.xyz), b = cross(n, t);
+                half3 to = _MainLightPosition.xyz, eye = normalize(_WorldSpaceCameraPos - w), h = normalize(to + eye);
+                o.sun = half4(dot(to, t), dot(to, b), dot(to, n), FvFogAmount(w));
+                o.uv = float4(v.uv, v.uv + o.sun.xy * (0.022 / max(0.45, o.sun.z)));
+                o.half_ = half4(dot(h, t), dot(h, b), dot(h, n), 0.75h + 0.25h * n.y);
+                o.state = v.state;
+                half c = round(v.state.w * 3.0h), row = floor(c * 0.5h);
+                o.cell = half4(c - row * 2.0h, 1.0h - row, c - row * 2.0h, 1.0h - row);
+                o.shadow = float4(FvShadowCoord(w + n * 0.02).xyz, FvShadowFade(w));
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                half shadow = FvShadowFaded(i.shadow.xyz, i.shadow.w);
+                // A stain's corners reach past its shape: the empty edge goes on there, not the next shape on the sheet.
+                float4 at = (clamp(i.uv, 0.008, 0.992) + i.cell) * 0.5;
+                half4 s = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, at.xy);
+                half thrown = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, at.zw).a;
+                half2 k = s.rg * 2.0h - 1.0h;
+                half up = sqrt(saturate(1.0h - dot(k, k)));
+                // It dries from the thin edge inwards, so it draws together instead of turning see-through.
+                half cover = s.a * saturate((s.b + 0.06h) * 5.0h + i.state.x * 6.0h - 5.0h);
+                half to = dot(half3(k, up), i.sun.xyz), shine = saturate(dot(half3(k, up), i.half_.xyz));
+                // Light goes a little way in and comes out yellower.
+                half3 soft = saturate(to * half3(0.72h, 0.75h, 0.82h) + half3(0.28h, 0.25h, 0.18h)) * shadow;
+                half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + FvAmbientUp(up) * i.half_.w * (0.62h + 0.38h * s.b));
+                shine *= shine; shine *= shine; shine *= shine; half wide = shine; shine *= shine; shine *= shine;
+                c += _MainLightColor.rgb * ((0.05h * wide + 0.28h * shine) * i.state.y * shadow);
+                half shade = thrown * i.state.z * i.state.x * (1.0h - cover);
+                half3 shown = FvFinish(c, i.sun.w) * cover;
+                return half4(shown, cover + shade * 0.42h * (1.0h - i.sun.w));
+            }
+            ENDHLSL
+        }
+    }
+}

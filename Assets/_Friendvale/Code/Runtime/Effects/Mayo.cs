@@ -1,0 +1,490 @@
+using System;
+using Friendvale.People;
+using Friendvale.World.Map;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Friendvale
+{
+    /// <summary>
+    /// The mayonnaise that comes where another game shows blood. A hit throws drops; they land as thick splats on ground and walls, stick to
+    /// the clothes of whoever was hit, and dry away after a while. Everything is one mesh and one draw, and nothing at all while the town is clean.
+    /// Where a drop lands is worked out once, when it is thrown. A stain is a piece of the person's own clothes, cut out where it hit,
+    /// so it bends with every step.
+    /// </summary>
+    [DefaultExecutionOrder(210)]
+    public sealed class Mayo : MonoBehaviour
+    {
+        public const int MostDrops = 56, MostSplats = 72, MostStains = 24;
+        const int StainCorners = 64, StainTriangles = 72;
+        const float SplatStays = 34f, StainStays = 50f, Dries = 7f, Falls = 9.8f;
+
+        struct Drop
+        {
+            public Vector3 from, speed, land, up;
+            public float age, lands, size, turn;
+            public bool sticks;
+        }
+
+        struct Splat
+        {
+            public Vector3 a, b, c, d, middle, up, along;
+            public float age, stays, grows;
+            public byte shape;
+        }
+
+        /// <summary>A piece of somebody's clothes.</summary>
+        sealed class Stain
+        {
+            public Person who;
+            public Outfit on;
+            public int corners, triangles;
+            public readonly ushort[] of = new ushort[StainCorners], tri = new ushort[StainTriangles * 3];
+            public readonly Vector2[] uv = new Vector2[StainCorners];
+            public float age;
+            public byte shape;
+            public Vector3 along;       // the shape's own right hand, as the bone that carries it holds it
+            public int bone;
+        }
+
+        struct Corner { public Vector3 at; public uint normal, tangent; public Color32 state; public Vector2 uv; }
+
+        static Mayo here;
+        static readonly System.Random dice = new System.Random(11);
+
+        readonly Drop[] drops = new Drop[MostDrops];
+        readonly Splat[] splats = new Splat[MostSplats];
+        readonly Stain[] stains = new Stain[MostStains];
+        readonly Corner[] corners = new Corner[(MostDrops + MostSplats) * 4 + MostStains * StainCorners];
+        readonly ushort[] triangles = new ushort[(MostDrops + MostSplats) * 6 + MostStains * StainTriangles * 3];
+        int dropCount, splatCount, stainCount;
+        bool changed;
+        Mesh mesh;
+        MeshRenderer drawn;
+        Camera eye;
+
+        // For cutting out a stain: everybody's clothes as they hang right now. Made once, kept.
+        static Vector3[] bent = new Vector3[0];
+        static readonly int[] taken = new int[65536];
+
+        public static int Drops => here != null ? here.dropCount : 0;
+        public static int Splats => here != null ? here.splatCount : 0;
+        public static int Stains => here != null ? here.stainCount : 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Forget() => here = null;
+
+        static Mayo Here
+        {
+            get
+            {
+                if (here != null) return here;
+                var go = new GameObject("Mayo");
+                if (Application.isPlaying) DontDestroyOnLoad(go); else go.hideFlags = HideFlags.HideAndDontSave;
+                here = go.AddComponent<Mayo>();
+                here.Make();
+                return here;
+            }
+        }
+
+        void Make()
+        {
+            mesh = new Mesh { name = "Mayo", hideFlags = HideFlags.HideAndDontSave };
+            mesh.MarkDynamic();
+            mesh.SetVertexBufferParams(corners.Length, new VertexAttributeDescriptor(VertexAttribute.Position), new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+                new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2));
+            mesh.SetIndexBufferParams(triangles.Length, IndexFormat.UInt16);
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);
+            gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            drawn = gameObject.AddComponent<MeshRenderer>();
+            var skin = new Material(Resources.Load<Shader>("Effects/Mayo")) { hideFlags = HideFlags.HideAndDontSave };
+            skin.SetTexture("_Sheet", Resources.Load<Texture2D>("Effects/mayo"));
+            drawn.sharedMaterial = skin;
+            drawn.shadowCastingMode = ShadowCastingMode.Off;
+            drawn.lightProbeUsage = LightProbeUsage.Off;
+            drawn.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            drawn.enabled = false;
+            for (int i = 0; i < stains.Length; i++) stains[i] = new Stain();
+        }
+
+        void OnDestroy()
+        {
+            if (here == this) here = null;
+            if (mesh != null) DestroyImmediate(mesh);
+            if (drawn != null && drawn.sharedMaterial != null) DestroyImmediate(drawn.sharedMaterial);
+        }
+
+        static float Roll(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+
+        // ---------------------------------------------------------------- what the rest of the game asks for
+
+        /// <summary>Somebody or something was hit: way is where the blow went, strong 0 (a slap) to 1 (a car).</summary>
+        public static void Hit(Vector3 at, Vector3 way, float strong, Person who = null)
+        {
+            strong = Mathf.Clamp01(strong);
+            way = way.sqrMagnitude > 0.0001f ? way.normalized : Vector3.up;
+            if (who != null) Smear(who, at, way, Mathf.Lerp(0.07f, 0.15f, strong) * Roll(0.85f, 1.2f), (byte)Roll(0f, 2.99f));
+            int many = Mathf.RoundToInt(Mathf.Lerp(4f, 16f, strong));
+            for (int i = 0; i < many; i++)
+            {
+                var v = way * Roll(0.4f, 2.2f + 3.2f * strong) + new Vector3(Roll(-1f, 1f), Roll(0.1f, 1.5f), Roll(-1f, 1f)) * (1f + 1.1f * strong);
+                Throw(at, v, Roll(0.016f, 0.034f) * (i == 0 ? 1.6f : 1f) * (1f + 0.5f * strong));
+            }
+        }
+
+        /// <summary>One drop on its way.</summary>
+        public static void Throw(Vector3 at, Vector3 speed, float size)
+        {
+            var h = Here;
+            var d = new Drop { from = at, speed = speed, size = size, turn = Roll(0f, 6.28f) };
+            // Its whole way in four straight pieces, once.
+            const float Piece = 0.2f;
+            var p = at;
+            d.lands = Piece * 7f;
+            for (int i = 1; i <= 7; i++)
+            {
+                float t = i * Piece;
+                var q = at + speed * t + Vector3.down * (0.5f * Falls * t * t);
+                if (Meets(p, q, out var hit, out var up, out bool sticks, out float share)) { d.land = hit; d.up = up; d.sticks = sticks; d.lands = (i - 1 + share) * Piece; break; }
+                p = q;
+            }
+            if (h.dropCount < MostDrops) h.drops[h.dropCount++] = d; else h.drops[dice.Next(MostDrops)] = d;
+        }
+
+        static bool Meets(Vector3 p, Vector3 q, out Vector3 at, out Vector3 up, out bool sticks, out float share)
+        {
+            var way = q - p;
+            float far = way.magnitude;
+            if (Physics.Raycast(p, way / far, out var hit, far, ~0, QueryTriggerInteraction.Ignore))
+            {
+                at = hit.point; up = hit.normal; share = hit.distance / far;
+                sticks = !(hit.collider is CharacterController) && hit.rigidbody == null;       // on what moves nothing stays
+                return true;
+            }
+            at = q; up = Vector3.up; sticks = true; share = 1f;
+            if (MapLayout.Current == null) { if (q.y > 0f) return false; share = Mathf.Clamp01(p.y / Mathf.Max(0.001f, p.y - q.y)); at = Vector3.Lerp(p, q, share); at.y = 0f; return true; }
+            float land = MapLayout.HeightAt(q.x, q.z);
+            if (q.y > land) return false;
+            at.y = land;
+            return true;
+        }
+
+        /// <summary>A pool that spreads slowly, under somebody who doesn't get up.</summary>
+        public static void Pool(Vector3 at, float size) => Lay(at, Vector3.up, size, 2, 5f, SplatStays * 1.6f);
+
+        /// <summary>A splat right there.</summary>
+        public static void Lay(Vector3 at, Vector3 up, float size, byte shape, float grows = 0.13f, float stays = SplatStays)
+        {
+            var h = Here;
+            float turn = Roll(0f, 6.28f);
+            var along = Vector3.Cross(up, Mathf.Abs(up.y) > 0.7f ? new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn)) : Vector3.up).normalized;
+            if (Mathf.Abs(up.y) <= 0.7f) along = Quaternion.AngleAxis(turn * Mathf.Rad2Deg, up) * along;
+            var across = Vector3.Cross(up, along);
+            var s = new Splat { middle = at + up * 0.006f, up = up, along = along, shape = shape, grows = grows, stays = stays * Roll(0.85f, 1.15f) };
+            // Over a kerb or a wall's corner it grows smaller until all four corners lie on the same thing.
+            for (int tries = 0; tries < 3; tries++, size *= 0.6f)
+            {
+                Vector3 x = along * size, y = across * size;
+                if (Lies(at - x - y, up, out s.a) & Lies(at - x + y, up, out s.b) & Lies(at + x + y, up, out s.c) & Lies(at + x - y, up, out s.d)) break;
+            }
+            if (h.splatCount < MostSplats) { h.splats[h.splatCount++] = s; h.changed = true; return; }
+            int old = 0;
+            for (int i = 1; i < MostSplats; i++) if (h.splats[i].age / h.splats[i].stays > h.splats[old].age / h.splats[old].stays) old = i;
+            h.splats[old] = s;
+            h.changed = true;
+        }
+
+        static bool Lies(Vector3 p, Vector3 up, out Vector3 on)
+        {
+            on = p + up * 0.006f;
+            if (!Physics.Raycast(p + up * 0.12f, -up, out var hit, 0.24f, ~0, QueryTriggerInteraction.Ignore) || hit.collider is CharacterController) return MapLayout.Current == null || up.y > 0.95f && Mathf.Abs(MapLayout.HeightAt(p.x, p.z) - p.y) < 0.1f;
+            if (Mathf.Abs(hit.distance - 0.12f) > 0.045f) return false;
+            on = hit.point + up * 0.006f;
+            return true;
+        }
+
+        /// <summary>Puts a stain on somebody's clothes or skin, where a blow from `way` meets them near `at`.</summary>
+        public static bool Smear(Person who, Vector3 at, Vector3 way, float size, byte shape)
+        {
+            var skin = who.Outfit?.Skin;
+            if (skin == null || who.Mover == null) return false;
+            var h = Here;
+            var body = who.transform;
+            Vector3 p0 = body.InverseTransformPoint(at), dir = body.InverseTransformDirection(way);
+            p0 -= dir * 0.6f;
+            int n = skin.Places.Length;
+            if (bent.Length < n) bent = new Vector3[Mathf.Max(n, 3000)];
+            var rows = who.Rows;
+            for (int i = 0; i < n; i++) bent[i] = Bent(skin.Places[i], rows);
+            var t = skin.Triangles;
+
+            // The first cloth in the blow's way; a blow that goes past takes the nearest.
+            float best = 1.6f;
+            int first = -1;
+            Vector3 up = Vector3.zero, spot = Vector3.zero;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector3 a = bent[t[i]], e1 = bent[t[i + 1]] - a, e2 = bent[t[i + 2]] - a, c = Vector3.Cross(dir, e2);
+                float det = Vector3.Dot(e1, c);
+                if (det > -1e-9f && det < 1e-9f) continue;
+                float inv = 1f / det;
+                var s = p0 - a;
+                float u = Vector3.Dot(s, c) * inv;
+                if (u < 0f || u > 1f) continue;
+                var q = Vector3.Cross(s, e1);
+                float v = Vector3.Dot(dir, q) * inv, far = Vector3.Dot(e2, q) * inv;
+                if (v < 0f || u + v > 1f || far < 0f || far >= best) continue;
+                best = far; first = i;
+                up = Vector3.Cross(e1, e2).normalized;
+                spot = p0 + dir * far;
+            }
+            if (first < 0)
+            {
+                float near = 0.35f * 0.35f;
+                var want = p0 + dir * 0.6f;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    float far = (bent[t[i]] - want).sqrMagnitude;
+                    if (far >= near) continue;
+                    near = far; first = i; spot = bent[t[i]];
+                    up = Vector3.Cross(bent[t[i + 1]] - spot, bent[t[i + 2]] - spot).normalized;
+                }
+                if (first < 0) return false;
+            }
+
+            Stain got = null;
+            if (h.stainCount < MostStains) got = h.stains[h.stainCount++];
+            else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;
+            got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0;
+            float roll = Roll(0f, 6.28f);
+            var side = Vector3.Cross(up, Mathf.Abs(up.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 x = Quaternion.AngleAxis(roll * Mathf.Rad2Deg, up) * side, y = Vector3.Cross(up, x);
+            float whole = size * 1.45f;
+            got.bone = Carries(skin.Places[t[first]].Bones, skin.Places[t[first]].Weights);
+            int m = got.bone * 3;
+            got.along = new Vector3(rows[m].x * x.x + rows[m + 1].x * x.y + rows[m + 2].x * x.z, rows[m].y * x.x + rows[m + 1].y * x.y + rows[m + 2].y * x.z, rows[m].z * x.x + rows[m + 1].z * x.y + rows[m + 2].z * x.z);
+            int part = skin.PartOf(t[first]);
+            for (int i = 0; i < t.Length && got.triangles < StainTriangles; i += 3)
+            {
+                if (skin.PartOf(t[i]) != part) continue;        // not the trousers under the shirt
+                Vector3 a = bent[t[i]] - spot, b = bent[t[i + 1]] - spot, c = bent[t[i + 2]] - spot;
+                if (a.sqrMagnitude > whole * whole && b.sqrMagnitude > whole * whole && c.sqrMagnitude > whole * whole && (a + b + c).sqrMagnitude > 9f * whole * whole) continue;
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a).normalized, up) < -0.1f) continue;        // round the side and at the back
+                int moves = Carries(skin.Places[t[i]].Bones, skin.Places[t[i]].Weights);
+                if (moves == Bone.EyeL || moves == Bone.EyeR || Apart(got.bone, moves)) continue;
+                if (got.corners > StainCorners - 3) break;
+                for (int k = 0; k < 3; k++)
+                {
+                    int of = t[i + k], at1 = -1;
+                    if (taken[of] < got.corners && got.of[taken[of]] == of) at1 = taken[of];
+                    if (at1 < 0)
+                    {
+                        at1 = got.corners++;
+                        taken[of] = at1;
+                        got.of[at1] = (ushort)of;
+                        var d = bent[of] - spot;
+                        got.uv[at1] = new Vector2(Vector3.Dot(d, x), Vector3.Dot(d, y)) / (2f * size) + new Vector2(0.5f, 0.5f);
+                    }
+                    got.tri[got.triangles * 3 + k] = (ushort)at1;
+                }
+                got.triangles++;
+            }
+            return true;
+        }
+
+        static Vector3 Bent(in PlaceVertex v, Vector4[] rows)
+        {
+            float x = 0f, y = 0f, z = 0f;
+            uint bones = v.Bones, weights = v.Weights;
+            for (int k = 0; k < 4; k++, bones >>= 8, weights >>= 8)
+            {
+                float w = (weights & 255) * (1f / 255f);
+                if (w == 0f) continue;
+                int b = (int)(bones & 255) * 3;
+                x += w * (rows[b].x * v.X + rows[b].y * v.Y + rows[b].z * v.Z + rows[b].w);
+                y += w * (rows[b + 1].x * v.X + rows[b + 1].y * v.Y + rows[b + 1].z * v.Z + rows[b + 1].w);
+                z += w * (rows[b + 2].x * v.X + rows[b + 2].y * v.Y + rows[b + 2].z * v.Z + rows[b + 2].w);
+            }
+            return new Vector3(x, y, z);
+        }
+
+        /// <summary>The bone that carries a corner most.</summary>
+        static int Carries(uint bones, uint weights)
+        {
+            int b = 0;
+            uint most = 0;
+            for (int k = 0; k < 4; k++) { uint w = weights >> (k * 8) & 255; if (w > most) { most = w; b = (int)(bones >> (k * 8) & 255); } }
+            return b;
+        }
+
+        /// <summary>Do two bones move past each other? Then one stain can't lie on both: a hand beside the hip, one leg and the other.</summary>
+        public static bool Apart(int a, int b)
+        {
+            int p = Limb(a), q = Limb(b);
+            if (p == q) return false;
+            if (p > q) { int k = p; p = q; q = k; }
+            return p != 0 || q == 3 || q == 4 ? !(p == 1 && q == 3 || p == 2 && q == 4) : false;
+        }
+
+        /// <summary>0 the trunk and head, 1 and 2 the upper arms, 3 and 4 the arms from the elbow, 5 and 6 the legs.</summary>
+        static int Limb(int b)
+        {
+            if (b >= Bone.ThighL && b < Bone.ThighL + 4) return 5;
+            if (b >= Bone.ThighR && b < Bone.ThighR + 4) return 6;
+            if (b == Bone.ArmL) return 1;
+            if (b == Bone.ArmR) return 2;
+            if (b > Bone.ArmL && b < Bone.ShoulderR) return 3;
+            return b > Bone.ArmR && b < Bone.ThighL ? 4 : 0;
+        }
+
+        static Vector3 Turned(Vector3 v, int bone, Vector4[] rows)
+        {
+            int b = bone * 3;
+            return new Vector3(rows[b].x * v.x + rows[b].y * v.y + rows[b].z * v.z, rows[b + 1].x * v.x + rows[b + 1].y * v.y + rows[b + 1].z * v.z, rows[b + 2].x * v.x + rows[b + 2].y * v.y + rows[b + 2].z * v.z);
+        }
+
+        static Vector3 Numbers(uint n) => new Vector3((sbyte)(n & 255), (sbyte)(n >> 8 & 255), (sbyte)(n >> 16 & 255));
+
+        /// <summary>A clean shirt again: for somebody who goes away or washes.</summary>
+        public static void Wipe(Person who)
+        {
+            if (here == null) return;
+            for (int i = 0; i < here.stainCount; i++) if (here.stains[i].who == who) here.Remove(i--);
+        }
+
+        public static void Clear() { if (here != null) { here.dropCount = here.splatCount = 0; while (here.stainCount > 0) here.Remove(0); here.changed = true; } }
+
+        void Remove(int i)
+        {
+            var s = stains[i];
+            stains[i] = stains[--stainCount];
+            stains[stainCount] = s;
+            s.who = null; s.on = null;
+            changed = true;
+        }
+
+        // ---------------------------------------------------------------- every frame
+
+        void LateUpdate() => Step(Time.deltaTime);
+
+        /// <summary>For pictures in the editor, where nothing runs by itself.</summary>
+        public static void Forward(float seconds, Camera with)
+        {
+            Here.eye = with;
+            for (float t = 0f; t < seconds; t += 0.05f) Here.Step(0.05f);
+            Here.changed = true;
+            Here.Step(0f);
+        }
+
+        void Step(float dt)
+        {
+            if (dropCount + splatCount + stainCount == 0) { if (drawn.enabled) drawn.enabled = false; return; }
+            for (int i = 0; i < dropCount; i++)
+            {
+                ref var d = ref drops[i];
+                d.age += dt;
+                if (d.age < d.lands) continue;
+                bool sticks = d.sticks;
+                Vector3 land = d.land, up = d.up;
+                float size = d.size;
+                drops[i--] = drops[--dropCount];
+                if (sticks) Lay(land, up, size * Roll(2.6f, 4.2f), (byte)(size < 0.022f ? 3 : (int)Roll(0f, 2.99f)));
+            }
+            for (int i = 0; i < splatCount; i++)
+            {
+                ref var s = ref splats[i];
+                changed |= s.age < s.grows || s.age > s.stays - Dries;
+                s.age += dt;
+                if (s.age >= s.stays) { splats[i--] = splats[--splatCount]; changed = true; }
+            }
+            for (int i = 0; i < stainCount; i++)
+            {
+                var s = stains[i];
+                s.age += dt;
+                if (s.age >= StainStays || s.who == null || s.who.Outfit != s.on) Remove(i--);
+            }
+            if (!changed && dropCount + stainCount == 0) return;
+            if (eye == null) eye = Camera.main;
+            if (eye == null) return;
+            Draw();
+            changed = false;
+        }
+
+        static uint Bytes(Vector3 v) => (uint)((byte)(sbyte)(v.x * 127f) | (byte)(sbyte)(v.y * 127f) << 8 | (byte)(sbyte)(v.z * 127f) << 16 | 127 << 24);
+        static byte Part(float v) => (byte)(Mathf.Clamp01(v) * 255f + 0.5f);
+
+        void Draw()
+        {
+            int c = 0, t = 0;
+            for (int i = 0; i < splatCount; i++)
+            {
+                ref var s = ref splats[i];
+                // It lands, spreads a little too far and draws back.
+                float a = Mathf.Clamp01(s.age / s.grows), grown = s.grows < 1f ? Mathf.Lerp(0.35f, 1f, a) + 0.22f * Mathf.Sin(a * Mathf.PI) : Mathf.Lerp(0.12f, 1f, 1f - (1f - a) * (1f - a));
+                var state = new Color32(Part((s.stays - s.age) / Dries), Part(1.1f - s.age / s.stays), 255, (byte)(s.shape * 85));
+                uint n = Bytes(s.up), l = Bytes(s.along);
+                Four(ref c, ref t, s.middle + (s.a - s.middle) * grown, s.middle + (s.b - s.middle) * grown, s.middle + (s.c - s.middle) * grown, s.middle + (s.d - s.middle) * grown, n, l, state);
+            }
+            Vector3 from = eye.transform.position;
+            for (int i = 0; i < stainCount; i++)
+            {
+                var s = stains[i];
+                if (s.who.Hidden || !s.who.Body.enabled) continue;
+                var body = s.who.transform;
+                var toEye = from - body.position;
+                if (toEye.sqrMagnitude > 45f * 45f) continue;
+                var rows = s.who.Rows;
+                var state = new Color32(Part((StainStays - s.age) / Dries), Part(1.1f - s.age / StainStays), 90, (byte)(s.shape * 85));
+                bool turned = body.rotation != Quaternion.identity;
+                int start = c;
+                var right1 = Turned(s.along, s.bone, rows);
+                if (turned) right1 = body.rotation * right1;
+                for (int k = 0; k < s.corners; k++)
+                {
+                    int of = s.of[k];
+                    ref var place = ref s.on.Skin.Places[of];
+                    var p = Bent(place, rows);
+                    var up = Turned(Numbers(s.on.Skin.Paints[of].Normal), Carries(place.Bones, place.Weights), rows).normalized;
+                    if (turned) up = body.rotation * up;
+                    p = body.TransformPoint(p) + up * 0.003f;
+                    // A little towards the eye, so that the folds of the finer mesh don't come through.
+                    var way = from - p;
+                    p += way * (0.012f / Mathf.Max(0.2f, way.magnitude));
+                    var along = right1 - up * Vector3.Dot(right1, up);
+                    corners[c++] = new Corner { at = p, normal = Bytes(up), tangent = Bytes(along.normalized), state = state, uv = s.uv[k] };
+                }
+                for (int k = 0; k < s.triangles * 3; k++) triangles[t++] = (ushort)(start + s.tri[k]);
+            }
+            Vector3 right = eye.transform.right, high = eye.transform.up, back = -eye.transform.forward;
+            uint facing = Bytes(back), level = Bytes(right);
+            for (int i = 0; i < dropCount; i++)
+            {
+                ref var d = ref drops[i];
+                var p = d.from + d.speed * d.age + Vector3.down * (0.5f * Falls * d.age * d.age);
+                // A thick drop wobbles: long along its way, then round again.
+                var now = d.speed + Vector3.down * (Falls * d.age);
+                var way = now - back * Vector3.Dot(now, back);
+                float fast = way.magnitude, pull = 1f + 0.35f * Mathf.Sin(d.age * 31f + d.turn) + Mathf.Min(0.7f, fast * 0.09f);
+                Vector3 x = right, y = high;
+                if (fast > 0.4f) { y = way / fast; x = Vector3.Cross(y, back); }
+                x *= d.size / Mathf.Sqrt(pull); y *= d.size * pull;
+                Four(ref c, ref t, p - x - y, p - x + y, p + x + y, p + x - y, facing, Bytes(x.normalized), new Color32(255, 255, 0, 255));
+            }
+            const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+            mesh.SetVertexBufferData(corners, 0, 0, c, 0, quiet);
+            mesh.SetIndexBufferData(triangles, 0, 0, t, quiet);
+            mesh.SetSubMesh(0, new SubMeshDescriptor(0, t) { bounds = mesh.bounds, vertexCount = c }, quiet);
+            drawn.enabled = t > 0;
+        }
+
+        void Four(ref int c, ref int t, Vector3 a, Vector3 b, Vector3 d, Vector3 e, uint normal, uint tangent, Color32 state)
+        {
+            triangles[t++] = (ushort)c; triangles[t++] = (ushort)(c + 1); triangles[t++] = (ushort)(c + 2);
+            triangles[t++] = (ushort)c; triangles[t++] = (ushort)(c + 2); triangles[t++] = (ushort)(c + 3);
+            corners[c++] = new Corner { at = a, normal = normal, tangent = tangent, state = state, uv = new Vector2(0f, 0f) };
+            corners[c++] = new Corner { at = b, normal = normal, tangent = tangent, state = state, uv = new Vector2(0f, 1f) };
+            corners[c++] = new Corner { at = d, normal = normal, tangent = tangent, state = state, uv = new Vector2(1f, 1f) };
+            corners[c++] = new Corner { at = e, normal = normal, tangent = tangent, state = state, uv = new Vector2(1f, 0f) };
+        }
+    }
+}

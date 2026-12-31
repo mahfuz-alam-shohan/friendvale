@@ -1,0 +1,53 @@
+"""Draws the mayonnaise on people and ground without Unity, with the sums of Mayo.shader and Mayo.cs. usage: mayo_look.py <repo> <films> <out.jpg>"""
+import sys, numpy as np, moderngl, film, stage, dressed
+from PIL import Image
+VS = """#version 330
+in vec3 pos; in vec3 nrm; in vec3 tan_; in vec2 uv; in vec4 st; uniform mat4 vp; uniform vec3 sunDir, eye; out vec4 u; out vec3 L; out vec4 H; out vec4 s; out vec3 w; flat out vec2 cell;
+void main(){ w=pos; gl_Position=vp*vec4(pos,1.); gl_Position.z-=.0004*gl_Position.w; vec3 n=normalize(nrm), t=normalize(tan_), b=cross(n,t), v=normalize(eye-pos), h=normalize(sunDir+v);
+ L=vec3(dot(sunDir,t),dot(sunDir,b),dot(sunDir,n)); u=vec4(uv,uv+L.xy*(.022/max(.45,L.z))); H=vec4(dot(h,t),dot(h,b),dot(h,n),.75+.25*n.y); s=st; float c=floor(st.w*3.+.5), r=floor(c*.5); cell=vec2(c-r*2.,1.-r); }"""
+FS = "#version 330\n" + stage.COMMON + """
+in vec4 u; in vec3 L; in vec4 H; in vec4 s; in vec3 w; flat in vec2 cell; uniform sampler2D sheet; out vec4 o;
+void main(){ vec4 at=(clamp(u,.008,.992)+cell.xyxy)*.5; vec4 a=texture(sheet,at.xy); float thrown=texture(sheet,at.zw).a; vec2 k=a.rg*2.-1.; float up=sqrt(clamp(1.-dot(k,k),0.,1.)); vec3 N=vec3(k,up);
+ float cover=a.a*clamp((a.b+.06)*5.+s.x*6.-5.,0.,1.), to=dot(N,L), sh=shadowAt(w+vec3(0,.02,0)), shine=clamp(dot(N,H.xyz),0.,1.);
+ vec3 soft=clamp(to*vec3(.72,.75,.82)+vec3(.28,.25,.18),0.,1.)*sh; vec3 amb=mix(hor,sky,up);
+ vec3 c=vec3(.95,.79,.42)*(sunCol*soft*.82+amb*H.w*(.62+.38*a.b)); shine=pow(shine,8.); float wide=shine; shine=pow(shine,4.); c+=sunCol*((.05*wide+.28*shine)*s.y*sh);
+ float shade=thrown*s.z*s.x*(1.-cover); vec3 q=srgb(tone(c)); o=vec4(q*cover,cover+shade*.42); }"""
+def quads(splats):
+    out = []
+    for at, n, size, shape, turn, st in splats:
+        n = np.array(n, float); t = np.cross(n, [np.sin(turn), .001, np.cos(turn)]); t /= np.linalg.norm(t); b = np.cross(n, t); at = np.array(at, float); c = [(-1, -1), (-1, 1), (1, 1), (1, -1)]
+        v = [np.r_[at + size * (x * t + y * b), n, t, (x + 1) / 2, (y + 1) / 2, st[0], st[1], st[2], shape / 3] for x, y in c]; out += [v[0], v[1], v[2], v[0], v[2], v[3]]
+    return out
+def limb(b): return 5 if 25 <= b < 29 else 6 if b >= 29 else 1 if b == 12 else 2 if b == 19 else 3 if 12 < b < 18 else 4 if 19 < b < 25 else 0
+def apart(a, b): p, q = sorted((limb(a), limb(b))); return p != q and (p != 0 or q in (3, 4)) and (p, q) not in ((1, 3), (2, 4))
+def stain(q, P, N, at, way, size, shape, roll):
+    """The same cut as Mayo.Smear, out of the finest mesh."""
+    at, way = np.array(at, float), np.array(way, float); way /= np.linalg.norm(way); o = at - way * .6; A, B, C = (P[q.T[:, i]] for i in range(3)); e1, e2 = B - A, C - A; h = np.cross(way, e2); d = (e1 * h).sum(1); d[abs(d) < 1e-9] = 1e9; s = o - A; u = (s * h).sum(1) / d; k = np.cross(s, e1); v = (k @ way) / d; f = (e2 * k).sum(1) / d
+    f[(u < 0) | (v < 0) | (u + v > 1) | (f < 0)] = 9; i = f.argmin(); assert f[i] < 2, "past"; spot = o + way * f[i]; n = np.cross(e1[i], e2[i]); n /= np.linalg.norm(n); side = np.cross(n, [0, 1, 0]); side /= np.linalg.norm(side); x = np.cos(roll) * side + np.sin(roll) * np.cross(n, side); y = np.cross(n, x); out = []
+    most = np.take_along_axis(q.B, q.W.argmax(1)[:, None], 1)[:, 0]; part = np.searchsorted([p[3] for p in q.parts], np.arange(len(P)), 'right'); fn = np.cross(e1, e2); fn /= np.maximum(1e-12, np.linalg.norm(fn, axis=1, keepdims=True)); near = np.minimum.reduce([np.linalg.norm(X - spot, axis=1) for X in (A, B, C)]) < size * 1.45
+    for tri in q.T[near & (fn @ n > -.1)]:
+        if part[tri[0]] != part[q.T[i, 0]] or most[tri[0]] in (7, 8) or apart(most[q.T[i, 0]], most[tri[0]]): continue
+        for c in tri: m = N[c]; t = x - m * (x @ m); out.append(np.r_[P[c] + m * .004, m, t, (P[c] - spot) @ x / (2 * size) + .5, (P[c] - spot) @ y / (2 * size) + .5, 1, 1, .35, shape / 3])
+    return out
+def pen(repo, rows):
+    sheet = np.asarray(Image.open(repo + "/Assets/_Friendvale/Art/Effects/Resources/Effects/mayo.png").transpose(Image.FLIP_TOP_BOTTOM))
+    def over(s, VP, SV, d, m, eye):
+        c = s.c
+        if not hasattr(s, "mayo"): s.mayo = c.program(vertex_shader=VS, fragment_shader=FS); t = s.mayo_t = c.texture((512, 512), 4, sheet.tobytes()); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.anisotropy = 4
+        p = s.mayo; u = lambda n, v: p[n].write(np.asarray(v, "f4").tobytes()) if n in p else None
+        u("vp", VP.T); u("shadowVP", SV.T); u("sunCol", stage.lin(m["sun"]) * m["power"]); u("sunDir", d); u("sky", stage.lin(m["sky"])); u("hor", stage.lin(m["hor"])); u("gnd", stage.lin(m["gnd"])); u("eye", eye); u("grade", m["grade"]); u("sat", m["sat"]); p["shadowMap"] = 2; p["sheet"] = 3; s.sd.use(2); s.mayo_t.use(3)
+        b = c.buffer(np.array(rows(eye) if callable(rows) else rows, "f4").tobytes()); va = c.vertex_array(p, [(b, "3f 3f 3f 2f 4f", "pos", "nrm", "tan_", "uv", "st")]); c.enable(moderngl.BLEND); c.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA; s.ms.depth_mask = False; va.render(); s.ms.depth_mask = True; c.disable(moderngl.BLEND); va.release(); b.release()
+    return over
+if __name__ == "__main__":
+    repo, d, out = sys.argv[1:4]; F = film.Film(repo, (1100, 1400)); f = film.load(d + "/m_idle.film"); g = film.load(d + "/f_idle.film"); r = np.random.default_rng(4)
+    who = F.people([(f, "m", ("m02", "blue_shirt", "indigo_jeans"), np.zeros(3)), (g, "f", ("f04", "green_tee", "sky_jeans"), np.array([.75, 0, -.35]))], 3.)
+    rows = []; q, P, N = who[0]
+    for at, way, size, sh in (((-.03, 1.32, 0), (.1, -.1, -1), .15, 0), ((.13, 1.05, 0), (-.2, 0, -1), .09, 2), ((-.1, .75, 0), (0, 0, -1), .08, 1), ((.03, 1.62, .0), (-.1, 0, -1), .055, 0)): rows += stain(q, P, N, at, way, size, sh, r.uniform(0, 6))
+    q, P, N = who[1]; rows += stain(q, P, N, (.78, 1.15, -.3), (.3, 0, -1), .085, 1, 1.)
+    fresh = (1, 1, 1); S = [((.05, .006, .62), (0, 1, 0), .30, 0, 1., fresh), ((-.45, .006, .45), (0, 1, 0), .2, 2, 2., fresh), ((.62, .006, .95), (0, 1, 0), .17, 1, 3., fresh)]
+    S += [((r.uniform(-1, 1), .006, r.uniform(.3, 1.6)), (0, 1, 0), r.uniform(.025, .1), int(r.integers(0, 4)), r.uniform(0, 6), fresh) for _ in range(14)]
+    def all_(eye):
+        fly = []
+        for _ in range(11): p = np.array([r.uniform(-.5, .4), r.uniform(.9, 1.7), r.uniform(.2, .8)]); z = eye - p; fly.append((p, z / np.linalg.norm(z), r.uniform(.014, .034), 3, r.uniform(0, 6), (1, 1, 0)))
+        return quads(S) + rows + quads(fly)
+    Image.fromarray(F.st.draw(who, np.array([.55, 1.95, 3.5]), (.16, .72, .25), 38, mood=sys.argv[4] if len(sys.argv) > 4 else "noon", over=pen(repo, all_), sun=(48, -150))).save(out, quality=92)

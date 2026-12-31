@@ -16,6 +16,8 @@ namespace Friendvale.People
         /// <summary>How far (m) each mesh strays from the first.</summary>
         public float[] Errors;
         public Texture Sheets, Surfaces;
+        /// <summary>The second mesh once more, as numbers one can read: what lands on somebody is cut out of it (Effects/Mayo.cs).</summary>
+        public DressedMesh Skin;
         internal int Users;
     }
 
@@ -214,6 +216,7 @@ namespace Friendvale.People
                 Outfit.Meshes.Add(m);
                 Outfit.Errors ??= new float[meshes.Length];
                 Outfit.Errors[i] = d.Error;
+                if (i == Mathf.Min(1, meshes.Length - 1)) Outfit.Skin = d;
                 meshes[i] = null;
             }
 

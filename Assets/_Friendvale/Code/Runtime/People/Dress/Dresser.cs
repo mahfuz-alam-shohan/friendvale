@@ -27,6 +27,10 @@ namespace Friendvale.People
         public PaintVertex[] Paints;
         public ushort[] Triangles;
         public float Error;
+        public int TopFrom, BottomFrom;     // the head's corners come first, then the top's from here, then the bottom's from there
+
+        /// <summary>0 head, 1 top, 2 bottom.</summary>
+        public int PartOf(int corner) => corner < TopFrom ? 0 : corner < BottomFrom ? 1 : 2;
     }
 
     /// <summary>
@@ -49,6 +53,8 @@ namespace Friendvale.People
             Copy(topPart, m, headPart.Vertices, head.tone, top.tone);
             int legs = headPart.Vertices + topPart.Vertices;
             Copy(bottomPart, m, legs, head.tone, bottom.tone);
+            m.TopFrom = headPart.Vertices;
+            m.BottomFrom = legs;
             var gone = TuckIn(m.Places, legs, bottomPart.Vertices, top.hem, top.room);
 
             var t = new ushort[headPart.Triangles.Length + topPart.Triangles.Length + bottomPart.Triangles.Length];

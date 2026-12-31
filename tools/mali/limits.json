@@ -231,5 +231,10 @@
   "name": "Spray, foam and smoke",
   "shader": "Assets/_Friendvale/Art/Effects/Resources/Effects/Puffs.shader",
   "limit": 4
+ },
+ {
+  "name": "Mayonnaise",
+  "shader": "Assets/_Friendvale/Art/Effects/Resources/Effects/Mayo.shader",
+  "limit": 5
  }
 ]
