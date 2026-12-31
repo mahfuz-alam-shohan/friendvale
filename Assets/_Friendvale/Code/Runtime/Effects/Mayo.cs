@@ -126,11 +126,13 @@ namespace Friendvale
             strong = Mathf.Clamp01(strong);
             way = way.sqrMagnitude > 0.0001f ? way.normalized : Vector3.up;
             if (who != null) Smear(who, at, way, Mathf.Lerp(0.07f, 0.15f, strong) * Roll(0.85f, 1.2f), (byte)Roll(0f, 2.99f));
-            int many = Mathf.RoundToInt(Mathf.Lerp(4f, 16f, strong));
+            int many = Mathf.RoundToInt(Mathf.Lerp(6f, 20f, strong));
             for (int i = 0; i < many; i++)
             {
                 var v = way * Roll(0.4f, 2.2f + 3.2f * strong) + new Vector3(Roll(-1f, 1f), Roll(0.1f, 1.5f), Roll(-1f, 1f)) * (1f + 1.1f * strong);
-                Throw(at, v, Roll(0.016f, 0.034f) * (i == 0 ? 1.6f : 1f) * (1f + 0.5f * strong));
+                // A few thick dollops among many small drops.
+                float big = Roll(0f, 1f);
+                Throw(at + v * 0.02f, v, Mathf.Lerp(0.007f, 0.021f, big * big) * (i == 0 ? 1.5f : 1f) * (1f + 0.5f * strong));
             }
         }
 
@@ -443,7 +445,7 @@ namespace Friendvale
                 Vector3 land = d.land, up = d.up;
                 float size = d.size;
                 drops[i--] = drops[--dropCount];
-                if (sticks) Lay(land, up, size * Roll(2.6f, 4.2f), (byte)(size < 0.022f ? 3 : (int)Roll(0f, 2.99f)));
+                if (sticks) Lay(land, up, size * Roll(4f, 6.4f), (byte)(size < 0.013f ? 3 : (int)Roll(0f, 2.99f)));
             }
             for (int i = 0; i < splatCount; i++)
             {
@@ -521,7 +523,7 @@ namespace Friendvale
                 // A thick drop wobbles: long along its way, then round again.
                 var now = d.speed + Vector3.down * (Falls * d.age);
                 var way = now - back * Vector3.Dot(now, back);
-                float fast = way.magnitude, pull = 1f + 0.35f * Mathf.Sin(d.age * 31f + d.turn) + Mathf.Min(0.7f, fast * 0.09f);
+                float fast = way.magnitude, pull = 1f + 0.35f * Mathf.Sin(d.age * 31f + d.turn) + Mathf.Min(1.3f, fast * 0.28f);
                 Vector3 x = right, y = high;
                 if (fast > 0.4f) { y = way / fast; x = Vector3.Cross(y, back); }
                 x *= d.size / Mathf.Sqrt(pull); y *= d.size * pull;

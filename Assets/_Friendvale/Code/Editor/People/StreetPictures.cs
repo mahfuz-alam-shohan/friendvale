@@ -66,7 +66,7 @@ namespace Friendvale.EditorTools
 
                 Mayo.Clear();
                 var amy = One("f", "f03", "leather_jacket", "dark_jeans");
-                var ben = One("m", "m02", "cream_sweater", "brown_trousers");
+                var ben = One("m", "m02", "blue_shirt", "brown_trousers");
                 var cat = One("f", "f01", "green_tee", "sky_jeans");
                 var dan = One("m", "m01", "denim_jacket", "light_jeans");
 
@@ -78,14 +78,16 @@ namespace Friendvale.EditorTools
                 Shot("street-talk", On(-0.5f, 1.55f, -3.1f), On(0.3f, 1.15f, 0.3f), 50f);
 
                 // A right hand lands. The other two don't like it.
-                Do(ben, 0.45f, 0f, 270f, "guard", 1f, -0.8f, 0.3f);
+                Do(ben, 0.35f, 0f, 270f, "guard", 1f, -0.8f, 0.3f);
                 Do(dan, -0.5f, 0f, 90f, "punch_right", Lands(dan, "punch_right"), -1f, 0.2f, On(0.45f, 1.6f, 0f));
                 Do(cat, 1.7f, 1.7f, 215f, "scared", 1.5f, -0.6f, 0.7f, On(0f, 1.4f, 0f));
                 Do(amy, -1.6f, 1.9f, 145f, "talk_rage", 1.2f, -0.9f, 0.7f, On(0f, 1.4f, 0f));
                 ben.BonePlace(Bone.Head, out var head, out _);
+                dan.BonePlace(Bone.HandR, out var fist, out _);
+                Debug.Log($"[Friendvale] The fist ends {(fist - head).magnitude:0.00} m from the head's bone, {head.x - fist.x:0.00} m of it ahead.");
                 head += Vector3.up * 0.06f;
                 ben.Mover.Jolt(new Vec(1f, 0f, 0f), 0.9f, 0.5f);
-                Mayo.Hit(head, new Vector3(1f, 0.1f, -0.25f), 0.42f, ben);
+                Mayo.Hit(head, new Vector3(1f, 0.1f, 0.7f), 0.42f, ben);
                 for (int f = 0; f < 4; f++) ben.Move(ben.transform.position, 270f, true, 0f, false);
                 Mayo.Forward(0.1f, cam);
                 Shot("street-fight", On(-0.35f, 1.5f, -3f), On(0.1f, 1.2f, 0f), 50f);

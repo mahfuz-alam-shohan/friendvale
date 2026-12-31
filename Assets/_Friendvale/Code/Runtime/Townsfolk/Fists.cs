@@ -105,7 +105,7 @@ namespace Friendvale.Townsfolk
                 Face(at.Place, 1f - Mathf.Exp(-16f * dt));
                 var d = at.Place - Place;
                 d.y = 0f;
-                if (d.magnitude > 1.05f) step += d.normalized * Mathf.Min(3.4f * dt, d.magnitude - 1.05f);
+                if (d.magnitude > Punch.Arm) step += d.normalized * Mathf.Min(3.4f * dt, d.magnitude - Punch.Arm);
             }
             feet.Move(step);
             act.Place = Here();

@@ -867,6 +867,11 @@ namespace Friendvale.Townsfolk
             {
                 if (!acting) { punching = ducks = false; return; }
                 Face(foe.Place, dt, met ? 60f : 360f);
+                if (punching && !met && far > Punch.Arm)        // the step into it
+                {
+                    var into = d / far * Mathf.Min(1.6f * dt, far - Punch.Arm);
+                    act.Place = new Vec(act.Place.X + into.x, act.Place.Y, act.Place.Z + into.z);
+                }
                 if (punching && !met && act.Time >= hitAt)
                 {
                     met = true;

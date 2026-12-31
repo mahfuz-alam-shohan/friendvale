@@ -43,7 +43,8 @@ namespace Friendvale.Townsfolk
             new Punch("punch_left", 0.45f, 1f, false), new Punch("punch_right", 0.6f, -1f, false), new Punch("punch_low", 0.6f, -1f, true),
             new Punch("punch_wide", 0.9f, -1f, false), new Punch("punch_two", 0.75f, 0f, false)
         };
-        public const float Reach = 1.55f;
+        /// <summary>How far apart two stand when a fist arrives, and how far off it still meets: a fist that ends in the air must not hurt.</summary>
+        public const float Arm = 0.85f, Reach = 1.3f;
 
         /// <summary>The moment of the hit: who stands in the way of the fist gets it. True when it met.</summary>
         public bool Meet(IFighter from, IFighter to, float takes)

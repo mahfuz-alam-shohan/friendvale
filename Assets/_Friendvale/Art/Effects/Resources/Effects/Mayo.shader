@@ -31,7 +31,7 @@ Shader "Friendvale/Mayo"
                 float4 uv : TEXCOORD0;          // here, and a little towards the light
                 half4 sun : TEXCOORD1;          // the light's way, in the splat's own directions; haze
                 half4 half_ : TEXCOORD2;        // between light and viewer, the same way; the light from all round
-                half4 state : TEXCOORD3;
+                half3 state : TEXCOORD3;        // how far it has dried, wetness, the strength of the edge's own shade
                 float4 shadow : TEXCOORD4;
                 half4 cell : TEXCOORD5;
             };
@@ -46,7 +46,7 @@ Shader "Friendvale/Mayo"
                 o.sun = half4(dot(to, t), dot(to, b), dot(to, n), FvFogAmount(w));
                 float4 uv = float4(v.uv, v.uv + o.sun.xy * (0.022 / max(0.45, o.sun.z)));
                 o.half_ = half4(dot(h, t), dot(h, b), dot(h, n), 0.75h + 0.25h * n.y);
-                o.state = v.state;
+                o.state = half3(v.state.x * 6.0h - 4.7h, v.state.y, v.state.z * v.state.x * 0.42h * (1.0h - o.sun.w));
                 half c = round(v.state.w * 3.0h), row = floor(c * 0.5h);
                 half2 shape = half2(c - row * 2.0h, 1.0h - row) * 0.5h;
                 o.cell = half4(shape + 0.004h, shape + 0.496h);        // from here to there on the sheet
@@ -65,16 +65,15 @@ Shader "Friendvale/Mayo"
                 half2 k = s.rg * 2.0h - 1.0h;
                 half up = sqrt(saturate(1.0h - dot(k, k)));
                 // It dries from the thin edge inwards, so it draws together instead of turning see-through.
-                half cover = s.a * saturate((s.b + 0.06h) * 5.0h + i.state.x * 6.0h - 5.0h);
+                half cover = s.a * saturate(s.b * 5.0h + i.state.x);
                 half to = dot(half3(k, up), i.sun.xyz), shine = saturate(dot(half3(k, up), i.half_.xyz));
                 // Light goes a little way in and comes out yellower, so on the side away from the sun it stays cream under a blue sky.
                 half3 soft = saturate(to * half3(0.60h, 0.64h, 0.74h) + half3(0.40h, 0.36h, 0.26h)) * shadow;
                 half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + (_FvHorizon.rgb * half3(1.42h, 1.03h, 0.82h) + (_FvUp.rgb * half3(1.42h, 1.03h, 0.82h)) * up) * (i.half_.w * (0.62h + 0.38h * s.b)));
                 shine *= shine; shine *= shine; shine *= shine; half wide = shine; shine *= shine; shine *= shine;
                 c += _MainLightColor.rgb * ((0.05h * wide + 0.28h * shine) * i.state.y * shadow);
-                half shade = thrown * i.state.z * i.state.x * (1.0h - cover);
                 half3 shown = FvFinish(c, i.sun.w) * cover;
-                return half4(shown, cover + shade * 0.42h * (1.0h - i.sun.w));
+                return half4(shown, cover + thrown * i.state.z * (1.0h - cover));
             }
             ENDHLSL
         }

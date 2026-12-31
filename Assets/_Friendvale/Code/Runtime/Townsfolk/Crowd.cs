@@ -18,7 +18,7 @@ namespace Friendvale.Townsfolk
         public readonly List<Citizen> All = new List<Citizen>();
         public WalkMap Map { get; private set; }
         /// <summary>Whether new people appear by themselves. Tests and pictures put them where they want them.</summary>
-        public bool Fills = !Application.isBatchMode;
+        public bool Fills;
 
         /// <summary>For tests: what has happened so far.</summary>
         public int Words, Fights, Blows, Slips, CarHits, Deaths;
@@ -42,6 +42,7 @@ namespace Friendvale.Townsfolk
         void Awake()
         {
             Current = this;
+            Fills = !Application.isBatchMode;
             player = GetComponent<PlayerController>();
             PlayerFighter = GetComponent<Fists>();
             before = transform.position;
