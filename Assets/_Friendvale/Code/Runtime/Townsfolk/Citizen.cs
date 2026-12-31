@@ -17,7 +17,7 @@ namespace Friendvale.Townsfolk
 
         public Person Body { get; private set; }
         public Doing Does { get; private set; }
-        public float Health { get; private set; } = 1f;
+        public float Health { get; internal set; } = 1f;
         /// <summary>0 to 1 each: stands up to things; quick to anger; cares for others.</summary>
         public float Brave, Hot, Kind;
         /// <summary>Which of the recorded voices, "m1" to "f3".</summary>
@@ -317,7 +317,7 @@ namespace Friendvale.Townsfolk
         bool myTurn, opens;
         int said;
 
-        void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
+        internal void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
 
         void Meet(Citizen with, bool first)
         {
@@ -395,7 +395,7 @@ namespace Friendvale.Townsfolk
         }
 
         /// <summary>From words to blows.</summary>
-        void Quarrel(Citizen with)
+        internal void Quarrel(Citizen with)
         {
             turns = with.turns = 0;
             Crowd.Quarrelled();
@@ -930,7 +930,7 @@ namespace Friendvale.Townsfolk
             if (!blow.Low) at += Vector3.up * 0.06f;
             Mover.Jolt(At(blow.Low ? -blow.Way : blow.Way), (0.45f + 0.55f * blow.Strong) * share, -blow.Side * 0.9f * share);
             Noises.Say(share < 1f ? "knock_ball" : "punch_" + (1 + dice.Next(3)), at, 0.5f + 0.4f * blow.Strong);
-            if (share == 1f) { Mayo.Hit(at, blow.Way, 0.12f + 0.3f * blow.Strong, Body); Mayo.Heard(at, 0.35f + 0.4f * blow.Strong); }
+            if (share == 1f) { Mayo.Hit(at, blow.Into(at), 0.12f + 0.3f * blow.Strong, Body); Mayo.Heard(at, 0.35f + 0.4f * blow.Strong); }
             Health -= blow.Takes * share;
             Crowd.Blows++;
             var from = blow.From;

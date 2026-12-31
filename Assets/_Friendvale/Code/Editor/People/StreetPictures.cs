@@ -72,7 +72,7 @@ namespace Friendvale.EditorTools
 
                 // Three talk; one walks by on the phone.
                 Do(amy, -0.75f, 0f, 75f, "talk_excited", 2.2f, 0.7f, 0.55f, On(0.55f, 1.6f, 0.1f));
-                Do(ben, 0.55f, 0.1f, 262f, "laugh", 1.6f, 1f, 0.6f, On(-0.75f, 1.55f, 0f));
+                Do(ben, 0.55f, 0.1f, 262f, "listen", 1.6f, 1f, 0.15f, On(-0.75f, 1.55f, 0f));
                 Do(cat, -0.05f, 0.95f, 185f, "listen", 2.4f, 0.4f, 0f, On(-0.75f, 1.55f, 0f));
                 Do(dan, 2.1f, 1.6f, 200f, "phone", 4f, 0f, 0.3f);
                 Shot("street-talk", On(-0.5f, 1.55f, -3.1f), On(0.3f, 1.15f, 0.3f), 50f);

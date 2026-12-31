@@ -4,14 +4,14 @@ from PIL import Image
 VS = """#version 330
 in vec3 pos; in vec3 nrm; in vec3 tan_; in vec2 uv; in vec4 st; uniform mat4 vp; uniform vec3 sunDir, eye; out vec4 u; out vec3 L; out vec4 H; out vec4 s; out vec3 w; flat out vec2 cell;
 void main(){ w=pos; gl_Position=vp*vec4(pos,1.); gl_Position.z-=.0004*gl_Position.w; vec3 n=normalize(nrm), t=normalize(tan_), b=cross(n,t), v=normalize(eye-pos), h=normalize(sunDir+v);
- L=vec3(dot(sunDir,t),dot(sunDir,b),dot(sunDir,n)); u=vec4(uv,uv+L.xy*(.022/max(.45,L.z))); H=vec4(dot(h,t),dot(h,b),dot(h,n),.75+.25*n.y); s=st; float c=floor(st.w*3.+.5), r=floor(c*.5); cell=vec2(c-r*2.,1.-r); }"""
+ L=vec3(dot(sunDir,t),dot(sunDir,b),dot(sunDir,n)); u=vec4(uv,uv+L.xy*((.016+.02*st.z)/max(.45,L.z))); H=vec4(dot(h,t),dot(h,b),dot(h,n),.75+.25*n.y); s=st; float c=floor(st.w*3.+.5), r=floor(c*.5); cell=vec2(c-r*2.,1.-r); }"""
 FS = "#version 330\n" + stage.COMMON + """
 in vec4 u; in vec3 L; in vec4 H; in vec4 s; in vec3 w; flat in vec2 cell; uniform sampler2D sheet; out vec4 o;
 void main(){ vec4 at=(clamp(u,.008,.992)+cell.xyxy)*.5; vec4 a=texture(sheet,at.xy); float thrown=texture(sheet,at.zw).a; vec2 k=a.rg*2.-1.; float up=sqrt(clamp(1.-dot(k,k),0.,1.)); vec3 N=vec3(k,up);
  float cover=a.a*clamp((a.b+.06)*5.+s.x*6.-5.,0.,1.), to=dot(N,L), sh=shadowAt(w+vec3(0,.02,0)), shine=clamp(dot(N,H.xyz),0.,1.);
  vec3 soft=clamp(to*vec3(.60,.64,.74)+vec3(.40,.36,.26),0.,1.)*sh; vec3 amb=mix(hor,sky,up);
- vec3 c=vec3(.95,.79,.42)*(sunCol*soft*.82+amb*vec3(1.42,1.03,.82)*H.w*(.62+.38*a.b)); shine=pow(shine,8.); float wide=shine; shine=pow(shine,4.); c+=sunCol*((.05*wide+.28*shine)*s.y*sh);
- float shade=thrown*s.z*s.x*(1.-cover); vec3 q=srgb(tone(c)); o=vec4(q*cover,cover+shade*.42); }"""
+ vec3 c=vec3(.95,.79,.42)*(sunCol*soft*.82+amb*vec3(1.42,1.03,.82)*H.w*(.48+.52*a.b)); shine=pow(shine,8.); float wide=shine; shine=pow(shine,4.); c+=sunCol*((.05*wide+.28*shine)*s.y*sh);
+ float shade=thrown*s.z*s.x*(1.-cover); vec3 q=srgb(tone(c)); o=vec4(q*cover,cover+shade*.5); }"""
 def quads(splats):
     out = []
     for at, n, size, shape, turn, st in splats:

@@ -150,7 +150,7 @@ namespace Friendvale.Townsfolk
             mover.Jolt(new Vec(way.x, way.y, way.z), 0.4f + 0.5f * blow.Strong, -blow.Side * 0.8f);
             Noises.Say("punch_" + Random.Range(1, 4), p, 0.6f + 0.4f * blow.Strong);
             Mayo.Heard(p, 0.4f + 0.4f * blow.Strong);
-            Mayo.Hit(p, blow.Way, 0.12f + 0.3f * blow.Strong, Body);
+            Mayo.Hit(p, blow.Into(p), 0.12f + 0.3f * blow.Strong, Body);
             if (Crowd.Current != null) Crowd.Current.Mess(35f);
             var health = PlayerHealth.Current;
             if (health == null) return;

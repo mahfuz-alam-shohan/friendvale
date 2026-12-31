@@ -125,16 +125,20 @@ namespace Friendvale
         {
             strong = Mathf.Clamp01(strong);
             way = way.sqrMagnitude > 0.0001f ? way.normalized : Vector3.up;
+            // Drops leave from where the fist landed, not from inside the head: some on past it, some back.
+            met = at;
             if (who != null) Smear(who, at, way, Mathf.Lerp(0.07f, 0.15f, strong) * Roll(0.85f, 1.2f), (byte)Roll(0f, 2.99f));
             int many = Mathf.RoundToInt(Mathf.Lerp(6f, 20f, strong));
             for (int i = 0; i < many; i++)
             {
-                var v = way * Roll(0.4f, 2.2f + 3.2f * strong) + new Vector3(Roll(-1f, 1f), Roll(0.1f, 1.5f), Roll(-1f, 1f)) * (1f + 1.1f * strong);
+                var v = way * (who != null && i % 3 == 0 ? -Roll(0.3f, 1.4f) : Roll(0.4f, 2.2f + 3.2f * strong)) + new Vector3(Roll(-1f, 1f), Roll(0.1f, 1.5f), Roll(-1f, 1f)) * (1f + 1.1f * strong);
                 // A few thick dollops among many small drops.
                 float big = Roll(0f, 1f);
-                Throw(at + v * 0.02f, v, Mathf.Lerp(0.007f, 0.021f, big * big) * (i == 0 ? 1.5f : 1f) * (1f + 0.5f * strong));
+                Throw(met + v * 0.015f, v, Mathf.Lerp(0.007f, 0.021f, big * big) * (i == 0 ? 1.5f : 1f) * (1f + 0.5f * strong));
             }
         }
+
+        static Vector3 met;
 
         /// <summary>One drop on its way.</summary>
         public static void Throw(Vector3 at, Vector3 speed, float size)
@@ -274,6 +278,7 @@ namespace Friendvale
                 if (first < 0) return false;
             }
 
+            met = body.TransformPoint(spot);
             Stain got = null;
             if (h.stainCount < MostStains) got = h.stains[h.stainCount++];
             else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;

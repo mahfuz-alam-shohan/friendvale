@@ -48,45 +48,44 @@ namespace Friendvale.EditorTools
             finally { cam.aspect = aspect; }
         }
 
-        /// <summary>One picture, drawn at twice its size and made smaller at the end. The caller destroys it. Changes the camera's aspect.</summary>
-        public static Texture2D Draw(int w, int h, Vector3 focus)
+        /// <summary>One picture, drawn at twice its size and made smaller at the end. The caller destroys it. Changes the camera's aspect. In a running game (living) trees, grass and houses draw themselves.</summary>
+        public static Texture2D Draw(int w, int h, Vector3 focus, bool living = false)
         {
             int W = w * 2, H = h * 2;
             var sun = RenderSettings.sun;
-            town.LookAll(cam.transform.position);
-            grass.Still(cam.transform.position, 1);
+            if (!living) { town.LookAll(cam.transform.position); grass.Still(cam.transform.position, 1); }
             cam.aspect = w / (float)h;
-            var still = trees.Still(cam, 1);
+            var still = living ? null : trees.Still(cam, 1);
             Color32[] lit, shaded;
             float[] depth;
             float power = sun.intensity;
             try
             {
-                Colour(W / 4, H / 4);        // the first drawing of anything new is not to be trusted
+                if (!living) Colour(W / 4, H / 4);        // the first drawing of anything new is not to be trusted
                 lit = Colour(W, H);
                 sun.intensity = 0f;
                 shaded = Colour(W, H);
                 sun.intensity = power;
                 depth = Depth(cam, W, H);
             }
-            finally { sun.intensity = power; UnityEngine.Object.DestroyImmediate(still); }
+            finally { sun.intensity = power; if (still != null) UnityEngine.Object.DestroyImmediate(still); }
 
             // What the sun sees: everything within 60 m of the middle of the picture, also what stands behind the camera.
-            const float reach = 48f;
-            const int N = 4096;
+            float reach = living ? 26f : 48f;
+            int N = living ? 2048 : 4096;
             var ahead = cam.transform.forward;
             ahead.y = 0f;
-            var centre = focus + ahead.normalized * 22f;
+            var centre = focus + ahead.normalized * (living ? 12f : 22f);
             sunCam.orthographicSize = reach;
             sunCam.aspect = 1f;
             sunCam.nearClipPlane = 1f;
             sunCam.farClipPlane = 260f;
             sunCam.cullingMask = cam.cullingMask;
             sunCam.transform.SetPositionAndRotation(centre - sun.transform.forward * 130f, sun.transform.rotation);
-            var all = trees.Still(sunCam, 1);
+            var all = living ? null : trees.Still(sunCam, 1);
             float[] seen;
             try { seen = Depth(sunCam, N, N); }
-            finally { UnityEngine.Object.DestroyImmediate(all); }
+            finally { if (all != null) UnityEngine.Object.DestroyImmediate(all); }
 
             Matrix4x4 back = (GL.GetGPUProjectionMatrix(cam.projectionMatrix, false) * cam.worldToCameraMatrix).inverse;
             back = (cam.projectionMatrix * cam.worldToCameraMatrix).inverse;
@@ -137,7 +136,7 @@ namespace Friendvale.EditorTools
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             tex.SetPixels32(small);
             tex.Apply(false);
-            Debug.Log($"[Friendvale] Sun picture: {dark * 100f / (W * H):0} % in shadow");
+            if (!living) Debug.Log($"[Friendvale] Sun picture: {dark * 100f / (W * H):0} % in shadow");
             return tex;
         }
 

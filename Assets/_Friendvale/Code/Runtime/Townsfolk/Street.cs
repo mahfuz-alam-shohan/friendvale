@@ -23,11 +23,21 @@ namespace Friendvale.Townsfolk
     {
         public IFighter From;
         public Vector3 Way;
+        /// <summary>Where the fist is as it lands.</summary>
+        public Vector3 Fist;
         /// <summary>What it takes, of 1; and how hard it looks, 0 to 1.</summary>
         public float Takes, Strong;
         /// <summary>To the body instead of the head; the side it comes from, -1 left to 1 right of who is hit.</summary>
         public bool Low;
         public float Side;
+
+        /// <summary>The way from the fist into what it met, so that the splat sits where it landed.</summary>
+        public Vector3 Into(Vector3 met)
+        {
+            var d = met - Fist;
+            d.y *= 0.5f;
+            return d.sqrMagnitude > 0.0025f && Vector3.Dot(d.normalized, Way) > 0.35f ? d.normalized : Way;
+        }
     }
 
     /// <summary>One punch as it was recorded (tools/people/town.py): which move and how it hurts.</summary>
@@ -55,7 +65,9 @@ namespace Friendvale.Townsfolk
             d.y = 0f;
             if (d.magnitude > Reach) return false;
             var way = d.sqrMagnitude > 0.001f ? d.normalized : Vector3.forward;
-            to.Struck(new Blow { From = from, Way = way, Takes = takes, Strong = Hard, Low = Low, Side = Side });
+            var fist = to.Place - way * 0.4f + Vector3.up * 1.5f;
+            if (from.Body != null && from.Body.Mover != null) from.Body.BonePlace(Side > 0f ? Bone.HandL : Bone.HandR, out fist, out _);
+            to.Struck(new Blow { From = from, Way = way, Fist = fist, Takes = takes, Strong = Hard, Low = Low, Side = Side });
             return true;
         }
     }

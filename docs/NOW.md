@@ -15,6 +15,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Moves*: `tools/people/town.py`, 29 a body. *Voices*: `tools/voices`, see `docs/sound.md`. *Pictures from the game*: `StreetPictures.cs` (`sun-street-*`).
   - *Store drafts* (`docs/store`): listing and age rating answers now say what the fights are. Sending the forms is the owner's.
   - Each phone has its own townspeople: friends in the same town see different ones. Nobody has listened to the voices, punches and squelches yet.
+  - *First run* (52979794198): all 260 editor tests passed; no play test started, from one mistake (`Application.isBatchMode` read while `Crowd` was being made; now in `Awake`).
+    After its pictures: fists come within 0.85 m, drops smaller and stretched, the splat starts from the fist, shade under splats on pale paving, one skin over shirt buttons. The shader costs 5.0 of 5.0.
+  - *Film*: Unity check with `film` ticked runs the real game for 25 s (`Code/Editor/People/StreetFilm.cs`, two fall out, the rest is their own doing) and leaves `street.mp4` and `sound.txt` on
+    the branch `street-film`; `python3 tools/sound/film.py sound.txt out.wav` mixes the game's own sounds and voices to it.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.

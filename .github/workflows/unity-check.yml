@@ -13,6 +13,10 @@ on:
         description: "Take new pictures of the world"
         type: boolean
         default: false
+      film:
+        description: "Make a short film of the street (docs/people.md); it goes to the branch street-film"
+        type: boolean
+        default: false
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -39,7 +43,7 @@ jobs:
   check:
     if: (github.event_name == 'workflow_dispatch' && inputs.sign_run == '') || contains(github.event.head_commit.message, '[unity-check]')
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.build_store && 90 || 45 }}
+    timeout-minutes: ${{ (inputs.build_store || inputs.film) && 90 || 45 }}
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
       BUILD_STORE: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_store) && '1' || '0' }}
@@ -210,6 +214,32 @@ jobs:
           if [ "$failed" != "0" ]; then
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
           fi
+
+      # The running game, filmed. Kept on a branch of its own (always just one commit); the sound is mixed from the list by tools/sound/film.py.
+      - name: Film the street
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.film }}
+        shell: bash
+        env:
+          FRIENDVALE_FILM: "1"
+        run: |
+          set -uo pipefail
+          before="$(wc -l < "$RUNNER_TEMP/unity.log" 2>/dev/null || echo 0)"
+          timeout 40m xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
+            -runTests -testPlatform PlayMode -testFilter Friendvale.Tests.StreetFilmTest.Film -testResults "$RUNNER_TEMP/film.xml" -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
+          code=$?
+          tail -n "+$((before + 1))" "$RUNNER_TEMP/unity.log" | grep -E '^\[Friendvale\]|Exception|error CS' | sort -u | head -40 || true
+          grep -A6 '<failure>' "$RUNNER_TEMP/film.xml" 2>/dev/null | cut -c1-800 | head -30 || true
+          ls Builds/film/*.jpg >/dev/null 2>&1 || { echo "No film (exit $code)"; exit 1; }
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg) >/dev/null
+          dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
+          ffmpeg -v error -y -framerate 30 -i Builds/film/%04d.jpg -c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p "$dir/street.mp4"
+          cp Builds/film/sound.txt "$dir/"; rm -rf Builds/film
+          url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
+          cd "$dir"
+          git init -q -b street-film
+          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Film of the street"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" street-film
 
       # The Google Play file: held against Google's rules, then signed if the owner's upload key is in GitHub's secrets.
       - name: Check the Google Play file
