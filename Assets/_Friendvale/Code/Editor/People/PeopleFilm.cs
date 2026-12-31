@@ -12,8 +12,8 @@ namespace Friendvale.EditorTools
 {
     /// <summary>
     /// A short film of people in the finished town, drawn picture by picture ("film-0000.jpg", 30 a second), with the list of sounds
-    /// for tools/sound/film.py ("film-sound.txt"). Up to a small group on the square, round behind them, the fountain, along with somebody who walks,
-    /// then a street at night. Only when asked: "film" on the Unity check, which then hands over the film and does nothing else.
+    /// for tools/sound/film.py ("film-sound.txt"). Up to a small group on the square, round behind them,
+    /// then along with somebody who walks from lamp to lamp at night. Only when asked: "film" on the Unity check, which then hands over the film and does nothing else.
     /// </summary>
     static class PeopleFilm
     {
@@ -74,13 +74,11 @@ namespace Friendvale.EditorTools
             Begin(town, TimeOfDay.Noon, middle, 11f);
             Object.DestroyImmediate(SunPictures.Draw(W, H, cam.transform.position));     // the first drawing of all warms up
             Group(middle);
-            Fountain();
-            Along(middle + new Vector3(0f, 0f, -9f), 0f, 1.35f, 4.5f, 3.1f, 14f, new Look("f", "f03", "leather_jacket", "dark_jeans"));
 
             var street = new Vector3(966.25f, 0f, 972f);
             cam.transform.position = street + new Vector3(0f, 2f, -4f);
             Begin(town, TimeOfDay.Night, street + Vector3.forward * 5f, 12f);
-            Along(street, 0f, 1.45f, 8.5f, 4.6f, -10f, new Look("m", "m01", "denim_jacket", "light_jeans"));
+            Along(street, 0f, 1.45f, 11f, 4.2f, -24f, new Look("m", "m01", "denim_jacket", "light_jeans"));
             File.WriteAllText(Path.Combine(ProjectSetup.OutputDir, "film-sound.txt"), log.ToString());
         }
 
@@ -133,21 +131,6 @@ namespace Friendvale.EditorTools
                 Shoot();
             }
             foreach (var p in people) Object.DestroyImmediate(p.gameObject);
-        }
-
-        /// <summary>Towards the fountain, a little round it.</summary>
-        static void Fountain()
-        {
-            var water = GameObject.Find("Fountain water");
-            if (water == null) { Debug.LogError("[Friendvale] No water in the fountain."); return; }
-            const int frames = 120;
-            for (int f = 0; f < frames; f++)
-            {
-                float t = f / (float)frames, a = Mathf.Lerp(-0.35f, 0.3f, t), far = Mathf.Lerp(8.6f, 6.2f, t);
-                cam.transform.position = water.transform.position + new Vector3(Mathf.Sin(a) * far, 1.75f, -Mathf.Cos(a) * far);
-                cam.transform.LookAt(water.transform.position + Vector3.up * 1.55f);
-                Shoot();
-            }
         }
 
         static float Moves(float t, float walk, float stay, float round) => t < walk ? Mathf.Sin(Mathf.PI * t / walk) : t < walk + stay ? 0f : Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - walk - stay) / round));

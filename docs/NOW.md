@@ -36,6 +36,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Street lamps lit the ground but nobody on it.* Each cell now knows where its lamps are (`StreetLamps.cs`); the four nearest light people and cars at the corners
     (`FvLampNear`), no more work a dot. The first film showed people still dark: the lamps' places held the cell's own place twice. Corrected, with a check in
     `WorldPlayTests`; not seen in the real game since.
+  - *Shop dummies:* everybody began in one plain stance, arms straight and off the body, hands flat. `tools/people/arms.py` (`hang`) brings idle arms to the thigh with loose hands,
+    `motions.py` (`lean`) puts the weight on one leg; `Mover` starts most people in the middle of a small move and mirrors half of them. The feet are in the same place in every idle move.
+  - *Hands that snapped when somebody walked off:* a small move was left by skipping to its end. Now it fades from where it is, and arms join the walk over the first step.
+  - Paving is dusky at night (`Building.shader`, at the corners) so that each lamp has its own pool. Both not seen in the real game yet; `PeopleFilm` films the group and the lamps.
   - Still weak in the first ten minutes: nobody walks about yet (branch `townsfolk`).
   - Still weak: the smile is only corners and brows, lips don't part; a thick open jacket can still take in a little of a crossed arm.
     Seen only in our own drawing so far, not in Unity.
