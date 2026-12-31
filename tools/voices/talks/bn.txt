@@ -1,13 +1,13 @@
-# দুজনের আলাপ, বাংলায়: written as people joke in Bangla, not translated from English. The rows are explained in en.txt.
-= alarm m1 f1 2.4
-A 0.2 talk_excited শোনো, কাল থেকে আমি রোজ ভোর পাঁচটায় উঠব!
-B 0.35 talk_easy কোন কাল? গতকাল, না আগামীকাল?
-A 0.25 talk_tell আরে, এবার সিরিয়াস! আজকেই তো সাতটা অ্যালার্ম দিয়েছিলাম!
-B 0.35 talk_easy ওরে বাবা! তা, উঠলে কয়টায়?
-A 0.45 talk_calm সাতটা অ্যালার্ম বন্ধ করতে করতে এত টায়ার্ড হয়ে গেলাম... যে আবার ঘুমিয়ে পড়লাম।
-B 0.4 laugh মানে, ঘুমানোর আগে একটু ব্যায়াম করে নিলে আর কি!
-A 0.25 talk_tell হাসবে না! আমার স্বপ্ন অনেক বড়!
-B 0.35 talk_easy বড় তো হবেই! দুপুর বারোটা পর্যন্ত দেখলে... স্বপ্ন তো সিরিয়াল হয়ে যায়!
-A 0.3 talk_excited ধুর! দেখো, আমি এখনই দৌড়াতে যাচ্ছি!
-A! 0 - আরে আরে আরে আরে! ও মা গো!
-B! 0.1 laugh এই তো! আবার শুয়ে পড়েছ!
+# Talks overheard in the street, in spoken Bangla (written anew, not translated). They begin in the middle and end without a point. "= name voiceA voiceB pace": pace is how fast A walks off in the end
+# (m/s, 0 stays); voiceB "-" is half a telephone call, the pauses are the other half. Then a row a line, in the order they are said: who, seconds of
+# silence before it (below 0: cuts in that long before the other has finished), the move (- for any talking move), the words.
+= friday m1 f1 1.9
+A 0 talk_angry না না না, তুই কইছস শুক্রবারে দিবি।
+B 0.1 shrug কইছি দেখি। দিমু কইছি নাকি?
+A -0.15 talk_rage আইজ মঙ্গলবার, বাল!
+B 0.1 talk_angry আস্তে কথা ক! দুইশো টাকার লাইগা এমন করতেছস!
+A -0.2 refuse প্রত্যেকবার তোর একই কাহিনি!
+= late m2 - 0
+A 0.2 - আরে মামা, পাঁচ মিনিট! রাস্তায় আছি তো!
+A 1.3 - কী? আরে না, বাসায় না... বাইরেই তো!
+A 1 - ধুর ব্যাটা, কইলাম তো আইতেছি!

@@ -29,9 +29,9 @@ def texts(face):
         if " = " in row and row[0] != "#" and mark in row.split(" ")[0]: yield row.split(" = ", 1)[1]
     if mark: return
     yield "\u09ac\u09be\u0982\u09b2\u09be"          # the language's own name, in the settings
-    for f in ("talks_bn",):
+    for f, words in ("talks_bn", 5), ("street_bn", 3):
         for row in open(GAME + f"Data/Townsfolk/Resources/Townsfolk/{f}.txt", encoding="utf-8"):
-            if row[0] in "AB": yield row.rstrip("\n").split(" ", 5)[5]
+            if row.strip() and row[0] != "=": yield row.rstrip("\n").split(" ", words)[words]
 
 
 def outline(glyphs, name, k):

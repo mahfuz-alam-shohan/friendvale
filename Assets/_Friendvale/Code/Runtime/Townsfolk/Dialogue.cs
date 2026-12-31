@@ -8,7 +8,8 @@ namespace Friendvale.Townsfolk
     /// <summary>
     /// A talk of two, written and recorded as one piece, so that every answer fits what was just said. Read from
     /// Resources/Townsfolk/talks_en and talks_bn (tools/voices/talks.py makes them): "= name voiceA voiceB pace", then a row for every
-    /// line: who (A, B, with ! for what comes after the fall), pause before it, seconds, move, loudness, words.
+    /// line: who (A, B, with ! for what comes after the fall), pause before it (below 0: cuts in that long before the other has finished), seconds,
+    /// move, loudness, words. With "-" for voiceB it is one half of a telephone call, and the pauses are the other half.
     /// </summary>
     public sealed class Dialogue
     {
@@ -23,7 +24,7 @@ namespace Friendvale.Townsfolk
         }
 
         public string Name, VoiceA, VoiceB;
-        /// <summary>How fast A leaves in the end, m/s; only where a fall follows.</summary>
+        /// <summary>How fast A leaves in the end, m/s; 0 where they part in peace.</summary>
         public float Pace;
         public readonly List<Turn> Turns = new List<Turn>();
         /// <summary>What A cries while slipping, and what B says to that. Null where the talk ends in peace.</summary>
@@ -65,9 +66,14 @@ namespace Friendvale.Townsfolk
 
         static float Number(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
+        /// <summary>Half a telephone call.</summary>
+        public bool Call => VoiceB == "-";
+
         /// <summary>Whether two people of these voices ("m2", "f1") can play it, and which of them is A.</summary>
         public bool Fits(string one, string two, out bool turned)
         {
+            turned = false;
+            if (Call) return false;
             turned = !(VoiceA[0] == one[0] && VoiceB[0] == two[0]);
             return !turned || VoiceA[0] == two[0] && VoiceB[0] == one[0];
         }

@@ -79,9 +79,10 @@ namespace Friendvale.Tests
                 Assert.IsNotEmpty(all, "no talks in language " + language);
                 foreach (var d in all)
                 {
-                    Assert.GreaterOrEqual(d.Turns.Count, 4, d.Name);
+                    Assert.GreaterOrEqual(d.Turns.Count, 2, d.Name);
                     Assert.AreEqual(d.Fall == null, d.Last == null, d.Name + ": a fall and the words to it come together");
-                    Assert.IsTrue(d.Fits(d.VoiceB, d.VoiceA, out bool turned) && (turned || d.VoiceA[0] == d.VoiceB[0]), d.Name);
+                    if (d.Call) Assert.IsTrue(d.Turns.All(t => t.First), d.Name + ": the other end isn't heard");
+                    else Assert.IsTrue(d.Fits(d.VoiceB, d.VoiceA, out bool turned) && (turned || d.VoiceA[0] == d.VoiceB[0]), d.Name);
                     foreach (var t in d.Fall == null ? d.Turns : d.Turns.Concat(new[] { d.Fall, d.Last }))
                     {
                         var clip = Resources.Load<AudioClip>("Say/" + t.Line.Name);
@@ -90,6 +91,24 @@ namespace Friendvale.Tests
                         // A Bangla word that isn't on the sheet: tools/menu/bangla.py has to run again.
                         Assert.IsTrue(pen.CanWrite(t.Line.Text, Weight.Strong), t.Line.Text);
                     }
+                }
+            }
+        }
+
+        [Test]
+        public void TheStreetsWordsAreWhole_InBothLanguages()
+        {
+            var pen = new Pen(JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("Screens/sheet").text));
+            foreach (int language in new[] { Language.English, Language.Bangla })
+            {
+                var all = Speech.Written(language).ToList();
+                Assert.IsNotEmpty(all, "nothing for the street in language " + language);
+                foreach (var line in all)
+                {
+                    var clip = Resources.Load<AudioClip>("Say/" + line.Name);
+                    Assert.IsNotNull(clip, line.Name);
+                    Assert.AreEqual(line.Seconds, clip.length, 0.1f, line.Name);
+                    Assert.IsTrue(pen.CanWrite(line.Text, Weight.Strong), line.Text);
                 }
             }
         }

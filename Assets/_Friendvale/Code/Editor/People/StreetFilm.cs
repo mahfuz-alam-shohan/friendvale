@@ -18,7 +18,9 @@ namespace Friendvale.EditorTools
     /// A short film of the running game: first the player walks up to two people talking and bumps into one, seen as in play; then two others fall
     /// out. Who stands where, the player's steps and the quarrel are set, the rest people do by themselves. Pictures "film/0000.jpg" and "film/sound.txt" with all that the game's own sound code asks for; tools/sound/film.py mixes
     /// that, since the build server has no loudspeaker. Started by the test StreetFilmTest when FRIENDVALE_FILM is "street", or "talks" for the
-    /// other film: a talk of two in English, then one in Bangla, each seen from beside whoever speaks; "film/shots.txt" says where each begins.
+    /// other film: a talk of two in English, then one in Bangla, each seen from beside whoever speaks; "film/shots.txt" says where each begins. "walk" is
+    /// the third: the player goes down Park Row past people who talk, telephone and mutter, stares at one and runs into another, seen with the game's own
+    /// camera; once in each language.
     /// </summary>
     public static class StreetFilm
     {
@@ -104,9 +106,10 @@ namespace Friendvale.EditorTools
                 for (float t = 0f; t < 60f && all.Exists(p => !p.Body.Dressed); t += Time.unscaledDeltaTime) yield return null;
             }
             crowd.Begin(21);
-            bool talks = Environment.GetEnvironmentVariable("FRIENDVALE_FILM") == "talks";
+            string kind = Environment.GetEnvironmentVariable("FRIENDVALE_FILM");
+            bool talks = kind == "talks", walk = kind == "walk";
             Citizen a = null, b = null, d = null, e = null, f = null, g = null;
-            if (!talks)
+            if (!talks && !walk)
             {
             d = One(-1.95f, -3.2f, "m", 90f); e = One(-0.55f, -3.2f, "f", 270f); g = One(-3.3f, -4.6f, "f", 160f); f = One(2.6f, 1.5f, "m", 200f); a = One(0.9f, 4f, "f", 90f); b = One(2.3f, 4f, "m", 270f);
             if (all.Count < 6) yield break;
@@ -166,6 +169,113 @@ namespace Friendvale.EditorTools
                     }
                     catch (Exception x) { wrong = x.ToString(); }
                 });
+                if (walk)
+                {
+                    var shots = new StringBuilder();
+                    int spoken = Language.Now;
+                    Speech.OnlyNew = true;
+                    foreach (int language in new[] { Language.English, Language.Bangla })
+                    {
+                        Language.Now = language;
+                        crowd.Clear();
+                        crowd.Afresh();
+                        crowd.Begin(33);        // the same people both times
+                        all.Clear();
+                        walks.LedMove = Vector2.zero;
+                        walks.cameraDistance = 3.6f;
+                        // The pavement before the shops: 952.8 to 954.8, and the paving up to the shop windows at 949.5.
+                        Vector3 In(float x, float z) => new Vector3(x, MapLayout.HeightAt(x, z), z);
+                        feet.enabled = false;
+                        player.transform.SetPositionAndRotation(In(954.4f, 983.5f) + Vector3.up * 0.3f, Quaternion.identity);
+                        feet.enabled = true;
+                        walks.Face(0f);
+                        for (int i = 0; i < 150; i++) yield return null;       // the houses near here load
+                        Object.FindFirstObjectByType<GrassField>().FillNow(cam.transform.position);
+                        Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
+                        Citizen Who(string voice, float x, float z, float turn)
+                        {
+                            var p = In(x, z) - middle;
+                            var one = One(p.x, p.z, voice.Substring(0, 1), turn);
+                            if (one == null) return null;
+                            one.SpeaksAs(voice);
+                            one.Stays(600f);
+                            one.Hot = one.Brave = one.Kind = 0.5f;
+                            return one;
+                        }
+                        a = Who("m1", 951.9f, 997f, 90f); b = Who("f1", 953.3f, 997f, 270f);
+                        var tired = Who("f2", 953.4f, 1012f, 180f);
+                        var phones = Who("m2", 952.2f, 1010.5f, 140f);
+                        var stared = Who("m4", 952f, 1021.5f, 140f);
+                        var bumped = Who("m3", 954.1f, 1027.5f, 25f);
+                        var far1 = Who("m1", 966.2f, 1016f, 180f); var far2 = Who("f3", 966.2f, 1036f, 180f);
+                        if (all.Count < 8) { Debug.LogError($"[Friendvale] Only {all.Count} of 8 people found room."); break; }
+                        for (var w = Dress(); w.MoveNext();) yield return null;
+                        float yaw = 0f, since = 0f, quiet = 0f;
+                        int part = 0;
+                        var heard = new HashSet<string>();
+                        shots.AppendFormat(c, "{0};{1}\n", Language.Code, picture + 1);
+                        void Goes(Vector3 to, float push)
+                        {
+                            var way = to - player.transform.position;
+                            float turn = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg - yaw) * Mathf.Deg2Rad;
+                            walks.LedMove = new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * push;
+                        }
+                        void Then(float t) { part++; since = t; quiet = 0f; Debug.Log($"[Friendvale] Film, {Language.Code}: part {part} at {t:0.0} s, z {player.transform.position.z:0.0}."); }
+                        for (var s = Shot(70f, t =>
+                        {
+                            var at = player.transform.position;
+                            // The thumb turns the view to whoever it is about, as long as they are ahead.
+                            Citizen about = part == 0 ? b : part == 1 ? tired : part == 2 ? phones : part == 3 ? stared : bumped;
+                            var see = about.Place - at;
+                            float want = see.z < 0.4f ? 0f : Mathf.Clamp(Mathf.Atan2(see.x, see.z) * Mathf.Rad2Deg, -62f, 35f) * Mathf.InverseLerp(11f, 4f, see.magnitude);
+                            yaw = Mathf.MoveTowards(yaw, Mathf.Lerp(yaw, want, 1f - Mathf.Exp(-3f / Rate)), 75f / Rate);
+                            walks.Face(yaw);
+                            if (part == 3 && stared.Talk.Words != null) heard.Add(stared.Talk.Words);
+                            bool said = all.Exists(p => p.Talk.Now);
+                            quiet = said ? 0f : quiet + 1f / Rate;
+                            float past = t - since;
+                            if (part == 0)
+                            {
+                                if (t == 0f) { a.Chats(b); far1.Heads(In(966.2f, 990f), 1.3f); far2.Heads(In(966.2f, 1000f), 1.2f); }
+                                Goes(In(954.4f, at.z + 5f), t < 0.3f ? 0f : 0.36f);
+                                if (t > 4f && a.Does != Citizen.Doing.Chat && quiet > 0.1f) { Then(t); tired.Heads(In(953.4f, 985f), 1.15f); }
+                            }
+                            else if (part == 1)
+                            {
+                                Goes(In(954.4f, at.z + 5f), 0.42f);
+                                if (past > 0.8f && past < 0.8f + 1.5f / Rate) tired.Mutters();
+                                if (past > 2f && quiet > 0.2f) { Then(t); crowd.Afresh(); phones.Calls(); }
+                            }
+                            else if (part == 2)
+                            {
+                                Goes(In(954.4f, at.z + 5f), at.z > 1014.5f ? 0f : 0.36f);
+                                if (past > 3f && phones.Talk.Now) since = t - 3f;
+                                if (past > 3f && quiet > 1.6f) Then(t);
+                            }
+                            else if (part == 3)
+                            {
+                                var to = stared.Place;
+                                bool near = (to - at).magnitude < 1.9f;
+                                Goes(to, near ? 0f : 0.42f);
+                                if (heard.Count > 1 && quiet > 0.4f || past > 20f) Then(t);
+                            }
+                            else if (part == 4 || part == 6)
+                            {
+                                Goes(bumped.Place, 0.55f);
+                                if (bumped.Talk.Now || past > 9f) Then(t);
+                            }
+                            else
+                            {
+                                walks.LedMove = Vector2.zero;
+                                if (quiet > (part == 5 ? 0.5f : 1.2f)) { if (part == 5) Then(t); else over = true; }
+                            }
+                        }); s.MoveNext();) yield return null;
+                        did.Add("|");
+                    }
+                    Language.Now = spoken;
+                    File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
+                    yield break;
+                }
                 if (talks)
                 {
                     walks.HasCamera = false;
@@ -292,6 +402,7 @@ namespace Friendvale.EditorTools
                 SunPictures.End();
                 File.WriteAllText(Path.Combine(folder, "sound.txt"), log.ToString());
                 Object.Destroy(stage.gameObject);
+                Speech.OnlyNew = false;
                 walks.Led = false;
                 walks.HasCamera = true;
                 cam.fieldOfView = fov;

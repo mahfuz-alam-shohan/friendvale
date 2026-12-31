@@ -22,14 +22,16 @@ Drafts written on 29 December 2026 from the game's branch `all` and the server's
 - **Data safety:** sent to Google. The answers are in `data-safety.csv`; change that file and send it again when the game or server keeps something new.
 - **Closed test:** 0.1.122 waits there as a draft. The other forms in `google-forms.md`, the testers and the countries can only be set in Play Console by hand.
 
-The owner chose: age 13 and over, Softora of Bangladesh as the maker, answers within 7 days.
+The owner chose on 29 December: age 13 and over, Softora of Bangladesh as the maker, answers within 7 days. On 31 December they chose fist fights, death and "Full swearing like GTA" for
+the townspeople (branch `townsfolk`). That doesn't fit 13: with a build that holds that branch, the drafts now say **adults only (18 and over)**, for the owner to confirm and send. What is
+saved in Play Console and live on softora.cc still says 13.
 
 ## Gaps for the owner
 
 1. Legal name or company, and country
 2. Developer name as it stands on Google Play
 3. A contact email address that players may see
-4. The youngest age (the drafts say 13)
+4. The youngest age (the drafts say 18 for the build with the townspeople, 13 before it)
 5. In how many days support answers and a town is deleted
 6. The Google Play link and the pages' dates, when there are any
 

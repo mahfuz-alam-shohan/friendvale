@@ -60,7 +60,7 @@ Everything between the game and our server travels encrypted. The server never s
 
 **Children**
 
-Friendvale isn't made for children under 13, and we don't knowingly collect their data. If you think a child has given us data, write to us and we will delete what we can find. [CHECK: must match the ages you choose in Play Console]
+Friendvale is made for adults (18 and over), and we don't knowingly collect their data. If you think a child has given us data, write to us and we will delete what we can find. [CHECK: must match the ages you choose in Play Console]
 
 **Changes**
 

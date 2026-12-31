@@ -1,16 +1,13 @@
-# Talks of two, in English. "= name voiceA voiceB pace": pace is how fast A leaves in the end (m/s). Then a row a line, in the order they are said:
-# who (! after the fall), seconds of silence before it, the move (- for any talking move), the words.
-= gym m1 f1 1.5
-A 0.2 talk_excited Big news. I joined a gym!
-B 0.15 laugh You? When?
-A 0.35 talk_calm Eight months ago.
-B 0.45 talk_easy Ooh! And how's it going?
-A 0.2 talk_excited Amazing! I walk past it every single day.
-B 0.6 talk_calm Past it.
-A 0.3 talk_tell There's a bakery next door! It's a trap!
-B 0.35 talk_easy So you pay the gym... to visit a bakery.
-A 0.3 talk_excited It is the most expensive doughnut in town, and I earned it!
-B 0.45 talk_calm Did it come with sprinkles?
-A 0.35 talk_excited Fine! I'm going in. Right now. Watch me!
-A! 0 - Whoa, whoa, whoa, whoa! Oof!
-B! 0.1 laugh There it is! First sit-up of the year!
+# Talks overheard in the street, in English. They begin in the middle and end without a point. "= name voiceA voiceB pace": pace is how fast A walks off in the end
+# (m/s, 0 stays); voiceB "-" is half a telephone call, the pauses are the other half. Then a row a line, in the order they are said: who, seconds of
+# silence before it (below 0: cuts in that long before the other has finished), the move (- for any talking move), the words.
+= friday m1 f1 1.9
+A 0 talk_angry No, no, no. You said Friday.
+B 0.1 shrug I said maybe Friday.
+A -0.15 talk_rage It's fucking Tuesday!
+B 0.1 talk_angry Okay, keep your voice down! It's forty bucks.
+A -0.2 refuse Every time. Every fucking time with you.
+= late m2 - 0
+A 0.2 - Five minutes, bro. I already left.
+A 1.3 - What? No, that's... that's traffic.
+A 1 - Don't start, man. I said I'm coming.

@@ -13,7 +13,8 @@ judged by measurements only, so the owner's ear decides.
 | Car door opening and shutting | made in code; the shut has a real thud in it |
 | Engine: 4 speeds, each with and without gas; electric car; tyres; horn | made in code |
 | Wind, leaves, button taps | made in code |
-| Townspeople's words: 896 lines, 6 speakers | computer-made speech (Kokoro, on our own computer), checked by a speech recogniser, not by an ear |
+| Townspeople's words: 896 lines, 6 speakers | computer-made speech (Kokoro, on our own computer), checked by a speech recogniser, not by an ear; the owner finds them robotic, to be replaced |
+| Street sample: 13 lines in English, 13 in Bangla, 6 speakers each | ElevenLabs, acted; not judged yet |
 | Punches (3), mayonnaise squelches (3) | made in code (`tools/sound/fights.py`) |
 
 Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is made again with `python3 tools/sound/make.py SOURCES sample.wav`
@@ -50,6 +51,11 @@ the camera. While a bird sings near by, the birds all around go down to half.
 `Resources/Say/<speaker>/<situation>_<nn>.ogg`, named with their length and loudness by `Townsfolk/speech.txt`; the mouth follows those letters. `Speech` picks a line
 that wasn't heard lately, `Voices` plays it where the speaker stands. To add lines: `tools/voices/lines.py`, then `make.py`, `check.py` (a speech recogniser listens to every
 one), `pack.py`. `left_out.txt` holds the unclear ones.
+
+What is said now (31 December) is recorded with ElevenLabs instead, with the owner's credits: short street talk in English and spoken Bangla, not jokes. Talks and telephone calls stand in
+`tools/voices/talks/<language>.txt`, what single people say (bumped, stared at, muttering) in `tools/voices/street/<language>.txt`; `tools/voices/talks.py FOLDER` levels and packs both.
+Swearing is wanted ("Full swearing like GTA"), without insults about religion, race, nationality, disability or sexuality and without sexual threats. Where a voice has no new line yet,
+English falls back on the older recordings and Bangla stays silent. Don't record more until the owner has judged the street film; look at the credits first, never buy any.
 
 ## A film with sound
 

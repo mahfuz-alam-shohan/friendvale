@@ -31,6 +31,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     Bangla letters join: `tools/menu/bangla.py` works out every word the game uses and puts its shapes on the sheet; run it again after any new Bangla text (a test finds missing words).
     The 24 sample lines were made with the owner's ElevenLabs credits; the old 896 (Kokoro, free) can't act. Whether all lines are made that way is the owner's choice. Recordings: ask the owner's
     project folder `friendvale/townsfolk/sample-voices`.
+  - *Street talk* (owner, 22:07 and 22:19 Dhaka): the scripted jokes were rejected ("Mf this is what we talk in road?"); they want talk as on a real street, "Full swearing like GTA". So:
+    overheard halves of calls, quarrels already going, muttering, short answers to the player, 3 to 10 words. Never insults about religion, race, nationality, disability or sexuality, no
+    sexual threats. One sample first (`film` = `walk`, Park Row, once in each language, `StreetFilm.cs`); record nothing more until it is judged. New in the game for it: `Speech.Street` (a bank for
+    each language), calls for one (`Dialogue`, voiceB `-`), lines that cut in (pause below 0), `Citizen`: stared at, followed, pushed, muttering, shy or hot-headed variants (`_shy`, `_hot`).
+    Store drafts say strong language and adults only now; what is live still says 13.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.

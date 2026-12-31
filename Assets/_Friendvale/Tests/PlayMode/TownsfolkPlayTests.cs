@@ -115,16 +115,16 @@ namespace Friendvale.Tests
             d.Chats(e);
             var heard = new List<string>();
             int most = 0;
-            for (float t = 0f; t < 60f && heard.Count < 13; t += Time.deltaTime)
+            for (float t = 0f; t < 60f && heard.Count < 5; t += Time.deltaTime)
             {
                 yield return null;
-                int now = 0;
                 foreach (var c in crowd.All)
-                    if (c.Talk.Words != null) { now++; if (!heard.Contains(c.Talk.Words)) heard.Add(c.Talk.Words); }
-                most = Mathf.Max(most, now);
+                    if (c.Talk.Words != null && !heard.Contains(c.Talk.Words)) heard.Add(c.Talk.Words);
+                // Those of one talk may cut in; two talks are never heard at once.
+                most = Mathf.Max(most, (a.Talk.Words != null || b.Talk.Words != null ? 1 : 0) + (d.Talk.Words != null || e.Talk.Words != null ? 1 : 0));
             }
             Debug.Log($"[Friendvale] Heard {heard.Count} lines in order: {string.Join(" / ", heard)}");
-            var turns = Dialogue.All(Language.Now)[0].Turns.Select(t => t.Line.Text).ToList();
+            var turns = Dialogue.All(Language.Now).First(d => !d.Call).Turns.Select(t => t.Line.Text).ToList();
             CollectionAssert.AreEqual(turns, heard.Take(turns.Count).ToList());
             Assert.AreEqual(1, most, "two talked at once");
         }

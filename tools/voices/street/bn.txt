@@ -1,0 +1,7 @@
+# What single people say in the street: voice, situation (Citizen.Says; _hot and _shy for those of that temper), the words. The rows of one voice
+# and situation are numbered from 00 in the order they stand; the recording is <language>/<voice>_<situation>_00.wav.
+m3 bump ওই মিয়া! চোখ কি পকেটে রাখছেন?
+m3 bump_again আবার? ওই শালা কুত্তার বাচ্চা, আরেকবার লাগা খালি!
+m4 stare কী দেখস? চিনস আমারে?
+m4 stare_again যা, ভাগ! মেজাজ খারাপ করিস না।
+f2 mutter সারাদিন খাটাইয়া মারে... বালের চাকরি।

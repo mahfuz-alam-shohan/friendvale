@@ -28,6 +28,8 @@ namespace Friendvale.Townsfolk
         public Transform Player => transform;
         public IFighter PlayerFighter { get; private set; }
         public Vector3 PlayerGoing { get; private set; }
+        /// <summary>Walks against somebody or something, who stops them: that is a shove too.</summary>
+        public bool PlayerPushes => player.HeldMove.sqrMagnitude > 0.12f;
         /// <summary>In a car, climbing or waking up: nobody to greet or bump into.</summary>
         public bool PlayerAway => !player.enabled || PlayerHealth.Current != null && PlayerHealth.Current.Waking;
         public bool PlayerMessy => messy > 0f;
@@ -254,10 +256,11 @@ namespace Friendvale.Townsfolk
         float rests;
         readonly Dictionary<string, float> told = new Dictionary<string, float>();
 
-        /// <summary>A talk for these two that wasn't heard lately, when nobody else is talking. Null: not now.</summary>
+        /// <summary>A talk for these two, or a call for one, that wasn't heard lately, when nobody else is talking. Null: not now.</summary>
         internal Dialogue Floor(Citizen who, Citizen with, out bool turned)
         {
             turned = false;
+            if (floor == who) floor = null;
             if (floor != null || rests > 0f || Flat(who.Place - transform.position) > 18f) return null;
             foreach (var c in All) if (c.Talk.Now) return null;
             var from = Dialogue.All(Language.Now);
@@ -266,7 +269,8 @@ namespace Friendvale.Townsfolk
             for (int i = 0; i < from.Count; i++)
             {
                 var d = from[(start + i) % from.Count];
-                if (told.TryGetValue(d.Name, out float when) && Time.time - when < 600f || !d.Fits(who.Voice, with.Voice, out turned)) continue;
+                if (told.TryGetValue(d.Name, out float when) && Time.time - when < 600f) continue;
+                if (with == null ? !d.Call || d.VoiceA[0] != who.Voice[0] : !d.Fits(who.Voice, with.Voice, out turned)) continue;
                 told[d.Name] = Time.time;
                 floor = who;
                 return d;

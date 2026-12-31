@@ -20,7 +20,7 @@ namespace Friendvale.Townsfolk
         public float Health { get; internal set; } = 1f;
         /// <summary>0 to 1 each: stands up to things; quick to anger; cares for others.</summary>
         public float Brave, Hot, Kind;
-        /// <summary>Which of the recorded voices, "m1" to "f3".</summary>
+        /// <summary>Which of the recorded voices, "m1" to "f4".</summary>
         public string Voice { get; private set; }
         public Talk Talk { get; } = new Talk();
         /// <summary>Seconds since dying.</summary>
@@ -58,9 +58,8 @@ namespace Friendvale.Townsfolk
             c.Body.Wear(Wardrobe.Catalog.FromNumber(number));
             var look = c.Body.Look;
             int head = look.Head.Length > 0 ? look.Head[look.Head.Length - 1] - '0' : 1;
-            c.Voice = look.Sex + (1 + (head - 1) % 3);
-            // The fourth face borrows the first one's voice, a little deeper; nobody sounds quite like the next with the same voice.
-            c.Talk.Pitch = (head > 3 ? 0.92f : 1f) * c.Roll(0.97f, 1.04f);
+            c.Voice = look.Sex + (1 + (head - 1) % 4);
+            c.Talk.Pitch = c.Roll(0.98f, 1.03f);      // nobody sounds quite like the next with the same voice
             c.Brave = c.Roll(0f, 1f); c.Hot = c.Roll(0f, 1f); c.Kind = c.Roll(0f, 1f);
             c.Body.Move(at, turn, true, 0f, false);
             c.Stroll();
@@ -304,6 +303,7 @@ namespace Friendvale.Townsfolk
             if (clock > 0f) return;
             // Time for something else: a word with somebody near, the phone, or a look round.
             clock = Roll(8f, 30f);
+            if (Chance(0.3f)) Says("mutter", 0.75f);      // to themselves, walking on
             var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free);
             if (near != null && Chance(0.75f)) { Chats(near); return; }
             if (Chance(0.4f)) { Phones(); return; }
@@ -318,17 +318,31 @@ namespace Friendvale.Townsfolk
             goes = false;
             clock = Roll(9f, 22f);
             words = Roll(0.5f, 2f);
+            call = null;
             Act("phone", looks: false, fade: 0.45f);
         }
         float words;
 
+        Dialogue call;          // the half of it that is heard here
+        int told;
+
         void StepPhone()
         {
-            if (clock <= 0f && !Talk.Now) { EndAct(); Stroll(); return; }
-            Pause(ref words, () => { Says("phone", 0.85f); return Roll(1.4f, 3.5f); });      // listens between the sentences
+            if (Talk.Now) return;
+            if (call == null && clock <= 0f) { EndAct(); Stroll(); return; }
+            if ((words -= Time.deltaTime) > 0f) return;
+            if (call == null)
+            {
+                call = Crowd.Floor(this, null, out _);
+                told = 0;
+                words = call == null ? 1.5f : call.Turns[0].Pause;
+                return;
+            }
+            if (told == call.Turns.Count) { call = null; words = 99f; clock = Roll(1.5f, 4f); return; }
+            Crowd.Words++;
+            Talk.Say(call.Turns[told++].Line, 1f);
+            words = told < call.Turns.Count ? call.Turns[told].Pause : 0.3f;       // the other end speaks
         }
-
-        void Pause(ref float left, Func<float> then) { if (Talk.Now) return; left -= Time.deltaTime; if (left <= 0f) left = then(); }
 
         // ---------------------------------------------------------------- a chat of two
 
@@ -338,7 +352,7 @@ namespace Friendvale.Townsfolk
         /// <summary>The one who answers, for the colour of their words.</summary>
         internal bool Second => scene != null ? scene.B == this : laughsAt != null;
         /// <summary>This talk is being heard, its end included.</summary>
-        internal bool Plays => scene != null && (Does == Doing.Chat || scene.B.laughsAt == scene);
+        internal bool Plays => call != null && Does == Doing.Phone || scene != null && (Does == Doing.Chat || scene.B.laughsAt == scene);
 
         public void Chats(Citizen with) { Meet(with, true); with.Meet(this, false); }
 
@@ -380,12 +394,15 @@ namespace Friendvale.Townsfolk
             Face(other.Place, dt, 120f);
             if (!opens || !other.acting) return;
             if (scene == null) { Waits(dt); return; }
-            // Nobody begins before the other has finished.
-            if (scene.A.Talk.Now || scene.B.Talk.Now || (scene.Wait -= dt) > 0f) return;
+            // Nobody begins before the other has finished, unless it is written that they cut in.
+            float left = Mathf.Max(scene.A.Talk.Left, scene.B.Talk.Left);
+            if (scene.Wait < 0f ? left > -scene.Wait : left > 0f || (scene.Wait -= dt) > 0f) return;
             var what = scene.What;
             if (scene.Next == what.Turns.Count)
             {
+                if (left > 0f) return;
                 if (what.Fall != null && scene.Spilt) scene.A.Leaves(scene);
+                else if (what.Fall == null && what.Pace > 0f) scene.A.Storms(what.Pace);
                 else if (Crowd.MayQuarrel && Hot + other.Hot > 1.25f && Chance(0.4f)) Quarrel(other);
                 else Parts();
                 return;
@@ -502,6 +519,24 @@ namespace Friendvale.Townsfolk
             with.clock = 9f;
         }
 
+        /// <summary>Walks off in anger and leaves the other standing.</summary>
+        void Storms(float fast)
+        {
+            var with = other;
+            scene = with.scene = null;
+            Stroll();
+            glad = -0.8f;
+            pace = fast;
+            clock = 14f;
+            Head(goal, pace);
+            with.EndAct();
+            with.Does = Doing.Stand;
+            with.goes = false;
+            with.facing = this;
+            with.clock = 5f;
+            with.Act("shrug");
+        }
+
         /// <summary>From words to blows.</summary>
         internal void Quarrel(Citizen with)
         {
@@ -524,8 +559,29 @@ namespace Friendvale.Townsfolk
         {
             if (Talk.Now && !over || hush > 0f && Does != Doing.Thrown) return 0f;
             if (!Crowd.MaySpeak(this, over)) return 0f;
-            return Talk.Say(Voice, situation, loud, dice);
+            // The hot and the timid have words of their own, where there are any.
+            string own = situation + (Hot > 0.6f ? "_hot" : Brave < 0.35f ? "_shy" : "");
+            return Talk.Say(Voice, Speech.Of(Voice, own).Count > 0 ? own : situation, loud, dice);
         }
+
+        /// <summary>Has turned to the player.</summary>
+        public bool Facing => facing != null && facing == Crowd.PlayerFighter;
+        /// <summary>For films and tests: that voice and no other.</summary>
+        public void SpeaksAs(string voice) => Voice = voice;
+        /// <summary>For films and tests: stands here for so long.</summary>
+        public void Stays(float seconds) { EndAct(); Does = Doing.Stand; goes = false; facing = null; clock = greeted = seconds; }
+        /// <summary>For films and tests: walks there, and on from there as they like.</summary>
+        public void Heads(Vector3 to, float fast)
+        {
+            Stroll();
+            pace = fast;
+            clock = greeted = 90f;
+            Node = Crowd.Map.Nearest(to);
+            Head(to, fast);
+        }
+        /// <summary>For films and tests: a word to themselves, walking.</summary>
+        public void Mutters() => Says("mutter", 0.75f);
+        public void Calls() { Phones(); words = 0.2f; }
 
         // ---------------------------------------------------------------- the player and others near
 
@@ -548,13 +604,54 @@ namespace Friendvale.Townsfolk
             d.y = 0f;
             float far = d.magnitude;
             var goingAt = Crowd.PlayerGoing;
-            if (far < 0.78f && bumpedFor <= 0f && Vector3.Dot(goingAt, -d) > 0.9f * far) { Bumped(d / Mathf.Max(0.01f, far), goingAt.magnitude); return; }
-            if (greeted > 0f || far > 3.4f || !Free) return;
-            float ahead = Vector3.Dot(d / Mathf.Max(0.01f, far), new Vector3(Mathf.Sin(turn * Mathf.Deg2Rad), 0f, Mathf.Cos(turn * Mathf.Deg2Rad)));
+            bool into = Vector3.Dot(goingAt, -d) > 0.9f * far || Crowd.PlayerPushes && Vector3.Dot(p.forward, -d) > 0.8f * far;
+            if (far < 0.78f && bumpedFor <= 0f && into) { Bumped(d / Mathf.Max(0.01f, far), Mathf.Max(1f, goingAt.magnitude)); return; }
+            Followed(d, far, goingAt);
+            // Somebody stands there and looks at them: they bear it for a moment.
+            var eyes = p.forward;
+            bool stares = far < 3f && Does != Doing.Chat && Does != Doing.Phone && goingAt.sqrMagnitude < 0.1f && Vector3.Dot(eyes, -d) > 0.9f * far;
+            stared = stares || stared < 0f ? stared + Time.deltaTime : Mathf.Max(0f, stared - Time.deltaTime);
+            if (stares && Free && stared > (stares2 ? 3f : 2f) && !Talk.Now)
+            {
+                float took = Says(stares2 ? "stare_again" : "stare", 1.1f);
+                if (took == 0f) return;
+                stared = 0f;
+                facing = Crowd.PlayerFighter;
+                greeted = 60f;
+                EndAct();
+                Does = Doing.Stand;
+                goes = false;
+                glad = -0.6f;
+                clock = took + 4f;
+                if (stares2) Act("refuse", quick: 1.1f);
+                stares2 = !stares2;
+                return;
+            }
+            if (greeted > 0f || far > 3.4f || !Free || stared > 0.3f) return;
+            float ahead = Vector3.Dot(d / Mathf.Max(0.01f, far), Before);
             if (ahead < 0.3f) return;
             greeted = Roll(50f, 110f);
             if (Crowd.PlayerMessy && Chance(0.8f)) { Greets("mayo_seen", d); return; }
             if (Chance(0.65f)) Greets(Hot > 0.72f && Kind < 0.5f ? "greet_grumpy" : "greet", d);
+        }
+
+        float stared, followed;
+        bool stares2;       // it has been said once
+        Vector3 Before => new Vector3(Mathf.Sin(turn * Mathf.Deg2Rad), 0f, Mathf.Cos(turn * Mathf.Deg2Rad));
+
+        /// <summary>The same steps behind them, all the way: they turn round.</summary>
+        void Followed(Vector3 d, float far, Vector3 going)
+        {
+            bool behind = Does == Doing.Walk && speed > 0.5f && far < 5f && Vector3.Dot(d, Before) < -0.6f * far && Vector3.Dot(going, Before) > 0.6f;
+            followed = behind ? followed + Time.deltaTime : Mathf.Max(0f, followed - Time.deltaTime * 0.5f);
+            if (followed < 7f) return;
+            followed = -12f;
+            if (Says("followed", 1.1f) == 0f) return;
+            facing = Crowd.PlayerFighter;
+            Does = Doing.Stand;
+            goes = false;
+            glad = -0.5f;
+            clock = Roll(2.5f, 4f);
         }
 
         void Greets(string how, Vector3 d)
@@ -575,6 +672,7 @@ namespace Friendvale.Townsfolk
         {
             bumpedFor = 1.6f;
             bumps++;
+            stared = -5f;       // what they say about that comes first
             Mover.Jolt(At(-way), Mathf.Clamp01(0.25f + fast * 0.09f), Chance(0.5f) ? 0.4f : -0.4f);
             Noises.Say("knock_soft", Place + Vector3.up, 0.25f);
             facing = Crowd.PlayerFighter;

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Puts written and recorded talks of two into the game (Code/Runtime/Townsfolk/Dialogue.cs): makes the lines of one talk equally loud, packs
-them as ogg in Art/Sound/Resources/Say/talks_<language>, and writes Data/Townsfolk/Resources/Townsfolk/talks_<language>.txt.
+"""Puts what is written and recorded for the street into the game: talks and telephone calls (Dialogue.cs) and what single people say (Speech.cs).
+Makes the lines about equally loud, packs them as ogg in Art/Sound/Resources/Say/talks_<language> and street_<language>, and writes the tables
+of the same names in Data/Townsfolk/Resources/Townsfolk.
 
-  python3 tools/voices/talks.py <folder with the recordings: <language>/<talk>_01.wav ...> [language ...]
+  python3 tools/voices/talks.py <folder with the recordings: <language>/<talk>_01.wav, <language>/<voice>_<situation>_00.wav ...> [language ...]
 
-The words, pauses and moves are in tools/voices/talks/<language>.txt; a talk without recordings is left out. Needs numpy, soundfile, ffmpeg."""
+The words are in tools/voices/talks/<language>.txt and tools/voices/street/<language>.txt; what has no recording is left out. Needs numpy, soundfile, ffmpeg."""
 import hashlib, os, subprocess, sys
 import numpy as np, soundfile as sf
 
@@ -40,10 +41,53 @@ def loudness(x, r):
     return "".join(chr(65 + int(round(v * 25))) for v in l)
 
 
+def clip(wav, to, name):
+    """One recording into the game; its seconds and loudness."""
+    x, r = sf.read(wav)
+    x = level(x if x.ndim == 1 else x.mean(1), r)
+    out = os.path.join(to, name + ".ogg")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(r), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
+                    "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", out], input=x.astype("<f4").tobytes(), check=True)
+    meta(out)
+    return f"{len(x) / r:.2f}", loudness(x, r)
+
+
+def begin(kind):
+    to = os.path.join(base, "Art/Sound/Resources/Say", kind)
+    os.makedirs(to, exist_ok=True); meta(to, FOLDER)
+    return to
+
+
+def finish(kind, to, rows, kept):
+    for f in os.listdir(to):
+        if f.endswith(".ogg") and f[:-4] not in kept:
+            os.remove(os.path.join(to, f)); os.remove(os.path.join(to, f + ".meta"))
+    table = os.path.join(base, f"Data/Townsfolk/Resources/Townsfolk/{kind}.txt")
+    open(table, "w", encoding="utf-8").write("\n".join(rows) + "\n")
+    meta(table)
+    print(kind, len(kept), "lines")
+
+
+def street(folder, code):
+    kind = "street_" + code
+    to, rows, kept, many = begin(kind), [], set(), {}
+    for row in open(os.path.join(repo, "tools/voices/street", code + ".txt"), encoding="utf-8"):
+        row = row.strip()
+        if not row or row[0] == "#": continue
+        who, what, words = row.split(" ", 2)
+        n = many.get((who, what), 0); many[who, what] = n + 1
+        wav = os.path.join(folder, code, f"{who}_{what}_{n:02}.wav")
+        if not os.path.exists(wav): continue
+        seconds, loud = clip(wav, to, f"{who}_{what}_{n:02}")
+        kept.add(f"{who}_{what}_{n:02}"); rows.append(f"{who}/{what}_{n:02} {seconds} {loud} {words}")
+    finish(kind, to, rows, kept)
+
+
 def main(folder, codes):
     for code in codes:
-        to = os.path.join(base, "Art/Sound/Resources/Say/talks_" + code)
-        os.makedirs(to, exist_ok=True); meta(to, FOLDER)
+        street(folder, code)
+        kind = "talks_" + code
+        to = begin(kind)
         rows, name, n, kept = [], None, 0, set()
         for row in open(os.path.join(repo, "tools/voices/talks", code + ".txt"), encoding="utf-8"):
             row = row.strip()
@@ -56,21 +100,10 @@ def main(folder, codes):
             if not there: continue
             n += 1
             who, pause, move, words = row.split(" ", 3)
-            clip = f"{name}_{n:02}"
-            x, r = sf.read(os.path.join(folder, code, clip + ".wav"))
-            x = level(x if x.ndim == 1 else x.mean(1), r)
-            out = os.path.join(to, clip + ".ogg")
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(r), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
-                            "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", out], input=x.astype("<f4").tobytes(), check=True)
-            meta(out); kept.add(clip + ".ogg")
-            rows.append(f"{who} {pause} {len(x) / r:.2f} {move} {loudness(x, r)} {words}")
-        for f in os.listdir(to):
-            if f.endswith(".ogg") and f not in kept:
-                os.remove(os.path.join(to, f)); os.remove(os.path.join(to, f + ".meta"))
-        table = os.path.join(base, f"Data/Townsfolk/Resources/Townsfolk/talks_{code}.txt")
-        open(table, "w", encoding="utf-8").write("\n".join(rows) + "\n")
-        meta(table)
-        print(code, len(kept), "lines")
+            seconds, loud = clip(os.path.join(folder, code, f"{name}_{n:02}.wav"), to, f"{name}_{n:02}")
+            kept.add(f"{name}_{n:02}")
+            rows.append(f"{who} {pause} {seconds} {move} {loud} {words}")
+        finish(kind, to, rows, kept)
 
 
 main(sys.argv[1], sys.argv[2:] or ["en", "bn"])

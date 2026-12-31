@@ -7,7 +7,8 @@ namespace Friendvale.Townsfolk
 {
     /// <summary>
     /// What people can say: which recordings there are of every speaker for every situation, how long they last and how loud they
-    /// are from moment to moment, so that a jaw moves with the words even where nothing is heard. Made by tools/voices/pack.py.
+    /// are from moment to moment, so that a jaw moves with the words even where nothing is heard. The street's words are written and spoken anew
+    /// for each language (street_en, street_bn: tools/voices/talks.py); English falls back on the older recordings (tools/voices/pack.py).
     /// </summary>
     public static class Speech
     {
@@ -23,6 +24,7 @@ namespace Friendvale.Townsfolk
         }
 
         const string Folder = "Townsfolk/speech";
+        static readonly Dictionary<string, List<Line>>[] streets = new Dictionary<string, List<Line>>[2];
         static Dictionary<string, List<Line>> all;
         static readonly Queue<string> lately = new Queue<string>();
 
@@ -46,9 +48,39 @@ namespace Friendvale.Townsfolk
             }
         }
 
+        /// <summary>Rows "m3/bump_00 seconds loudness words"; the recording is Say/street_en/m3_bump_00.</summary>
+        static Dictionary<string, List<Line>> Street(int language)
+        {
+            if (streets[language] != null) return streets[language];
+            var bank = streets[language] = new Dictionary<string, List<Line>>();
+            string code = language == Language.Bangla ? "bn" : "en";
+            var file = Resources.Load<TextAsset>("Townsfolk/street_" + code);
+            if (file == null) return bank;
+            foreach (string raw in file.text.Split('\n'))
+            {
+                var p = raw.Trim().Split(new[] { ' ' }, 4);
+                if (p.Length != 4) continue;
+                string key = p[0].Substring(0, p[0].LastIndexOf('_'));
+                if (!bank.TryGetValue(key, out var list)) bank[key] = list = new List<Line>();
+                list.Add(new Line { Name = $"street_{code}/{p[0].Replace('/', '_')}", Seconds = float.Parse(p[1], CultureInfo.InvariantCulture), Loud = p[2], Text = p[3] });
+            }
+            return bank;
+        }
+
+        /// <summary>Everything written for the street in a language, for the tests.</summary>
+        internal static IEnumerable<Line> Written(int language) { foreach (var list in Street(language).Values) foreach (var line in list) yield return line; }
+
+        /// <summary>For films: none of the older recordings.</summary>
+        internal static bool OnlyNew;
+
+        /// <summary>Speakers are "m1" to "f4". What isn't recorded yet in a language is left unsaid, rather than said in another.</summary>
         public static IReadOnlyList<Line> Of(string speaker, string situation)
         {
+            if (Street(Language.Now).TryGetValue(speaker + "/" + situation, out var said)) return said;
+            if (OnlyNew || Language.Now != Language.English) return Array.Empty<Line>();
             if (all == null) Read();
+            // The older recordings have three voices of a kind.
+            if (speaker[1] == '4') speaker = speaker[0] + "1";
             return all.TryGetValue(speaker + "/" + situation, out var list) ? list : (IReadOnlyList<Line>)Array.Empty<Line>();
         }
 
@@ -85,6 +117,8 @@ namespace Friendvale.Townsfolk
         public float Loudness { get; private set; }
         public Vector3 Place;
         public bool Now => Line != null;
+        /// <summary>Seconds until they have finished.</summary>
+        public float Left => Line == null ? 0f : (Line.Seconds - Mathf.Max(At, 0f)) / Pitch + Mathf.Max(-At, 0f);
         /// <summary>The words that are heard right now, or null.</summary>
         public string Words => Line != null && At >= 0f ? Line.Text : null;
         /// <summary>How far the jaw drops now, 0 to 1.</summary>

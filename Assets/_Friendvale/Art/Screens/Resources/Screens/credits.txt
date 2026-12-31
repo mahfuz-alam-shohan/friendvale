@@ -36,7 +36,8 @@ porch chimes: made for Friendvale with ElevenLabs.
 
 # The townspeople's voices
 Written for Friendvale and spoken by a computer with
-Kokoro-82M by hexgrad, Apache License 2.0.
+Kokoro-82M by hexgrad, Apache License 2.0, and with
+ElevenLabs.
 
 # Cars and machines
 "Executive Sedan", "Sport Sedan", "Hot Hatchback",

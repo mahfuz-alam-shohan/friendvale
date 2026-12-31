@@ -1,0 +1,7 @@
+# What single people say in the street: voice, situation (Citizen.Says; _hot and _shy for those of that temper), the words. The rows of one voice
+# and situation are numbered from 00 in the order they stand; the recording is <language>/<voice>_<situation>_00.wav.
+m3 bump Hey! Use your fucking eyes, man!
+m3 bump_again Touch me again, motherfucker. Go on!
+m4 stare What you lookin' at, eh?
+m4 stare_again No, seriously. Fuck off.
+f2 mutter Twelve hours on my feet... for this shit.

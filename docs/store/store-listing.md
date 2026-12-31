@@ -19,7 +19,7 @@ EXPLORE ON FOOT
 Walk or run past shops and homes, cross the square, and follow the road up onto the flyover. Jump, crouch, climb over low walls and wander out into meadows, woods and hills.
 
 THE TOWN TALKS BACK
-Townspeople walk, chat, phone, greet you and complain when you bump into them. Push your luck and it can end in a fist fight, and not everybody gets up again. There is no blood in Friendvale: what flies is mayonnaise.
+Townspeople walk, argue, phone and mutter, in English or Bangla, and they swear at you when you bump into them. Push your luck and it can end in a fist fight, and not everybody gets up again. There is no blood in Friendvale: what flies is mayonnaise. For adults: strong language and violence.
 
 GET INTO A CAR
 Six kinds of cars wait around the town, among them a hatchback, an SUV and a sport sedan. Open the door, get in and drive.
@@ -50,7 +50,7 @@ Cars by vinish.dev, CC BY 4.0, changed. All credits are in the game under Settin
 
 The first version of Friendvale:
 - A town to walk, climb and drive through
-- Townspeople who talk, react and fight back, with mayonnaise instead of blood
+- Townspeople who talk, swear, react and fight back, with mayonnaise instead of blood (strong language, for adults)
 - Eight faces, with clothes to mix
 - Six kinds of cars
 - Morning, noon, evening and night
