@@ -65,9 +65,9 @@ Shader "Friendvale/Mayo"
                 // It dries from the thin edge inwards, so it draws together instead of turning see-through.
                 half cover = s.a * saturate((s.b + 0.06h) * 5.0h + i.state.x * 6.0h - 5.0h);
                 half to = dot(half3(k, up), i.sun.xyz), shine = saturate(dot(half3(k, up), i.half_.xyz));
-                // Light goes a little way in and comes out yellower.
-                half3 soft = saturate(to * half3(0.72h, 0.75h, 0.82h) + half3(0.28h, 0.25h, 0.18h)) * shadow;
-                half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + FvAmbientUp(up) * i.half_.w * (0.62h + 0.38h * s.b));
+                // Light goes a little way in and comes out yellower, so on the side away from the sun it stays cream under a blue sky.
+                half3 soft = saturate(to * half3(0.60h, 0.64h, 0.74h) + half3(0.40h, 0.36h, 0.26h)) * shadow;
+                half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + FvAmbientUp(up) * half3(1.42h, 1.03h, 0.82h) * i.half_.w * (0.62h + 0.38h * s.b));
                 shine *= shine; shine *= shine; shine *= shine; half wide = shine; shine *= shine; shine *= shine;
                 c += _MainLightColor.rgb * ((0.05h * wide + 0.28h * shine) * i.state.y * shadow);
                 half shade = thrown * i.state.z * i.state.x * (1.0h - cover);

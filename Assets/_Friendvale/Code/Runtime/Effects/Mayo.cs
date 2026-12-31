@@ -42,6 +42,7 @@ namespace Friendvale
             public readonly ushort[] of = new ushort[StainCorners], tri = new ushort[StainTriangles * 3];
             public readonly Vector2[] uv = new Vector2[StainCorners], creeps = new Vector2[StainCorners];     // where it hit; how much further down it has crept in the end
             public readonly float[] thick = new float[StainCorners];
+            public readonly Vector3[] ups = new Vector3[StainCorners];      // the cloth's own way out, smoothed, as the body stands unbent
             public float age;
             public byte shape;
             public Vector3 along;       // the shape's own right hand, as the bone that carries it holds it
@@ -315,7 +316,35 @@ namespace Friendvale
                 }
                 got.triangles++;
             }
+            Even(got, up);
             return true;
+        }
+
+        /// <summary>
+        /// It runs over a shirt's edges and buttons as one skin: every corner leans the way its neighbours do, and what lies a little lower is
+        /// filled up to them. Without this the splat breaks in a hard line where the two sides of a shirt meet. Once for each stain.
+        /// </summary>
+        static void Even(Stain s, Vector3 up)
+        {
+            const float Reach = 0.035f, Deep = 0.02f;
+            var paints = s.on.Skin.Paints;
+            for (int i = 0; i < s.corners; i++)
+            {
+                var sum = Vector3.zero;
+                float higher = 0f, all = 0f;
+                for (int j = 0; j < s.corners; j++)
+                {
+                    var d = bent[s.of[j]] - bent[s.of[i]];
+                    float high = Vector3.Dot(d, up), share = 1f - (d.sqrMagnitude - high * high) / (Reach * Reach);
+                    if (share <= 0f || high > Deep * 2f || high < -Deep * 2f) continue;
+                    share *= share;
+                    sum += Numbers(paints[s.of[j]].Normal) * share;
+                    higher += Mathf.Clamp(high, -Deep, Deep) * share;
+                    all += share;
+                }
+                s.ups[i] = sum.sqrMagnitude > 1f ? sum.normalized : Numbers(paints[s.of[i]].Normal).normalized;
+                if (higher > 0f) s.thick[i] += higher / all;
+            }
         }
 
         static Vector3 Bent(in PlaceVertex v, Vector4[] rows)
@@ -472,7 +501,7 @@ namespace Friendvale
                     int of = s.of[k];
                     ref var place = ref s.on.Skin.Places[of];
                     var p = Bent(place, rows);
-                    var up = Turned(Numbers(s.on.Skin.Paints[of].Normal), Carries(place.Bones, place.Weights), rows).normalized;
+                    var up = Turned(s.ups[k], Carries(place.Bones, place.Weights), rows).normalized;
                     if (turned) up = body.rotation * up;
                     p = body.TransformPoint(p) + up * (0.003f + s.thick[k] * left);
                     // A little towards the eye, so that the folds of the finer mesh don't come through.

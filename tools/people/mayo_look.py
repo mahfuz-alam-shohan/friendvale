@@ -9,8 +9,8 @@ FS = "#version 330\n" + stage.COMMON + """
 in vec4 u; in vec3 L; in vec4 H; in vec4 s; in vec3 w; flat in vec2 cell; uniform sampler2D sheet; out vec4 o;
 void main(){ vec4 at=(clamp(u,.008,.992)+cell.xyxy)*.5; vec4 a=texture(sheet,at.xy); float thrown=texture(sheet,at.zw).a; vec2 k=a.rg*2.-1.; float up=sqrt(clamp(1.-dot(k,k),0.,1.)); vec3 N=vec3(k,up);
  float cover=a.a*clamp((a.b+.06)*5.+s.x*6.-5.,0.,1.), to=dot(N,L), sh=shadowAt(w+vec3(0,.02,0)), shine=clamp(dot(N,H.xyz),0.,1.);
- vec3 soft=clamp(to*vec3(.72,.75,.82)+vec3(.28,.25,.18),0.,1.)*sh; vec3 amb=mix(hor,sky,up);
- vec3 c=vec3(.95,.79,.42)*(sunCol*soft*.82+amb*H.w*(.62+.38*a.b)); shine=pow(shine,8.); float wide=shine; shine=pow(shine,4.); c+=sunCol*((.05*wide+.28*shine)*s.y*sh);
+ vec3 soft=clamp(to*vec3(.60,.64,.74)+vec3(.40,.36,.26),0.,1.)*sh; vec3 amb=mix(hor,sky,up);
+ vec3 c=vec3(.95,.79,.42)*(sunCol*soft*.82+amb*vec3(1.42,1.03,.82)*H.w*(.62+.38*a.b)); shine=pow(shine,8.); float wide=shine; shine=pow(shine,4.); c+=sunCol*((.05*wide+.28*shine)*s.y*sh);
  float shade=thrown*s.z*s.x*(1.-cover); vec3 q=srgb(tone(c)); o=vec4(q*cover,cover+shade*.42); }"""
 def quads(splats):
     out = []
@@ -25,11 +25,18 @@ def stain(q, P, N, at, way, size, shape, roll, sag=0.):
     at, way = np.array(at, float), np.array(way, float); way /= np.linalg.norm(way); o = at - way * .6; A, B, C = (P[q.T[:, i]] for i in range(3)); e1, e2 = B - A, C - A; h = np.cross(way, e2); d = (e1 * h).sum(1); d[abs(d) < 1e-9] = 1e9; s = o - A; u = (s * h).sum(1) / d; k = np.cross(s, e1); v = (k @ way) / d; f = (e2 * k).sum(1) / d
     f[(u < 0) | (v < 0) | (u + v > 1) | (f < 0)] = 9; i = f.argmin(); assert f[i] < 2, "past"; spot = o + way * f[i]; n = np.cross(e1[i], e2[i]); n /= np.linalg.norm(n); side = np.cross(n, [0, 1, 0]); side /= np.linalg.norm(side); x = np.cos(roll) * side + np.sin(roll) * np.cross(n, side); y = np.cross(n, x); out = []; low = np.cross(n, side); low *= -np.sign(low[1] or 1); sag *= np.clip(-low[1] * 1.6 - .6, 0, 1)
     most = np.take_along_axis(q.B, q.W.argmax(1)[:, None], 1)[:, 0]; part = np.searchsorted([p[3] for p in q.parts], np.arange(len(P)), 'right'); fn = np.cross(e1, e2); fn /= np.maximum(1e-12, np.linalg.norm(fn, axis=1, keepdims=True)); near = np.minimum.reduce([np.linalg.norm(X - spot, axis=1) for X in (A, B, C)]) < size * (1.45 + .5 * sag)
-    for tri in q.T[near & (fn @ n > -.1)]:
-        if part[tri[0]] != part[q.T[i, 0]] or most[tri[0]] in (7, 8) or apart(most[q.T[i, 0]], most[tri[0]]): continue
+    keep = [t for t in q.T[near & (fn @ n > -.1)] if not (part[t[0]] != part[q.T[i, 0]] or most[t[0]] in (7, 8) or apart(most[q.T[i, 0]], most[t[0]]))]
+    ups, fill = even(P, N, np.unique(keep), n)
+    for tri in keep:
         for c in tri:
-            m = N[c]; t = x - m * (x @ m); d, thick = sagged(P[c] - spot, low, side, size, sag); out.append(np.r_[P[c] + m * (.004 + thick), m, t, d @ x / (2 * size) + .5, d @ y / (2 * size) + .5, 1, 1, .62, shape / 3])
+            m = ups[c]; t = x - m * (x @ m); d, thick = sagged(P[c] - spot, low, side, size, sag); out.append(np.r_[P[c] + m * (.004 + thick + fill[c]), m, t, d @ x / (2 * size) + .5, d @ y / (2 * size) + .5, 1, 1, .62, shape / 3])
     return out
+def even(P, N, of, up):
+    """One skin over a shirt's edges and buttons (Mayo.Even)."""
+    ups, fill = {}, {}
+    for c in of:
+        d = P[of] - P[c]; high = d @ up; w = np.clip(1 - ((d * d).sum(1) - high ** 2) / .035 ** 2, 0, 1) ** 2 * (abs(high) <= .04); v = w @ N[of]; ups[c] = v / np.linalg.norm(v); fill[c] = max(0, w @ np.clip(high, -.02, .02)) / w.sum()
+    return ups, fill
 def sagged(d, low, side, size, sag):
     """It hangs on the body's own shape with some thickness, and its middle creeps down as a tongue (Mayo.Sag)."""
     down, wide = d @ low, d @ side / size
