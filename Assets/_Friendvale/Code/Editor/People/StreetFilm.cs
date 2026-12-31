@@ -199,9 +199,16 @@ namespace Friendvale.EditorTools
                         Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
                         Citizen Who(string voice, float x, float z, float turn)
                         {
-                            var p = In(x, z) - middle;
-                            var one = One(p.x, p.z, voice.Substring(0, 1), turn);
-                            if (one == null) return null;
+                            // A bench or a tree may stand there: then a little further along.
+                            Citizen one = null;
+                            for (int i = 0; i < 13 && one == null; i++)
+                            {
+                                var p = In(x, z + (i + 1) / 2 * 0.4f * (i % 2 == 0 ? -1f : 1f));
+                                one = crowd.Put(p, crowd.Map.Nearest(p), crowd.Unlike(voice.Substring(0, 1)), turn);
+                                if (one != null && i > 0) Debug.Log($"[Friendvale] Film: no room for {voice} at {x}, {z}; stands at {p.z:0.0}.");
+                            }
+                            if (one == null) { Debug.LogError($"[Friendvale] No room for the film at {x}, {z}."); return null; }
+                            all.Add(one);
                             one.SpeaksAs(voice);
                             one.Stays(600f);
                             one.Hot = one.Brave = one.Kind = 0.5f;
