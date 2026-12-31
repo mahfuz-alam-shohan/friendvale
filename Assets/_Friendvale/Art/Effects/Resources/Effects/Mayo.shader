@@ -44,11 +44,13 @@ Shader "Friendvale/Mayo"
                 half3 n = normalize(v.normal.xyz), t = normalize(v.tangent.xyz), b = cross(n, t);
                 half3 to = _MainLightPosition.xyz, eye = normalize(_WorldSpaceCameraPos - w), h = normalize(to + eye);
                 o.sun = half4(dot(to, t), dot(to, b), dot(to, n), FvFogAmount(w));
-                o.uv = float4(v.uv, v.uv + o.sun.xy * (0.022 / max(0.45, o.sun.z)));
+                float4 uv = float4(v.uv, v.uv + o.sun.xy * (0.022 / max(0.45, o.sun.z)));
                 o.half_ = half4(dot(h, t), dot(h, b), dot(h, n), 0.75h + 0.25h * n.y);
                 o.state = v.state;
                 half c = round(v.state.w * 3.0h), row = floor(c * 0.5h);
-                o.cell = half4(c - row * 2.0h, 1.0h - row, c - row * 2.0h, 1.0h - row);
+                half2 shape = half2(c - row * 2.0h, 1.0h - row) * 0.5h;
+                o.cell = half4(shape + 0.004h, shape + 0.496h);        // from here to there on the sheet
+                o.uv = uv * 0.5 + shape.xyxy;
                 o.shadow = float4(FvShadowCoord(w + n * 0.02).xyz, FvShadowFade(w));
                 return o;
             }
@@ -57,7 +59,7 @@ Shader "Friendvale/Mayo"
             {
                 half shadow = FvShadowFaded(i.shadow.xyz, i.shadow.w);
                 // A stain's corners reach past its shape: the empty edge goes on there, not the next shape on the sheet.
-                float4 at = (clamp(i.uv, 0.008, 0.992) + i.cell) * 0.5;
+                float4 at = clamp(i.uv, i.cell.xyxy, i.cell.zwzw);
                 half4 s = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, at.xy);
                 half thrown = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, at.zw).a;
                 half2 k = s.rg * 2.0h - 1.0h;
@@ -67,7 +69,7 @@ Shader "Friendvale/Mayo"
                 half to = dot(half3(k, up), i.sun.xyz), shine = saturate(dot(half3(k, up), i.half_.xyz));
                 // Light goes a little way in and comes out yellower, so on the side away from the sun it stays cream under a blue sky.
                 half3 soft = saturate(to * half3(0.60h, 0.64h, 0.74h) + half3(0.40h, 0.36h, 0.26h)) * shadow;
-                half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + FvAmbientUp(up) * half3(1.42h, 1.03h, 0.82h) * i.half_.w * (0.62h + 0.38h * s.b));
+                half3 c = half3(0.95h, 0.79h, 0.42h) * (_MainLightColor.rgb * soft * 0.82h + (_FvHorizon.rgb * half3(1.42h, 1.03h, 0.82h) + (_FvUp.rgb * half3(1.42h, 1.03h, 0.82h)) * up) * (i.half_.w * (0.62h + 0.38h * s.b)));
                 shine *= shine; shine *= shine; shine *= shine; half wide = shine; shine *= shine; shine *= shine;
                 c += _MainLightColor.rgb * ((0.05h * wide + 0.28h * shine) * i.state.y * shadow);
                 half shade = thrown * i.state.z * i.state.x * (1.0h - cover);
