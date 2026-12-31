@@ -89,7 +89,7 @@ namespace Friendvale.Townsfolk
             switch (Does)
             {
                 case Doing.Walk: StepWalk(); break;
-                case Doing.Stand: if (laughsAt != null) StepLast(dt); if (clock <= 0f) Stroll(); break;
+                case Doing.Stand: if (laughsAt != null) StepLast(dt); if (clock <= 0f) { if (kept) clock = 60f; else Stroll(); } break;
                 case Doing.Phone: StepPhone(); break;
                 case Doing.Chat: StepChat(dt); break;
                 case Doing.Leave: StepLeave(); break;
@@ -304,7 +304,7 @@ namespace Friendvale.Townsfolk
             // Time for something else: a word with somebody near, the phone, or a look round.
             clock = Roll(8f, 30f);
             if (Chance(0.3f)) Says("mutter", 0.75f);      // to themselves, walking on
-            var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free);
+            var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free && !o.kept);
             if (near != null && Chance(0.75f)) { Chats(near); return; }
             if (Chance(0.4f)) { Phones(); return; }
             Does = Doing.Stand;
@@ -569,7 +569,7 @@ namespace Friendvale.Townsfolk
         /// <summary>For films and tests: that voice and no other.</summary>
         public void SpeaksAs(string voice) => Voice = voice;
         /// <summary>For films and tests: stands here for so long.</summary>
-        public void Stays(float seconds) { EndAct(); Does = Doing.Stand; goes = false; facing = null; clock = greeted = seconds; }
+        public void Stays(float seconds) { kept = true; EndAct(); Does = Doing.Stand; goes = false; facing = null; clock = greeted = seconds; }
         /// <summary>For films and tests: walks there, and on from there as they like.</summary>
         public void Heads(Vector3 to, float fast)
         {
@@ -622,7 +622,7 @@ namespace Friendvale.Townsfolk
                 Does = Doing.Stand;
                 goes = false;
                 glad = -0.6f;
-                clock = took + 4f;
+                clock = took + 1.6f;       // stared at still, they soon say it again, and worse
                 if (stares2) Act("refuse", quick: 1.1f);
                 stares2 = !stares2;
                 return;
@@ -667,6 +667,7 @@ namespace Friendvale.Townsfolk
             if (how == "greet" && Chance(0.45f)) Act("wave", quick: 1.2f);
         }
         IFighter facing;
+        bool kept;      // stays where the film put them, and nobody comes for a chat
 
         void Bumped(Vector3 way, float fast)
         {

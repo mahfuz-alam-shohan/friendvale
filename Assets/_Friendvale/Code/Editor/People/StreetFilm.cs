@@ -122,14 +122,14 @@ namespace Friendvale.EditorTools
             var stage = new GameObject("Sound of the film").AddComponent<SoundStage>();
             stage.enabled = false;      // stepped here, by the film's own time
             int picture = -1;
-            bool rolls = false, over = false;
+            bool rolls = false, over = false, dry = false;
             string Name(AudioClip clip)
             {
                 string path = AssetDatabase.GetAssetPath(clip);
                 int at = path.IndexOf("Resources/", StringComparison.Ordinal);
                 return at < 0 ? clip.name : Path.ChangeExtension(path.Substring(at + 10), null);
             }
-            SoundStage.Started = (s, clip, loud) => log.AppendFormat(c, "start;{0};{1};{2};{3:0.0000};{4:0.000};{5:0.000}\n", Mathf.Max(0, picture), Array.IndexOf(stage.GetComponents<AudioSource>(), s), Name(clip), loud * s.volume, s.panStereo, s.pitch);
+            SoundStage.Started = (s, clip, loud) => { if (!dry) log.AppendFormat(c, "start;{0};{1};{2};{3:0.0000};{4:0.000};{5:0.000}\n", Mathf.Max(0, picture), Array.IndexOf(stage.GetComponents<AudioSource>(), s), Name(clip), loud * s.volume, s.panStereo, s.pitch); };
             Time.captureFramerate = Rate;
             SunPictures.Begin(cam, Object.FindFirstObjectByType<TreeField>(), Object.FindFirstObjectByType<GrassField>(), Object.FindFirstObjectByType<TownFar>());
             mood.SetTime(TimeOfDay.Noon, true);
@@ -144,7 +144,7 @@ namespace Friendvale.EditorTools
                 over = false;
                 for (int n = 0; n < lasts * Rate && wrong == null && !over; n++)
                 {
-                    picture++;
+                    if (!dry) picture++;
                     each(n / (float)Rate);
                     foreach (var p in all) if (p != null) did.Add($"{all.IndexOf(p)}{p.Does}");
                     yield return null;
@@ -159,6 +159,7 @@ namespace Friendvale.EditorTools
                     try
                     {
                         stage.Step(1f / Rate, false);
+                        if (dry) return;
                         var voices = stage.GetComponents<AudioSource>();
                         for (int v = 0; v < voices.Length; v++)
                             if (voices[v].volume > 0f && voices[v].clip != null)
@@ -166,6 +167,7 @@ namespace Friendvale.EditorTools
                         var tex = SunPictures.Draw(Wide, High, cam.transform.position, true);
                         File.WriteAllBytes(Path.Combine(folder, $"{picture:0000}.jpg"), tex.EncodeToJPG(92));
                         Object.DestroyImmediate(tex);
+                        cam.enabled = false;     // until the next frame begins (StartOfFrame)
                     }
                     catch (Exception x) { wrong = x.ToString(); }
                 });
@@ -174,8 +176,11 @@ namespace Friendvale.EditorTools
                     var shots = new StringBuilder();
                     int spoken = Language.Now;
                     Speech.OnlyNew = true;
-                    foreach (int language in new[] { Language.English, Language.Bangla })
+                    // Played through once without pictures, which takes a minute: a film where somebody misses their cue isn't worth the hour.
+                    foreach (var (language, rehearsal) in new[] { (Language.English, true), (Language.Bangla, true), (Language.English, false), (Language.Bangla, false) })
                     {
+                        dry = rehearsal;
+                        int missed = 0;
                         Language.Now = language;
                         crowd.Clear();
                         crowd.Afresh();
@@ -205,15 +210,15 @@ namespace Friendvale.EditorTools
                         a = Who("m1", 951.9f, 997f, 90f); b = Who("f1", 953.3f, 997f, 270f);
                         var tired = Who("f2", 953.4f, 1012f, 180f);
                         var phones = Who("m2", 952.2f, 1010.5f, 140f);
-                        var stared = Who("m4", 952f, 1021.5f, 140f);
-                        var bumped = Who("m3", 954.1f, 1027.5f, 25f);
+                        var stared = Who("m4", 952f, 1018f, 140f);
+                        var bumped = Who("m3", 954.1f, 1024f, 25f);
                         var far1 = Who("m1", 966.2f, 1016f, 180f); var far2 = Who("f3", 966.2f, 1036f, 180f);
                         if (all.Count < 8) { Debug.LogError($"[Friendvale] Only {all.Count} of 8 people found room."); break; }
                         for (var w = Dress(); w.MoveNext();) yield return null;
                         float yaw = 0f, since = 0f, quiet = 0f, called = 0f;
                         int part = 0;
                         var heard = new HashSet<string>();
-                        shots.AppendFormat(c, "{0};{1}\n", Language.Code, picture + 1);
+                        if (!dry) shots.AppendFormat(c, "{0};{1}\n", Language.Code, picture + 1);
                         File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
                         void Goes(Vector3 to, float push)
                         {
@@ -221,9 +226,10 @@ namespace Friendvale.EditorTools
                             float turn = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg - yaw) * Mathf.Deg2Rad;
                             walks.LedMove = new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * push;
                         }
-                        void Then(float t) { part++; since = t; quiet = 0f; Debug.Log($"[Friendvale] Film, {Language.Code}: part {part} at {t:0.0} s, z {player.transform.position.z:0.0}, {picture} pictures in {watch.Elapsed.TotalSeconds:0} s."); File.WriteAllText(Path.Combine(folder, "sound.txt"), log.ToString()); }
-                        for (var s = Shot(50f, t =>
+                        void Then(float t) { part++; since = t; quiet = 0f; Debug.Log($"[Friendvale] {(dry ? "Rehearsal" : "Film")}, {Language.Code}: part {part} at {t:0.0} s, z {player.transform.position.z:0.0}, {picture} pictures in {watch.Elapsed.TotalSeconds:0} s."); File.WriteAllText(Path.Combine(folder, "sound.txt"), log.ToString()); }
+                        for (var s = Shot(60f, t =>
                         {
+                            if (watch.Elapsed.TotalMinutes > 46) { over = true; return; }      // hands over what there is
                             var at = player.transform.position;
                             // The thumb turns the view to whoever it is about, as long as they are ahead.
                             Citizen about = part == 0 ? b : part == 1 ? tired : part == 2 ? phones : part == 3 ? stared : bumped;
@@ -251,19 +257,19 @@ namespace Friendvale.EditorTools
                             {
                                 Goes(In(954.4f, at.z + 5f), at.z > 1014.5f ? 0f : 0.36f);
                                 if (past > 3f && phones.Talk.Now) since = t - 3f;
-                                if (past > 3f && quiet > 1.6f || t - called > 12f) Then(t);
+                                if (past > 3f && quiet > 1.6f || t - called > 15f) Then(t);
                             }
                             else if (part == 3)
                             {
                                 var to = stared.Place;
                                 bool near = (to - at).magnitude < 1.9f;
                                 Goes(to, near ? 0f : 0.42f);
-                                if (heard.Count > 1 && quiet > 0.4f || past > 13f) Then(t);
+                                if (heard.Count > 1 && quiet > 0.4f || past > 14f) { if (heard.Count < 2) missed++; Then(t); }
                             }
                             else if (part == 4 || part == 6)
                             {
                                 Goes(bumped.Place, 0.55f);
-                                if (bumped.Talk.Now || past > 7f) Then(t);
+                                if (bumped.Talk.Now || past > 7f) { if (!bumped.Talk.Now) { missed++; Debug.Log($"[Friendvale] Nobody bumped: {bumped.Does} at {bumped.Place}, the player at {at}."); } Then(t); }
                             }
                             else
                             {
@@ -272,7 +278,9 @@ namespace Friendvale.EditorTools
                             }
                         }); s.MoveNext();) yield return null;
                         did.Add("|");
+                        if (dry && missed > 0) { wrong = $"{missed} cues missed in the rehearsal, {Language.Code}"; break; }
                     }
+                    dry = false;
                     Language.Now = spoken;
                     File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
                     yield break;
