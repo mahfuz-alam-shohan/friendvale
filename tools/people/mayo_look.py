@@ -42,6 +42,41 @@ def sagged(d, low, side, size, sag):
     down, wide = d @ low, d @ side / size
     if down > 0: d = d - low * (down * (1 - 1 / (1 + sag * np.exp(-5 * wide * wide))))
     r = min(1, d @ d / (size * size * .55)); return d, size * .11 * (1 - r) ** 2
+def patch(q,P,at,way,size,shape,roll,sag=1.,nx=10,ny=12):
+    """A net of its own over a face (Mayo.Coats); nx 4, ny 5 for a drop."""
+    at,way=np.array(at,float),np.array(way,float); way/=np.linalg.norm(way); o=at-way*.6; A,B,C=(P[q.T[:,i]] for i in range(3)); e1,e2=B-A,C-A; h=np.cross(way,e2); d=(e1*h).sum(1); d[abs(d)<1e-9]=1e9; s=o-A; u=(s*h).sum(1)/d; k=np.cross(s,e1); v=(k@way)/d; fr=(e2*k).sum(1)/d
+    fr[(u<0)|(v<0)|(u+v>1)|(fr<0)]=9; i=fr.argmin(); spot=o+way*fr[i]; part=np.searchsorted([p[3] for p in q.parts],np.arange(len(P)),'right');
+    near=np.linalg.norm((A+B+C)/3-spot,axis=1)<max(size*1.9,.045); T=q.T[near&(part[q.T[:,0]]==part[q.T[i,0]])]
+    fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); c=(P[T].mean(1)-spot); fn=fn*-np.sign(np.cross(e1[i],e2[i])@way); w=(np.linalg.norm(c,axis=1)<max(size,.03)); w&=(fn@-way>0)
+    if not w.any(): return []
+    n=fn[w].sum(0); n/=np.linalg.norm(n)      # the face's own slope around there
+    side=np.cross(n,[0,1,0]); side/=np.linalg.norm(side); low=np.cross(n,side); low*=-np.sign(low[1]); x=np.cos(roll)*side+np.sin(roll)*np.cross(n,side); y=np.cross(n,x)
+    X=np.linspace(-1.02,1.02,nx)*size; Y=np.linspace(-1.02,1.02+.45*sag,ny)*size; H=np.full((ny,nx),-9.); dx,dy=X[1]-X[0],Y[1]-Y[0]; Q=np.stack([(P-spot)@side,(P-spot)@low,(P-spot)@n],-1)
+    for t in T:
+        a,b,c=Q[t]; lo=np.minimum(np.minimum(a,b),c); hi=np.maximum(np.maximum(a,b),c)
+        for p in (a,b,c):
+            g,r=int(round((p[0]-X[0])/dx)),int(round((p[1]-Y[0])/dy))
+            if 0<=g<nx and 0<=r<ny: H[r,g]=max(H[r,g],p[2]-.002)
+        for r in range(max(0,int(np.ceil((lo[1]-Y[0])/dy))),min(ny,int((hi[1]-Y[0])/dy)+1)):
+            for g in range(max(0,int(np.ceil((lo[0]-X[0])/dx))),min(nx,int((hi[0]-X[0])/dx)+1)):
+                D=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+                if abs(D)<1e-12: continue
+                l=((b[1]-c[1])*(X[g]-c[0])+(c[0]-b[0])*(Y[r]-c[1]))/D; m=((c[1]-a[1])*(X[g]-c[0])+(a[0]-c[0])*(Y[r]-c[1]))/D
+                if l>=-.001 and m>=-.001 and l+m<=1.001: H[r,g]=max(H[r,g],l*a[2]+m*b[2]+(1-l-m)*c[2])
+    ok=H>-size*1.1; out=[]; S=H.copy()
+    for r in range(ny):
+        for g in range(nx):
+            if ok[r,g]: z=[(r2,g2) for r2 in (r-1,r,r+1) for g2 in (g-1,g,g+1) if 0<=r2<ny and 0<=g2<nx and ok[r2,g2]]; S[r,g]=max(H[r,g],np.mean([H[k] for k in z]))
+    V=spot+X[None,:,None]*side+Y[:,None,None]*low+S[...,None]*n; G=lambda r,g,r0,g0:V[r,g] if 0<=r<ny and 0<=g<nx and ok[r,g] else V[r0,g0]
+    U=np.zeros_like(V)
+    for r in range(ny):
+        for g in range(nx): U[r,g]=np.cross(G(r,g+1,r,g)-G(r,g-1,r,g),G(r+1,g,r,g)-G(r-1,g,r,g)); U[r,g]*=np.sign(U[r,g]@n) or 1; U[r,g]/=np.linalg.norm(U[r,g])+1e-12
+    for r in range(ny-1):
+        for g in range(nx-1):
+            for tri in (((r,g),(r+1,g),(r+1,g+1)),((r,g),(r+1,g+1),(r,g+1))):
+                if not all(ok[k] for k in tri): continue
+                for k in tri: m=U[k]; t=x-m*(x@m); d,th=sagged(V[k]-spot,low,side,size,sag); out.append(np.r_[V[k]+m*(.002+th),m,t/np.linalg.norm(t),d@x/(2*size)+.5,d@y/(2*size)+.5,1,1,.62,shape/3])
+    return out
 def pen(repo, rows):
     sheet = np.asarray(Image.open(repo + "/Assets/_Friendvale/Art/Effects/Resources/Effects/mayo.png").transpose(Image.FLIP_TOP_BOTTOM))
     def over(s, VP, SV, d, m, eye):

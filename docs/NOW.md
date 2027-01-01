@@ -42,6 +42,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     First try of that film was dark, far off, and a tree hid the body: it now plays on the sunny square with the film's own side camera (`looks` in `StreetFilm.cs`). A stain on finely made cloth came out cut off: `Mayo.Smear` takes the nearest triangles first.
     Whoever swears at the player breaks off a talk near by (`Crowd.Interrupts`), so two voices never run over each other; who ducks under a blow goes back, not into the other. Nobody ducks twice within 5 s (two duckers never finished their fight, a test found).
     The fight films were given to the owner (`12`, `13` in the project folder). Blows, falls and onlookers still have no voices: they come with the 64 lines.
+  - *After the fight films* (Jan 1, owner: "Carry on"): three things looked wrong. **Mask on the face:** a face has about 1,900 tiny triangles and a stain keeps the nearest 198, so its outline was cut off.
+    `Mayo.Coats` now lays a small net of its own over the face (`patch` in `mayo_look.py` does the same sums); at most three splats and six drops on one face, each half as wide as on a shirt.
+    **Helpers stayed down:** `Citizen.LetsGo` stands them up as soon as whoever lay there gets up, then a gesture by character; mourners sob a few seconds and straighten up in between.
+    **Legs in the air:** `rested` and `limp` in `town.py` end every fall flat on the back. `film` = `after` shows all three in English, in a shorter run.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.

@@ -32,10 +32,43 @@ def closed(L, h):
     n = len(L) - 1; w = np.linspace(-.5, .5, n + 1); gap = M.to_quat(np.swapaxes(L[0], 1, 2)[None] @ L[-1][None])[0]; gap *= np.sign(gap[:, 3:]); out = L.copy(); h = h - np.outer(w, h[-1] - h[0])
     for k in range(n + 1): g2 = gap * np.r_[1, 1, 1, 0] * -w[k]; g2[:, 3] = 1; out[k] = L[k] @ M.from_quat(g2 / np.linalg.norm(g2, axis=1, keepdims=True))
     return M.compose(out), h
-def move(name, path, g, a, b, hands, hit=None, ahead=None, lying=False, speed=1., turned=0.):
-    """A one-off move that takes the body along. `ahead`: which frames say what straight ahead is. `hit`: the frame that lands. `lying`: starts on the ground, faces where the feet point."""
+def swung(a, b):
+    """The smallest turn that brings one way onto another."""
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b
+    if c < -.9999: k = np.cross(a, [0, 1, 0]); k /= np.linalg.norm(k); return 2 * np.outer(k, k) - np.eye(3)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
+def about(axis, deg): a = np.radians(deg); k = np.asarray(axis, float); k = k / np.linalg.norm(k); K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+def rested(R, h, g):
+    """The same body with no strength left in it: flat on its back, legs and arms down on the ground the way they already pointed, feet fallen outwards, the head to one side."""
+    P = M.places(R[None], h[None], g)[0]; R = R.copy(); L = M.locals_of(R[None])[0]; up = np.array([0, 1., 0]); a = (P[I["Head"]] - P[I["Hips"]]) * [1, 0, 1]; a /= np.linalg.norm(a); flat = np.c_[np.cross(a, up), a, up]
+    for b in ("Hips", "Spine", "Chest", "UpperChest"): R[I[b]] = flat
+    h = np.array([h[0], .125, h[2]]); turn = 24. if (R[I["Head"]] @ [0, 0, 1]) @ flat[:, 0] > 0 else -24.
+    def angle(d, zero): return np.degrees(np.arctan2(np.cross(zero, d) @ up, d @ zero))
+    def put(name, child, way, low, base):
+        """A bone in this direction over the ground, its far end `low` above it."""
+        here = M.places(R[None], h[None], g)[0]; R[I[name]] = base; there = M.places(R[None], h[None], g)[0]; off = there[I[child]] - there[I[name]]; far = np.linalg.norm(off); y = np.clip((low - here[I[name]][1]) / far, -.9, .9); R[I[name]] = swung(off, way * np.sqrt(1 - y * y) + up * y) @ base
+    for x, s in ((-1, "L"), (1, "R")):
+        R[I["Shoulder" + s]] = flat
+        d = (P[I["Foot" + s]] - P[I["Thigh" + s]]) * [1, 0, 1]; out = x * angle(d, -a) if np.linalg.norm(d) > .45 else 7.; out = np.clip(out, 5., 20.) * x; way = about(up, out) @ -a
+        put("Thigh" + s, "Calf" + s, way, .085, about(way, 18. * x) @ flat); put("Calf" + s, "Foot" + s, about(up, out * .2) @ way, .075, about(way, 28. * x) @ flat)
+        R[I["Foot" + s]] = about(way, 42. * x) @ about(flat[:, 0], -28.) @ flat; R[I["Toe" + s]] = R[I["Foot" + s]]
+        d = (P[I["ForeArm" + s]] - P[I["Arm" + s]]) * [1, 0, 1]; out = np.clip(x * angle(d, -a), 28., 75.) * x; way = about(up, out) @ -a; put("Arm" + s, "ForeArm" + s, way, .055, flat)
+        d = (P[I["Hand" + s]] - P[I["ForeArm" + s]]) * [1, 0, 1]; bend = np.clip(x * angle(d, way), 8., 60.) * x; put("ForeArm" + s, "Hand" + s, about(up, bend) @ way, .04, R[I["Arm" + s]]); R[I["Hand" + s]] = R[I["ForeArm" + s]]
+    R[I["Neck"]] = about(a, turn * .4) @ flat; R[I["Head"]] = about(a, turn) @ flat
+    hold = {I[b] for b in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head")} | {I[b + s] for b in ("Shoulder", "Arm", "ForeArm", "Hand", "Thigh", "Calf", "Foot", "Toe") for s in "LR"}
+    for i in range(1, len(sk.BONES)):
+        if i not in hold: R[i] = R[sk.PARENT[i]] @ L[i]
+    return R, h
+def limp(R, h, g, over, more=0):
+    """Nobody lies with the hips or the legs held up: over the last `over` pictures (and `more` new ones) everything sinks to the ground."""
+    if more: R, h = np.concatenate([R, np.repeat(R[-1:], more, 0)]), np.concatenate([h, np.repeat(h[-1:], more, 0)])
+    n = len(R); T, t = rested(R[-1], h[-1], g); q, e = M.to_quat(M.locals_of(R)), M.to_quat(M.locals_of(T[None]))[0]; e = e * np.sign((q[-1] * e).sum(-1, keepdims=True)); w = np.clip((np.arange(n) - (n - 1 - over)) / (over * .85), 0, 1); w = w * w * (3 - 2 * w); q = q * np.sign((q * e).sum(-1, keepdims=True)); q = q + (e - q) * w[:, None, None]
+    return M.compose(M.from_quat(q / np.linalg.norm(q, axis=-1, keepdims=True))), h + (t - h) * w[:, None]
+def move(name, path, g, a, b, hands, hit=None, ahead=None, lying=False, speed=1., turned=0., sinks=None):
+    """A one-off move that takes the body along. `ahead`: which frames say what straight ahead is. `hit`: the frame that lands. `sinks`: how the last pictures go limp. `lying`: starts on the ground, faces where the feet point."""
     R, h = cut(path, g, a, b); M.set_fingers(R, hands)
     if speed != 1.: t = np.arange(0, len(R) - 1 + 1e-6, speed); R, h = M.sample_turns(R, t), M.sample(h, t)
+    if sinks: R, h = limp(R, h, g, *sinks)
     P = M.places(R, h, g)
     if lying: d = (P[0, I["FootL"]] + P[0, I["FootR"]]) / 2 - P[0, I["Neck"]]; d = d if lying == "back" else -d; way = np.arctan2(d[0], d[2])
     else: way = np.median(M.yaw_of(R)[slice(*(ahead or (0, 6)))])
@@ -77,7 +110,7 @@ def everything(g):
     out.append(ringed(*cut("014/14_01", g, 482, 530), g, "guard", f, 30, 20)); out.append(ringed(*cut("079/79_73", g, 28, 160), g, "scared", hands, 60, 15)); out.append(ringed(*cut("079/79_72", g, 56, 150), g, "weep", hands, 50, 12))
     out += [move("punch_left", "014/14_01", g, 448, 480, f, hit=459), move("punch_right", "014/14_01", g, 868, 902, f, hit=882), move("punch_two", "014/14_02", g, 862, 906, f, hit=876), move("punch_wide", "002/02_05", g, 68, 108, f, hit=85), move("punch_low", "002/02_05", g, 240, 282, f, hit=259)]
     out += [move("back_off", "014/14_03", g, 520, 556, f), move("duck", "077/77_09", g, 46, 128, hands, speed=1.3)]
-    out += [move("fall_back", "090/90_18", g, 14, 74, hands), move("slip", "090/90_17", g, 74, 151, hands, ahead=(0, 8)), move("crumple", "113/113_08", g, 24, 176, hands, speed=2.2)]
+    out += [move("fall_back", "090/90_18", g, 14, 74, hands, sinks=(24,)), move("slip", "090/90_17", g, 74, 151, hands, ahead=(0, 8), sinks=(24, 16)), move("crumple", "113/113_08", g, 24, 176, hands, speed=2.2, sinks=(26, 6))]
     out += [move("get_up_back", "140/140_08", g, 34, 182, hands, lying="back", speed=1.5), move("get_up_front", "140/140_01", g, 28, 160, hands, lying="front", speed=1.5)]
     return out
 if __name__ == "__main__":

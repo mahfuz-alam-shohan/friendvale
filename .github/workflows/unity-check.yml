@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       film:
-        description: "Make a short film (docs/people.md), street, talks, walk or fight; it goes to the branch street-film. Empty: none"
+        description: "Make a short film (docs/people.md), street, talks, walk, fight or after; it goes to the branch street-film. Empty: none"
         type: string
         default: ""
       rebuild:

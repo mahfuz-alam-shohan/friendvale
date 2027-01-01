@@ -16,7 +16,7 @@ namespace Friendvale
     public sealed class Mayo : MonoBehaviour
     {
         public const int MostDrops = 56, MostSplats = 72, MostStains = 24;
-        const int StainCorners = 112, StainTriangles = 150;
+        const int StainCorners = 120, StainTriangles = 198;
         const float SplatStays = 34f, StainStays = 50f, Dries = 7f, Falls = 9.8f;
 
         struct Drop
@@ -47,6 +47,8 @@ namespace Friendvale
             public byte shape;
             public Vector3 along;       // the shape's own right hand, as the bone that carries it holds it
             public int bone;
+            public readonly Vector3[] off = new Vector3[StainCorners];      // on a face: how far from that corner, as the bone that carries it holds it
+            public bool face, drop;
         }
 
         struct Corner { public Vector3 at; public uint normal, tangent; public Color32 state; public Vector2 uv; }
@@ -281,10 +283,27 @@ namespace Friendvale
             }
 
             met = body.TransformPoint(spot);
+            if (skin.PartOf(t[first]) == 0)
+            {
+                // A face is made far too finely to cut a piece out of it, and a splat as wide as a shirt's would be a mask.
+                if (Vector3.Dot(up, dir) > -0.25f) dir = -up;       // one that only brushed past
+                if (!Coats(who, spot, dir, Mathf.Clamp(size * 0.5f, 0.03f, 0.048f), shape, false)) return false;
+                int more = (int)Roll(2f, 3.99f);
+                for (int tries = 0; tries < 60 && more > 0; tries++)
+                {
+                    int i = dice.Next(t.Length / 3) * 3;
+                    if (skin.PartOf(t[i]) != 0) continue;
+                    var beside = (bent[t[i]] + bent[t[i + 1]] + bent[t[i + 2]]) / 3f;
+                    float far = (beside - spot).magnitude;
+                    if (far < 0.045f || far > 0.1f || Vector3.Dot(beside - spot, dir) > 0.06f) continue;
+                    if (Coats(who, beside, dir, Roll(0.007f, 0.014f), (byte)(more == 1 ? 2 : 3), true)) more--;
+                }
+                return true;
+            }
             Stain got = null;
             if (h.stainCount < MostStains) got = h.stains[h.stainCount++];
             else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;
-            got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0;
+            got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0; got.face = got.drop = false;
             float roll = Roll(0f, 6.28f);
             var side = Vector3.Cross(up, Mathf.Abs(up.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
             Vector3 x = Quaternion.AngleAxis(roll * Mathf.Rad2Deg, up) * side, y = Vector3.Cross(up, x);
@@ -336,6 +355,138 @@ namespace Friendvale
             }
             Even(got, up);
             return true;
+        }
+
+        const int Across = 10, Down = 12;
+        static readonly float[] high = new float[Across * Down], even = new float[Across * Down];
+        static readonly int[] holds = new int[Across * Down], number = new int[Across * Down];
+        static readonly Vector3[] lies = new Vector3[Across * Down];
+
+        /// <summary>
+        /// A splat on a face: a small net of its own laid over nose and cheeks, which thick mayonnaise evens out (patch in mayo_look.py does the same).
+        /// Every knot hangs on the corner of the face next to it, so it goes along when they talk.
+        /// </summary>
+        static bool Coats(Person who, Vector3 spot, Vector3 dir, float size, byte shape, bool drop)
+        {
+            var h = Here;
+            var skin = who.Outfit.Skin;
+            var rows = who.Rows;
+            var t = skin.Triangles;
+            int nx = drop ? 4 : Across, ny = drop ? 5 : Down, knots = nx * ny;
+            // Which way the face slopes around there, and a corner that only the head itself carries.
+            float reach = Mathf.Max(size * 1.9f, 0.045f), around = Mathf.Max(size, 0.03f), nearHead = 9f;
+            Vector3 up = Vector3.zero;
+            int many = 0, anchor = -1;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                if (skin.PartOf(t[i]) != 0) continue;
+                Vector3 a = bent[t[i]];
+                if ((a - spot).sqrMagnitude > 0.04f) continue;
+                Vector3 b = bent[t[i + 1]], c = bent[t[i + 2]];
+                float far = ((a + b + c) / 3f - spot).sqrMagnitude;
+                if (far < nearHead && Carries(skin.Places[t[i]].Bones, skin.Places[t[i]].Weights) == Bone.Head) { nearHead = far; anchor = t[i]; }
+                if (far > reach * reach) continue;
+                if (many == nearest.Length) { Array.Resize(ref nearest, many * 2); Array.Resize(ref howNear, many * 2); }
+                nearest[many++] = i;
+                var n = Vector3.Cross(b - a, c - a);
+                if (far < around * around && Vector3.Dot(n, dir) < 0f) up += n;
+            }
+            if (anchor < 0 || up.sqrMagnitude < 1e-16f) return false;
+            up = up.normalized;
+            var side = Vector3.Cross(up, Mathf.Abs(up.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            var low = Vector3.Cross(up, side);
+            if (low.y > 0f) low = -low;
+            float sags = Mathf.Clamp01(-low.y * 1.6f - 0.6f) * (drop ? 0.3f : 1f), roll = Roll(0f, 6.28f);
+            Vector3 x = side * Mathf.Cos(roll) + Vector3.Cross(up, side) * Mathf.Sin(roll), y = Vector3.Cross(up, x);
+            float left = -1.02f * size, stepX = -2f * left / (nx - 1), stepY = size * (2.04f + 0.45f * sags) / (ny - 1);
+            for (int k = 0; k < knots; k++) { high[k] = -9f; holds[k] = -1; }
+            for (int m = 0; m < many; m++)
+            {
+                int i = nearest[m];
+                Vector3 a = Flat(t[i]), b = Flat(t[i + 1]), c = Flat(t[i + 2]);
+                Near(a, t[i]); Near(b, t[i + 1]); Near(c, t[i + 2]);
+                float whole = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+                if (whole > -1e-12f && whole < 1e-12f) continue;
+                int x0 = Mathf.Max(0, Mathf.CeilToInt((Mathf.Min(a.x, Mathf.Min(b.x, c.x)) - left) / stepX)), x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((Mathf.Max(a.x, Mathf.Max(b.x, c.x)) - left) / stepX));
+                int y0 = Mathf.Max(0, Mathf.CeilToInt((Mathf.Min(a.y, Mathf.Min(b.y, c.y)) - left) / stepY)), y1 = Mathf.Min(ny - 1, Mathf.FloorToInt((Mathf.Max(a.y, Mathf.Max(b.y, c.y)) - left) / stepY));
+                for (int r = y0; r <= y1; r++)
+                    for (int g = x0; g <= x1; g++)
+                    {
+                        float px = left + g * stepX - c.x, py = left + r * stepY - c.y;
+                        float l = ((b.y - c.y) * px + (c.x - b.x) * py) / whole, k = ((c.y - a.y) * px + (a.x - c.x) * py) / whole;
+                        if (l < -0.001f || k < -0.001f || l + k > 1.001f) continue;
+                        float z = l * a.z + k * b.z + (1f - l - k) * c.z;
+                        if (z > high[r * nx + g]) { high[r * nx + g] = z; holds[r * nx + g] = l > 0.5f ? t[i] : k > 0.5f ? t[i + 1] : t[i + 2]; }
+                    }
+            }
+
+            Stain got = null;
+            int same = 0;
+            foreach (var s in h.stains) if (s.who == who && s.face && s.drop == drop) { same++; if (got == null || s.age > got.age) got = s; }
+            if (same < (drop ? 6 : 3))      // more than that would be a mask again: then the oldest makes room
+            {
+                got = null;
+                if (h.stainCount < MostStains) got = h.stains[h.stainCount++];
+                else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;
+            }
+            got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0; got.face = true; got.drop = drop;
+            got.bone = Bone.Head;
+            got.along = Unturned(x, Bone.Head, rows);
+
+            for (int k = 0; k < knots; k++)
+            {
+                number[k] = -1;
+                even[k] = high[k];
+                if (high[k] < -1.1f * size - 0.01f) { holds[k] = -1; continue; }
+                int r = k / nx, g = k % nx, all = 0;
+                float sum = 0f;
+                for (int q = Mathf.Max(0, r - 1); q <= Mathf.Min(ny - 1, r + 1); q++)
+                    for (int w = Mathf.Max(0, g - 1); w <= Mathf.Min(nx - 1, g + 1); w++)
+                        if (high[q * nx + w] >= -1.1f * size - 0.01f) { sum += high[q * nx + w]; all++; }
+                even[k] = Mathf.Max(high[k], sum / all);
+            }
+            for (int k = 0; k < knots; k++) lies[k] = side * (left + k % nx * stepX) + low * (left + k / nx * stepY) + up * even[k];
+            for (int k = 0; k < knots; k++)
+            {
+                if (holds[k] < 0) continue;
+                int r = k / nx, g = k % nx, at = got.corners++;
+                number[k] = at;
+                var n = Vector3.Cross(Knot(g + 1, r, k) - Knot(g - 1, r, k), Knot(g, r + 1, k) - Knot(g, r - 1, k));
+                if (Vector3.Dot(n, up) < 0f) n = -n;
+                n = n.sqrMagnitude > 1e-14f ? n.normalized : up;
+                int of = holds[k], moves = Carries(skin.Places[of].Bones, skin.Places[of].Weights);
+                if (moves != Bone.Head && moves != Bone.Jaw && moves != Bone.Neck) { of = anchor; moves = Bone.Head; }       // it doesn't blink, nor look about
+                var d = lies[k];
+                got.of[at] = (ushort)of;
+                got.off[at] = Unturned(spot + d - bent[of], moves, rows);
+                got.ups[at] = Unturned(n, moves, rows);
+                got.uv[at] = new Vector2(Vector3.Dot(d, x), Vector3.Dot(d, y)) / (2f * size) + new Vector2(0.5f, 0.5f);
+                float down = Vector3.Dot(d, low), wide = Vector3.Dot(d, side) / size, thin = 1f - Mathf.Min(1f, d.sqrMagnitude / (size * size * 0.55f));
+                float creep = down > 0f ? down * (1f - 1f / (1f + sags * Mathf.Exp(-5f * wide * wide))) : 0f;
+                got.creeps[at] = new Vector2(Vector3.Dot(low, x), Vector3.Dot(low, y)) * (-creep / (2f * size));
+                got.thick[at] = size * 0.11f * thin * thin;
+            }
+            for (int r = 0; r < ny - 1; r++)
+                for (int g = 0; g < nx - 1; g++)
+                {
+                    int a = number[r * nx + g], b = number[r * nx + g + 1], c = number[(r + 1) * nx + g], e = number[(r + 1) * nx + g + 1];
+                    if (a < 0 || e < 0) continue;
+                    if (c >= 0) Add(a, c, e);
+                    if (b >= 0) Add(a, e, b);
+                }
+            return true;
+
+            Vector3 Flat(int of) { var d = bent[of] - spot; return new Vector3(Vector3.Dot(d, side), Vector3.Dot(d, low), Vector3.Dot(d, up)); }
+            // A bump between the knots lifts the nearest one, or a nose would look through.
+            void Near(Vector3 p, int of)
+            {
+                int g = Mathf.RoundToInt((p.x - left) / stepX), r = Mathf.RoundToInt((p.y - left) / stepY);
+                if (g < 0 || g >= nx || r < 0 || r >= ny || p.z - 0.002f <= high[r * nx + g]) return;
+                high[r * nx + g] = p.z - 0.002f;
+                holds[r * nx + g] = of;
+            }
+            Vector3 Knot(int g, int r, int or) => g >= 0 && g < nx && r >= 0 && r < ny && holds[r * nx + g] >= 0 ? lies[r * nx + g] : lies[or];
+            void Add(int a, int b, int c) { got.tri[got.triangles * 3] = (ushort)a; got.tri[got.triangles * 3 + 1] = (ushort)b; got.tri[got.triangles * 3 + 2] = (ushort)c; got.triangles++; }
         }
 
         /// <summary>
@@ -416,6 +567,12 @@ namespace Friendvale
             return new Vector3(rows[b].x * v.x + rows[b].y * v.y + rows[b].z * v.z, rows[b + 1].x * v.x + rows[b + 1].y * v.y + rows[b + 1].z * v.z, rows[b + 2].x * v.x + rows[b + 2].y * v.y + rows[b + 2].z * v.z);
         }
 
+        static Vector3 Unturned(Vector3 v, int bone, Vector4[] rows)
+        {
+            int b = bone * 3;
+            return new Vector3(rows[b].x * v.x + rows[b + 1].x * v.y + rows[b + 2].x * v.z, rows[b].y * v.x + rows[b + 1].y * v.y + rows[b + 2].y * v.z, rows[b].z * v.x + rows[b + 1].z * v.y + rows[b + 2].z * v.z);
+        }
+
         static Vector3 Numbers(uint n) => new Vector3((sbyte)(n & 255), (sbyte)(n >> 8 & 255), (sbyte)(n >> 16 & 255));
 
         /// <summary>A clean shirt again: for somebody who goes away or washes.</summary>
@@ -432,7 +589,7 @@ namespace Friendvale
             var s = stains[i];
             stains[i] = stains[--stainCount];
             stains[stainCount] = s;
-            s.who = null; s.on = null;
+            s.who = null; s.on = null; s.face = false;
             changed = true;
         }
 
@@ -519,12 +676,14 @@ namespace Friendvale
                     int of = s.of[k];
                     ref var place = ref s.on.Skin.Places[of];
                     var p = Bent(place, rows);
-                    var up = Turned(s.ups[k], Carries(place.Bones, place.Weights), rows).normalized;
+                    int moves = Carries(place.Bones, place.Weights);
+                    var up = Turned(s.ups[k], moves, rows).normalized;
+                    if (s.face) p += Turned(s.off[k], moves, rows);
                     if (turned) up = body.rotation * up;
-                    p = body.TransformPoint(p) + up * (0.003f + s.thick[k] * left);
+                    p = body.TransformPoint(p) + up * ((s.face ? 0.002f : 0.003f) + s.thick[k] * left);
                     // A little towards the eye, so that the folds of the finer mesh don't come through.
                     var way = from - p;
-                    p += way * (0.012f / Mathf.Max(0.2f, way.magnitude));
+                    p += way * (s.face ? 0.002f / Mathf.Max(0.2f, way.magnitude) + 0.001f : 0.012f / Mathf.Max(0.2f, way.magnitude));
                     var along = right1 - up * Vector3.Dot(right1, up);
                     corners[c++] = new Corner { at = p, normal = Bytes(up), tangent = Bytes(along.normalized), state = state, uv = s.uv[k] + s.creeps[k] * crept };
                 }

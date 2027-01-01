@@ -957,6 +957,7 @@ namespace Friendvale.Townsfolk
                 clock = 1.8f;
                 return;
             }
+            if (patient.GetsUp && !goes) { LetsGo(); return; }
             patient.BodyPlace(out var p);
             look = p;
             if (goes) return;
@@ -979,6 +980,26 @@ namespace Friendvale.Townsfolk
             if (Chance(Time.deltaTime * 0.25f)) Says("help_out");
         }
 
+        /// <summary>On their way up again: whoever looked after them stands up with them, then shows what they make of it.</summary>
+        void LetsGo()
+        {
+            bool knelt = Body.Crouching;
+            Body.Crouching = false;
+            Does = Doing.Stand;
+            goes = false;
+            facing = patient;
+            // Not two people who rise like one.
+            clock = knelt ? Roll(0.7f, 1.3f) : 0.3f;
+            ends = () =>
+            {
+                float next = Kind + Roll(-0.2f, 0.2f);
+                Act(next > 0.75f ? "talk_worried" : next > 0.5f ? "talk_tell" : "shrug", fade: 0.4f);
+                clock = Roll(3f, 4.5f);
+            };
+        }
+
+        internal bool GetsUp => Does == Doing.Down && Acts("get_up_back");
+
         void Mourns(News n)
         {
             EndAct();
@@ -989,8 +1010,12 @@ namespace Friendvale.Townsfolk
             d.y = 0f;
             Head(n.At + d.normalized * Roll(1.6f, 2.8f), 2.6f);
             mourned = n.At;
+            sobs = 0f;
+            wept = Chance(0.5f);
         }
         Vector3 mourned;
+        float sobs;
+        bool wept;
 
         // ---------------------------------------------------------------- fear
 
@@ -1416,7 +1441,10 @@ namespace Friendvale.Townsfolk
             {
                 look = mourned;
                 Face(mourned, dt);
-                if (!acting && speed < 0.1f) { Act(Chance(0.5f) ? "weep" : "talk_worried", fade: 0.4f); Says("sad", 0.9f); }
+                // A few sobs, then up straight again, hands to the face or a shake of the head: nobody stays bent over for a quarter of a minute.
+                sobs -= dt;
+                if (sobs <= 0f && acting) { EndAct(); sobs = Roll(0.8f, 1.8f); }
+                else if (sobs <= 0f && speed < 0.1f) { bool weeps = wept = !wept; Act(weeps ? "weep" : Chance(0.5f) ? "talk_worried" : "refuse", fade: 0.45f); sobs = weeps ? 3.4f : 2.9f; Says("sad", 0.9f); }
             }
         }
     }
