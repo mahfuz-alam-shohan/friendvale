@@ -83,7 +83,7 @@ namespace Friendvale.EditorTools
             }
             Debug.Log($"[Friendvale] {cells.Count} cells filled after {clock.Elapsed.TotalSeconds:0} s.");
 
-            if (PeopleFilm.Asked && Application.isBatchMode) { if (PlacesFilm.Wanted) PlacesFilm.Take(); else PeopleFilm.Take(); }     // ends the editor: every cell is open and filled here, and nowhere else
+            if (PeopleFilm.Asked && Application.isBatchMode) PeopleFilm.Take();     // ends the editor: every cell is open and filled here, and nowhere else
             if (takePictures) { TakePictures(cam); ScreensBuilder.TakePictures(cam); }
 
             var buildScenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(WorldScenePath, true) };

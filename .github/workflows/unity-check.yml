@@ -14,9 +14,9 @@ on:
         type: boolean
         default: false
       film:
-        description: "Only film people in the town; the film goes to the branch film-pictures"
-        type: boolean
-        default: false
+        description: "Make a short film (docs/people.md), street, talks, walk, fight or after, or places (docs/places.md); it goes to the branch street-film or places-film. Empty: none"
+        type: string
+        default: ""
       rebuild:
         description: "Rebuild the generated project files from scratch"
         type: boolean
@@ -43,12 +43,11 @@ jobs:
   check:
     if: (github.event_name == 'workflow_dispatch' && inputs.sign_run == '') || contains(github.event.head_commit.message, '[unity-check]')
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.build_store && 90 || inputs.film && 70 || 45 }}
+    timeout-minutes: ${{ (inputs.build_store || inputs.film) && 100 || 45 }}
     env:
       BUILD_APK: ${{ ((github.event_name == 'workflow_dispatch' && inputs.build_apk) || contains(github.event.head_commit.message, '[apk]')) && '1' || '0' }}
       BUILD_STORE: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_store) && '1' || '0' }}
       REBUILD_WORLD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.world) || contains(github.event.head_commit.message, '[world]')) && '1' || '0' }}
-      FILM: ${{ (github.event_name == 'workflow_dispatch' && inputs.film) && '1' || '0' }}
       REBUILD: ${{ ((github.event_name == 'workflow_dispatch' && inputs.rebuild) || contains(github.event.head_commit.message, '[rebuild]')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
@@ -178,8 +177,6 @@ jobs:
           FRIENDVALE_BUILD_STORE: ${{ env.BUILD_STORE }}
           FRIENDVALE_REBUILD: ${{ env.REBUILD }}
           FRIENDVALE_REBUILD_WORLD: ${{ env.REBUILD_WORLD }}
-          FRIENDVALE_FILM: ${{ env.FILM }}
-          FRIENDVALE_SKIP_PICTURE: ${{ env.FILM }}
         run: |
           set -uo pipefail
           run_unity() {
@@ -192,29 +189,10 @@ jobs:
             exit 0
           fi
           if grep -q "Store build failed" "$RUNNER_TEMP/unity.log"; then echo "The store build failed; not trying it a second time."; exit 1; fi
-          if [ "$FILM" = 1 ]; then echo "The film failed; without graphics there is none."; exit 1; fi
           echo "::warning::Run with graphics failed; trying once more without graphics (no picture)."
           FRIENDVALE_SKIP_PICTURE=1 run_unity "$UNITY_EDITOR_PATH" -nographics
 
-      # The film goes to a branch of its own (always just one commit). tools/sound/film.py mixes its sound.
-      - name: Hand over the film
-        if: ${{ success() && env.FILM == '1' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
-          dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
-          ffmpeg -v error -framerate 30 -i Builds/film-%04d.jpg -c:v libx264 -preset medium -crf 15 -pix_fmt yuv420p "$dir/film.mp4"
-          cp Builds/film-sound.txt "$dir/"; ls -l "$dir"
-          url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
-          cd "$dir"
-          git init -q -b film-pictures
-          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -q -m "Film pictures"
-          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" film-pictures
-
       - name: Run code tests (EditMode and PlayMode)
-        if: ${{ success() && env.FILM != '1' }}
         shell: bash
         run: |
           set +e -uo pipefail   # a failing test run must not stop the loop before it reports
@@ -236,6 +214,35 @@ jobs:
           if [ "$failed" != "0" ]; then
             echo "Some tests failed. Last lines of the Unity log:"; tail -n 80 "$RUNNER_TEMP/unity.log"; exit 1
           fi
+
+      # The running game, filmed. Kept on a branch of its own (always just one commit); the sound is mixed from the list by tools/sound/film.py.
+      - name: Film the street
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.film }}
+        shell: bash
+        env:
+          FRIENDVALE_FILM: ${{ inputs.film }}
+          FILM_TEST: ${{ inputs.film == 'places' && 'PlacesFromTheStreetTests' || 'StreetFilmTest' }}
+          FILM_BRANCH: ${{ inputs.film == 'places' && 'places-film' || 'street-film' }}
+        run: |
+          set +e; set -uo pipefail      # a film that runs out of time still hands over what it has, and says how far it came
+          before="$(wc -l < "$RUNNER_TEMP/unity.log" 2>/dev/null || echo 0)"
+          timeout 52m xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
+            -runTests -testPlatform PlayMode -testFilter "Friendvale.Tests.$FILM_TEST.Film" -testResults "$RUNNER_TEMP/film.xml" -logFile - >> "$RUNNER_TEMP/unity.log" 2>&1
+          code=$?
+          tail -n "+$((before + 1))" "$RUNNER_TEMP/unity.log" | grep -E '^\[Friendvale\]|Exception|error CS' | sort -u | head -40 || true
+          grep -A6 '<failure>' "$RUNNER_TEMP/film.xml" 2>/dev/null | cut -c1-800 | head -30 || true
+          ls Builds/film/*.jpg >/dev/null 2>&1 || { echo "No film (exit $code)"; exit 1; }
+          set -e
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg) >/dev/null
+          dir="$RUNNER_TEMP/film"; mkdir -p "$dir"
+          ffmpeg -v error -y -framerate 30 -i Builds/film/%04d.jpg -c:v libx264 -crf 20 -maxrate 9M -bufsize 18M -preset slow -pix_fmt yuv420p "$dir/street.mp4"
+          cp Builds/film/*.txt "$dir/"; rm -rf Builds/film
+          url="$(git config --get remote.origin.url)"; auth="$(git config --get http.https://github.com/.extraheader || true)"
+          cd "$dir"
+          git init -q -b "$FILM_BRANCH"
+          git config user.name "github-actions[bot]"; git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Film of the street"
+          git -c http.https://github.com/.extraheader="$auth" push -q -f "$url" "$FILM_BRANCH"
 
       # The Google Play file: held against Google's rules, then signed if the owner's upload key is in GitHub's secrets.
       - name: Check the Google Play file
@@ -281,7 +288,7 @@ jobs:
       # Saved to the branch the run was for, so work can be checked and looked at before it reaches main.
       - name: Save generated project files and pictures
         # On a work branch the pictures are saved even when a test fails; main only takes finished work.
-        if: ${{ !cancelled() && steps.world.outcome == 'success' && env.FILM != '1' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
+        if: ${{ !cancelled() && steps.world.outcome == 'success' && github.ref_type == 'branch' && (success() || github.ref != 'refs/heads/main') }}
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}

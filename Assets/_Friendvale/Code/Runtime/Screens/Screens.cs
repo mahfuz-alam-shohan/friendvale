@@ -134,14 +134,16 @@ namespace Friendvale
 
         void LateUpdate()
         {
-            pen.Begin(Screen.width, Screen.height);
+            bool real = Pretend.x == 0;
+            pen.Begin(Size.x, Size.y);
             var safe = Screen.safeArea;
-            show.SafeLeft = safe.xMin / pen.Scale;
-            show.SafeRight = (Screen.width - safe.xMax) / pen.Scale;
-            hand.Begin(Time.unscaledDeltaTime);
+            show.SafeLeft = real ? safe.xMin / pen.Scale : 0f;
+            show.SafeRight = real ? (Screen.width - safe.xMax) / pen.Scale : 0f;
+            float passed = Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Time.unscaledDeltaTime;     // a film's pictures take longer to make than to watch
+            hand.Begin(passed);
             bool still = show.StartShown, garage = show.On == Show.Page.Garage;
             var paper = show.Open;
-            show.Draw(Time.unscaledDeltaTime);
+            show.Draw(passed);
             stage.Rolls = show.On != Show.Page.Start;
             easel.Show(pen);
             if (Debug.isDebugBuild && !Application.isEditor) Tell();
@@ -178,6 +180,22 @@ namespace Friendvale
         Vector2 press;
         int pressing;
 
+        /// <summary>For tests and films: a thumb that stays on the screen from one frame to the next, until `down` is false. Design units from the upper left.</summary>
+        public void Thumb(int which, float x, float y, bool down)
+        {
+            thumbs[which].At = new Vector2(x, y);
+            thumbs[which].Down = down;
+        }
+
+        struct Held { public Vector2 At; public bool Down, Was; }
+        readonly Held[] thumbs = new Held[3];
+
+        /// <summary>For films: the size of the phone's screen to draw for, where there is no screen.</summary>
+        internal static Vector2Int Pretend;
+        internal static Vector2Int Size => Pretend.x > 0 ? Pretend : new Vector2Int(Screen.width, Screen.height);
+        /// <summary>For films: lays what is on the screen over a finished picture.</summary>
+        internal void Paint(RenderTexture over) => easel.Paint(over);
+
         void TakeThumbs()
         {
             // Fingers that lifted last frame go; the others keep the button they are on.
@@ -193,6 +211,12 @@ namespace Friendvale
                     if (down || came || went) Take(t.touchId.ReadValue(), t.position.ReadValue(), came, !down);
                 }
             if (pressing > 0) { Take(-9, press, pressing == 3, pressing == 1); pressing--; }
+            for (int i = 0; i < thumbs.Length; i++)
+            {
+                var t = thumbs[i];
+                if (t.Down || t.Was) Take(-20 - i, new Vector2(t.At.x * pen.Scale, (pen.Tall - t.At.y) * pen.Scale), !t.Was, !t.Down);
+                thumbs[i].Was = t.Down;
+            }
             var mouse = Mouse.current;
             if (mouse != null && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame))
                 Take(-7, mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame, !mouse.leftButton.isPressed);

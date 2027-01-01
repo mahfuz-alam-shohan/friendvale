@@ -211,7 +211,8 @@ namespace Friendvale.EditorTools
             Put(p, "bench", -9.6f, 17.0f, 0f, Street, true, false, 0.06f);
             Put(p, "shed", 13f, 23.5f, 0f, new Paints { wall = new Color32(214, 204, 188, 255), roof = paints.roof, accent = paints.accent });
             var tidy = new Paints { wall = MeshBatch.White, roof = MeshBatch.White, accent = ModelLibrary.Hex("#24282C") };
-            foreach (float x in new[] { -5.3f, 5.3f }) Loosen("cone", World(d, x + (x > 0f ? 1.3f : -1.3f), 9.2f, 0.06f), 20f, new Paints { wall = ModelLibrary.Hex("#D9541E"), roof = MeshBatch.White, accent = Iron });
+            // At the ends of the pumps' island: in the lanes they said "closed" to everybody who came to fill up.
+            foreach (float x in new[] { -5.3f, 5.3f }) Loosen("cone", World(d, x + (x > 0f ? 2.5f : -2.5f), 11f, 0.06f), 20f, new Paints { wall = ModelLibrary.Hex("#D9541E"), roof = MeshBatch.White, accent = Iron });
             // Green strips to the street and the neighbours.
             for (int i = 0; i < 9; i++) Grow(i % 3 == 1 ? "flowers" : "shrub", World(d, -8.6f + i * 2.15f, 2.2f + Roll(i, 85) * 0.7f), 0.7f + Roll(i, 86) * 0.4f, d.id * 131 + 40 + i);
             Grow("linden", World(d, -hw + 3f, 27f), 1.05f, d.id * 131 + 1);

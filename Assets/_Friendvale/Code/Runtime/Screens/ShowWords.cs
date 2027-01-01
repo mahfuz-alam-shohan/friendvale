@@ -15,7 +15,7 @@ namespace Friendvale
                 CantReach = "The server can't be reached right now", TapAgain = "Can't reach the server. Tap to try again", TryAgain = "Try again", TapAfter = ". Tap to try again", FriendAway = "No internet right now",
                 Privacy = "Privacy", Terms = "Terms", Accept = "By playing with friends you accept the terms.", Report = "Report", Block = "Block", Remove = "Remove",
                 More = "More", Unblock = "Unblock", Delete = "Delete this town", DeleteSure = "Delete it for everyone? Tap again",
-                Garage = "Garage", Colour = "Colour", Finish = "Finish", Wheels = "Wheels", Repair = "Repair", Matt = "Matt", Satin = "Satin", Gloss = "Gloss",
+                Garage = "Garage", CarWash = "Car wash", Petrol = "Petrol", Colour = "Colour", Finish = "Finish", Wheels = "Wheels", Repair = "Repair", Matt = "Matt", Satin = "Satin", Gloss = "Gloss",
                 MattTells = "Soft, no mirror", SatinTells = "A silky shine", GlossTells = "Deep and wet",
                 Body = "Body", Glass = "Glass", Tyres = "Tyres", Engine = "Engine", Lights = "Lights", Whole = "Fine", Marked = "Marked", Hurt = "Broken", Gone = "Wrecked",
                 RepairAll = "Repair it all", Working = "Working on it...", AllWhole = "Nothing to repair.",

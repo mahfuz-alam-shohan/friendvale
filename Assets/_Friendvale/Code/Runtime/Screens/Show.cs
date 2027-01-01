@@ -73,6 +73,7 @@ namespace Friendvale
             if (!Free) return true;
             if (y < 330f && x < Left + 2f * Little + 20f && x > Left - 20f) return true;
             if (y < 190f && x > Right - 270f) return true;
+            if (OnDeed(x, y)) return true;
             var door = Controls.Now.At(Controls.Part.GetIn, Frame);
             return Wheel.CanGetIn && door.Has(x, y, 14f) || Wheel.CanRide && Beside(door).Has(x, y, 14f);
         }

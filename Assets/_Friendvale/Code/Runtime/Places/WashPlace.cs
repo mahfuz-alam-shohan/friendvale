@@ -14,7 +14,7 @@ namespace Friendvale.Places
 
         Transform bridge, left, right, top, washer;
         CarBody car;
-        float time = -1f, at = Rest, spin, close, low = 2.3f;
+        float time = -1f, bring, brought, clean, at = Rest, spin, close, low = 2.3f;
         Vector3 from, to;
         Quaternion fromTurn, toTurn;
 
@@ -80,13 +80,27 @@ namespace Friendvale.Places
             if (Washing) { icon = "wash"; words = "Washing"; share = time / Whole; return 4; }
             if (holding) { icon = "stop"; words = "Put it back"; return 6; }
             var mine = Mine;
-            if (Inside && Stands(mine) && !mine.Damage.Hurt.Wreck)
+            if (clean <= 0f && Inside && Stands(mine) && !mine.Damage.Hurt.Wreck && InHall(mine))
             {
-                var p = Home.InverseTransformPoint(mine.transform.position);
-                if (Mathf.Abs(p.x) < 2.6f && Mathf.Abs(p.z) < 1.0f && Mathf.Abs(Home.InverseTransformDirection(mine.transform.forward).x) > 0.9f) { icon = "wash"; words = "Start the wash"; return 5; }
+                icon = "wash"; words = "Start the wash"; return 5;
             }
             if (washer != null && OnFoot && Flat(places.transform.position, washer.position) < 1.9f) { icon = "hose"; words = "Take the washer"; return 4; }
             return 0;
+        }
+
+        /// <summary>Far enough in, and along the hall; the floor takes it to the middle from there.</summary>
+        bool InHall(CarBody c)
+        {
+            var p = Home.InverseTransformPoint(c.transform.position);
+            return Mathf.Abs(p.x) < 4.3f && Mathf.Abs(p.z) < 1.6f && Mathf.Abs(Home.InverseTransformDirection(c.transform.forward).x) > 0.8f;
+        }
+
+        public override bool Tell(out string icon, out string words)
+        {
+            icon = "wash"; words = null;
+            if (!Inside || !Here(Home, 22f, ServicePlaces.WashHouse.Back, out var c)) return false;
+            words = c == null ? "Come by car to have it washed" : c.Damage.Hurt.Wreck ? "Mend it at the garage first" : clean > 0f ? "All clean. Drive on out" : InHall(c) ? "Stop here" : "Drive into the hall from the side";
+            return true;
         }
 
         public override void Do()
@@ -98,23 +112,29 @@ namespace Friendvale.Places
             time = 0f;
             car.Held = true;
             from = car.transform.position; fromTurn = car.transform.rotation;
+            bring = 0f;
             to = Home.TransformPoint(new Vector3(0f, Home.InverseTransformPoint(from).y, 0f));
             toTurn = Quaternion.Euler(0f, Home.eulerAngles.y + (Home.InverseTransformDirection(car.transform.forward).x > 0f ? 90f : -90f), 0f);
+            brought = Mathf.Max(1.2f, (to - from).magnitude / 1.7f);       // from far out it takes a little longer
         }
 
         protected override void Step(float dt)
         {
             Hand(dt);
+            clean = Mathf.Max(0f, clean - dt);
             if (time < 0f) return;
             if (car == null || Mine != car) { End(); return; }
-            time += dt;
-            if (time < 1.2f)
+            if (bring < brought)
             {
-                // The floor takes it to the middle.
-                float s = Mathf.SmoothStep(0f, 1f, time / 1.2f);
+                // The floor takes it to the middle; then the bridge comes.
+                bring += dt;
+                float s = Mathf.SmoothStep(0f, 1f, bring / brought);
                 car.transform.SetPositionAndRotation(Vector3.Lerp(from, to, s), Quaternion.Slerp(fromTurn, toTurn, s));
                 car.Rigid.position = car.transform.position; car.Rigid.rotation = car.transform.rotation;
+                Noises.Make(Noise.Motor, to, 0.35f);
+                return;
             }
+            time += dt;
             Programme(0f);
             if (time >= Whole) End();
         }
@@ -174,6 +194,7 @@ namespace Friendvale.Places
             {
                 var look = car.Car.Look; look.dust = look.dustTop = 0f; car.Car.Wear(look);
                 car.Held = false;
+                clean = 7f;
                 CarPark.Current?.Keep();
             }
             car = null;

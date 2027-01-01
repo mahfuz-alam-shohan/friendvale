@@ -2,6 +2,7 @@
 # Compiles the game's code, the town's builder and the play tests without Unity, in half a minute: against Unity's own reference assemblies from
 # nuget (2021.3) and a few stubs for what is newer. It finds typing mistakes before a 25 minute run does. Expected: 0 errors.
 # bash tools/check/code.sh <empty work folder>
+command -v dotnet >/dev/null || { echo "No dotnet here: nothing was checked"; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd)"; C="$here/../../Assets/_Friendvale"; mkdir -p "$1" && cd "$1" || exit 1
 cp "$here/check.csproj.txt" check.csproj; for f in "$here"/stubs/*.txt; do b="$(basename "$f" .txt)"; cp "$f" "$b"; done
 mkdir -p src/T; cp -r "$C"/Code/{World,Online,Runtime} src/; E="$C/Code/Editor"

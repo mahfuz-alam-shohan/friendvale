@@ -40,7 +40,7 @@ namespace Friendvale.Places
         {
             if (c == null) return false;
             var p = Home.InverseTransformPoint(c.transform.position) - Lift;
-            return Mathf.Abs(p.x) < 1.0f && Mathf.Abs(p.z) < 1.7f && Mathf.Abs(p.y) < 0.8f && Mathf.Abs(Home.InverseTransformDirection(c.transform.forward).z) > 0.85f;
+            return Mathf.Abs(p.x) < 1.7f && Mathf.Abs(p.z) < 2.6f && Mathf.Abs(p.y) < 0.8f && Mathf.Abs(Home.InverseTransformDirection(c.transform.forward).z) > 0.78f;      // the lift itself puts it straight
         }
 
         CarBody OnLift()
@@ -56,6 +56,14 @@ namespace Friendvale.Places
         {
             icon = "wrench"; words = "Open the workshop"; share = -1f;
             return Inside && OnLift() != null ? 5 : 0;
+        }
+
+        public override bool Tell(out string icon, out string words)
+        {
+            icon = "wrench"; words = null;
+            if (!Inside || !Here(Home, 13f, ServicePlaces.GarageHouse.Back, out var c)) return false;
+            words = c == null ? "Come by car for paint, wheels and repairs" : Has(c) ? "Stop here" : "Drive onto the lift";
+            return true;
         }
 
         public override void Do()

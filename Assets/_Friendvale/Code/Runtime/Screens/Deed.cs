@@ -15,10 +15,16 @@ namespace Friendvale
         public static float Fuel = -1f;
         public static bool Electric;
 
+        /// <summary>What to do next to get there, while nothing can be pressed: "Park beside a pump". Null when there is nothing to say.</summary>
+        public static string HintIcon, Hint;
+
         static bool pressed;
 
-        public static void Offer(string icon, string words, float share = -1f) { Icon = icon; Words = words; Share = share; }
-        public static void Nothing() { Icon = Words = null; Share = -1f; pressed = false; }
+        public static void Offer(string icon, string words, float share = -1f) { Icon = icon; Words = words; Share = share; HintIcon = Hint = null; }
+        public static void Nothing() { Icon = Words = HintIcon = Hint = null; Share = -1f; pressed = false; }
+
+        /// <summary>Nothing to press here yet, but something to say about the place.</summary>
+        public static void Tell(string icon, string words) { Nothing(); HintIcon = icon; Hint = words; }
 
         /// <summary>Whether it was pressed. Says so once.</summary>
         public static bool Take() { bool was = pressed; pressed = false; return was; }

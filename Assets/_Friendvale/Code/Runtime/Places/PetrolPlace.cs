@@ -64,8 +64,9 @@ namespace Friendvale.Places
         {
             var p = Yard.InverseTransformPoint(c.transform.position);
             float beside = Mathf.Abs(p.z);
-            if (beside < 1.2f || beside > 3.3f || Mathf.Abs(Yard.InverseTransformDirection(c.transform.forward).x) < 0.8f) return -1;
-            int best = -1; float least = 2.7f;
+            // Anywhere a hose reaches from, as long as the car stands more along the pumps than across.
+            if (beside < 1.0f || beside > 4.3f || Mathf.Abs(Yard.InverseTransformDirection(c.transform.forward).x) < 0.65f) return -1;
+            int best = -1; float least = 3.6f;
             for (int i = 0; i < pumps.Length; i++) { float d = Mathf.Abs(p.x - ServicePlaces.Pumps[i]); if (d < least) { least = d; best = i; } }
             return best;
         }
@@ -77,10 +78,10 @@ namespace Friendvale.Places
             var mine = Mine;
             if (mine != null)
             {
-                if (outside == null || !outside.Ready || !Stands(mine) || mine.Car.Look.fuel > 0.985f || mine.Damage.Burning >= 0f) return 0;
+                if (outside == null || !outside.Ready || !Stands(mine) || mine.Car.Look.fuel > Full || mine.Damage.Burning >= 0f) return 0;
                 if (mine.Car.Kind.electric)
                 {
-                    if (charger == null || Flat(mine.transform.position, charger.position) > 5.2f) return 0;
+                    if (charger == null || Flat(mine.transform.position, charger.position) > ByCharger) return 0;
                     icon = "bolt"; words = "Charge it"; return 5;
                 }
                 if (AtPump(mine) < 0) return 0;
@@ -95,6 +96,22 @@ namespace Friendvale.Places
             }
             if (cans == null || Flat(places.transform.position, cans.position) > 1.7f) return 0;
             icon = "can"; words = "Take a can"; return 4;
+        }
+
+        const float ByCharger = 6.5f, Full = 0.985f;
+
+        public override bool Tell(out string icon, out string words)
+        {
+            icon = "pump"; words = null;
+            if (outside == null || !outside.Ready || carrying || !Here(Yard, 21f, ServicePlaces.Canopy.Back, out var c)) return false;
+            if (c == null) { words = "Come by car to fill it up"; return true; }
+            if (c.Damage.Burning >= 0f) return false;
+            bool current = c.Car.Kind.electric;
+            if (current) icon = "bolt";
+            if (c.Car.Look.fuel > Full) words = current ? "The battery is full" : "The tank is full";
+            else if (current ? charger != null && Flat(c.transform.position, charger.position) < ByCharger : AtPump(c) >= 0) words = "Stop here";
+            else words = current ? "Park by the charger" : "Park beside a pump";
+            return true;
         }
 
         /// <summary>A car within reach that a can of petrol would help.</summary>

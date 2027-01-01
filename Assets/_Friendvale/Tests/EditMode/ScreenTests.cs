@@ -29,7 +29,7 @@ namespace Friendvale.Tests
         }
 
         [TearDown]
-        public void Close() { Wheel.Driving = Wheel.CanGetIn = Wheel.CanRide = Wheel.Passenger = false; Controls.Now = null; }
+        public void Close() { Deed.Nothing(); Wheel.Driving = Wheel.CanGetIn = Wheel.CanRide = Wheel.Passenger = false; Controls.Now = null; }
 
         void Frame(int w = 2412, int h = 1080)
         {
@@ -429,6 +429,29 @@ namespace Friendvale.Tests
             Assert.AreEqual(0f, Wheel.Gas, "A passenger has no gas pedal");
             hand.Count = 0; Frame();
             Wheel.Driving = Wheel.Passenger = false;
+        }
+
+        /// <summary>The steering and the look around take every finger on their half; the button for the pump, the wash or the lift lies on both.</summary>
+        [Test]
+        public void WhatCanBeDoneHere_IsPressedFromTheDrivingSeat()
+        {
+            show.Jump(Show.Page.Play);
+            foreach (bool drives in new[] { false, true })
+                foreach (float aside in new[] { -120f, 0f, 120f })
+                {
+                    Wheel.Driving = drives;
+                    Deed.Offer("pump", "Fill it up");
+                    for (int i = 0; i < 20; i++) Frame();
+                    Deed.Take();
+                    Tap(pen.Wide * 0.5f + aside, pen.Tall - (drives ? 244f : 138f));
+                    Assert.IsTrue(Deed.Take(), $"The button did nothing, {(drives ? "driving" : "on foot")}, {aside} beside its middle");
+                    Assert.AreEqual(0f, Wheel.Steer, "It steered");
+                    Assert.LessOrEqual(pen.Indices / 3, 2200, "With the button");
+                    Deed.Tell("pump", "Park beside a pump");
+                    for (int i = 0; i < 20; i++) Frame();
+                    Assert.LessOrEqual(pen.Indices / 3, 2200, "With a hint");
+                    Deed.Nothing();
+                }
         }
 
         [Test]
