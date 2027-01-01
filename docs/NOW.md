@@ -1,4 +1,4 @@
-# Friendvale: where things stand (Dec 31, 2026)
+# Friendvale: where things stand (Jan 1, 2027)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
@@ -6,6 +6,14 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Branch `smooth`** (from people-alive 4506361, Jan 1; not in main, waits for the owner's yes). Smoother and smaller, the picture unchanged.
+  - *Meshes* (`MeshPacker.Apart`): a corner's place has its own stream, the rest a second one. Houses, streets and plants only; loose things keep one stream because
+    `LooseThings.Take` reads whole corners. Needs the world to be built again. About 1.4 MB less to download by our own packing test.
+  - *Unused picture effects* (URP global settings): film grain, STP, unused bloom and lens variants, 2D and terrain grass shaders are left out. The build finds out what is used from the
+    volume profiles in Assets, so **a new effect must stand in `Settings/ColorProfile.asset` (or another profile there), not be added only in code**, or it is missing on the phone.
+  - *Trees* (`TreeField.Stands`): where a plant stands is worked out once, not every frame.
+  - Tried and left out: one flat colour in the unused parts of car and people sheets (edges change colour from afar), bigger texture blocks for the land maps (small loss),
+    a sky without trigonometry (at most 0.25 ms).
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
   - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).

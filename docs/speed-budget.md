@@ -187,7 +187,9 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Let the app turn the picture to landscape itself, not Android (`vulkanEnablePreTransform`) | everywhere | 0 to 2 ms | try alone in its own phone build: if a phone gets it wrong, the picture lies on its side |
 | Low and Medium: enlarge the smaller picture in the screen hardware, without the last copy | Low, Medium | 1 to 2 ms | needs sharp menus first |
 | Ground: the widest pattern worked out at the mesh's corners, one texture read less per pixel | open land, streets | 0.3 ms | done |
-| Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
+| Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.25 ms at most | measured Jan 1, not worth it: the sky costs 3.0 cycles of 4.0, and a cube picture would add to the download |
+| Houses, streets and plants: places in a stream of their own, so sorting triangles and drawing shadows read 12 bytes a corner and not 28 to 32 | everywhere | not worked out | done, also 1.4 MB less download |
+| Where a plant stands worked out once and kept (`TreeField.Stands`) | woods, streets with trees | processor, not measured | done |
 | High's soft shadows with 4 smoothed reads in place of Unity's 9, just as wide a blur (`FvSunSeen` in `FriendvaleLook.hlsl`) | ground, streets, houses, people, cars | 2 to 4 ms on High | done, seen only on the phone |
 | Trees drawn from near to far, so leaves behind others are skipped (`TreeField.Turn`) | woods, streets with trees | 1 to 2 ms | done, seen only on the phone |
 | Leaves nearest the sun first in the shadow map | everywhere with trees | 1 ms | taken back: four times the draws, and the processor's time in the Village rose by 1 to 2 ms |
