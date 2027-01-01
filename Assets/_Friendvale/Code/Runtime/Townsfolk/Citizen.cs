@@ -1257,7 +1257,8 @@ namespace Friendvale.Townsfolk
             if (foe.Swings && !saw)
             {
                 saw = true;
-                if (Chance(0.12f + 0.3f * Brave)) { ducks = true; Act("duck", null, fade: 0.1f, quick: 1.5f); return; }
+                // Never twice in a row: two who only dodge would fight all day. After it they hit back at once.
+                if (Time.time > dodge && Chance(0.12f + 0.3f * Brave)) { ducks = true; dodge = Time.time + 5f; clock = 0.1f; Act("duck", null, fade: 0.1f, quick: 1.5f); return; }
             }
             else if (!foe.Swings) saw = false;
             if (clock > 0f || foe is Citizen o && o.Swings) return;
@@ -1271,6 +1272,7 @@ namespace Friendvale.Townsfolk
             if (Chance(0.2f)) Says("taunt", 1.3f);
         }
         bool saw;
+        float dodge;
         internal const float DuckRoom = 1.55f;
         /// <summary>Is going under a blow: whoever throws it stays where they are.</summary>
         internal bool Ducks => ducks && acting;
