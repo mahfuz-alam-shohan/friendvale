@@ -106,6 +106,7 @@ namespace Friendvale.Townsfolk
                 case Doing.Mourn: if (clock <= 0f) { EndAct(); Stroll(); } break;
             }
             Punch.Aims(Body, Does == Doing.Fight ? foe : null);
+            if (Does == Doing.Fight && punching && foe != null) punch.Strikes(Body.Mover, act, hitAt);
             Carried(dt);
             Go(dt);
             Mover.EyesClosed = Mathf.MoveTowards(Mover.EyesClosed, Does == Doing.Dead || Does == Doing.Down && clock > 0f ? 1f : 0f, dt * 5f);
@@ -123,13 +124,13 @@ namespace Friendvale.Townsfolk
         bool acting => act != null;
 
         /// <summary>Plays a recorded move. A loop goes on until EndAct; anything else ends by itself and then does `then`.</summary>
-        void Act(string move, Action then = null, bool looks = true, float fade = 0.25f, bool hold = false, float quick = 1f, float at = 0f)
+        void Act(string move, Action then = null, bool looks = true, float fade = 0.25f, bool hold = false, float quick = 1f, float at = 0f, float aim = 0f)
         {
             if (!Mover.Motions.Has(move)) { then?.Invoke(); return; }
             speed = 0f;
             goes = false;
             after = then;
-            act = new StoryMove { Motion = Mover.Motions[move], Place = At(Place), Turn = turn * Mathf.Deg2Rad, Looks = looks, FadeIn = fade, Hold = hold, Speed = quick, Time = at };
+            act = new StoryMove { Motion = Mover.Motions[move], Place = At(Place), Turn = turn * Mathf.Deg2Rad, Looks = looks, FadeIn = fade, Hold = hold, Speed = quick, Time = at, Aim = aim };
             Mover.Play(act);
         }
 
@@ -149,7 +150,7 @@ namespace Friendvale.Townsfolk
         void StandWhereShown()
         {
             var shown = Mover.ShownPlace;
-            turn = Mover.ShownTurn * Mathf.Rad2Deg;
+            turn = (Mover.ShownTurn - Mover.Aimed) * Mathf.Rad2Deg;
             var to = new Vector3(shown.X, Place.y, shown.Z);
             if (feet.enabled) feet.Move(to - Place); else transform.position = to;
         }
@@ -1275,14 +1276,15 @@ namespace Friendvale.Townsfolk
             {
                 if (!acting) { punching = ducks = false; return; }
                 Face(foe.Place, dt, met ? 60f : 360f);
-                if (punching && !met && far > Punch.Arm)        // the step into it
+                float room = punch.Room(this);
+                if (punching && !met && far > room)        // the step into it
                 {
-                    var into = d / far * Mathf.Min(1.6f * dt, far - Punch.Arm);
+                    var into = d / far * Mathf.Min(1.6f * dt, far - room);
                     act.Place = new Vec(act.Place.X + into.x, act.Place.Y, act.Place.Z + into.z);
                 }
-                else if (punching && !met && far < Punch.Arm - 0.05f)        // no room for a fist: half a step back
+                else if (punching && !met && far < room - 0.05f)        // no room for a fist: half a step back
                 {
-                    var off = d / Mathf.Max(0.01f, far) * -Mathf.Min(1.4f * dt, Punch.Arm - far);
+                    var off = d / Mathf.Max(0.01f, far) * -Mathf.Min(1.4f * dt, room - far);
                     act.Place = new Vec(act.Place.X + off.x, act.Place.Y, act.Place.Z + off.z);
                 }
                 if (ducks && far < DuckRoom)        // down and back, out of reach, not into the other's belt
@@ -1305,7 +1307,7 @@ namespace Friendvale.Townsfolk
                 if (acting && !Threatens) EndAct();
                 if (Threatens && clock > 0f) { Face(foe.Place, dt); return; }
                 EndAct();
-                Head(foe.Place - d / far * 1.05f, far > 3.5f ? 3.9f : 1.7f);
+                Head(foe.Place - d / far * 1.2f, far > 3.5f ? 3.9f : 1.7f);
                 return;
             }
             goes = false;
@@ -1313,9 +1315,9 @@ namespace Friendvale.Townsfolk
             if (Threatens) { if (clock > 0f) return; EndAct(); }
             if (!acting) { Act("guard", fade: 0.2f); clock = Mathf.Max(clock, Roll(0.25f, 0.9f)); }
             // Small steps to the right distance.
-            if (acting && (far > 1.2f || far < 0.95f))
+            if (acting && (far > 1.35f || far < 1.1f))
             {
-                var step = d / Mathf.Max(0.01f, far) * (Mathf.Sign(far - 1.05f) * 1f * dt);
+                var step = d / Mathf.Max(0.01f, far) * (Mathf.Sign(far - 1.2f) * 1f * dt);
                 act.Place = new Vec(act.Place.X + step.x, act.Place.Y, act.Place.Z + step.z);
             }
             if (foe.Swings && !saw)
@@ -1327,7 +1329,7 @@ namespace Friendvale.Townsfolk
             else if (!foe.Swings) saw = false;
             if (clock > 0f || foe is Citizen o && o.Swings) return;
             punch = Punch.All[dice.Next(Punch.All.Length)];
-            Act(punch.Move, null, fade: 0.12f, quick: Roll(0.95f, 1.15f));
+            Act(punch.Move, null, fade: 0.12f, quick: Roll(0.95f, 1.15f), aim: punch.Aim);
             if (!acting) { clock = 1f; return; }
             punching = true;
             met = false;

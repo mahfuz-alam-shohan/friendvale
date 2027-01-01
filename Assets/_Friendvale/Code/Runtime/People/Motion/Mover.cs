@@ -53,6 +53,8 @@ namespace Friendvale.People
         public bool Stands;
         /// <summary>For climbs: how high this edge is. The recorded move is fitted to it.</summary>
         public float Height;
+        /// <summary>Turned by so much while it runs, and back at its end: a recorded punch goes past the way the hips face, this brings it straight ahead.</summary>
+        public float Aim;
     }
 
     /// <summary>
@@ -204,7 +206,7 @@ namespace Friendvale.People
             Fade(move.FadeIn);
             // From wherever the body stands to where the move begins: the gap melts away, nobody jumps there.
             storyGap = ShownPlace - move.Place;
-            storyTurn = Bend.Wrap(ShownTurn - move.Turn);
+            storyTurn = Bend.Wrap(ShownTurn - move.Turn - move.Aim);
             if (storyGap.Length > 1.5f) { storyGap = default; storyTurn = 0f; }
             storyFor = 0f;
         }
@@ -224,6 +226,9 @@ namespace Friendvale.People
         /// <summary>From the rungs to the middle of the body, and from rung to rung.</summary>
         public const float LadderReach = 0.37f, Rung = 0.30f;
         float rungs;
+
+        /// <summary>How much of ShownTurn is only the aim of a punch (StoryMove.Aim).</summary>
+        public float Aimed { get; private set; }
 
         Vec storyGap;
         float storyTurn, storyFor;
@@ -395,12 +400,13 @@ namespace Friendvale.People
             var s = Story;
             if (s.RunsByItself) s.Time += dt * s.Speed;
             s.Motion.Root(s.Time, out float x, out float z, out float t);
-            var carried = Turn.AboutUp(s.Turn) * new Vec(x, 0f, z);
+            Aimed = s.Aim == 0f ? 0f : s.Aim * Bend.Smooth((s.Motion.Seconds - s.Time) / 0.35f);
+            var carried = Turn.AboutUp(s.Turn + Aimed) * new Vec(x, 0f, z);
             if (s.Motion.Top > 0f) carried.Y = s.Motion.LiftAt(s.Time) * (s.Height > 0f ? s.Height / s.Motion.Top : 1f);
             storyFor += dt;
             float left = s.FadeIn > 0f ? 1f - Bend.Smooth(storyFor / Math.Max(s.FadeIn, 0.25f)) : 0f;
             ShownPlace = s.Place + carried + storyGap * left;
-            ShownTurn = Bend.Wrap(s.Turn + t + storyTurn * left);
+            ShownTurn = Bend.Wrap(s.Turn + Aimed + t + storyTurn * left);
             if (!s.Hold && !s.Motion.Loop && s.Time >= s.Motion.Seconds) StopStory();
         }
 
@@ -653,7 +659,7 @@ namespace Friendvale.People
             {
                 if (climbed) { climbed = false; ForgetFeet(); }
                 FitFeet(dt, now);
-                if (Against) StopFists();
+                if (Against) StopFists(dt);
             }
             else climbed = true;    // far away feet aren't fitted; coming nearer they begin afresh
             Lids();
@@ -673,8 +679,19 @@ namespace Friendvale.People
         public bool Against;
         public Vec FoeHips, FoeChest, FoeHead;
 
-        void StopFists()
+        /// <summary>The hand that hits now and how far it is drawn to what it is meant for, 0 to 1: the head, or the belly.</summary>
+        public int StrikeHand = Bone.HandL;
+        public float Strike;
+        public bool StrikeLow;
+        readonly float[] held = new float[2];
+
+        void StopFists(float dt)
         {
+            if (Strike > 0f)
+            {
+                var meant = (StrikeLow ? Vec.Lerp(FoeHips, FoeChest, 0.55f) : FoeHead) - ShownPlace;
+                Arm(StrikeHand - 2, At[StrikeHand] + (meant - At[StrikeHand + 2]) * Strike);
+            }
             for (int f = 0; f < 2; f++)
             {
                 int hand = f == 0 ? Bone.HandL : Bone.HandR;
@@ -683,11 +700,14 @@ namespace Friendvale.People
                 const int Parts = 24;
                 int k = 8;
                 while (k <= Parts && !InFoe(shoulder + way * ((float)k / Parts))) k++;
-                if (k > Parts) continue;
+                // Let go a little at a time: an arm that was held back doesn't jump forward.
+                held[f] = Math.Max(0f, held[f] - dt * 4f);
+                if (k > Parts) { if (held[f] > 0f) Arm(hand - 2, At[hand] - way * held[f]); continue; }
                 // Finer between the last point outside and the first inside.
                 float low = (k - 1f) / Parts, high = (float)k / Parts;
                 for (int i = 0; i < 5; i++) { float m = (low + high) * 0.5f; if (InFoe(shoulder + way * m)) high = m; else low = m; }
-                Arm(hand - 2, At[hand] - way * (1f - low));
+                held[f] = Math.Max(held[f], 1f - low);
+                Arm(hand - 2, At[hand] - way * held[f]);
             }
         }
 

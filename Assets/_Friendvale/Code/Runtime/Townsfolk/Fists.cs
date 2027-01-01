@@ -55,7 +55,7 @@ namespace Friendvale.Townsfolk
             at = Target();
             if (at != null) Face(at.Place, 1f);
             var motion = mover.Motions[move];
-            act = new StoryMove { Motion = motion, Place = Here(), Turn = transform.eulerAngles.y * Mathf.Deg2Rad, Looks = true, FadeIn = 0.08f, Speed = Quick };
+            act = new StoryMove { Motion = motion, Place = Here(), Turn = transform.eulerAngles.y * Mathf.Deg2Rad, Looks = true, FadeIn = 0.08f, Speed = Quick, Aim = at != null ? punch.Aim : 0f };
             hitAt = motion.Land / motion.Fps;
             met = again = false;
             player.Held = true;
@@ -104,6 +104,7 @@ namespace Friendvale.Townsfolk
             if (shoved.sqrMagnitude > 0.01f && !Out && feet.enabled) { feet.Move((shoved + Vector3.down) * Time.deltaTime); shoved *= Mathf.Exp(-7f * Time.deltaTime); }
             else shoved = Vector3.zero;
             Punch.Aims(Body, act != null ? at : foe);
+            if (act != null && at != null) punch.Strikes(Body.Mover, act, hitAt);
             if (act == null) { Guards(); return; }
             var mover = Body != null ? Body.Mover : null;
             if (mover == null || mover.Story != act || Out) { Ends(); return; }
@@ -115,7 +116,7 @@ namespace Friendvale.Townsfolk
                 Face(at.Place, 1f - Mathf.Exp(-16f * dt));
                 var d = at.Place - Place;
                 d.y = 0f;
-                float room = at.Ducks ? Citizen.DuckRoom : Punch.Arm;
+                float room = at.Ducks ? Citizen.DuckRoom : punch.Room(this);
                 if (d.magnitude < room - 0.05f) step -= d.normalized * Mathf.Min(1.6f * dt, room - d.magnitude);      // no room for a fist: half a step back
                 else if (d.magnitude > room) step += d.normalized * Mathf.Min(3.4f * dt, d.magnitude - room);
             }
