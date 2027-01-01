@@ -23,7 +23,9 @@ say("made for Android API", one("android:targetSdkVersion"), int(one("android:ta
 say("oldest Android API", one("android:minSdkVersion"), one("android:minSdkVersion") == "26")
 say("test build", one("android:debuggable") or "no", one("android:debuggable") != "true")
 rights = sorted(set(re.findall(r'<uses-permission[^>]*android:name="([^"]+)"', man)))
-known = {"android.permission.INTERNET", "cc.softora.friendvale.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+# ACCESS_NETWORK_STATE: Unity adds it for Application.internetReachability, by which online play notices a change from Wi-Fi to mobile data.
+# Android gives it without asking the player. Look at every other new one before it goes in here.
+known = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "cc.softora.friendvale.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 say("permissions", ", ".join(r.split(".")[-1] for r in rights), set(rights) <= known)
 
 def pages(data):

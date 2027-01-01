@@ -1,7 +1,7 @@
 # Online: steady and shared (handover)
 
 Branch `claude/online-steady`, from main on Dec 30, 2026. The owner on his first try: "online has serious connectivity issues", "We want proper online
-connection and experience", and he asked how friends will sit together in a car. Nothing here is on the live server or in an app until he says yes.
+connection and experience", and he asked how friends will sit together in a car. He said yes on Dec 31, 2026: it is on the live server and in app 0.1.134 on internal testing.
 
 ## 1. The connection
 
