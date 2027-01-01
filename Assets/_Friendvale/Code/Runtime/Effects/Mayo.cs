@@ -16,7 +16,7 @@ namespace Friendvale
     public sealed class Mayo : MonoBehaviour
     {
         public const int MostDrops = 56, MostSplats = 72, MostStains = 24;
-        const int StainCorners = 64, StainTriangles = 72;
+        const int StainCorners = 112, StainTriangles = 150;
         const float SplatStays = 34f, StainStays = 50f, Dries = 7f, Falls = 9.8f;
 
         struct Drop
@@ -139,6 +139,8 @@ namespace Friendvale
         }
 
         static Vector3 met;
+        static int[] nearest = new int[512];
+        static float[] howNear = new float[512];
 
         /// <summary>One drop on its way.</summary>
         public static void Throw(Vector3 at, Vector3 speed, float size)
@@ -294,7 +296,9 @@ namespace Friendvale
             int m = got.bone * 3;
             got.along = new Vector3(rows[m].x * x.x + rows[m + 1].x * x.y + rows[m + 2].x * x.z, rows[m].y * x.x + rows[m + 1].y * x.y + rows[m + 2].y * x.z, rows[m].z * x.x + rows[m + 1].z * x.y + rows[m + 2].z * x.z);
             int part = skin.PartOf(t[first]);
-            for (int i = 0; i < t.Length && got.triangles < StainTriangles; i += 3)
+            // The nearest cloth first: where a shirt is finely made there is more of it than a stain can hold, and then only its rim is left out.
+            int many = 0;
+            for (int i = 0; i < t.Length; i += 3)
             {
                 if (skin.PartOf(t[i]) != part) continue;        // not the trousers under the shirt
                 Vector3 a = bent[t[i]] - spot, b = bent[t[i + 1]] - spot, c = bent[t[i + 2]] - spot;
@@ -302,7 +306,14 @@ namespace Friendvale
                 if (Vector3.Dot(Vector3.Cross(b - a, c - a).normalized, up) < -0.1f) continue;        // round the side and at the back
                 int moves = Carries(skin.Places[t[i]].Bones, skin.Places[t[i]].Weights);
                 if (moves == Bone.EyeL || moves == Bone.EyeR || Apart(got.bone, moves)) continue;
-                if (got.corners > StainCorners - 3) break;
+                if (many == nearest.Length) { Array.Resize(ref nearest, many * 2); Array.Resize(ref howNear, many * 2); }
+                nearest[many] = i;
+                howNear[many++] = (a + b + c).sqrMagnitude;
+            }
+            Array.Sort(howNear, nearest, 0, many);
+            for (int n1 = 0; n1 < many && got.triangles < StainTriangles && got.corners <= StainCorners - 3; n1++)
+            {
+                int i = nearest[n1];
                 for (int k = 0; k < 3; k++)
                 {
                     int of = t[i + k], at1 = -1;

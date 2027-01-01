@@ -20,7 +20,7 @@ namespace Friendvale.EditorTools
     /// that, since the build server has no loudspeaker. Started by the test StreetFilmTest when FRIENDVALE_FILM is "street", or "talks" for the
     /// other film: a talk of two in English, then one in Bangla, each seen from beside whoever speaks; "film/shots.txt" says where each begins. "walk" is
     /// the third: the player goes down Park Row past people who talk, telephone and mutter, stares at one and runs into another, seen with the game's own
-    /// camera; once in each language. "fight" is the fourth, in the same street: the player runs into somebody hot-headed until he comes at them, and
+    /// camera; once in each language. "fight" is the fourth, out on the square: the player runs into somebody hot-headed until he comes at them, and
     /// they fight until he dies; who stands near does what they like.
     /// </summary>
     public static class StreetFilm
@@ -124,6 +124,7 @@ namespace Friendvale.EditorTools
             stage.enabled = false;      // stepped here, by the film's own time
             int picture = -1;
             bool rolls = false, over = false, dry = false;
+            Action looks = null;        // puts the camera somewhere of the film's own, after the game has placed it
             string Name(AudioClip clip)
             {
                 string path = AssetDatabase.GetAssetPath(clip);
@@ -161,6 +162,7 @@ namespace Friendvale.EditorTools
                     if (!rolls || wrong != null) return;
                     try
                     {
+                        looks?.Invoke();
                         stage.Step(1f / Rate, false);
                         if (dry) return;
                         var voices = stage.GetComponents<AudioSource>();
@@ -187,14 +189,16 @@ namespace Friendvale.EditorTools
                         Language.Now = language;
                         crowd.Clear();
                         crowd.Afresh();
+                        Mayo.Clear();
                         crowd.Begin(33);        // the same people both times
                         all.Clear();
                         walks.LedMove = Vector2.zero;
                         walks.cameraDistance = 3.6f;
                         // The pavement before the shops: 952.8 to 954.8, and the paving up to the shop windows at 949.5.
-                        Vector3 In(float x, float z) => new Vector3(x, MapLayout.HeightAt(x, z), z);
+                        // The fight is out on the square, in the sun, with nothing in the way: its places count from the middle there.
+                        Vector3 In(float x, float z) { if (fight) { x += middle.x; z += middle.z; } return new Vector3(x, MapLayout.HeightAt(x, z), z); }
                         feet.enabled = false;
-                        player.transform.SetPositionAndRotation(In(954.4f, fight ? 1019f : 983.5f) + Vector3.up * 0.3f, Quaternion.identity);
+                        player.transform.SetPositionAndRotation((fight ? In(0f, -5.5f) : In(954.4f, 983.5f)) + Vector3.up * 0.3f, Quaternion.identity);
                         feet.enabled = true;
                         walks.Face(0f);
                         for (int i = 0; i < 150; i++) yield return null;       // the houses near here load
@@ -220,15 +224,15 @@ namespace Friendvale.EditorTools
                         Citizen tired = null, phones = null, stared = null, bumped, far1, far2;
                         if (fight)
                         {
-                            bumped = Who("m3", 954f, 1024f, 25f);
-                            a = Who("m1", 951.9f, 1030.5f, 90f); b = Who("f1", 953.3f, 1030.5f, 270f);
-                            stared = Who("m4", 951.4f, 1019.5f, 60f); tired = Who("f2", 955f, 1033f, 180f);
-                            far1 = Who("m2", 966.2f, 1012f, 180f); far2 = Who("f3", 966.2f, 1038f, 180f);
+                            bumped = Who("m3", 0.1f, 0f, 20f);
+                            a = Who("m1", -2.3f, 6f, 90f); b = Who("f1", -0.9f, 6f, 270f);
+                            stared = Who("m4", 2.9f, 3.2f, 230f); tired = Who("f2", 2.6f, 8.5f, 200f);
+                            far1 = Who("m2", 0.9f, 17f, 180f); far2 = Who("f3", -1.2f, 21f, 180f);
                             if (all.Count == 7)
                             {
                                 bumped.Hot = bumped.Brave = 0.95f; bumped.Health = 0.72f;
                                 // One who comes to help, one who only looks on, one who runs, and one who can't look away.
-                                b.Kind = 0.9f; b.Brave = 0.55f; a.Kind = 0.3f; a.Brave = 0.6f; tired.Brave = 0.2f; stared.Kind = 0.65f; stared.Brave = 0.55f;
+                                b.Kind = 0.9f; b.Brave = 0.55f; a.Kind = 0.3f; a.Brave = 0.6f; tired.Brave = 0.2f; stared.Kind = 0.4f; stared.Brave = 0.55f; far1.Kind = far2.Kind = 0.3f;
                             }
                         }
                         else
@@ -257,9 +261,39 @@ namespace Friendvale.EditorTools
                         if (fight)
                         {
                             var fists = player.GetComponent<Fists>();
-                            float next = 0f, near = 3.6f;
+                            float next = 0f, near = 3.6f, turned = 0f;
                             int blows = 0;
                             bool fell = false;
+                            // From the side and close: first over the player's shoulder at the one who swears, then both, then whoever lies there.
+                            float cut = 0f, low = 0f, beside = 0.9f;
+                            var side = Vector3.right;
+                            if (Vector3.Dot(side, sun.transform.forward) > 0f) side = -side;
+                            Vector3 held = In(0f, 0f);
+                            looks = () =>
+                            {
+                                if (part == 0) { cam.fieldOfView = fov; return; }
+                                var me = player.transform.position;
+                                bumped.BodyPlace(out var who);
+                                var line = me - who;
+                                line.y = 0f;
+                                bool lies = bumped.Out;
+                                var wants = side;
+                                if (lies && bumped.DeadFor > 1.5f) { bumped.Lying(out var head, out var foot); var along = head - foot; wants = new Vector3(along.z, 0f, -along.x).normalized; }
+                                else if (!lies && line.magnitude is > 0.5f and < 3f) wants = new Vector3(line.z, 0f, -line.x).normalized;
+                                if (Vector3.Dot(wants, side) < 0f) wants = -wants;
+                                if (wants.sqrMagnitude > 0.5f) side = Vector3.Slerp(side, wants, 1f - Mathf.Exp(-0.9f / Rate)).normalized;
+                                cut = Mathf.MoveTowards(cut, 1f, 1f / Rate);
+                                low = Mathf.Lerp(low, lies ? 1f : 0f, 1f - Mathf.Exp(-1.8f / Rate));
+                                beside = Mathf.Lerp(beside, part < 5 ? 0.9f : 0f, 1f - Mathf.Exp(-1.5f / Rate));
+                                held = Vector3.Lerp(held, lies ? who + line * 0.18f : (me + who) * 0.5f, 1f - Mathf.Exp(-3.5f / Rate));
+                                held.y = middle.y;
+                                var at = held + side * Mathf.Lerp(part < 5 ? 2.15f : 2.6f, 3f, low) + line.normalized * beside + Vector3.up * Mathf.Lerp(1.55f, 1.9f, low);
+                                var on = held + Vector3.up * Mathf.Lerp(1.25f, 0.5f, low);
+                                float share = Mathf.SmoothStep(0f, 1f, cut);
+                                cam.transform.SetPositionAndRotation(Vector3.Lerp(cam.transform.position, at, share), Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(on - at), share));
+                                cam.fieldOfView = Mathf.Lerp(fov, 45f, share);
+                                cam.nearClipPlane = 0.15f;
+                            };
                             for (var s = Shot(60f, t =>
                             {
                                 if (watch.Elapsed.TotalMinutes > 46) { over = true; return; }
@@ -278,7 +312,7 @@ namespace Friendvale.EditorTools
                                 quiet = bumped.Talk.Now ? 0f : quiet + 1f / Rate;
                                 // Their health never runs out here: whoever plays would step back.
                                 if (Friendvale.People.PlayerHealth.Current != null && Friendvale.People.PlayerHealth.Current.Health.Value < 0.45f) Friendvale.People.PlayerHealth.Current.Health.Set(0.45f);
-                                if (part == 0 && t == 0f) { a.Chats(b); far1.Heads(In(966.2f, 1040f), 1.3f); far2.Heads(In(966.2f, 1010f), 1.2f); }
+                                if (part == 0 && t == 0f) { a.Chats(b); far1.Heads(In(0.9f, 9f), 1.3f); far2.Heads(In(-1.2f, 32f), 1.2f); }
                                 if (part == 0 || part == 2)
                                 {
                                     Goes(bumped.Place, 0.55f);
@@ -304,10 +338,10 @@ namespace Friendvale.EditorTools
                                         if (!fell) { fell = true; Debug.Log($"[Friendvale] Down at {t:0.0} s, health {bumped.Health:0.00}."); }
                                         bumped.Health = Mathf.Max(bumped.Health, 0.36f);      // up for one more round
                                         next = t + 1.6f;
-                                        if (far < 1.7f) Goes(at - see, 0.4f);
+                                        if (far < 1.7f) { Goes(at - see, 0.4f); turned = t + 0.25f; } else if (t < turned) Goes(who, 0.15f);
                                     }
                                     else if (bumped.Does == Citizen.Doing.Down || bumped.Does == Citizen.Doing.Stand) { }
-                                    else if (far > 2.1f) Goes(bumped.Place, 0.55f);
+                                    else if (far > 1.9f) Goes(bumped.Place, 0.4f);
                                     else if (t >= next) { fists.Hit(); blows++; next = t + (blows % 3 == 0 ? 1.9f : 0.62f); }
                                     if (past > 42f) { missed++; Debug.Log($"[Friendvale] Still up after {blows} blows: {bumped.Does}, health {bumped.Health:0.00}."); over = true; }
                                 }
@@ -322,6 +356,8 @@ namespace Friendvale.EditorTools
                                     if (part == 7 && past > 8.5f) over = true;
                                 }
                             }); s.MoveNext();) yield return null;
+                            looks = null;
+                            cam.fieldOfView = fov;
                             Debug.Log($"[Friendvale] {(dry ? "Rehearsal" : "Film")}, {Language.Code}: {blows} blows, {fists.Landed} landed; {bumped.Does}, {a.Does}, {b.Does}, {stared.Does}, {tired.Does}.");
                             did.Add("|");
                             if (dry && missed > 0) { wrong = $"{missed} cues missed in the rehearsal, {Language.Code}"; break; }

@@ -39,6 +39,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *After the walk films* (Jan 1): the man stared at said his two lines for ever, and angry people hardly moved. Now `Citizen.StaredEnough`: after the second line he comes right up, turns his back or
     throws up an arm and leaves, by character, and is quiet about it for a minute. `Citizen.Rages`: big one-off gestures (`rant_*` in `town.py`) for every angry line, with a step in or back (`Steps`).
     `film` = `fight`: three bumps, a fight with the player and a death, in both languages. **Record nothing more (ElevenLabs) until the owner answers about the next 64 lines**; blows have no voices till then.
+    First try of that film was dark, far off, and a tree hid the body: it now plays on the sunny square with the film's own side camera (`looks` in `StreetFilm.cs`). A stain on finely made cloth came out cut off: `Mayo.Smear` takes the nearest triangles first.
   - Not measured yet: cost of eight people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
