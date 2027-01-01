@@ -102,6 +102,37 @@ namespace Friendvale.Tests
         }
 
         [UnityTest, Timeout(180000)]
+        public IEnumerator TheStreetFillsByItself_AndMostOfThemWalk()
+        {
+            yield return Town(4);
+            crowd.Clear();
+            crowd.Fills = true;
+            var rules = StreetRules.Now;
+            float waited = 0f;
+            while (crowd.All.Count < rules.many && waited < 40f) { waited += Time.deltaTime; yield return null; }
+            Assert.GreaterOrEqual(crowd.All.Count, rules.many - 2, "the street stays empty");
+            yield return Dressed();
+            var took = new List<double>();
+            float walking = 0f, all = 0f;
+            var near = new List<int>();
+            for (float t = 0f; t < 30f; t += Time.deltaTime)
+            {
+                yield return null;
+                took.Add(crowd.Took * 1000.0);
+                walking += crowd.All.Count(c => c.Does == Citizen.Doing.Walk);
+                all += crowd.All.Count;
+                near.Add(crowd.All.Count(c => (c.Place - start.player.transform.position).magnitude < 40f));
+                Assert.LessOrEqual(crowd.All.Count, rules.many);
+            }
+            crowd.Fills = false;
+            took.Sort();
+            near.Sort();
+            Debug.Log($"[Friendvale] A street of {crowd.All.Count}: {100f * walking / all:0}% walk, {near[near.Count / 2]} within 40 m in the middle, {took[took.Count / 2]:0.00} ms a frame in the middle, {took[took.Count * 95 / 100]:0.00} ms at worst but for one in twenty, full after {waited:0.0} s.");
+            Assert.Greater(walking / all, 0.55f, "most of them only stand about");
+            Assert.Greater(near[near.Count / 2], 3, "they are all far off");
+        }
+
+        [UnityTest, Timeout(180000)]
         public IEnumerator ATalkIsHeardInOrder_AndNobodyTalksIntoIt()
         {
             yield return Town(5);

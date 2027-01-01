@@ -98,11 +98,22 @@ namespace Friendvale.Townsfolk
             for (int i = All.Count - 1; i >= 0; i--)
             {
                 var c = All[i];
-                c.Step(dt);
-                c.Stand(dt);
                 float far = Flat(c.Place - at);
+                bool shown = InView(c.Place + Vector3.up);
+                c.Unseen = shown ? 0f : c.Unseen + dt;
+                // Behind the player's back and a few steps off, a walk is taken in longer steps: nobody sees it, and it costs a third.
+                c.Owed += dt;
+                if (shown || far < 12f || !c.Calm || (Time.frameCount + i) % 3 == 0)
+                {
+                    float owed = Mathf.Min(c.Owed, 0.12f);
+                    c.Owed = 0f;
+                    c.Step(owed);
+                    c.Stand(owed);
+                }
                 bool old = c.Does == Citizen.Doing.Dead && c.DeadFor > StreetRules.Now.liesDead;
-                if (far > StreetRules.Now.gone || Fills && (c.Lost || old) && (far > 40f || !Seen(c.Place + Vector3.up)) || c.Lost && c.Place.y < -50f)
+                // The street lives where the player goes: whoever was left behind makes room for somebody ahead.
+                bool left = Fills && far > StreetRules.Now.left && c.Unseen > 4f && c.Calm && c.Body.Dressed;
+                if (far > StreetRules.Now.gone || left || Fills && (c.Lost || old) && (far > 40f || !Seen(c.Place + Vector3.up)) || c.Lost && c.Place.y < -50f)
                 {
                     All.RemoveAt(i);
                     Destroy(c.gameObject);
@@ -113,9 +124,36 @@ namespace Friendvale.Townsfolk
             if (floor == null) rests -= dt;
             else if (!floor.Plays) { floor = null; rests = Mathf.Max(rests, 2f + 4f * (float)dice.NextDouble()); }
             Took = (System.Diagnostics.Stopwatch.GetTimestamp() - begun) / (double)System.Diagnostics.Stopwatch.Frequency;
-            if (!Fills || All.Count >= StreetRules.Now.many || (nextTry -= dt) > 0f) return;
-            nextTry = 0.4f;
+            if (!Fills) return;
+            Eases();
+            if (All.Count >= most || (nextTry -= dt) > 0f) return;
+            nextTry = All.Count < most / 2 ? 0.15f : 0.4f;
             Appear(at);
+        }
+
+        /// <summary>A phone that can't keep its pace has fewer people about, until it can; those who are there stay until they are out of sight.</summary>
+        void Eases()
+        {
+            var rules = StreetRules.Now;
+            if (most < rules.fewest) most = rules.many;
+            if (!Application.isPlaying || Application.isBatchMode) return;
+            pace = Mathf.Lerp(pace, Mathf.Min(Time.unscaledDeltaTime, 0.1f), 0.02f);
+            if ((judged += Time.unscaledDeltaTime) < 6f) return;
+            if (pace > 0.0365f && most > rules.fewest) { most--; judged = 0f; }
+            else if (pace < 0.0342f && most < rules.many) { most++; judged = -14f; }
+        }
+        int most;
+        float pace = 0.033f, judged;
+
+        /// <summary>How many don't walk on just now: in a talk, on the phone, looking round. A street where most of them stand looks asleep.</summary>
+        internal bool EnoughStand
+        {
+            get
+            {
+                int n = 0;
+                foreach (var c in All) if (c.Does != Citizen.Doing.Walk) n++;
+                return n * 3 > All.Count && All.Count > 4;
+            }
         }
 
         /// <summary>Nobody stands in somebody else: two who stand too near part, and whoever stands makes room for one who lies there.</summary>
@@ -187,14 +225,23 @@ namespace Friendvale.Townsfolk
         {
             var rules = StreetRules.Now;
             Map.Near(at, rules.furthest, near);
-            for (int tries = 0; tries < 4 && near.Count > 0; tries++)
+            var ahead = eyes != null ? eyes.transform.forward : transform.forward;
+            ahead.y = 0f;
+            ahead.Normalize();
+            for (int tries = 0; tries < 8 && near.Count > 0; tries++)
             {
                 int n = near[dice.Next(near.Count)];
                 var p = Map.At[n];
                 float far = Flat(p - at);
+                // Most of them where the player looks or goes; behind, only as far as they may stay.
+                bool behind = Vector3.Dot(p - at, ahead) < far * 0.2f;
+                if (behind && (tries < 5 || far > rules.left - 4f)) continue;
                 if (far < 9f || far < rules.nearest && Seen(p + Vector3.up)) continue;
                 if (far >= rules.nearest && far < 42f && Seen(p + Vector3.up)) continue;
-                if (Put(p, n) != null) return;
+                var c = Put(p, n);
+                if (c == null) continue;
+                if (dice.NextDouble() < 0.7) c.Comes(at);
+                return;
             }
         }
 
@@ -210,6 +257,14 @@ namespace Friendvale.Townsfolk
             if (node >= 0) c.Node = node;
             All.Add(c);
             return c;
+        }
+
+        /// <summary>In the picture or just beside it, whatever stands in front.</summary>
+        bool InView(Vector3 p)
+        {
+            if (eyes == null) return true;
+            var v = eyes.WorldToViewportPoint(p);
+            return v.z > -1f && (v.z < 2f || v.x > -0.15f && v.x < 1.15f && v.y > -0.3f && v.y < 1.3f);
         }
 
         /// <summary>In the picture, with nothing in front.</summary>

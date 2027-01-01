@@ -61,6 +61,7 @@ namespace Friendvale.Townsfolk
             c.Voice = look.Sex + (1 + (head - 1) % 4);
             c.Talk.Pitch = c.Roll(0.98f, 1.03f);      // nobody sounds quite like the next with the same voice
             c.Brave = c.Roll(0f, 1f); c.Hot = c.Roll(0f, 1f); c.Kind = c.Roll(0f, 1f);
+            c.busy = c.Chance(0.4f);
             c.Body.Move(at, turn, true, 0f, false);
             c.Stroll();
             return c;
@@ -314,6 +315,22 @@ namespace Friendvale.Townsfolk
         // ---------------------------------------------------------------- the everyday
 
         /// <summary>On the way again, from wherever they are.</summary>
+        /// <summary>Nothing goes on with them that somebody would miss.</summary>
+        internal bool Calm => (Does == Doing.Walk || Does == Doing.Stand && ends == null || Does == Doing.Phone) && !Talk.Now;
+        /// <summary>For how long they have been out of the picture, and the time they haven't lived yet (Crowd).</summary>
+        internal float Unseen, Owed;
+        /// <summary>Has somewhere to be: walks on, rather quick, and stops for nobody they meet.</summary>
+        bool busy;
+
+        /// <summary>Just arrived: walks in from further off, towards a place and past it.</summary>
+        internal void Comes(Vector3 to)
+        {
+            int far = Node < 0 ? -1 : Crowd.Map.Away(Node, to);
+            if (far < 0) return;
+            from = far;
+            clock = Roll(18f, 40f);
+        }
+
         internal void Stroll()
         {
             EndAct();
@@ -324,7 +341,7 @@ namespace Friendvale.Townsfolk
             ends = null;
             scene = laughsAt = null;
             glad = Roll(-0.1f, 0.5f);
-            pace = Roll(1.15f, 1.6f);
+            pace = busy ? Roll(1.45f, 1.75f) : Roll(1.1f, 1.5f);
             clock = Roll(7f, 26f);
             int near = Crowd.Map.Nearest(Place);
             if (near < 0) { Lost = true; return; }
@@ -356,8 +373,9 @@ namespace Friendvale.Townsfolk
             // Time for something else: a word with somebody near, the phone, or a look round.
             clock = Roll(8f, 30f);
             if (Chance(0.3f)) Says("mutter", 0.75f);      // to themselves, walking on
-            var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free && !o.kept);
-            if (near != null && Chance(0.75f)) { Chats(near); return; }
+            if (busy || Crowd.EnoughStand) return;
+            var near = Crowd.Nearest(Place, 11f, o => o != this && o.Free && !o.kept && !o.busy);
+            if (near != null && Chance(0.6f)) { Chats(near); return; }
             if (Chance(0.4f)) { Phones(); return; }
             Does = Doing.Stand;
             goes = false;
