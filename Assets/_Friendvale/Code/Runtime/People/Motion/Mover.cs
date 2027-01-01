@@ -653,6 +653,7 @@ namespace Friendvale.People
             {
                 if (climbed) { climbed = false; ForgetFeet(); }
                 FitFeet(dt, now);
+                if (Against) StopFists();
             }
             else climbed = true;    // far away feet aren't fitted; coming nearer they begin afresh
             Lids();
@@ -667,6 +668,35 @@ namespace Friendvale.People
         }
 
         // ---------------------------------------------------------------- a blow
+
+        /// <summary>Somebody is fought: their hips, chest and head in the world. A fist stops at them instead of going through.</summary>
+        public bool Against;
+        public Vec FoeHips, FoeChest, FoeHead;
+
+        void StopFists()
+        {
+            for (int f = 0; f < 2; f++)
+            {
+                int hand = f == 0 ? Bone.HandL : Bone.HandR;
+                // Along the line from the shoulder to the knuckles: the first point that lies in the other's body.
+                Vec shoulder = ShownPlace + At[hand - 2], knuckles = ShownPlace + At[hand + 2], way = knuckles - shoulder;
+                const int Parts = 24;
+                int k = 8;
+                while (k <= Parts && !InFoe(shoulder + way * ((float)k / Parts))) k++;
+                if (k > Parts) continue;
+                // Finer between the last point outside and the first inside.
+                float low = (k - 1f) / Parts, high = (float)k / Parts;
+                for (int i = 0; i < 5; i++) { float m = (low + high) * 0.5f; if (InFoe(shoulder + way * m)) high = m; else low = m; }
+                Arm(hand - 2, At[hand] - way * (1f - low));
+            }
+        }
+
+        bool InFoe(in Vec p)
+        {
+            var up = FoeChest - FoeHips;
+            float u = Bend.Clamp01(Vec.Dot(p - FoeHips, up) / Math.Max(0.01f, Vec.Dot(up, up)));
+            return (p - (FoeHips + up * u)).Length < 0.15f || (p - FoeHead).Length < 0.125f;
+        }
 
         float bowed, bowing, tipped, tipping, twisted, twisting;     // forward, sideways, round; and how fast
 

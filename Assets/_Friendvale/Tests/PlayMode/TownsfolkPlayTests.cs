@@ -194,13 +194,14 @@ namespace Friendvale.Tests
             a.Brave = 1f; a.Hot = 1f; b.Brave = 0.1f; b.Kind = 0.9f;
             var fists = start.player.GetComponent<Fists>();
             Assert.IsNotNull(fists);
-            bool noticed = false;
+            bool noticed = false, up = false;
             float t = 0f;
             for (; t < 70f && a.Does != Citizen.Doing.Dead; t += Time.deltaTime)
             {
                 yield return null;
                 PlayerHealth.Current.Health.Set(1f);
-                fists.Hit();
+                if (t % 3f < 2f) fists.Hit();      // a rest now and then: the fists stay up
+                up |= fists.Ready;
                 noticed |= b.Does != Citizen.Doing.Walk && b.Does != Citizen.Doing.Stand && b.Does != Citizen.Doing.Phone;
                 // Somebody down gets up again; somebody away is followed.
                 if (!a.Out && (a.Place - fists.Place).magnitude > 2.2f)
@@ -217,6 +218,8 @@ namespace Friendvale.Tests
             Assert.AreEqual(Citizen.Doing.Dead, a.Does, "still on their feet");
             Assert.AreEqual(1, crowd.Deaths);
             Assert.IsTrue(noticed, "nobody took notice");
+            Assert.IsTrue(up, "stood there with the arms down");
+            Assert.IsFalse(fists.Ready, "nobody is left to fight");
             float y = a.Place.y;
             for (t = 0f; t < 6f; t += Time.deltaTime) yield return null;
             Assert.AreEqual(Citizen.Doing.Dead, a.Does, "the dead stay dead");

@@ -105,6 +105,7 @@ namespace Friendvale.Townsfolk
                 case Doing.Help: StepHelp(); break;
                 case Doing.Mourn: if (clock <= 0f) { EndAct(); Stroll(); } break;
             }
+            Punch.Aims(Body, Does == Doing.Fight ? foe : null);
             Carried(dt);
             Go(dt);
             Mover.EyesClosed = Mathf.MoveTowards(Mover.EyesClosed, Does == Doing.Dead || Does == Doing.Down && clock > 0f ? 1f : 0f, dt * 5f);
@@ -254,7 +255,7 @@ namespace Friendvale.Townsfolk
                 var to = goal - Place;
                 to.y = 0f;
                 float far = to.magnitude;
-                if (far < 0.35f) goes = false;
+                if (far < stop) goes = false;
                 else
                 {
                     to = Around(to / far, far);
@@ -296,7 +297,8 @@ namespace Friendvale.Townsfolk
             return (across > 0.12f ? -1f : 1f) * (0.75f - Mathf.Abs(across)) * (1.4f - ahead * 0.45f);
         }
 
-        void Head(Vector3 to, float pace) { goal = to; wants = pace; goes = true; }
+        void Head(Vector3 to, float pace, float near = 0.35f) { goal = to; wants = pace; goes = true; stop = near; }
+        float stop = 0.35f;
 
         void Face(Vector3 at, float dt, float quick = 300f)
         {
@@ -958,7 +960,7 @@ namespace Friendvale.Townsfolk
             clock = 12f;
             var d = Place - who.Place;
             d.y = 0f;
-            Head(who.Place + d.normalized * 1.3f, 2.7f);
+            if (d.magnitude > 2.4f) Head(who.Place + d.normalized * 2.2f, 2.7f); else goes = false;
             Says("help_out", 1.15f);
         }
 
@@ -986,12 +988,26 @@ namespace Friendvale.Townsfolk
                 var along = head - foot;
                 along.y = 0f;
                 if (along.magnitude < 0.9f) { Face(p, Time.deltaTime); return; }        // still falling
-                var side = new Vector3(along.z, 0f, -along.x).normalized;
+                float tall = along.magnitude;
+                along /= tall;
+                var side = new Vector3(along.z, 0f, -along.x);
                 if (Vector3.Dot(Place - p, side) < 0f) side = -side;
                 if (Crowd.Kneels(patient, p, side, this)) side = -side;
-                var to = Vector3.Lerp(foot, head, 0.66f) + side * 0.72f;
+                // Their arms lie out to the side: near enough to look after them, not on them.
+                const float Beside = 0.98f, Round = 0.7f;
+                var to = foot + along * (tall * 0.6f) + side * Beside;
+                // Never over them: first past the head or the feet, then along the right side.
+                float up = Vector3.Dot(Place - foot, along), off = Vector3.Dot(Place - foot, side);
+                bool clear = off > Beside - 0.3f;
+                if (!clear)
+                {
+                    bool past = up > tall + Round - 0.3f || up < -Round + 0.3f;
+                    float end = up > tall * 0.5f ? Mathf.Max(up, tall + Round) : Mathf.Min(up, -Round);
+                    to = foot + along * end + side * (past ? Beside : Mathf.Min(off, -Beside + 0.1f));
+                }
                 to.y = Place.y;
-                if ((to - Place).magnitude > 0.5f && beside < 3) { beside++; Head(to, 1.6f); return; }
+                if ((to - Place).magnitude > 0.3f && beside < 7) { beside++; Head(to, clear ? 1.5f : 2f, 0.22f); return; }
+                if (!clear) { Face(p, Time.deltaTime); return; }       // no way round: they stay where they are, on their feet
             }
             Face(p, Time.deltaTime);
             Body.Crouching = true;
@@ -1264,6 +1280,11 @@ namespace Friendvale.Townsfolk
                     var into = d / far * Mathf.Min(1.6f * dt, far - Punch.Arm);
                     act.Place = new Vec(act.Place.X + into.x, act.Place.Y, act.Place.Z + into.z);
                 }
+                else if (punching && !met && far < Punch.Arm - 0.05f)        // no room for a fist: half a step back
+                {
+                    var off = d / Mathf.Max(0.01f, far) * -Mathf.Min(1.4f * dt, Punch.Arm - far);
+                    act.Place = new Vec(act.Place.X + off.x, act.Place.Y, act.Place.Z + off.z);
+                }
                 if (ducks && far < DuckRoom)        // down and back, out of reach, not into the other's belt
                 {
                     var away = d / Mathf.Max(0.01f, far) * -Mathf.Min(3.2f * dt, DuckRoom - far);
@@ -1330,7 +1351,7 @@ namespace Friendvale.Townsfolk
             if (Does == Doing.Fight && Acts("guard") && Chance(0.12f + 0.22f * Brave)) share = 0.3f;
             Body.BonePlace(blow.Low ? Bone.Spine : Bone.Head, out var at, out _);
             if (!blow.Low) at += Vector3.up * 0.06f;
-            Mover.Jolt(At(blow.Low ? -blow.Way : blow.Way), (0.45f + 0.55f * blow.Strong) * share, -blow.Side * 0.9f * share);
+            Mover.Jolt(At(blow.Low ? -blow.Way : blow.Way), (0.65f + 0.6f * blow.Strong) * share, -blow.Side * 0.9f * share);
             Noises.Say(share < 1f ? "knock_ball" : "punch_" + (1 + dice.Next(3)), at, 0.5f + 0.4f * blow.Strong);
             if (share == 1f) { Mayo.Hit(at, blow.Into(at), 0.12f + 0.3f * blow.Strong, Body); Mayo.Heard(at, 0.35f + 0.4f * blow.Strong); }
             Health -= blow.Takes * share;
@@ -1343,6 +1364,7 @@ namespace Friendvale.Townsfolk
             {
                 if (Health < 0.32f && Brave < 0.72f) { Says("give_up", 1.3f, true); Flees(from.Place); return; }
                 foe = from;
+                if (share == 1f) { carry = new Vector3(blow.Way.x, 0f, blow.Way.z) * (0.7f + 0.8f * blow.Strong); carryIn = 0f; carryLeft = 0.24f; }       // half a step back
                 if (punching && !met && blow.Strong > 0.5f) { EndAct(); punching = false; clock = Roll(0.3f, 0.8f); }
                 return;
             }

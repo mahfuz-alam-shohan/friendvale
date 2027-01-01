@@ -22,7 +22,7 @@ namespace Friendvale.EditorTools
     /// other film: a talk of two in English, then one in Bangla, each seen from beside whoever speaks; "film/shots.txt" says where each begins. "walk" is
     /// the third: the player goes down Park Row past people who talk, telephone and mutter, stares at one and runs into another, seen with the game's own
     /// camera; once in each language. "fight" is the fourth, out on the square: the player runs into somebody hot-headed until he comes at them, and
-    /// they fight until he dies; who stands near does what they like. "after" is a short one of the same: English only, straight into the fight, with
+    /// they fight until he dies; who stands near does what they like. "both" is that and then "crowd", to save a run. "after" is a short one of the same: English only, straight into the fight, with
     /// time to see whoever helps, whoever lies there, and the player's own face.
     /// </summary>
     public static class StreetFilm
@@ -110,7 +110,7 @@ namespace Friendvale.EditorTools
             }
             crowd.Begin(21);
             string kind = Environment.GetEnvironmentVariable("FRIENDVALE_FILM");
-            bool talks = kind == "talks", after = kind == "after", fight = kind == "fight" || after, walk = kind == "walk" || fight;
+            bool talks = kind == "talks", after = kind == "after" || kind == "both", fight = kind == "fight" || after, walk = kind == "walk" || fight;
             Citizen a = null, b = null, d = null, e = null, f = null, g = null;
             if (!talks && !walk && kind != "crowd" && kind != "face")
             {
@@ -205,39 +205,6 @@ namespace Friendvale.EditorTools
                             for (var s = Shot(0.8f, t => off = t < 0.4f ? 0.55f : 1.6f); s.MoveNext();) yield return null;
                         }
                     looks = null;
-                    File.WriteAllText(Path.Combine(folder, "shots.txt"), "en;0\n");
-                    yield break;
-                }
-                if (kind == "crowd")
-                {
-                    // Down the shopping street as anybody plays it: whoever is about came by themselves.
-                    Language.Now = Language.English;
-                    Speech.OnlyNew = true;
-                    crowd.Clear();
-                    crowd.Afresh();
-                    Mayo.Clear();
-                    feet.enabled = false;
-                    player.transform.SetPositionAndRotation(new Vector3(954.4f, MapLayout.HeightAt(954.4f, 983.5f) + 0.3f, 983.5f), Quaternion.identity);
-                    feet.enabled = true;
-                    walks.cameraDistance = 3.6f;
-                    walks.Face(0f);
-                    for (int i = 0; i < 150; i++) yield return null;
-                    Object.FindFirstObjectByType<GrassField>().FillNow(cam.transform.position);
-                    Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
-                    crowd.Begin(33);
-                    crowd.Fills = true;
-                    for (int i = 0; i < 900; i++) yield return null;        // half a minute on: they are dressed and on their way
-                    float facing = 0f;
-                    for (var s = Shot(34f, t =>
-                    {
-                        // Straight on, a look over the road, on again; then he stops and turns round.
-                        float want = t > 9f && t < 15f ? 42f : t > 27f ? 170f : 0f;
-                        facing = Mathf.MoveTowards(facing, Mathf.Lerp(facing, want, 1f - Mathf.Exp(-2.5f / Rate)), 60f / Rate);
-                        walks.Face(facing);
-                        float turn = -facing * Mathf.Deg2Rad;
-                        walks.LedMove = t > 26f ? Vector2.zero : new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * 0.45f;
-                        if (picture % 150 == 0) Debug.Log($"[Friendvale] Film: {crowd.All.Count} people at {t:0} s, {crowd.All.FindAll(p => p.Does == Citizen.Doing.Walk).Count} walk, {crowd.Took * 1000.0:0.00} ms.");
-                    }); s.MoveNext();) yield return null;
                     File.WriteAllText(Path.Combine(folder, "shots.txt"), "en;0\n");
                     yield break;
                 }
@@ -515,6 +482,39 @@ namespace Friendvale.EditorTools
                     dry = false;
                     Language.Now = spoken;
                     File.WriteAllText(Path.Combine(folder, "shots.txt"), shots.ToString());
+                    if (kind != "both") yield break;
+                }
+                if (kind == "crowd" || kind == "both")
+                {
+                    // Down the shopping street as anybody plays it: whoever is about came by themselves.
+                    Language.Now = Language.English;
+                    File.AppendAllText(Path.Combine(folder, "shots.txt"), string.Format(c, "{0};{1}\n", kind == "both" ? "crowd" : "en", picture + 1));
+                    Speech.OnlyNew = true;
+                    crowd.Clear();
+                    crowd.Afresh();
+                    Mayo.Clear();
+                    feet.enabled = false;
+                    player.transform.SetPositionAndRotation(new Vector3(954.4f, MapLayout.HeightAt(954.4f, 983.5f) + 0.3f, 983.5f), Quaternion.identity);
+                    feet.enabled = true;
+                    walks.cameraDistance = 3.6f;
+                    walks.Face(0f);
+                    for (int i = 0; i < 150; i++) yield return null;
+                    Object.FindFirstObjectByType<GrassField>().FillNow(cam.transform.position);
+                    Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
+                    crowd.Begin(33);
+                    crowd.Fills = true;
+                    for (int i = 0; i < 900; i++) yield return null;        // half a minute on: they are dressed and on their way
+                    float facing = 0f;
+                    for (var s = Shot(34f, t =>
+                    {
+                        // Straight on, a look over the road, on again; then he stops and turns round.
+                        float want = t > 9f && t < 15f ? 42f : t > 27f ? 170f : 0f;
+                        facing = Mathf.MoveTowards(facing, Mathf.Lerp(facing, want, 1f - Mathf.Exp(-2.5f / Rate)), 60f / Rate);
+                        walks.Face(facing);
+                        float turn = -facing * Mathf.Deg2Rad;
+                        walks.LedMove = t > 26f ? Vector2.zero : new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * 0.45f;
+                        if (picture % 150 == 0) Debug.Log($"[Friendvale] Film: {crowd.All.Count} people at {t:0} s, {crowd.All.FindAll(p => p.Does == Citizen.Doing.Walk).Count} walk, {crowd.Took * 1000.0:0.00} ms.");
+                    }); s.MoveNext();) yield return null;
                     yield break;
                 }
                 if (talks)

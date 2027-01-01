@@ -56,6 +56,23 @@ namespace Friendvale.Townsfolk
         /// <summary>How far apart two stand when a fist arrives, and how far off it still meets: a fist that ends in the air must not hurt.</summary>
         public const float Arm = 0.85f, Reach = 1.3f;
 
+        /// <summary>Tells a body whom it fights, every frame, so that its fists stop at them; null when it is over.</summary>
+        public static void Aims(Person mine, IFighter foe)
+        {
+            var mover = mine != null ? mine.Mover : null;
+            if (mover == null) return;
+            var other = foe?.Body;
+            mover.Against = other != null && other.Mover != null && !foe.Out && (foe.Place - mine.transform.position).sqrMagnitude < 9f;
+            if (!mover.Against) return;
+            other.BonePlace(Bone.Hips, out var hips, out _);
+            other.BonePlace(Bone.UpperChest, out var chest, out _);
+            other.BonePlace(Bone.Head, out var head, out var held);
+            head += held * new Vector3(0f, 0.08f, 0.01f);
+            mover.FoeHips = new Vec(hips.x, hips.y, hips.z);
+            mover.FoeChest = new Vec(chest.x, chest.y, chest.z);
+            mover.FoeHead = new Vec(head.x, head.y, head.z);
+        }
+
         /// <summary>The moment of the hit: who stands in the way of the fist gets it. True when it met.</summary>
         public bool Meet(IFighter from, IFighter to, float takes)
         {
