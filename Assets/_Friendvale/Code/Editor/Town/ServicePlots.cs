@@ -171,6 +171,35 @@ namespace Friendvale.EditorTools
             foreach (var m in new[] { p.near, p.far }) m.Face(Local(p.data, x0, z0, up), Local(p.data, x1, z0, up), Local(p.data, x1, z1, up), Local(p.data, x0, z1, up), Vector3.up, Surface.Paint, paint, 0f, 1f, 1f, 1f, 1f);
         }
 
+        /// <summary>The four corners of a bay for one car; its length runs along the street, or back from it. The same bay shines when a car comes (Runtime/Places/Berth.cs).</summary>
+        void Bay(Plot p, float along, float back, bool alongStreet, Color32 paint)
+        {
+            const float wide = ServicePlaces.BayWide * 0.5f, far = ServicePlaces.BayLong * 0.5f, line = 0.11f, longer = 1.25f, shorter = 0.6f;
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float t in new[] { -1f, 1f })
+                {
+                    void Piece(float u0, float u1, float v0, float v1)      // u: its length, v: its width
+                    {
+                        float a = Mathf.Min(u0, u1), b = Mathf.Max(u0, u1), c = Mathf.Min(v0, v1), e = Mathf.Max(v0, v1);
+                        if (alongStreet) Mark(p, along + a, along + b, back + c, back + e, paint); else Mark(p, along + c, along + e, back + a, back + b, paint);
+                    }
+                    Piece(s * far, s * (far - longer), t * wide, t * (wide - line));
+                    Piece(s * far, s * (far - line), t * (wide - line), t * (wide - shorter));
+                }
+        }
+
+        /// <summary>An arrow 2.2 m long on a yard; (ox, oz) is where it points: along the street, back from it.</summary>
+        void Arrow(Plot p, float along, float back, float ox, float oz, Color32 paint)
+        {
+            const float up = ServicePlaces.Yard + 0.008f;
+            Vector3 P(float ahead, float side) => Local(p.data, along + ox * ahead + oz * side, back + oz * ahead - ox * side, up);
+            foreach (var m in new[] { p.near, p.far })
+            {
+                m.Face(P(-1.1f, -0.09f), P(0.2f, -0.09f), P(0.2f, 0.09f), P(-1.1f, 0.09f), Vector3.up, Surface.Paint, paint, 0f, 1f, 1f, 1f, 1f);
+                m.Triangle(P(1.1f, 0f), P(0.2f, 0.36f), P(0.2f, -0.36f), Vector3.up, Surface.Paint, paint);
+            }
+        }
+
         /// <summary>The yard's piece between the street and the plot, one width with the drive.</summary>
         void Mouth(PlotData d, Plot p, float along, float half, float to) => Yard(d, p, along - half, along + half, 0.55f, to);
 
@@ -203,6 +232,13 @@ namespace Friendvale.EditorTools
             // Lanes on both sides of the pumps; places for cars that wait, one with a charger.
             foreach (float s in new[] { -1f, 1f })
                 for (float x = -6.6f; x < 6.6f; x += 2.2f) Mark(p, x, x + 1.2f, 11f + s * 3.65f, 11f + s * 3.65f + 0.1f, LineYellow);
+            // A bay beside each pump, and the way to them from the drive one comes to first.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                foreach (float x in ServicePlaces.Pumps) Bay(p, x, 11f + s * ServicePlaces.Lane, true, LineWhite);
+                Arrow(p, 7.4f, 11f + s * ServicePlaces.Lane, -1f, 0f, LineWhite);
+                Arrow(p, -7.4f, 11f + s * ServicePlaces.Lane, -1f, 0f, LineWhite);
+            }
             for (int i = 0; i < 3; i++) Mark(p, 11.2f + i * 3f, 11.3f + i * 3f, 11.9f, 16.6f, LineWhite);
             Mark(p, 14.5f, 16.9f, 12.2f, 12.3f, new Color32(96, 168, 110, 255));
             Put(p, "bin", -7.2f, 16.6f, 0f, Street, false, false, 0.06f);
@@ -211,7 +247,8 @@ namespace Friendvale.EditorTools
             Put(p, "bench", -9.6f, 17.0f, 0f, Street, true, false, 0.06f);
             Put(p, "shed", 13f, 23.5f, 0f, new Paints { wall = new Color32(214, 204, 188, 255), roof = paints.roof, accent = paints.accent });
             var tidy = new Paints { wall = MeshBatch.White, roof = MeshBatch.White, accent = ModelLibrary.Hex("#24282C") };
-            foreach (float x in new[] { -5.3f, 5.3f }) Loosen("cone", World(d, x + (x > 0f ? 1.3f : -1.3f), 9.2f, 0.06f), 20f, new Paints { wall = ModelLibrary.Hex("#D9541E"), roof = MeshBatch.White, accent = Iron });
+            // At the ends of the pumps' island: in the lanes they said "closed" to everybody who came to fill up.
+            foreach (float x in new[] { -5.3f, 5.3f }) Loosen("cone", World(d, x + (x > 0f ? 2.5f : -2.5f), 11f, 0.06f), 20f, new Paints { wall = ModelLibrary.Hex("#D9541E"), roof = MeshBatch.White, accent = Iron });
             // Green strips to the street and the neighbours.
             for (int i = 0; i < 9; i++) Grow(i % 3 == 1 ? "flowers" : "shrub", World(d, -8.6f + i * 2.15f, 2.2f + Roll(i, 85) * 0.7f), 0.7f + Roll(i, 86) * 0.4f, d.id * 131 + 40 + i);
             Grow("linden", World(d, -hw + 3f, 27f), 1.05f, d.id * 131 + 1);
@@ -231,7 +268,12 @@ namespace Friendvale.EditorTools
             Yard(d, p, -13.6f, 13.6f, 6.4f, mid - 3.6f);        // before the hall: places to wash by hand and to dry
             OpenHouse(d, p, "carwash", ServicePlaces.WashHouse, paints);
             // Arrows' worth of paint: which way in, where to stand.
-            foreach (float s in new[] { -1f, 1f }) Mark(p, -8.2f, -7f, mid + s * 1.5f - 0.06f, mid + s * 1.5f + 0.06f, LineYellow);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                for (float x = -13f; x < -7f; x += 1.55f) Mark(p, x, x + 1f, mid + s * 1.5f - 0.06f, mid + s * 1.5f + 0.06f, LineYellow);
+                Arrow(p, s * 9.4f, mid, 1f, 0f, LineWhite);
+            }
+            Arrow(p, -17f, 10f, 0f, 1f, LineWhite);
             for (int i = 0; i < 4; i++) Mark(p, -2.2f + i * 3.4f, -2.1f + i * 3.4f, 7.4f, 12.4f, LineWhite);
             Put(p, "bin", 9.6f, 14.9f, 0f, Street, false, false, 0.06f);
             Put(p, "bin", -10.6f, 14.7f, 0f, Street, false, false, 0.06f);
@@ -253,6 +295,10 @@ namespace Friendvale.EditorTools
             Yard(d, p, -11.5f, 13.6f, 2.4f, at.Back - 5.55f);
             Yard(d, p, 10.7f, 17.4f, at.Back - 5.55f, 24f);     // beside the hall, where old things gather
             OpenHouse(d, p, "garage", at, paints);
+            // In line with the lift's door.
+            foreach (float s in new[] { -1f, 1f })
+                for (float z = 4.4f; z < at.Back - 6.8f; z += 1.55f) Mark(p, at.Along + ServicePlaces.LiftX + s * 1.5f - 0.06f, at.Along + ServicePlaces.LiftX + s * 1.5f + 0.06f, z, z + 1f, LineYellow);
+            Arrow(p, at.Along + ServicePlaces.LiftX, 7.4f, 0f, 1f, LineWhite);
             for (int i = 0; i < 4; i++) Mark(p, -11.2f + i * 2.9f, -11.1f + i * 2.9f, 4.8f, 9.8f, LineWhite);
             Put(p, "bin", -2.9f, at.Back - 6f, 0f, Street, false, false, 0.06f);
             Put(p, "bench", -4.9f, at.Back - 5.2f, 0f, Street, true, false, 0.06f);

@@ -51,6 +51,12 @@ namespace Friendvale
             float halfX = pen.Wide * 0.5f / zoom;
             MapPicture(0f, 0f, pen.Wide, pen.Tall, 0f, mapX, mapZ, halfX);
             DrawNames();
+            foreach (var m in Marks())
+            {
+                float x = MapRight(m.X), y = MapDown(m.Z), r = zoom > 1.2f ? 30f : 24f;
+                DrawMark(m, x, y, r);
+                if (zoom > 1.2f) pen.Outlined(m.Name, x + r + 10f, y + 11f, 32f, Weight.Strong, Style.Ink, new Color32(255, 255, 255, 225), 0f);
+            }
 
             var together = game.Together;
             if (together.Open)

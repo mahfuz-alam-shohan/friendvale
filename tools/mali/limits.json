@@ -236,5 +236,10 @@
   "name": "Fountain",
   "shader": "Assets/_Friendvale/Art/Shaders/Water.shader",
   "limit": 4
+ },
+ {
+  "name": "Place to stop, its shine on the ground",
+  "shader": "Assets/_Friendvale/Art/Places/Resources/Places/Berth.shader",
+  "limit": 2.5
  }
 ]

@@ -6,7 +6,11 @@ using UnityEngine.Rendering;
 
 namespace Friendvale.EditorTools
 {
-    /// <summary>Unity meshes in a compact form (32 bytes a corner) from the builder's lists.</summary>
+    /// <summary>
+    /// Unity meshes in a compact form (32 bytes a corner) from the builder's lists. The places stand apart from the rest (two streams):
+    /// the phone's chip first sorts all triangles into its tiles and draws the shadows, and for both it then reads 12 bytes a corner
+    /// and not 32. It also packs better for the download. The picture is the same.
+    /// </summary>
     public static class MeshPacker
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -28,6 +32,25 @@ namespace Friendvale.EditorTools
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4),
         };
 
+        /// What is left of a corner when its place stands apart.
+        [StructLayout(LayoutKind.Sequential)]
+        struct Rest
+        {
+            public sbyte nx, ny, nz, nw;
+            public Color32 col;
+            public Vector2 uv;
+            public Color32 kind;
+        }
+
+        static readonly VertexAttributeDescriptor[] Apart =
+        {
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3, 0),
+            new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4, 1),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4, 1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2, 1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4, 1),
+        };
+
         static sbyte S(float v) => (sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f);
         static byte B(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255f);
 
@@ -37,7 +60,7 @@ namespace Friendvale.EditorTools
         /// </summary>
         public static Mesh Building(string name, Vector3 at, params MeshBatch[] parts) => Building(name, at, true, parts);
 
-        /// <summary>reorder false: corners and triangles keep the order they were added in, for meshes whose pieces are taken out again.</summary>
+        /// <summary>reorder false: corners and triangles keep the order they were added in and each corner stays in one piece, for meshes whose pieces are taken out again (LooseThings reads them).</summary>
         public static Mesh Building(string name, Vector3 at, bool reorder, params MeshBatch[] parts)
         {
             var v = new List<Corner>(); var t = new List<int>();
@@ -52,7 +75,7 @@ namespace Friendvale.EditorTools
                     });
                 foreach (int i in b.tri) t.Add(k + i);
             }
-            return Make(name, v, t, reorder);
+            return Make(name, v, t, reorder, reorder);
         }
 
         /// <summary>
@@ -68,7 +91,7 @@ namespace Friendvale.EditorTools
                     pos = m.pos[i], nx = S(m.nrm[i].x), ny = S(m.nrm[i].y), nz = S(m.nrm[i].z), col = m.mask[i],
                     uv = new Vector2(m.uv[i].x, m.uv[i].y), kind = new Color32(B(m.uv[i].z), B(m.uv[i].w), 0, 0),
                 });
-            var mesh = Make(name, v, new List<int>(m.tri), false);
+            var mesh = Make(name, v, new List<int>(m.tri), false, true);
             // A tuft's corners share one spot in the model and are spread by the shader, so leave room for them.
             var size = mesh.bounds;
             size.Expand(new Vector3(1.6f, 1.2f, 1.6f));
@@ -106,11 +129,23 @@ namespace Friendvale.EditorTools
             return mesh;
         }
 
-        static Mesh Make(string name, List<Corner> v, List<int> t, bool reorder = true)
+        static Mesh Make(string name, List<Corner> v, List<int> t, bool reorder, bool apart)
         {
             var mesh = new Mesh { name = name };
-            mesh.SetVertexBufferParams(v.Count, Layout);
-            mesh.SetVertexBufferData(v, 0, 0, v.Count);
+            mesh.SetVertexBufferParams(v.Count, apart ? Apart : Layout);
+            if (apart)
+            {
+                var place = new Vector3[v.Count]; var rest = new Rest[v.Count];
+                for (int i = 0; i < v.Count; i++)
+                {
+                    var c = v[i];
+                    place[i] = c.pos;
+                    rest[i] = new Rest { nx = c.nx, ny = c.ny, nz = c.nz, nw = c.nw, col = c.col, uv = c.uv, kind = c.kind };
+                }
+                mesh.SetVertexBufferData(place, 0, 0, place.Length, 0);
+                mesh.SetVertexBufferData(rest, 0, 0, rest.Length, 1);
+            }
+            else mesh.SetVertexBufferData(v, 0, 0, v.Count);
             mesh.indexFormat = v.Count < 65536 ? IndexFormat.UInt16 : IndexFormat.UInt32;
             mesh.SetTriangles(t, 0, false);
             if (reorder) MeshUtility.Optimize(mesh);

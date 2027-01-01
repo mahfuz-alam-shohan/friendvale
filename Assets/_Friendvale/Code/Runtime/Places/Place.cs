@@ -26,6 +26,8 @@ namespace Friendvale.Places
         protected Places places;
         protected Material room, sunny;
         bool shown, outShown;
+        /// <summary>The light on the ground where a car stops.</summary>
+        protected Berth.Glow glow;
         PlaceShell shell;
 
         protected Place(PlotData plot) { Plot = plot; }
@@ -46,6 +48,18 @@ namespace Friendvale.Places
         /// <summary>What can be done here now, if anything. Higher comes first.</summary>
         public virtual int Offer(out string icon, out string words, out float share) { icon = words = null; share = -1f; return 0; }
         public virtual void Do() { }
+        /// <summary>A few words on what to do next, for somebody who is here but not where something can be done.</summary>
+        public virtual bool Tell(out string icon, out string words) { icon = words = null; return false; }
+
+        /// <summary>Whether the player is on this plot or slowly passing it: `half` to either side of `of`, from the street, `back` metres before it, to a little behind.</summary>
+        protected bool Here(Transform of, float half, float back, out CarBody mine)
+        {
+            mine = Mine;
+            if (Ride.Current == null || Ride.Current.Moving || Ride.Current.In != null && mine == null) return false;
+            var p = of.InverseTransformPoint(mine != null ? mine.transform.position : places.transform.position);
+            if (Mathf.Abs(p.x) > half || p.z > 7f || Mathf.Abs(p.y) > 3f) return false;
+            return mine == null ? p.z > -back : p.z > -back - 7f && Mathf.Abs(mine.Speed) < 9f;
+        }
 
         internal void Begin(Places p)
         {
@@ -137,6 +151,8 @@ namespace Friendvale.Places
             inside = null;
         }
 
+        protected void Dim() { glow?.Away(); glow = null; }
+
         protected static void Gone(GameObject o) { if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
 
         static void Empty(Transform t)
@@ -147,6 +163,7 @@ namespace Friendvale.Places
         internal void Close()
         {
             if (shell != null && shell.shut != null) shell.shut.enabled = true;
+            Dim();
             inside?.Away(); outside?.Away();
             inside = outside = null; shown = outShown = false;
         }
@@ -180,7 +197,9 @@ namespace Friendvale.Places
         /// <summary>The car somebody sits in here, or stands beside.</summary>
         protected static CarBody Mine => Ride.Current == null || Ride.Current.Moving ? null : Ride.Current.Own;
         protected static bool OnFoot => Ride.Current != null && Ride.Current.In == null && !Ride.Current.Moving;
-        protected static bool Stands(CarBody c) => c != null && Mathf.Abs(c.Speed) < 0.5f;
+        protected static bool Stands(CarBody c) => c != null && Mathf.Abs(c.Speed) < 0.8f;
+        /// <summary>Slow enough to be taken by the place itself: it stops the car softly.</summary>
+        protected static bool Slow(CarBody c) => c != null && !c.Held && Mathf.Abs(c.Speed) < 2.2f;
         protected static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
     }
 }

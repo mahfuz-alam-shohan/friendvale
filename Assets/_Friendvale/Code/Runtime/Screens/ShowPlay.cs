@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Friendvale.World.Map;
 using UnityEngine;
 
 namespace Friendvale
@@ -23,6 +25,7 @@ namespace Friendvale
             float down = hand.Down(KeyMap), r = Little * (1f - 0.04f * down), across = Wheel.Driving ? 95f : 61f;
             MapPicture(mapX - r, mapY - r, 2f * r, 2f * r, r, me.x, me.y, across);
             pen.Ring(mapX, mapY, r, 7f, Style.White);
+            LittleMarks(mapX, mapY, r, across, me);
             if (together.Open)
                 for (int i = 0; i < together.Count; i++)
                 {
@@ -56,10 +59,12 @@ namespace Friendvale
                 pen.Text(Number(together.Count), right - 152f, 89f, 36f, Weight.Heavy, Style.Ink, 0.5f);
             }
 
+            // Its finger comes first: in a car the steering and the look around take every other one.
+            TouchDeed(free);
             if (rideShare < 1f) { pen.Fade = seen * (1f - rideShare); DrawWalking(false); }
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = seen;
-            DrawDeed(free);
+            DrawDeed();
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
         }
@@ -235,11 +240,13 @@ namespace Friendvale
         }
 
         /// <summary>What can be done here, as one button in the middle: fill up, wash, open the workshop. The bar along its foot says how far it has come.</summary>
-        void DrawDeed(bool free)
+        void DrawDeed()
         {
-            if (Deed.Icon == null) return;
-            const float tall = 104f, size = 46f;
-            float wide = pen.Width(Deed.Words, size, Weight.Strong) + 168f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 296f : 190f), d = 4f * hand.Down(KeyDeed);
+            if (Deed.Icon == null) { DrawHint(); return; }
+            hintSeen = 0f;
+            const float tall = DeedTall, size = DeedSize;
+            DeedSpot(out float x, out float y, out float wide);
+            float d = 4f * hand.Down(KeyDeed);
             pen.Round(x + d, y + d, wide - 2f * d, tall - 2f * d, tall * 0.5f - d, Style.Dark(0.62f));
             if (Deed.Share >= 0f)
             {
@@ -250,7 +257,87 @@ namespace Friendvale
             pen.Disc(x + tall * 0.5f, y + tall * 0.5f, 40f, Style.Sun);
             pen.Icon(Deed.Icon, x + tall * 0.5f, y + tall * 0.5f, 54f, Style.Ink);
             pen.Text(Deed.Words, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
-            if (hand.Tap(KeyDeed, x - 10f, y - 14f, wide + 20f, tall + 28f) && free) Deed.Press();
+        }
+
+        const float DeedTall = 104f, DeedSize = 46f;
+
+        void DeedSpot(out float x, out float y, out float wide)
+        {
+            wide = pen.Width(Deed.Words, DeedSize, Weight.Strong) + 168f;
+            x = (pen.Wide - wide) * 0.5f;
+            y = pen.Tall - (rideShare > 0.5f ? 296f : 190f);
+        }
+
+        void TouchDeed(bool free)
+        {
+            if (Deed.Icon == null) return;
+            DeedSpot(out float x, out float y, out float wide);
+            if (hand.Tap(KeyDeed, x - 10f, y - 14f, wide + 20f, DeedTall + 28f) && free) Deed.Press();
+        }
+
+        bool OnDeed(float px, float py)
+        {
+            if (Deed.Icon == null) return false;
+            DeedSpot(out float x, out float y, out float wide);
+            return px > x - 10f && px < x + wide + 10f && py > y - 14f && py < y + DeedTall + 14f;
+        }
+
+        string hint, hintIcon;
+        float hintSeen;
+
+        /// <summary>What to do next at this place. Lighter than the button and without its yellow, so nobody tries to press it.</summary>
+        void DrawHint()
+        {
+            bool same = Deed.Hint == hint;
+            hintSeen = Mathf.MoveTowards(hintSeen, same && hint != null ? 1f : 0f, dt / 0.2f);
+            if (!same && hintSeen <= 0f) { hint = Deed.Hint; hintIcon = Deed.HintIcon; }
+            if (hint == null || hintSeen <= 0f) return;
+            const float tall = 76f, size = 40f;
+            float wide = pen.Width(hint, size, Weight.Strong) + 126f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 282f : 176f), plain = pen.Fade;
+            pen.Fade = plain * hintSeen;
+            pen.Round(x, y, wide, tall, tall * 0.5f, Style.Dark(0.5f));
+            pen.Icon(hintIcon, x + 52f, y + tall * 0.5f, 44f, Style.Sun);
+            pen.Text(hint, x + 88f, y + 52f, size, Weight.Strong, Style.White);
+            pen.Fade = plain;
+        }
+
+        // ---------------------------------------------------------------- the places for cars on both maps
+
+        struct Mark { public string Icon, Name; public float X, Z; }
+        List<Mark> marks;
+
+        List<Mark> Marks()
+        {
+            if (marks != null) return marks;
+            marks = new List<Mark>();
+            foreach (var d in ServicePlaces.All(game.Map))
+            {
+                bool pumps = d.building == ServicePlaces.Petrol, wash = d.building == ServicePlaces.CarWash;
+                ServicePlaces.At(d, pumps ? ServicePlaces.Canopy : wash ? ServicePlaces.WashHouse : ServicePlaces.GarageHouse, out float x, out float z, out _);
+                marks.Add(new Mark { Icon = pumps ? "pump" : wash ? "wash" : "wrench", Name = pumps ? words.Petrol : wash ? words.CarWash : words.Garage, X = x, Z = z });
+            }
+            return marks;
+        }
+
+        void DrawMark(in Mark m, float x, float y, float r)
+        {
+            pen.Disc(x, y, r, Style.White);
+            pen.Disc(x, y, r * 0.86f, Style.Ink);
+            pen.Icon(m.Icon, x, y, r * 1.3f, Style.Sun);
+        }
+
+        /// <summary>On the little map: where they are, or at its rim which way to go while they are not too far.</summary>
+        void LittleMarks(float mapX, float mapY, float r, float across, Vector3 me)
+        {
+            const float Far = 450f;
+            foreach (var m in Marks())
+            {
+                float wx = m.X - me.x, wz = m.Z - me.y, away = Mathf.Sqrt(wx * wx + wz * wz);
+                if (away > Far) continue;
+                float fx = wx / across * r, fy = -wz / across * r, far = away / across * r, rim = r - 16f;
+                if (far > rim) { fx *= rim / far; fy *= rim / far; }
+                DrawMark(m, mapX + fx, mapY + fy, far > rim ? 17f : 21f);
+            }
         }
 
         /// <summary>How much is left to drive on: small under the speed, and it asks for attention only when it runs low.</summary>

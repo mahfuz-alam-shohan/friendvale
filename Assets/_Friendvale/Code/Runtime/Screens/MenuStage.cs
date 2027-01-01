@@ -148,9 +148,9 @@ namespace Friendvale
             Ready = true;
         }
 
-        static float Unit => Mathf.Max(0.01f, Mathf.Min(Screen.height / 1080f, Screen.width / 1800f));
-        static float Wide => Screen.width / Unit;
-        static float Tall => Screen.height / Unit;
+        static float Unit => Mathf.Max(0.01f, Mathf.Min(Screens.Size.y / 1080f, Screens.Size.x / 1800f));
+        static float Wide => Screens.Size.x / Unit;
+        static float Tall => Screens.Size.y / Unit;
 
         IEnumerator Play()
         {
@@ -230,7 +230,7 @@ namespace Friendvale
 
         void Follow()
         {
-            way.Camera(car, metres, Show.Near(seconds), room, seconds, Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height), out var eye, out var look, out float lens);
+            way.Camera(car, metres, Show.Near(seconds), room, seconds, Mathf.Max(1, Screens.Size.x), Mathf.Max(1, Screens.Size.y), out var eye, out var look, out float lens);
             cam.transform.SetPositionAndRotation(eye, look);
             cam.fieldOfView = lens;
         }
@@ -265,7 +265,7 @@ namespace Friendvale
             else if (showing == View.Garage) Places.Places.Current.Garage.Camera(cam, Screens.Current != null ? Screens.Current.Show.CarTurned : 0f, Wide, Tall);
         }
 
-        void Aim() => cam.transform.rotation = ClothesShot.Look(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+        void Aim() => cam.transform.rotation = ClothesShot.Look(Mathf.Max(1, Screens.Size.x), Mathf.Max(1, Screens.Size.y));
 
         /// <summary>The ground or road under a place.</summary>
         static Vector3 On(float x, float z)

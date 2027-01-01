@@ -155,6 +155,24 @@ namespace Friendvale
             return new Layer { Drawn = drawn, Mesh = mesh };
         }
 
+        /// <summary>For films: the same layers drawn over a finished picture, where there is no screen to put a canvas on.</summary>
+        internal void Paint(RenderTexture over)
+        {
+            var draws = new UnityEngine.Rendering.CommandBuffer { name = "Screen over a film" };
+            var block = new MaterialPropertyBlock();
+            draws.SetRenderTarget(over);
+            draws.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.Ortho(0f, over.width, 0f, over.height, -1f, 1f));
+            draws.SetGlobalFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+            foreach (var layer in layers)
+            {
+                if (layer == null || !layer.On) continue;
+                block.SetTexture("_MainTex", PictureOf(layer.Ink));
+                draws.DrawMesh(layer.Mesh, Matrix4x4.identity, layer.Ink == Ink.Shapes ? shapes : picture, 0, 0, block);
+            }
+            Graphics.ExecuteCommandBuffer(draws);
+            draws.Release();
+        }
+
         public void Close()
         {
             foreach (var l in layers) if (l != null) UnityEngine.Object.DestroyImmediate(l.Mesh);

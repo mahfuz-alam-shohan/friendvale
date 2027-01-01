@@ -10,6 +10,9 @@ namespace Friendvale.Places
         sealed class Pump { public Transform at, hose; }
 
         readonly Pump[] pumps = new Pump[ServicePlaces.Pumps.Length];
+        /// <summary>A bay on both sides of each pump, and the one before the charger.</summary>
+        readonly Berth[] bays = new Berth[ServicePlaces.Pumps.Length * 2 + 1];
+        int bay;                // the one that is meant
         Transform charger, cans;
         CarBody car;            // the one being filled
         Vector3 outlet, flap;
@@ -27,10 +30,20 @@ namespace Friendvale.Places
         public override Vector4 Lamps { get { var p = (Home.position + Yard.position) * 0.5f; return new Vector4(p.x, p.y + 1.2f, p.z, 14f); } }
         protected override Vector3 Room => new Vector3(5.6f, 0.10f, 3.6f);
         protected override string OutsideFile => "petrol_out";
-        protected override bool Used => car != null || carrying;
+        protected override bool Used => car != null || carrying || bays[bay] != null && bays[bay].Rolling;
 
         protected override void SetOut()
         {
+            var size = new Vector2(ServicePlaces.BayWide * 0.5f, ServicePlaces.BayLong * 0.5f);
+            for (int i = 0; i < bays.Length - 1; i++)
+            {
+                float s = i % 2 == 0 ? -1f : 1f;
+                // Sideways: from close to the pump to as far out as the lane goes.
+                bays[i] = new Berth(Yard, new Vector3(ServicePlaces.Pumps[i / 2], 0f, s * ServicePlaces.Lane), true, size) { From = -5f, To = 5f, Aside = 2.3f, Left = s > 0f ? -1.1f : -99f, Right = s < 0f ? 1.1f : 99f };
+            }
+            bays[bays.Length - 1] = new Berth(Yard, new Vector3(ServicePlaces.ChargeBay.Along - ServicePlaces.Canopy.Along, 0f, ServicePlaces.ChargeBay.Back - ServicePlaces.Canopy.Back), false, size)
+                { From = -5f, To = 1.6f, Aside = 2.2f, Right = 0.6f, Room = -1f };
+            glow = new Berth.Glow(Yard, size);
             for (int i = 0; i < pumps.Length; i++)
             {
                 var p = pumps[i] = new Pump { at = Piece(outside, "pump", Yard, sunny, true) };
@@ -57,33 +70,36 @@ namespace Friendvale.Places
             t.SetPositionAndRotation(new Vector3(x, Yard.position.y, z), Quaternion.Euler(0f, turn, 0f));
         }
 
-        protected override void TakeIn() { HangUp(); charger = cans = null; }
+        protected override void TakeIn() { HangUp(); bays[bay]?.Stop(); Dim(); charger = cans = null; }
 
-        /// <summary>The pump this car stands at, or -1.</summary>
-        int AtPump(CarBody c)
+        /// <summary>The bay for this car: the nearest free one. It stays with the one it has until another is clearly nearer.</summary>
+        void Choose(CarBody c)
         {
-            var p = Yard.InverseTransformPoint(c.transform.position);
-            float beside = Mathf.Abs(p.z);
-            if (beside < 1.2f || beside > 3.3f || Mathf.Abs(Yard.InverseTransformDirection(c.transform.forward).x) < 0.8f) return -1;
-            int best = -1; float least = 2.7f;
-            for (int i = 0; i < pumps.Length; i++) { float d = Mathf.Abs(p.x - ServicePlaces.Pumps[i]); if (d < least) { least = d; best = i; } }
-            return best;
+            int last = bays.Length - 1;
+            if (c.Car.Kind.electric) { bay = last; return; }
+            int best = -1; float least = float.MaxValue;
+            for (int i = 0; i < last; i++)
+            {
+                if (bays[i].Taken(c)) continue;
+                float far = bays[i].Far(c) - (i == bay ? 0.8f : 0f);
+                if (far < least) { least = far; best = i; }
+            }
+            if (best >= 0) bay = best; else if (bay == last) bay = 0;
         }
+
+        /// <summary>This car can be served from where it is.</summary>
+        bool Served(CarBody c) => bays[bay] != null && (bay == bays.Length - 1) == c.Car.Kind.electric && bays[bay].Takes(c) && bays[bay].Clear(c);
 
         public override int Offer(out string icon, out string words, out float share)
         {
             icon = words = null; share = -1f;
             if (car != null) { bool e = car.Car.Kind.electric; icon = "stop"; words = e ? "Unplug" : "That's enough"; share = car.Car.Look.fuel; return 5; }
             var mine = Mine;
+            if (bays[bay] != null && bays[bay].Rolling) { icon = mine != null && mine.Car.Kind.electric ? "bolt" : "pump"; words = "Rolling in"; share = bays[bay].Share; return 5; }
             if (mine != null)
             {
-                if (outside == null || !outside.Ready || !Stands(mine) || mine.Car.Look.fuel > 0.985f || mine.Damage.Burning >= 0f) return 0;
-                if (mine.Car.Kind.electric)
-                {
-                    if (charger == null || Flat(mine.transform.position, charger.position) > 5.2f) return 0;
-                    icon = "bolt"; words = "Charge it"; return 5;
-                }
-                if (AtPump(mine) < 0) return 0;
+                if (outside == null || !outside.Ready || !Slow(mine) || !Served(mine) || mine.Car.Look.fuel > Full || mine.Damage.Burning >= 0f) return 0;
+                if (mine.Car.Kind.electric) { icon = "bolt"; words = "Charge it"; return 5; }
                 icon = "pump"; words = "Fill it up"; return 5;
             }
             if (!OnFoot) return 0;
@@ -95,6 +111,22 @@ namespace Friendvale.Places
             }
             if (cans == null || Flat(places.transform.position, cans.position) > 1.7f) return 0;
             icon = "can"; words = "Take a can"; return 4;
+        }
+
+        const float Full = 0.985f;
+
+        public override bool Tell(out string icon, out string words)
+        {
+            icon = "pump"; words = null;
+            if (outside == null || !outside.Ready || carrying || !Here(Yard, 21f, ServicePlaces.Canopy.Back, out var c)) return false;
+            if (c == null) { words = "Come by car to fill it up"; return true; }
+            if (c.Damage.Burning >= 0f) return false;
+            bool current = c.Car.Kind.electric;
+            if (current) icon = "bolt";
+            if (c.Car.Look.fuel > Full) words = current ? "The battery is full" : "The tank is full";
+            else if (Served(c)) words = "Stop here";
+            else words = current ? "Park in the bay by the charger" : "Park in the bay beside a pump";
+            return true;
         }
 
         /// <summary>A car within reach that a can of petrol would help.</summary>
@@ -109,7 +141,8 @@ namespace Friendvale.Places
         public override void Do()
         {
             if (car != null) { HangUp(); return; }
-            if (Mine != null) { Begin(Mine); return; }
+            if (bays[bay] != null && bays[bay].Rolling) return;
+            if (Mine != null) { bays[bay].Begin(Mine); return; }
             if (pouring >= 0f) return;
             if (carrying) { pouring = 0f; return; }
             carrying = true;
@@ -129,7 +162,7 @@ namespace Friendvale.Places
             }
             else
             {
-                var pump = pumps[AtPump(c)];
+                var pump = pumps[bay / 2];
                 float s = Mathf.Sign(Yard.InverseTransformPoint(c.transform.position).z);
                 outlet = pump.at.TransformPoint(new Vector3(0.28f, 1.35f, s * 0.24f));
                 flat = c.transform.InverseTransformPoint(pump.at.position);
@@ -148,7 +181,8 @@ namespace Friendvale.Places
         /// <summary>For pictures: the car at a pump, being filled.</summary>
         internal void Still(CarBody c)
         {
-            c.Stand(Yard.TransformPoint(new Vector3(ServicePlaces.Pumps[0] - 0.6f, 0f, -ServicePlaces.Lane)), Yard.eulerAngles.y - 90f);
+            bay = 0;
+            c.Stand(Yard.TransformPoint(new Vector3(ServicePlaces.Pumps[0], 0f, -ServicePlaces.Lane)), Yard.eulerAngles.y - 90f);
             Begin(c);
             Hose();
         }
@@ -177,6 +211,7 @@ namespace Friendvale.Places
                     if (pouring >= 1f) { pouring = -1f; carrying = false; places.Carry(null); CarPark.Current?.Keep(); }
                 }
             }
+            Ground(dt);
             if (car == null) return;
             var look = car.Car.Look;
             // Driving off, or full: the hose goes back.
@@ -184,6 +219,31 @@ namespace Friendvale.Places
             Fill(car, dt * (car.Car.Kind.electric ? 0.07f : 0.11f));
             Noises.Make(Noise.Motor, outlet, car.Car.Kind.electric ? 0.3f : 0.8f);
             Hose();
+        }
+
+        /// <summary>The bay that is meant shines; a car that was taken rolls into it, and the hose goes in.</summary>
+        void Ground(float dt)
+        {
+            if (glow == null) return;
+            var mine = Mine;
+            var b = bays[bay];
+            if (b.Rolling)
+            {
+                if (mine == null) b.Stop();
+                else if (b.Roll(dt))
+                {
+                    mine.Held = false;
+                    Noises.Say("knock_soft", mine.transform.TransformPoint(0f, 0.8f, 0f), 0.5f);
+                    Begin(mine);
+                }
+                glow.Show(b, 1f, true, -1f, dt);
+                return;
+            }
+            if (car != null) { glow.Show(b, 1f, true, car.Car.Look.fuel, dt); return; }
+            bool comes = !carrying && Here(Yard, 24f, ServicePlaces.Canopy.Back, out var c) && c != null && c.Car.Look.fuel <= Full && c.Damage.Burning < 0f;
+            if (comes) Choose(mine);
+            b = bays[bay];
+            glow.Show(comes ? b : null, comes ? b.Heading(mine) : 1f, comes && Served(mine), -1f, dt);
         }
 
         void Hose()

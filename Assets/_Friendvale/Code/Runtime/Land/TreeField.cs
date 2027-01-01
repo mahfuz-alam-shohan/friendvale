@@ -190,18 +190,33 @@ namespace Friendvale
                 bool seen = !cull || Seen(middle, r);
                 bool casts = shadowRange > 0f && ShadowSeen(middle, r, h, toSun, eye, shadowRange);
                 if (!seen && !casts) continue;
-                float yaw = plants.yaw[i] * (360f / 256f);
-                var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), new Vector3(size, size, size));
+                var m = Stands(i);
                 if (casts) { shadowLists[s].Add(m); casters?.Add(i); }
                 if (!seen) continue;
                 if (d < near * near)
                 {
-                    int l = s * Sides + Side(dx, dz, yaw);
+                    int l = s * Sides + Side(dx, dz, plants.yaw[i] * (360f / 256f));
                     if (nearLists[l].Count == 0) nearFrom[l] = Mathf.Sqrt(d);
                     nearLists[l].Add(m);
                 }
                 if (d > (near - Band) * (near - Band)) farLists[s].Add(m);
             }
+        }
+
+        // A plant never moves, so where it stands is worked out once, the first time it comes into reach, and not again every frame.
+        Matrix4x4[] stands;
+        bool[] stood;
+
+        Matrix4x4 Stands(int i)
+        {
+            if (stands == null || stands.Length != plants.at.Length) { stands = new Matrix4x4[plants.at.Length]; stood = new bool[plants.at.Length]; }
+            if (!stood[i])
+            {
+                float size = plants.size[i];
+                stands[i] = Matrix4x4.TRS(plants.at[i], Quaternion.Euler(0f, plants.yaw[i] * (360f / 256f), 0f), new Vector3(size, size, size));
+                stood[i] = true;
+            }
+            return stands[i];
         }
 
         /// <summary>

@@ -97,7 +97,10 @@ High quality may target 60 frames a second on stronger phones. Low must still lo
 |---|---|
 | Whole app in memory | 600 MB |
 | Textures in memory | 150 MB, ASTC compressed, most at 1024 or less |
-| Download (Play) | 150 MB |
+| Download (Play) | 150 MB (147.4 on Jan 1, branch `smooth`) |
+
+Room for more people in the street: seven take 20 draws and 15,800 triangles with their shadows, so the share for people (40 draws, 60,000 triangles)
+holds about 14; the game shows at most 8. Their time on a phone's processor isn't measured yet.
 
 ## Start-up
 
@@ -187,7 +190,9 @@ Gains are estimates from pixel counts until the phone has measured them.
 | Let the app turn the picture to landscape itself, not Android (`vulkanEnablePreTransform`) | everywhere | 0 to 2 ms | try alone in its own phone build: if a phone gets it wrong, the picture lies on its side |
 | Low and Medium: enlarge the smaller picture in the screen hardware, without the last copy | Low, Medium | 1 to 2 ms | needs sharp menus first |
 | Ground: the widest pattern worked out at the mesh's corners, one texture read less per pixel | open land, streets | 0.3 ms | done |
-| Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.3 to 0.5 ms | next |
+| Sky: read from a cube picture, without the trigonometry per pixel | wide views | 0.25 ms at most | measured Jan 1, not worth it: the sky costs 3.0 cycles of 4.0, and a cube picture would add to the download |
+| Houses, streets and plants: places in a stream of their own, so sorting triangles and drawing shadows read 12 bytes a corner and not 28 to 32 | everywhere | not worked out | done, also 1.4 MB less download |
+| Where a plant stands worked out once and kept (`TreeField.Stands`) | woods, streets with trees | processor, not measured | done |
 | High's soft shadows with 4 smoothed reads in place of Unity's 9, just as wide a blur (`FvSunSeen` in `FriendvaleLook.hlsl`) | ground, streets, houses, people, cars | 2 to 4 ms on High | done, seen only on the phone |
 | Trees drawn from near to far, so leaves behind others are skipped (`TreeField.Turn`) | woods, streets with trees | 1 to 2 ms | done, seen only on the phone |
 | Leaves nearest the sun first in the shadow map | everywhere with trees | 1 ms | taken back: four times the draws, and the processor's time in the Village rose by 1 to 2 ms |

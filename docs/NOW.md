@@ -1,4 +1,4 @@
-# Friendvale: where things stand (Dec 31, 2026)
+# Friendvale: where things stand (Jan 1, 2027)
 
 Read this first if you are picking up the work. `docs/HANDOVER.md` explains how builds, art and the world work.
 
@@ -6,6 +6,23 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **Branch `smooth`** (from people-alive 4506361, Jan 1; not in main, waits for the owner's yes). Smoother and smaller, the picture unchanged.
+  - *Meshes* (`MeshPacker.Apart`): a corner's place has its own stream, the rest a second one. Houses, streets and plants only; loose things keep one stream because
+    `LooseThings.Take` reads whole corners. Needs the world to be built again. About 1.4 MB less to download by our own packing test.
+  - *Unused picture effects* (URP global settings): film grain, STP, unused bloom and lens variants, 2D and terrain grass shaders are left out. The build finds out what is used from the
+    volume profiles in Assets, so **a new effect must stand in `Settings/ColorProfile.asset` (or another profile there), not be added only in code**, or it is missing on the phone.
+  - *Trees* (`TreeField.Stands`): where a plant stands is worked out once, not every frame.
+  - *Size:* 147.4 MB for a player (run 53137355852), down from 149.6; our limit is 150. IL2CPP's Master setting made the file bigger and was taken out again. The store check prints what fills it.
+  - *Petrol, wash and garage couldn't be used from the driving seat* (the owner, Jan 1): the button showed, but steering and looking around, which cover the lower half, were asked first
+    and took its finger. `ShowPlay` asks the button first now (`TouchDeed`). The old play test called the deed without a finger and never saw it. Also: two cones stood in the petrol lane,
+    parking spots are roomier, each place says what to do next (`Deed.Tell`), and the three are marked on both maps (`Show.Marks`).
+    `PlacesFromTheStreetTests` drives in from the street with thumbs only, alone and in a friend's town; run `unity-check` with film "places" to film it (`Editor/Pictures/ServiceFilm.cs`, branch `places-film`).
+  - *Stopping is easy now* (the owner, Jan 1: "too specific to a place, mark the area"): painted and shining bays, any near stop is taken, the car rolls in by itself
+    (`Berth.cs`, `docs/places.md`). Checked without Unity so far (`code.sh`, `shaders.py`, `cycles.py`); the play tests and the film for it come with the next online run.
+  - Merging with `townsfolk`: both change `ShowPlay`, `ShowMap` and `ShowWords`; the new words here ("Park in the bay beside a pump" and so on) need `Language.Say` and Bangla in `words_bn.txt`.
+  - Test `ChoosingPlants_StaysCheap` tells what choosing the plants costs.
+  - Tried and left out: one flat colour in the unused parts of car and people sheets (edges change colour from afar), bigger texture blocks for the land maps (small loss),
+    a sky without trigonometry (at most 0.25 ms).
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
   - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).
@@ -59,10 +76,10 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   lost it; run 52770214061 (0.1.122, 15:42 UTC) kept it, unsigned, as `friendvale-google-play-122` until Jan 29:
   143.8 MB for a player, every store check good, 214 of 217 editor tests (3 skipped) and 16 of 16 play tests passed. It holds main as of 0.1.114, not the `cars` or `street` work. The owner's own Claude Code session signs and uploads it (pull request 2); Google's forms and the
   release are the owner's. No pretend phone: the owner tries the game on their own phone. Next: "Fix first" in `docs/store/README.md`.
-- **Garage, car wash, petrol station** (branch `cars`, with main merged in): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
+- **Garage, car wash, petrol station** (was branch `cars`; in main since pull request 3 and in 0.1.134): three open houses with their insides in the town (`docs/places.md`); colour, finish, wheels and
   repair on the lift; crashes that bend metal, break glass, burst tyres and hurt who sits inside (`docs/cars.md`); wash, hose, wet paint, spray; fuel, filling, dry cars;
   a tow. Cars and people cost a third and a sixth less a dot, on twice as many dots at once, with the same look: compare with `tools/cars/before_after.py`.
-  **Goes on since Dec 30, 13:20 UTC.** State:
+  How it went:
   - Done and checked in run 52731059833 (11:43 UTC, commit c09650b): 221 of 221 editor tests, 16 of 17 play tests. Its pictures are in `docs/pictures`
     (`sun-place-*`, `sun-crash-*`, `car-*`, `people-*`). It made no app, since one test failed.
   - Changed after that run, checked only without Unity (`code.sh`, `shaders.py`, `cycles.py` are clean), so no picture shows it yet:
@@ -76,7 +93,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     (`bay.py`, `onCar` in `Car.shader`, `CarDents.cs`), the pool of light on the forecourt, the light before the garage's doors, clean walls inside.
   - Run 52778406148 (15:39 UTC, b6540c5): all 221 editor and 17 play tests pass, app 0.1.123 on `phone-build`. The roof over the pumps is white paint below
     (`service.py`: canopy), so its lamps light it; `sun-place-petrol*` look right by day and night. Nothing is left open on this branch.
-  - Next step: merge `cars` into main, but only when the owner says so (his phone's speed test was to come first). Main may have moved on: bring it in here first and run the tests.
+  - Merged. What the owner found on his phone is fixed on `smooth`, see the top.
   - Still weak: car insides dark (the maker's own, the owner's choice), torn chrome a little jagged close up. Not tried on a real phone.
   - Look first whether another run waits in the queue: a second waiting run pushes the first one out.
 - **Branch `fixes`** (from the owner's first try of the Play version, Dec 30: "why do all things moves with me", "Check characters"). In main since pull request 3

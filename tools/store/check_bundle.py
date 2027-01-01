@@ -49,6 +49,13 @@ size = tool("get-size", "total", f"--apks={apks}").strip().splitlines()
 low, high = (int(x) / 1e6 for x in size[-1].split(",")[-2:])
 say("download for a player", f"{low:.1f} to {high:.1f} MB (our own limit 150, Google warns players above 200)", high < 200)
 if high > 150: print("::warning::The download is over the project's own limit of 150 MB")
+# What fills it: the game's own code, Unity's, and the rest, as packed in the file. Says at once what grew when the number does.
+with zipfile.ZipFile(aab) as z:
+    parts = {}
+    for i in z.infolist():
+        name = os.path.basename(i.filename) if i.filename.endswith((".so", ".dex")) else "symbols and lists, not downloaded" if i.filename.startswith(("BUNDLE-METADATA", "META-INF")) else "pictures, shapes, sounds and the rest"
+        parts[name] = parts.get(name, 0) + i.compress_size
+    say("what fills it, in MB", ", ".join(f"{n} {v / 1e6:.1f}" for n, v in sorted(parts.items(), key=lambda p: -p[1]) if v > 5e4))
 # The same file as one app, for the pretend phone (phone-check.yml).
 whole = os.path.join(out, "whole.apks")
 tool("build-apks", f"--bundle={aab}", f"--output={whole}", "--overwrite", "--mode=universal", *sign)
