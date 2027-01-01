@@ -4,22 +4,36 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 - Before a run: `bash tools/check/code.sh /tmp/work` and `python3 tools/check/shaders.py` find typing mistakes in code and shaders in a minute, without Unity.
 
+## Handover (Jan 1): all work on the game stops here
+
+The owner, Jan 1: "Yes, new version", then "After that Stop all, no need to work on game anymore". Start nothing without a new word from them.
+
+- **In main** (joined from `people-alive`, `townsfolk`, `smooth` and pull request 5): people who look alive and a steady view beside walls; townspeople who talk, react, fight and can die, with
+  mayonnaise for blood; about 14 in the street; English and Bangla; no background music; a smaller download and less work a frame; petrol station, wash and garage that work from the driving seat, marked
+  on the ground and on both maps, with soft parking. Checked together in RUN_NUMBER.
+- **Left on branches:** `street` (Orchard Lane as a lived-in sample, waits for the owner's word). `fixes`, `people-alive`, `townsfolk`, `smooth` and `together` hold nothing that main lacks. `street-film` and
+  `places-film` are the newest films and nothing else.
+- **Weak:** the game has not been timed on a real phone since 0.1.114, and fourteen people have never been; the older free voices sound flat beside the recorded ones; blows, falls and onlookers have
+  no new voices; each friend sees townspeople of their own; car insides are dark.
+- **Waits for the owner:** whether to record the next 64 lines in each language (about 2,400 ElevenLabs credits; record nothing before); a car radio (the songs wait in `Art/Sound/Later/Music`);
+  the try with two phones; whether friends may hurt each other online; the age rating and target age forms in the Play Console (strong language: likely 17 or 18 and over).
+- **Server:** nothing in `server/` changed since fc2eba6, which is what runs live.
+
 ## Newest first
 
-- **Branch `smooth`** (from people-alive 4506361, Jan 1; not in main, waits for the owner's yes). Smoother and smaller, the picture unchanged.
+- **Branch `smooth`** (from people-alive 4506361, Jan 1; in main). Smoother and smaller, the picture unchanged.
   - *Meshes* (`MeshPacker.Apart`): a corner's place has its own stream, the rest a second one. Houses, streets and plants only; loose things keep one stream because
     `LooseThings.Take` reads whole corners. Needs the world to be built again. About 1.4 MB less to download by our own packing test.
   - *Unused picture effects* (URP global settings): film grain, STP, unused bloom and lens variants, 2D and terrain grass shaders are left out. The build finds out what is used from the
     volume profiles in Assets, so **a new effect must stand in `Settings/ColorProfile.asset` (or another profile there), not be added only in code**, or it is missing on the phone.
   - *Trees* (`TreeField.Stands`): where a plant stands is worked out once, not every frame.
-  - *Size:* 147.4 MB for a player (run 53137355852), down from 149.6; our limit is 150. IL2CPP's Master setting made the file bigger and was taken out again. The store check prints what fills it.
+  - *Size:* 147.4 MB for a player (run 53137355852), down from 149.6. With the recorded voices joined it is 150.2 (run 53161716416), a hair over our own limit of 150; Google warns players above 200. IL2CPP's Master setting made the file bigger and was taken out again. The store check prints what fills it.
   - *Petrol, wash and garage couldn't be used from the driving seat* (the owner, Jan 1): the button showed, but steering and looking around, which cover the lower half, were asked first
     and took its finger. `ShowPlay` asks the button first now (`TouchDeed`). The old play test called the deed without a finger and never saw it. Also: two cones stood in the petrol lane,
     parking spots are roomier, each place says what to do next (`Deed.Tell`), and the three are marked on both maps (`Show.Marks`).
     `PlacesFromTheStreetTests` drives in from the street with thumbs only, alone and in a friend's town; run `unity-check` with film "places" to film it (`Editor/Pictures/ServiceFilm.cs`, branch `places-film`).
   - *Stopping is easy now* (the owner, Jan 1: "too specific to a place, mark the area"): painted and shining bays, any near stop is taken, the car rolls in by itself
-    (`Berth.cs`, `docs/places.md`). Checked without Unity so far (`code.sh`, `shaders.py`, `cycles.py`); the play tests and the film for it come with the next online run.
-  - Merging with `townsfolk`: both change `ShowPlay`, `ShowMap` and `ShowWords`; the new words here ("Park in the bay beside a pump" and so on) need `Language.Say` and Bangla in `words_bn.txt`.
+    (`Berth.cs`, `docs/places.md`). The drive from the street found a street sign in the car wash's way in: signs keep out of those drives now (`ServicePlaces.InADrive`).
   - Test `ChoosingPlants_StaysCheap` tells what choosing the plants costs.
   - Tried and left out: one flat colour in the unused parts of car and people sheets (edges change colour from afar), bigger texture blocks for the land maps (small loss),
     a sky without trigonometry (at most 0.25 ms).
@@ -27,7 +41,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 - **No background songs** (Jan 1, branch `townsfolk`): the owner: "Have to stop background songs- only in cars radio or not any music". Gone from the start screen, the menu and the
   world; the Music row is hidden; the files wait in `Art/Sound/Later/Music`. A car radio only if they ask for it (`docs/sound.md`).
 
-- **Branch `townsfolk`** (Dec 31; holds `people-alive`; not in main): people in the streets who talk, react, fight and can die. The owner's words: "a lots of variants and reactions
+- **Branch `townsfolk`** (Dec 31; holds `people-alive`; in main since Jan 1): people in the streets who talk, react, fight and can die. The owner's words: "a lots of variants and reactions
   and real feeling situations and we need fightings and also death"; "There will be fun, instead of blood, we will drop mayonnaise"; about the look: "Yes, I like it".
   - *Crowd* (`Code/Runtime/Townsfolk`): `WalkMap` makes pavements, crossings and park paths from the map (612 joined points); `Crowd` keeps 8 people within 22 to 48 m of the player;
     `Citizen` is one of them (walk, phone, chat, dodge, flee, cower, fight, down, dead, watch, help, mourn); `Street.Tell` is how they hear of things. Numbers: `Data/Townsfolk/.../townsfolk.json`.
@@ -76,7 +90,7 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     street ahead was empty after half a minute's walk. Those two changes are checked only by the compile check.
   - Not measured yet: cost of fourteen people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
-- **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
+- **Branch `people-alive`** (from main fc2eba6, Dec 31; in main since Jan 1).
   - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).
   - *Standing:* it was one stance with 1 to 3 cm of movement. Six more per body from the same free library (weight on one leg, hands on the hips, arms crossed, a hand at the face,
