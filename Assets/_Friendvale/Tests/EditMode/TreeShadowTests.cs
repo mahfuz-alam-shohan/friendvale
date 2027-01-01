@@ -9,6 +9,40 @@ namespace Friendvale.Tests
     {
         const float Range = 35f;   // Medium's shadow distance
 
+        /// <summary>A walk through the oak wood: how many plants one picture needs, and what choosing them costs the processor.</summary>
+        [Test]
+        public void ChoosingPlants_StaysCheap()
+        {
+            var set = AssetDatabase.LoadAssetAtPath<PlantSet>("Assets/_Friendvale/Art/World/Plants/Plants.asset");
+            Assert.IsNotNull(set, "No plants made");
+            var toSun = -(Quaternion.Euler(SkyMood.MoodFor(Friendvale.World.TimeOfDay.Noon).sunAngles) * Vector3.forward);
+            var go = new GameObject("walk", typeof(Camera));
+            try
+            {
+                var cam = go.GetComponent<Camera>();
+                cam.fieldOfView = 58f; cam.aspect = 2.2f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 800f;
+                var field = go.AddComponent<TreeField>();
+                field.plants = set;
+                field.casters = new List<int>();
+                var at = System.Array.Find(Friendvale.World.Map.MapLayout.Current.lands, l => l.kind == "oakwood");
+                var clock = new System.Diagnostics.Stopwatch();
+                int throwers = 0, most = 0;
+                const int Warm = 60, Steps = 360;
+                for (int i = 0; i < Warm + Steps; i++)
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(at.x + i * 0.05f, Friendvale.World.Map.MapLayout.HeightAt(at.x, at.z) + 1.7f, at.z), Quaternion.Euler(0f, i, 0f));
+                    if (i == Warm) clock.Start();
+                    field.Pick(cam, 1, true, toSun, Range);
+                    throwers += field.casters.Count;
+                    most = Mathf.Max(most, field.casters.Count);
+                }
+                double ms = clock.Elapsed.TotalMilliseconds / Steps;
+                Debug.Log($"[Friendvale] Choosing plants in the oak wood: {ms:0.000} ms a frame on the build computer, {throwers / (Warm + Steps)} throw a shadow, {most} at most.");
+                Assert.Less(ms, 3.0);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         /// <summary>Walks past trees at every time of day: as long as part of a tree's shadow is in the picture, it is drawn.</summary>
         [Test]
         public void WalkingPastATree_KeepsItsShadow([Values] Friendvale.World.TimeOfDay time)

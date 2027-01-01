@@ -12,6 +12,8 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - *Unused picture effects* (URP global settings): film grain, STP, unused bloom and lens variants, 2D and terrain grass shaders are left out. The build finds out what is used from the
     volume profiles in Assets, so **a new effect must stand in `Settings/ColorProfile.asset` (or another profile there), not be added only in code**, or it is missing on the phone.
   - *Trees* (`TreeField.Stands`): where a plant stands is worked out once, not every frame.
+  - `Editor/Pictures/PlacesFilm.cs` films a slow walk through homes, square, village and oak wood; while its `Wanted` is true the "film" run takes that and not the people.
+  - Test `ChoosingPlants_StaysCheap` tells what choosing the plants costs.
   - Tried and left out: one flat colour in the unused parts of car and people sheets (edges change colour from afar), bigger texture blocks for the land maps (small loss),
     a sky without trigonometry (at most 0.25 ms).
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
