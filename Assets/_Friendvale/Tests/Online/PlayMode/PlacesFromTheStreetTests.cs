@@ -29,23 +29,44 @@ namespace Friendvale.Tests
         static Show Show => Screens.Current.Show;
         static float Step => Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Time.unscaledDeltaTime;
 
-        // From the street to where it is done (docs/town.md has the plots).
-        static readonly Vector2[] ToPump = { new Vector2(846f, 877.9f), new Vector2(862f, 880.3f), new Vector2(872.7f, 876.15f), new Vector2(873.4f, 867.75f), new Vector2(884.6f, 867.75f) };
-        static readonly Vector2[] FromPump = { new Vector2(884.6f, 867.75f), new Vector2(893f, 867.75f), new Vector2(901f, 869f), new Vector2(902f, 880f), new Vector2(915f, 882.5f) };
-        static readonly Vector2[] ToWash = { new Vector2(1206f, 890.6f), new Vector2(1186f, 888f), new Vector2(1177.2f, 880.65f), new Vector2(1177.4f, 858.05f), new Vector2(1169f, 857.65f), new Vector2(1160.5f, 857.65f) };
-        static readonly Vector2[] ToLift = { new Vector2(1169.4f, 886f), new Vector2(1169.4f, 903f), new Vector2(1169.9f, 911.5f), new Vector2(1176f, 913.35f), new Vector2(1191.55f, 913.35f) };
+        // From the street to a careless stop near where it is done: a metre or more short, half a metre beside (docs/town.md has the plots).
+        static readonly Vector2[] ToPump = { new Vector2(846f, 877.9f), new Vector2(862f, 880.3f), new Vector2(872.7f, 876.15f), new Vector2(873.4f, 868f), new Vector2(882.6f, 868.35f) };
+        static readonly Vector2[] FromPump = { new Vector2(884.35f, 867.75f), new Vector2(893f, 867.75f), new Vector2(901f, 869f), new Vector2(902f, 880f), new Vector2(915f, 882.5f) };
+        static readonly Vector2[] ToWash = { new Vector2(1206f, 890.6f), new Vector2(1186f, 888f), new Vector2(1177.2f, 880.65f), new Vector2(1177.4f, 858.05f), new Vector2(1168.2f, 857.95f) };
+        static readonly Vector2[] ToLift = { new Vector2(1169.4f, 886f), new Vector2(1169.4f, 903f), new Vector2(1169.9f, 911.5f), new Vector2(1175f, 913.5f), new Vector2(1183.5f, 913.75f) };
 
         [TearDown]
         public void Close()
         {
             OnlinePlay.TurnOff();
             Screens.Always = false;
+            Controls.Now.Reset();
             if (Screens.Current != null) Object.DestroyImmediate(Screens.Current.gameObject);
             PlayerPrefs.DeleteKey("cars.looks");
             PlayerPrefs.DeleteKey("people.look");
         }
 
         // ---------------------------------------------------------------- what a thumb does
+
+        /// <summary>The place itself brought the car to where it belongs.</summary>
+        static void Stands(float x, float z, float yaw, string where)
+        {
+            var p = car.transform.position;
+            Assert.Less(new Vector2(p.x - x, p.z - z).magnitude, 0.08f, $"Not in {where}: {p:0.00}");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(car.transform.eulerAngles.y, yaw)), 1.5f, $"Askew in {where}");
+        }
+
+        /// <summary>Steering on the right, pedals on the left, as some like it.</summary>
+        static void Mirror()
+        {
+            var frame = new Controls.Frame(Screen.Pen.Wide, Screen.Pen.Tall, Show.SafeLeft, Show.SafeRight);
+            var all = new[] { Controls.Part.Gas, Controls.Part.Brake, Controls.Part.Steer };
+            var to = new List<Vector2>();
+            foreach (var p in all) { var s = Spot(p); to.Add(new Vector2(Screen.Pen.Wide - s.X, s.Y)); }
+            for (int n = 0; n < 2; n++) for (int i = 0; i < all.Length; i++) Controls.Now.Put(all[i], to[i].x, to[i].y, frame);
+            Assert.Greater(Spot(Controls.Part.Steer).X, Screen.Pen.Wide * 0.5f);
+            Assert.Less(Spot(Controls.Part.Gas).X, Screen.Pen.Wide * 0.5f);
+        }
 
         static IEnumerator Until(Func<bool> done, float seconds, string what)
         {
@@ -224,13 +245,14 @@ namespace Friendvale.Tests
             yield return Until(() => Deed.Icon == "pump", 4f, "No button beside the pump");
             yield return For(0.8f);
             PressDeed();
-            yield return Until(() => car.Car.Look.fuel > 0.45f, 8f, "The button was pressed and nothing was filled");
+            yield return Until(() => car.Car.Look.fuel > 0.45f, 14f, "The button was pressed and nothing was filled");
+            Stands(884.35f, 867.75f, 90f, "the bay beside the pump");
             yield return Until(() => car.Car.Look.fuel > 0.985f && Deed.Icon == null, 20f, "The tank never got full");
             yield return Until(() => Deed.Hint == "The tank is full", 4f, "Nobody said that the tank is full");
             yield return For(1f);
             yield return Drive(FromPump, 6f, 7f, 3.5f);
             roll(false);
-            Assert.IsTrue(told.Contains("Park beside a pump"), "No hint on the way to the pump");
+            Assert.IsTrue(told.Contains("Park in the bay beside a pump"), "No hint on the way to the pump");
         }
 
         static IEnumerator WashIt(WashPlace wash)
@@ -243,7 +265,9 @@ namespace Friendvale.Tests
             yield return For(0.8f);
             PressDeed();
             yield return Until(() => wash.Washing, 3f, "The button was pressed and the wash never began");
-            yield return For(9f);
+            yield return Until(() => Deed.Words == "Washing", 14f, "The car never came to the middle of the hall");
+            Stands(1160f, 857.65f, 270f, "the middle of the hall");
+            yield return For(8f);
             roll(false);
             yield return Until(() => !wash.Washing || Deed.Share > 0.8f, 40f, "The wash hangs");
             roll(true);
@@ -252,7 +276,7 @@ namespace Friendvale.Tests
             yield return Until(() => Deed.Hint == "All clean. Drive on out", 3f, "Nobody said that it is done");
             yield return For(1.2f);
             roll(false);
-            Assert.IsTrue(told.Contains("Drive into the hall from the side"), "No hint on the way to the wash");
+            Assert.IsTrue(told.Contains("Line up with the door at the side"), "No hint on the way to the wash");
         }
 
         static IEnumerator MendIt(GaragePlace garage)
@@ -268,6 +292,7 @@ namespace Friendvale.Tests
             yield return For(0.8f);
             PressDeed();
             yield return Until(() => Show.On == Show.Page.Garage && !Show.Busy, 20f, "The button was pressed and the workshop never opened");
+            Stands(1191.55f, 913.35f, 90f, "the lift");
             yield return For(1.2f);
             float left = Mathf.Max(176f, Show.SafeLeft + 64f);
             Assert.Greater(garage.Hurt(0), 0.02f);
@@ -337,6 +362,7 @@ namespace Friendvale.Tests
                 yield return Until(() => room.Cars.On, 15f, "The cars never became shared");
                 yield return For(3f);       // a guest's town puts its cars out again
             }
+            if (online) Mirror();       // one of the two goes with the steering on the other side
             yield return GetIn();
             yield return FillUp();
             yield return WashIt(Friendvale.Places.Places.Current.Wash);

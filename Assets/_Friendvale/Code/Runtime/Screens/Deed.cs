@@ -15,7 +15,7 @@ namespace Friendvale
         public static float Fuel = -1f;
         public static bool Electric;
 
-        /// <summary>What to do next to get there, while nothing can be pressed: "Park beside a pump". Null when there is nothing to say.</summary>
+        /// <summary>What to do next to get there, while nothing can be pressed: "Park in the bay beside a pump". Null when there is nothing to say.</summary>
         public static string HintIcon, Hint;
 
         static bool pressed;

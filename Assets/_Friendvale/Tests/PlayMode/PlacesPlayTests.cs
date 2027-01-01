@@ -30,6 +30,15 @@ namespace Friendvale.Tests
             yield return null;
         }
 
+        /// <summary>The place itself brought the car in exactly, whichever way round it came.</summary>
+        static void Stands(CarBody car, Vector3 at, Vector3 along, string where)
+        {
+            var off = car.transform.position - at;
+            Assert.Less(new Vector2(off.x, off.z).magnitude, 0.08f, $"Not in {where}: {off:0.00}");
+            Assert.Less(Mathf.Abs(off.y), 0.15f, $"Not on the ground of {where}: {off:0.00}");
+            Assert.Greater(Mathf.Abs(Vector3.Dot(car.transform.forward, along)), 0.9995f, $"Askew in {where}");
+        }
+
         static float Floor(Vector3 at) => Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out var hit, 5f, CarBody.Ground, QueryTriggerInteraction.Ignore) ? hit.point.y : at.y;
 
         [UnityTest, Timeout(400000)]
@@ -58,12 +67,14 @@ namespace Friendvale.Tests
             // The petrol station.
             var petrol = places.Petrol;
             var look = car.Car.Look; look.fuel = 0.30f; look.dust = look.dustTop = 0.9f; car.Car.Wear(look);
-            yield return Bring(car, petrol.Yard.TransformPoint(new Vector3(ServicePlaces.Pumps[0], 0f, -ServicePlaces.Lane)), petrol.Yard.eulerAngles.y - 90f);
+            yield return Bring(car, petrol.Yard.TransformPoint(new Vector3(ServicePlaces.Pumps[0] + 2.2f, 0f, -ServicePlaces.Lane - 0.9f)), petrol.Yard.eulerAngles.y - 78f);
             yield return Wait(() => petrol.Inside && Deed.Icon != null, 20f);
             Assert.IsTrue(petrol.Inside, "The shop's inside is there");
-            Assert.AreEqual("pump", Deed.Icon, "Beside a pump the car can be filled");
+            Assert.AreEqual("pump", Deed.Icon, "Somewhere beside a pump the car can be filled");
             Assert.Less(Mathf.Abs(car.transform.position.y - petrol.Yard.position.y), 0.12f, "The car stands on the yard");
             Deed.Press();
+            yield return Wait(() => car.Car.Look.fuel > 0.33f, 15f);
+            Stands(car, petrol.Yard.TransformPoint(new Vector3(ServicePlaces.Pumps[0], 0f, -ServicePlaces.Lane)), petrol.Yard.right, "the bay");
             yield return Wait(() => car.Car.Look.fuel >= 0.99f, 20f);
             for (int i = 0; i < 10; i++) yield return null;
             Assert.AreEqual(1f, car.Car.Look.fuel, 0.03f, "Filled up");
@@ -71,18 +82,30 @@ namespace Friendvale.Tests
 
             // The wash.
             var wash = places.Wash;
-            yield return Bring(car, wash.Home.TransformPoint(new Vector3(-0.8f, 0f, 0.2f)), wash.Home.eulerAngles.y + 90f);
+            yield return Bring(car, wash.Home.TransformPoint(new Vector3(-9f, 0f, 0.6f)), wash.Home.eulerAngles.y + 97f);
             yield return Wait(() => wash.Inside && Deed.Icon == "wash", 20f);
-            Assert.AreEqual("wash", Deed.Icon, "In the hall the wash can be started");
+            Assert.AreEqual("wash", Deed.Icon, "Before the door the wash can be started");
             Deed.Press();
             yield return null; yield return null;
             Assert.IsTrue(wash.Washing && car.Held);
+            yield return Wait(() => Deed.Words == "Washing", 15f);
+            Stands(car, wash.Home.position, wash.Home.right, "the middle of the hall");
             float most = 0f;
             for (float t = 0f; wash.Washing && t < 60f; t += Time.unscaledDeltaTime) { most = Mathf.Max(most, Puffs.Count); yield return null; }
             Assert.IsFalse(wash.Washing || car.Held, "The wash comes to an end and lets the car go");
             Assert.Less(car.Car.Look.dust + car.Car.Look.dustTop, 0.02f, "Clean");
             Assert.Greater(most, 30f, "Water and foam were to be seen");
             Debug.Log($"[Friendvale] Washed; {most:0} drops and flakes at most.");
+
+            // Onto the lift, from the yard.
+            yield return Bring(car, places.Garage.Home.TransformPoint(new Vector3(ServicePlaces.LiftX - 0.7f, 0f, ServicePlaces.LiftZ - 8f)), places.Garage.Home.eulerAngles.y + 6f);
+            yield return Wait(() => places.Garage.Inside && Deed.Icon == "wrench", 20f);
+            Assert.AreEqual("wrench", Deed.Icon, "Before the lift the workshop can be opened");
+            Deed.Press();
+            yield return null; yield return null;
+            Assert.IsTrue(car.Held, "It rolls by itself");
+            yield return Wait(() => !car.Held, 15f);        // no screen in tests, so nothing opens
+            Stands(car, places.Garage.Home.TransformPoint(new Vector3(ServicePlaces.LiftX, 0f, ServicePlaces.LiftZ)), places.Garage.Home.forward, "the lift");
 
             // A crash at 60 km/h, then no petrol: it stays where it is, and a tow brings it to the lift.
             car.Damage.Set(new CarHurt());

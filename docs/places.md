@@ -13,6 +13,15 @@
 - **New or changed inside:** `tools/art/service.py` (houses), `places.py` (rooms), `machines.py` (ready-made machines); `python3 tools/art/make_places.py`, and
   `make_library.py` when a house changed. Boxes nobody walks through are in the same file.
 - **What one can do** goes through `Deed`: a place offers one thing (icon, words, how far it is), the screen shows one button and says when it is pressed.
+  The button is asked for its finger before the steering and the view (`ShowPlay.TouchDeed`), since it lies on both. With nothing to press yet a place tells what to do next
+  (`Place.Tell`, `Deed.Tell`): one short line in the button's place. `Show.Marks` puts all three kinds on the big map and the nearest on the little one.
+- **Where a car stops** is a `Berth` (`Runtime/Places/Berth.cs`): a bay beside each pump, the one before the charger, the middle of the wash, the lift. Its corners are painted on
+  the yard (`ServicePlots.Bay`) and shine when a driver comes near: yellow with running arrows, green once the car can be taken. Taken is any slow, roughly straight stop nearby
+  (pumps: 5 m along, 2.3 m aside; wash and lift: in line with the door from the yard on). One tap, and the car rolls into its exact place by itself; then the hose goes in,
+  the wash starts or the workshop opens. In the wash the stop and go lamp on the far wall works. The shine is one small mesh and one draw (`Places/Berth.shader`, 2.3 cycles a dot).
+  A new place for cars should use a `Berth` too and never ask for an exact stop.
+- **From the street:** `Tests/Online/PlayMode/PlacesFromTheStreetTests.cs` drives in with thumbs on the real buttons, alone and as a guest in a friend's town; the same drive is the
+  film "places" (`Editor/Pictures/ServiceFilm.cs`).
 - `GaragePlace` is also `IWorkshop`, all the garage's screen knows. Paints are in `kinds.json` (`paints`), wheels are those of the six cars. No prices yet: they come with money.
 - `Places.Tow` brings a wreck or an empty car to the lift, with a quarter of petrol.
 - **Rain, river:** call `car.Water(height, much)` and `Puffs.Water`; the rest is there. Sounds: `Noises.Make` each frame while something goes on.

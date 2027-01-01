@@ -18,22 +18,30 @@ namespace Friendvale.Places
         Transform arms;
         CarBody car;            // the one being worked on
         float height, wants, round = 29f, spark;
-        bool open;
+        bool open, taken;       // taken: it stands on the lift and the screen is about to open
+        Berth lift;
 
         public GaragePlace(PlotData plot) : base(plot) { }
 
         protected override ServicePlaces.Spot House => ServicePlaces.GarageHouse;
         protected override string InsideFile => "garage";
         protected override Vector3 Room => new Vector3(8.6f, 0.02f, 5.6f);
-        protected override bool Used => open;
+        protected override bool Used => open || taken || lift != null && lift.Rolling;
 
         protected override void Furnish()
         {
             arms = Piece(inside, "lift_arms", Home, room, false);
             arms.localPosition = Lift + Vector3.up * (0.02f + height);
+            // From the yard, in line with the door and nose first; on the lift either way round.
+            var size = new Vector2(ServicePlaces.BayWide * 0.5f, ServicePlaces.BayLong * 0.5f);
+            lift = new Berth(Home, Lift + Vector3.up * 0.02f, false, size) { From = -9.5f, To = 2.6f, Door = 5f, Aside = 1.7f, Wider = 0.9f, Turned = 0.7f, NoseFirst = true, Straight = 2.5f, Room = -1f };
+            glow = new Berth.Glow(Home, size);
         }
 
-        protected override void Unfurnish() => arms = null;
+        protected override void Unfurnish() { lift?.Stop(); lift = null; Dim(); arms = null; }
+
+        /// <summary>On the lift, or in line before its door: from there the car rolls onto it by itself.</summary>
+        bool Served(CarBody c) => lift != null && lift.Takes(c) && lift.Clear(c);
 
         /// <summary>Whether this car stands on the lift.</summary>
         public bool Has(CarBody c)
@@ -46,7 +54,7 @@ namespace Friendvale.Places
         CarBody OnLift()
         {
             var mine = Mine;
-            if (mine != null) return Stands(mine) && Has(mine) ? mine : null;
+            if (mine != null) return Slow(mine) && Served(mine) ? mine : null;
             if (!OnFoot || CarPark.Current == null || Vector3.Distance(places.transform.position, Home.TransformPoint(Lift)) > 5f) return null;
             foreach (var c in CarPark.Current.Cars) if (c != null && Has(c)) return c;
             return null;
@@ -55,6 +63,8 @@ namespace Friendvale.Places
         public override int Offer(out string icon, out string words, out float share)
         {
             icon = "wrench"; words = "Open the workshop"; share = -1f;
+            if (lift != null && lift.Rolling) { words = "Rolling in"; share = lift.Share; return 5; }
+            if (taken) return 0;
             return Inside && OnLift() != null ? 5 : 0;
         }
 
@@ -62,13 +72,15 @@ namespace Friendvale.Places
         {
             icon = "wrench"; words = null;
             if (!Inside || !Here(Home, 13f, ServicePlaces.GarageHouse.Back, out var c)) return false;
-            words = c == null ? "Come by car for paint, wheels and repairs" : Has(c) ? "Stop here" : "Drive onto the lift";
+            words = c == null ? "Come by car for paint, wheels and repairs" : Served(c) ? "Stop here" : "Drive onto the lift";
             return true;
         }
 
         public override void Do()
         {
+            if (taken || lift != null && lift.Rolling) return;
             car = OnLift();
+            if (car != null && car == Mine) { lift.Begin(car); return; }
             if (car != null && Screens.Current != null) Screens.Current.Show.EnterGarage();
         }
 
@@ -83,7 +95,7 @@ namespace Friendvale.Places
         public void Enter()
         {
             if (car == null) return;
-            open = true;
+            open = true; taken = false;
             car.Held = true;
             PutOnLift(car);
             height = 0f; wants = High; round = 29f; work = 1f;
@@ -126,10 +138,32 @@ namespace Friendvale.Places
 
         protected override void Step(float dt)
         {
+            Ground(dt);
             if (!open) return;
             if (height != wants) Noises.Make(Noise.Motor, Home.position, 0.9f);
             if (height != wants) { height = Mathf.MoveTowards(height, wants, dt * 0.30f); Rise(); }
             Repairing(dt);
+        }
+
+        /// <summary>The place before the lift shines; a car that was taken rolls onto it, and the workshop opens.</summary>
+        void Ground(float dt)
+        {
+            if (glow == null || open) { glow?.Show(null, 1f, false, -1f, dt); return; }
+            var mine = Mine;
+            if (lift.Rolling)
+            {
+                if (mine == null || mine != car) { lift.Stop(); car = null; }
+                else if (lift.Roll(dt)) { taken = true; Noises.Say("knock_wrench", Home.TransformPoint(Lift), 0.5f); }
+            }
+            if (taken && !lift.Rolling)
+            {
+                // The map may be open just now; the workshop waits for it.
+                var screens = Screens.Current;
+                if (car == null || mine != car || screens == null) { taken = false; if (car != null) car.Held = false; }
+                else if (screens.Show.Free) screens.Show.EnterGarage();
+            }
+            bool busy = lift.Rolling || taken, here = Here(Home, 15f, ServicePlaces.GarageHouse.Back, out var c) && c != null;
+            glow.Show(busy || here ? lift : null, !busy && here ? lift.Heading(c) : 1f, busy || here && Served(c), -1f, dt);
         }
 
         /// <summary>The camera for this screen; turned: how far a thumb moved it, in the screen's own units.</summary>

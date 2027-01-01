@@ -97,7 +97,10 @@ High quality may target 60 frames a second on stronger phones. Low must still lo
 |---|---|
 | Whole app in memory | 600 MB |
 | Textures in memory | 150 MB, ASTC compressed, most at 1024 or less |
-| Download (Play) | 150 MB |
+| Download (Play) | 150 MB (147.4 on Jan 1, branch `smooth`) |
+
+Room for more people in the street: seven take 20 draws and 15,800 triangles with their shadows, so the share for people (40 draws, 60,000 triangles)
+holds about 14; the game shows at most 8. Their time on a phone's processor isn't measured yet.
 
 ## Start-up
 

@@ -437,6 +437,17 @@ namespace Friendvale.Tests
         {
             show.Jump(Show.Page.Play);
             foreach (bool drives in new[] { false, true })
+            foreach (bool other in new[] { false, true })       // steering on the left, then on the right
+            {
+                Controls.Now.Reset();
+                if (other)
+                {
+                    var frame = new Controls.Frame(pen.Wide, pen.Tall, 0f, 0f);
+                    for (int i = 0; i < 2; i++)
+                        foreach (var (part, x, y) in new[] { (Controls.Part.Gas, 400f, 800f), (Controls.Part.Brake, 700f, 850f), (Controls.Part.Steer, pen.Wide - 400f, 850f) })
+                            Controls.Now.Put(part, x, y, frame);
+                    Assert.Greater(Controls.Now.At(Controls.Part.Steer, frame).X, pen.Wide * 0.5f);
+                }
                 foreach (float aside in new[] { -120f, 0f, 120f })
                 {
                     Wheel.Driving = drives;
@@ -444,14 +455,16 @@ namespace Friendvale.Tests
                     for (int i = 0; i < 20; i++) Frame();
                     Deed.Take();
                     Tap(pen.Wide * 0.5f + aside, pen.Tall - (drives ? 244f : 138f));
-                    Assert.IsTrue(Deed.Take(), $"The button did nothing, {(drives ? "driving" : "on foot")}, {aside} beside its middle");
+                    Assert.IsTrue(Deed.Take(), $"The button did nothing, {(drives ? "driving" : "on foot")}, steering on the {(other ? "right" : "left")}, {aside} beside its middle");
                     Assert.AreEqual(0f, Wheel.Steer, "It steered");
                     Assert.LessOrEqual(pen.Indices / 3, 2200, "With the button");
-                    Deed.Tell("pump", "Park beside a pump");
+                    Deed.Tell("pump", "Park in the bay beside a pump");
                     for (int i = 0; i < 20; i++) Frame();
                     Assert.LessOrEqual(pen.Indices / 3, 2200, "With a hint");
                     Deed.Nothing();
                 }
+            }
+            Controls.Now.Reset();
         }
 
         [Test]

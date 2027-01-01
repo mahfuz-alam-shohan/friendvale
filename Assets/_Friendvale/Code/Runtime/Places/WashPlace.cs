@@ -14,9 +14,8 @@ namespace Friendvale.Places
 
         Transform bridge, left, right, top, washer;
         CarBody car;
-        float time = -1f, bring, brought, clean, at = Rest, spin, close, low = 2.3f;
-        Vector3 from, to;
-        Quaternion fromTurn, toTurn;
+        float time = -1f, clean, at = Rest, spin, close, low = 2.3f;
+        Berth middle;
 
         public WashPlace(PlotData plot) : base(plot) { }
 
@@ -30,6 +29,11 @@ namespace Friendvale.Places
 
         protected override void Furnish()
         {
+            // From well before either door, if it stands in line with it; inside there are walls and guides on both sides anyway.
+            var size = new Vector2(ServicePlaces.BayWide * 0.5f, ServicePlaces.BayLong * 0.5f);
+            middle = new Berth(Home, new Vector3(0f, 0.02f, 0f), true, size) { From = -11f, To = 11f, Door = 6.6f, Aside = 1.6f, Wider = 0.9f, Turned = 0.7f, NoseFirst = true, Straight = 2.5f };
+            // The stop and go lamp on the far wall (tools/art/places.py: carwash_in); a berth's own x looks along -z here, its z along x.
+            glow = new Berth.Glow(Home, size, new Vector3(-2.45f, 2.65f, ServicePlaces.WashHalf - LampIn));
             bridge = Piece(inside, "gantry", Home, room, false);
             left = Piece(inside, "brush_side", Home, room, false);
             right = Piece(inside, "brush_side", Home, room, false);
@@ -37,7 +41,10 @@ namespace Friendvale.Places
             Set();
         }
 
-        protected override void Unfurnish() => bridge = left = right = top = null;
+        /// <summary>How far before the end of the hall the glass of its lamp is.</summary>
+        const float LampIn = 0.46f;
+
+        protected override void Unfurnish() { middle?.Stop(); middle = null; Dim(); bridge = left = right = top = null; }
 
         protected override void SetOut()
         {
@@ -77,10 +84,11 @@ namespace Friendvale.Places
         public override int Offer(out string icon, out string words, out float share)
         {
             icon = words = null; share = -1f;
+            if (middle != null && middle.Rolling) { icon = "wash"; words = "Rolling in"; share = middle.Share; return 4; }
             if (Washing) { icon = "wash"; words = "Washing"; share = time / Whole; return 4; }
             if (holding) { icon = "stop"; words = "Put it back"; return 6; }
             var mine = Mine;
-            if (clean <= 0f && Inside && Stands(mine) && !mine.Damage.Hurt.Wreck && InHall(mine))
+            if (clean <= 0f && Inside && Slow(mine) && !mine.Damage.Hurt.Wreck && InHall(mine))
             {
                 icon = "wash"; words = "Start the wash"; return 5;
             }
@@ -88,18 +96,14 @@ namespace Friendvale.Places
             return 0;
         }
 
-        /// <summary>Far enough in, and along the hall; the floor takes it to the middle from there.</summary>
-        bool InHall(CarBody c)
-        {
-            var p = Home.InverseTransformPoint(c.transform.position);
-            return Mathf.Abs(p.x) < 4.3f && Mathf.Abs(p.z) < 1.6f && Mathf.Abs(Home.InverseTransformDirection(c.transform.forward).x) > 0.8f;
-        }
+        /// <summary>In the hall or in line before its door; from there it rolls to the middle by itself.</summary>
+        bool InHall(CarBody c) => middle != null && middle.Takes(c) && middle.Clear(c);
 
         public override bool Tell(out string icon, out string words)
         {
             icon = "wash"; words = null;
             if (!Inside || !Here(Home, 22f, ServicePlaces.WashHouse.Back, out var c)) return false;
-            words = c == null ? "Come by car to have it washed" : c.Damage.Hurt.Wreck ? "Mend it at the garage first" : clean > 0f ? "All clean. Drive on out" : InHall(c) ? "Stop here" : "Drive into the hall from the side";
+            words = c == null ? "Come by car to have it washed" : c.Damage.Hurt.Wreck ? "Mend it at the garage first" : clean > 0f ? "All clean. Drive on out" : InHall(c) ? "Stop here" : "Line up with the door at the side";
             return true;
         }
 
@@ -108,35 +112,37 @@ namespace Friendvale.Places
             if (Washing) return;
             if (holding) { PutBack(); return; }
             if (Mine == null) { TakeLance(); return; }
+            if (middle == null) return;
             car = Mine;
             time = 0f;
-            car.Held = true;
-            from = car.transform.position; fromTurn = car.transform.rotation;
-            bring = 0f;
-            to = Home.TransformPoint(new Vector3(0f, Home.InverseTransformPoint(from).y, 0f));
-            toTurn = Quaternion.Euler(0f, Home.eulerAngles.y + (Home.InverseTransformDirection(car.transform.forward).x > 0f ? 90f : -90f), 0f);
-            brought = Mathf.Max(1.2f, (to - from).magnitude / 1.7f);       // from far out it takes a little longer
+            middle.Begin(car);
         }
 
         protected override void Step(float dt)
         {
             Hand(dt);
             clean = Mathf.Max(0f, clean - dt);
+            Floor(dt);
             if (time < 0f) return;
             if (car == null || Mine != car) { End(); return; }
-            if (bring < brought)
+            // The car rolls to the middle; then the bridge comes.
+            if (middle != null && middle.Rolling)
             {
-                // The floor takes it to the middle; then the bridge comes.
-                bring += dt;
-                float s = Mathf.SmoothStep(0f, 1f, bring / brought);
-                car.transform.SetPositionAndRotation(Vector3.Lerp(from, to, s), Quaternion.Slerp(fromTurn, toTurn, s));
-                car.Rigid.position = car.transform.position; car.Rigid.rotation = car.transform.rotation;
-                Noises.Make(Noise.Motor, to, 0.35f);
+                if (middle.Roll(dt)) Noises.Say("knock_soft", Home.TransformPoint(0f, 0.5f, 0f), 0.6f);
                 return;
             }
             time += dt;
             Programme(0f);
             if (time >= Whole) End();
+        }
+
+        /// <summary>The place to stop shines on the floor, and the lamp on the wall says go or stop.</summary>
+        void Floor(float dt)
+        {
+            if (glow == null || middle == null) return;
+            if (Washing) { glow.Show(middle, 1f, true, middle.Rolling ? -1f : time / Whole, dt, middle.Rolling); return; }
+            bool here = Here(Home, 24f, ServicePlaces.WashHouse.Back, out var c) && c != null && !c.Damage.Hurt.Wreck;
+            glow.Show(here && clean <= 0f ? middle : null, here ? middle.Heading(c) : 1f, here && InHall(c), -1f, dt);
         }
 
         /// <summary>Four ways over the car: foam, brushes, water, air.</summary>
@@ -188,6 +194,7 @@ namespace Friendvale.Places
 
         void End()
         {
+            middle?.Stop();
             time = -1f; close = 0f; low = 2.35f; at = Rest;
             Set();
             if (car != null)

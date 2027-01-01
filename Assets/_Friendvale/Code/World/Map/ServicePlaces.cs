@@ -28,6 +28,9 @@ namespace Friendvale.World.Map
         public static readonly float[] Pumps = { -2.65f, 2.65f };
         /// <summary>How far beside a pump a car stands.</summary>
         public const float Lane = 2.1f;
+        /// <summary>A painted bay for one car; the one by the charger, its length back from the street.</summary>
+        public const float BayWide = 2.5f, BayLong = 5.2f;
+        public static readonly Spot ChargeBay = new Spot(15.7f, 14.2f);
         public static readonly Spot Charger = new Spot(17.2f, 15.6f, 0f), Cans = new Spot(-4.6f, 17.35f), Washer = new Spot(3.4f, 14.3f), Prices = new Spot(-19f, 2.2f);
         /// <summary>Half the length of the wash hall; cars go through it from left to right, seen from the street.</summary>
         public const float WashHalf = 6.6f;
