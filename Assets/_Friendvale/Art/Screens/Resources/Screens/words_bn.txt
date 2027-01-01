@@ -92,6 +92,21 @@ P Nothing to repair. = গাড়ি একদম ফিট।
 - Put it back = রেখে দাও
 - Start the wash = গাড়ি ধোও
 - Take the washer = পাইপটা নাও
+HP Petrol = পেট্রোল
+HP Car wash = গাড়ি ধোয়া
+- Rolling in = গাড়ি ঢুকছে
+- Stop here = এখানে থামো
+- Park in the bay beside a pump = পাম্পের পাশে গাড়ি রাখো
+- Park in the bay by the charger = চার্জারের পাশে গাড়ি রাখো
+- Drive onto the lift = লিফটের উপর গাড়ি তোলো
+- Line up with the door at the side = পাশের দরজা বরাবর গাড়ি আনো
+- Come by car to fill it up = তেল নিতে গাড়ি নিয়ে এসো
+- Come by car to have it washed = ধোয়াতে গাড়ি নিয়ে এসো
+- Come by car for paint, wheels and repairs = রং, চাকা আর মেরামতের জন্য গাড়ি নিয়ে এসো
+- Mend it at the garage first = আগে গ্যারেজে গাড়ি ঠিক করাও
+- All clean. Drive on out = একদম ঝকঝকে। এবার বের হও
+- The tank is full = ট্যাংক ভরা
+- The battery is full = ব্যাটারি ফুল চার্জ
 
 # Playing with friends
 - is here = চলে এসেছে!
