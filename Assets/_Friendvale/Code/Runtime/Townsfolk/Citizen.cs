@@ -1243,6 +1243,7 @@ namespace Friendvale.Townsfolk
         {
             if (Out || who == null) return;
             if (Does != Doing.Fight || foe != who) Crowd.Fights++;
+            if (foe != who) fought = 0f;
             Does = Doing.Fight;
             Body.Crouching = false;
             foe = who;
@@ -1279,6 +1280,8 @@ namespace Friendvale.Townsfolk
             }
             if (cools > 0f && (cools -= dt) <= 0f && !punching) { Says("give_up"); EndAct(); Act("rant_away", Stroll); Does = Doing.Stand; clock = 5f; foe = null; return; }
             if (far > 13f) { Says("taunt", 1.5f); Stroll(); return; }
+            // Two equals would go on until both could hardly stand: by then the one who is worse off has had enough.
+            if ((fought += dt) > 40f && !punching && !ducks && foe is Citizen rival && Health <= rival.Health) { Says("give_up", 1.3f, true); Flees(foe.Place); return; }
             if (punching || ducks)
             {
                 if (!acting) { punching = ducks = false; return; }
@@ -1345,7 +1348,7 @@ namespace Friendvale.Townsfolk
             if (Chance(0.2f)) Says("taunt", 1.3f);
         }
         bool saw;
-        float dodge;
+        float dodge, fought;
         internal const float DuckRoom = 1.55f;
         /// <summary>Is going under a blow: whoever throws it stays where they are.</summary>
         internal bool Ducks => ducks && acting;
