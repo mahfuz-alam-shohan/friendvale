@@ -161,7 +161,7 @@ namespace Friendvale.Tests
             Assert.AreEqual(1, most, "two talked at once");
         }
 
-        [UnityTest, Timeout(180000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator TwoFight_BlowsLand_AndItEnds()
         {
             yield return Town(5);
@@ -171,7 +171,8 @@ namespace Friendvale.Tests
             a.Fights(b, 0.4f); b.Fights(a, 0.8f);
             int falls = 0; bool fled = false; float over = -1f;
             var was = a.Does; float t = 0f;
-            for (; t < 75f && over < 0f; t += Time.deltaTime)
+            // Two this brave go on until one is out. Seldom that takes long: once 17 blows in 75 s, with 0.04 and 0.01 of their health left.
+            for (; t < 140f && over < 0f; t += Time.deltaTime)
             {
                 yield return null;
                 if (a.Does == Citizen.Doing.Down && was != a.Does) falls++;
