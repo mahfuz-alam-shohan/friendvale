@@ -264,7 +264,7 @@ namespace Friendvale.EditorTools
                         if (fight)
                         {
                             var fists = player.GetComponent<Fists>();
-                            var mine = player.GetComponentInChildren<Person>();
+                            var mine = PlayerBody.Current.Person;
                             if (after) { part = 4; bumped.Fights(fists, 0.8f); }
                             float next = 0f, near = 3.6f, turned = 0f;
                             int blows = 0;
@@ -579,8 +579,8 @@ namespace Friendvale.EditorTools
                 walks.Led = false;
                 walks.HasCamera = true;
                 cam.fieldOfView = fov;
+                if (wrong != null) Debug.LogError("[Friendvale] The film stopped: " + wrong);
             }
-            if (wrong != null) Debug.LogError("[Friendvale] The film stopped: " + wrong);
             Debug.Log($"[Friendvale] Film: {picture + 1} pictures in {watch.Elapsed.TotalSeconds:0} s, words {crowd.Words}, blows {crowd.Blows}, deaths {crowd.Deaths}, slips {crowd.Slips}; {string.Join(" ", did)}.");
         }
     }
