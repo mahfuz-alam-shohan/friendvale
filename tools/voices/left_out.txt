@@ -1,0 +1,10 @@
+f1/slip_00
+f3/slip_00
+m3/slip_00
+m2/give_up_09
+f2/give_up_09
+m3/greet_grumpy_00
+f3/taunt_06
+f1/taunt_06
+f3/bump_again_06
+f3/near_miss_00

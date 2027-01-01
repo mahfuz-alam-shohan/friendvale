@@ -25,6 +25,8 @@ namespace Friendvale
         /// <summary>Where its picture is on the clothes sheet, 0 to 1 from the upper left. False when it has none.</summary>
         bool ClothesPicture(int kind, int which, out float u0, out float v0, out float u1, out float v1);
 
+        /// <summary>The language of the game, as in Language.</summary>
+        int Tongue { get; set; }
         int Quality { get; set; }
         int Frames { get; set; }
         /// <summary>0 slow, 0.5 usual, 1 quick.</summary>
@@ -51,6 +53,7 @@ namespace Friendvale
         Vector2 StickCentre { get; }
         Vector2 StickMove { get; }
         bool JumpHeld { get; }
+        bool HitHeld { get; }
         bool Crouching { get; }
 
         /// <summary>The car on the garage's lift; null when there is none.</summary>

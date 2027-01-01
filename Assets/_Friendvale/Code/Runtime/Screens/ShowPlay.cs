@@ -65,6 +65,7 @@ namespace Friendvale
             if (rideShare > 0f) { pen.Fade = seen * rideShare; DrawDriving(false); }
             pen.Fade = seen;
             DrawDeed();
+            DrawCaptions();
             pen.Fade = 1f;
             if (game.Faint > 0f) pen.Box(0f, 0f, pen.Wide, pen.Tall, new Color32(4, 8, 8, (byte)(255f * Mathf.Clamp01(game.Faint))));
         }
@@ -131,6 +132,7 @@ namespace Friendvale
         {
             var frame = Frame;
             var mine = Controls.Now;
+            mine.Settle(frame);
             pen.Fade *= mine.Cover;
             // The stick shows where the thumb went down. Before that it waits in its place.
             var stick = mine.At(Controls.Part.Stick, frame);
@@ -146,9 +148,10 @@ namespace Friendvale
             pen.Disc(x + push.x * 96f * k, y - push.y * 96f * k, 64f * k, new Color32(255, 255, 255, 240));
             pen.Fade = fade;
 
-            // The player's own code reads these two; here they are only drawn.
+            // The player's own code reads these three; here they are only drawn.
             Press("jump", mine.At(Controls.Part.Jump, frame), 136f, game.JumpHeld && !still);
             Press("crouch", mine.At(Controls.Part.Crouch, frame), 96f, game.Crouching && !still);
+            Press("fist", mine.At(Controls.Part.Hit, frame), 112f, game.HitHeld && !still);
             var door = mine.At(Controls.Part.GetIn, frame);
             if (still) Face("car", door, 96f, 0f);
             else if (Wheel.CanGetIn && Round(KeyDoor, "car", door.X, door.Y, door.Corner, 96f * door.Size)) Wheel.PressDoor();
@@ -256,14 +259,14 @@ namespace Friendvale
             }
             pen.Disc(x + tall * 0.5f, y + tall * 0.5f, 40f, Style.Sun);
             pen.Icon(Deed.Icon, x + tall * 0.5f, y + tall * 0.5f, 54f, Style.Ink);
-            pen.Text(Deed.Words, x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
+            pen.Text(Language.Say(Deed.Words), x + 116f, y + (Deed.Share >= 0f ? 62f : 68f), size, Weight.Strong, Style.White);
         }
 
         const float DeedTall = 104f, DeedSize = 46f;
 
         void DeedSpot(out float x, out float y, out float wide)
         {
-            wide = pen.Width(Deed.Words, DeedSize, Weight.Strong) + 168f;
+            wide = pen.Width(Language.Say(Deed.Words), DeedSize, Weight.Strong) + 168f;
             x = (pen.Wide - wide) * 0.5f;
             y = pen.Tall - (rideShare > 0.5f ? 296f : 190f);
         }
@@ -292,12 +295,13 @@ namespace Friendvale
             hintSeen = Mathf.MoveTowards(hintSeen, same && hint != null ? 1f : 0f, dt / 0.2f);
             if (!same && hintSeen <= 0f) { hint = Deed.Hint; hintIcon = Deed.HintIcon; }
             if (hint == null || hintSeen <= 0f) return;
+            string says = Language.Say(hint);
             const float tall = 76f, size = 40f;
-            float wide = pen.Width(hint, size, Weight.Strong) + 126f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 282f : 176f), plain = pen.Fade;
+            float wide = pen.Width(says, size, Weight.Strong) + 126f, x = (pen.Wide - wide) * 0.5f, y = pen.Tall - (rideShare > 0.5f ? 282f : 176f), plain = pen.Fade;
             pen.Fade = plain * hintSeen;
             pen.Round(x, y, wide, tall, tall * 0.5f, Style.Dark(0.5f));
             pen.Icon(hintIcon, x + 52f, y + tall * 0.5f, 44f, Style.Sun);
-            pen.Text(hint, x + 88f, y + 52f, size, Weight.Strong, Style.White);
+            pen.Text(says, x + 88f, y + 52f, size, Weight.Strong, Style.White);
             pen.Fade = plain;
         }
 

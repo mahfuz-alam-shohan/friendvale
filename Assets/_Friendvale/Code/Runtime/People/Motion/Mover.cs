@@ -47,8 +47,14 @@ namespace Friendvale.People
         public float FadeIn = 0.3f, FadeOut = 0.35f;
         /// <summary>The body in the game moves by itself and the move only shows on it (a roll that a wall can stop).</summary>
         public bool OnTheBody;
+        /// <summary>Head and eyes follow LookAt during the move: somebody who talks or fights keeps an eye on the other.</summary>
+        public bool Looks;
+        /// <summary>Stands and talks: when the body is carried a step, the feet follow one after the other instead of trailing.</summary>
+        public bool Stands;
         /// <summary>For climbs: how high this edge is. The recorded move is fitted to it.</summary>
         public float Height;
+        /// <summary>Turned by so much while it runs, and back at its end: a recorded punch goes past the way the hips face, this brings it straight ahead.</summary>
+        public float Aim;
     }
 
     /// <summary>
@@ -215,7 +221,7 @@ namespace Friendvale.People
             Fade(move.FadeIn);
             // From wherever the body stands to where the move begins: the gap melts away, nobody jumps there.
             storyGap = ShownPlace - move.Place;
-            storyTurn = Bend.Wrap(ShownTurn - move.Turn);
+            storyTurn = Bend.Wrap(ShownTurn - move.Turn - move.Aim);
             if (storyGap.Length > 1.5f) { storyGap = default; storyTurn = 0f; }
             storyFor = 0f;
         }
@@ -235,6 +241,9 @@ namespace Friendvale.People
         /// <summary>From the rungs to the middle of the body, and from rung to rung.</summary>
         public const float LadderReach = 0.37f, Rung = 0.30f;
         float rungs;
+
+        /// <summary>How much of ShownTurn is only the aim of a punch (StoryMove.Aim).</summary>
+        public float Aimed { get; private set; }
 
         Vec storyGap;
         float storyTurn, storyFor;
@@ -406,12 +415,13 @@ namespace Friendvale.People
             var s = Story;
             if (s.RunsByItself) s.Time += dt * s.Speed;
             s.Motion.Root(s.Time, out float x, out float z, out float t);
-            var carried = Turn.AboutUp(s.Turn) * new Vec(x, 0f, z);
+            Aimed = s.Aim == 0f ? 0f : s.Aim * Bend.Smooth((s.Motion.Seconds - s.Time) / 0.35f);
+            var carried = Turn.AboutUp(s.Turn + Aimed) * new Vec(x, 0f, z);
             if (s.Motion.Top > 0f) carried.Y = s.Motion.LiftAt(s.Time) * (s.Height > 0f ? s.Height / s.Motion.Top : 1f);
             storyFor += dt;
             float left = s.FadeIn > 0f ? 1f - Bend.Smooth(storyFor / Math.Max(s.FadeIn, 0.25f)) : 0f;
             ShownPlace = s.Place + carried + storyGap * left;
-            ShownTurn = Bend.Wrap(s.Turn + t + storyTurn * left);
+            ShownTurn = Bend.Wrap(s.Turn + Aimed + t + storyTurn * left);
             if (!s.Hold && !s.Motion.Loop && s.Time >= s.Motion.Seconds) StopStory();
         }
 
@@ -663,6 +673,7 @@ namespace Friendvale.People
             if (mode == Mode.Ladder) left = right = 1f;
             if (left > 0f) Grip(Bone.ThumbL, left, 1f);
             if (right > 0f) Grip(Bone.ThumbR, right, -1f);
+            Shake(dt);
             if (JawOpen > 0f) pose.Local[Bone.Jaw] = pose.Local[Bone.Jaw] * Turn.About(new Vec(1, 0, 0), JawOpen * 0.35f);
 
             var parent = Skeleton.Parent;
@@ -681,6 +692,7 @@ namespace Friendvale.People
             {
                 if (climbed) { climbed = false; ForgetFeet(); }
                 FitFeet(dt, now);
+                if (Against) StopFists(dt);
             }
             else climbed = true;    // far away feet aren't fitted; coming nearer they begin afresh
             Lids();
@@ -694,10 +706,93 @@ namespace Friendvale.People
             pose.Local[thumb + 2] = Turn.Mix(pose.Local[thumb + 2], Turn.About(new Vec(0, 0, 1), side * k * 1.5f), k);
         }
 
+        // ---------------------------------------------------------------- a blow
+
+        /// <summary>Somebody is fought: their hips, chest and head in the world. A fist stops at them instead of going through.</summary>
+        public bool Against;
+        public Vec FoeHips, FoeChest, FoeHead;
+
+        /// <summary>The hand that hits now and how far it is drawn to what it is meant for, 0 to 1: the head, or the belly.</summary>
+        public int StrikeHand = Bone.HandL;
+        public float Strike;
+        public bool StrikeLow;
+        readonly float[] held = new float[2];
+
+        void StopFists(float dt)
+        {
+            if (Strike > 0f)
+            {
+                var meant = (StrikeLow ? Vec.Lerp(FoeHips, FoeChest, 0.55f) : FoeHead) - ShownPlace;
+                Arm(StrikeHand - 2, At[StrikeHand] + (meant - At[StrikeHand + 2]) * Strike);
+            }
+            for (int f = 0; f < 2; f++)
+            {
+                int hand = f == 0 ? Bone.HandL : Bone.HandR;
+                // Along the line from the shoulder to the knuckles: the first point that lies in the other's body.
+                Vec shoulder = ShownPlace + At[hand - 2], knuckles = ShownPlace + At[hand + 2], way = knuckles - shoulder;
+                const int Parts = 24;
+                int k = 8;
+                while (k <= Parts && !InFoe(shoulder + way * ((float)k / Parts))) k++;
+                // Let go a little at a time: an arm that was held back doesn't jump forward.
+                held[f] = Math.Max(0f, held[f] - dt * 4f);
+                if (k > Parts) { if (held[f] > 0f) Arm(hand - 2, At[hand] - way * held[f]); continue; }
+                // Finer between the last point outside and the first inside.
+                float low = (k - 1f) / Parts, high = (float)k / Parts;
+                for (int i = 0; i < 5; i++) { float m = (low + high) * 0.5f; if (InFoe(shoulder + way * m)) high = m; else low = m; }
+                held[f] = Math.Max(held[f], 1f - low);
+                Arm(hand - 2, At[hand] - way * held[f]);
+            }
+        }
+
+        bool InFoe(in Vec p)
+        {
+            var up = FoeChest - FoeHips;
+            float u = Bend.Clamp01(Vec.Dot(p - FoeHips, up) / Math.Max(0.01f, Vec.Dot(up, up)));
+            return (p - (FoeHips + up * u)).Length < 0.15f || (p - FoeHead).Length < 0.125f;
+        }
+
+        float bowed, bowing, tipped, tipping, twisted, twisting;     // forward, sideways, round; and how fast
+
+        /// <summary>
+        /// Something hits the upper body: it gives way and springs back, whatever else it is doing. `way` in the world, strong 0 to 1;
+        /// `twist` turns the head and shoulders, 1 to the right.
+        /// </summary>
+        public void Jolt(Vec way, float strong, float twist = 0f)
+        {
+            var w = Turn.AboutUp(ShownTurn).Back * way;
+            float far = Math.Max(0.001f, (float)Math.Sqrt(w.X * w.X + w.Z * w.Z));
+            bowing += w.Z / far * strong * 9f;
+            tipping -= w.X / far * strong * 9f;
+            twisting += twist * strong * 11f;
+        }
+
+        void Shake(float dt)
+        {
+            if (bowed == 0f && bowing == 0f && tipped == 0f && tipping == 0f && twisted == 0f && twisting == 0f) return;
+            // A loose spring: out within a tenth of a second, back in half a second, hardly beyond.
+            for (float left = Math.Min(dt, 0.1f); left > 0f; left -= 0.01f)
+            {
+                float t = Math.Min(left, 0.01f);
+                bowing += (-150f * bowed - 15f * bowing) * t; bowed += bowing * t;
+                tipping += (-150f * tipped - 15f * tipping) * t; tipped += tipping * t;
+                twisting += (-150f * twisted - 15f * twisting) * t; twisted += twisting * t;
+            }
+            if (Math.Abs(bowed) + Math.Abs(tipped) + Math.Abs(twisted) < 0.002f && Math.Abs(bowing) + Math.Abs(tipping) + Math.Abs(twisting) < 0.02f)
+                bowed = bowing = tipped = tipping = twisted = twisting = 0f;
+            float bow = Bend.Clamp(bowed, -0.5f, 0.5f), tip = Bend.Clamp(tipped, -0.5f, 0.5f), twist = Bend.Clamp(twisted, -0.7f, 0.7f);
+            Bent(Bone.Spine, bow * 0.35f, tip * 0.35f, twist * 0.15f);
+            Bent(Bone.Chest, bow * 0.35f, tip * 0.35f, twist * 0.25f);
+            Bent(Bone.Neck, bow * 0.45f, tip * 0.4f, twist * 0.4f);
+            Bent(Bone.Head, bow * 0.5f, tip * 0.4f, twist * 0.6f);
+        }
+
+        void Bent(int bone, float bow, float tip, float twist) =>
+            pose.Local[bone] = Turn.AboutUp(twist) * (Turn.About(new Vec(1, 0, 0), bow) * Turn.About(new Vec(0, 0, 1), tip)) * pose.Local[bone];
+
         void Look(float dt, in MoveInput now, in Turn face)
         {
             // In a story, on a ladder or in the air the recorded movement knows best where the head goes; the eyes live all the same.
-            bool free = mode == Mode.Ground || mode == Mode.Turning || mode == Mode.Sit, looksAt = false;
+            bool free = mode == Mode.Ground || mode == Mode.Turning || mode == Mode.Sit || mode == Mode.Story && Story.Looks, looksAt = false;
             float yaw = 0f, pitch = 0f;
             if (now.LookAt is Vec target && mode != Mode.Air)
             {
@@ -802,6 +897,7 @@ namespace Friendvale.People
                     float far = (float)Math.Sqrt(foot.X * foot.X + foot.Z * foot.Z), most = still ? 0.45f : 0.30f;
                     // Too far to reach (a hard stop, a sharp turn): lift it and set it down again, never drag it.
                     bool must = far > most || Math.Abs(foot.Yaw) > 0.85f;
+                    if (mode == Mode.Story && Story.Stands && far > 0.11f && !feet[1 - f].Stepping) must = true;
                     if (must || (still && !feet[1 - f].Stepping && (far > 0.035f || Math.Abs(foot.Yaw) > 0.16f))) { foot.Stepping = true; foot.StepTime = 0f; }
                 }
                 else

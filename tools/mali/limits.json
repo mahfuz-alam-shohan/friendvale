@@ -241,5 +241,10 @@
   "name": "Place to stop, its shine on the ground",
   "shader": "Assets/_Friendvale/Art/Places/Resources/Places/Berth.shader",
   "limit": 2.5
+ },
+ {
+  "name": "Mayonnaise",
+  "shader": "Assets/_Friendvale/Art/Effects/Resources/Effects/Mayo.shader",
+  "limit": 5
  }
 ]

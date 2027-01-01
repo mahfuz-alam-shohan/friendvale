@@ -379,6 +379,10 @@ namespace Friendvale.People
             return sunReach = any ? pipeline.shadowDistance : 0f;
         }
 
+        /// <summary>What they wear and how it is bent now, three rows a bone, for what sticks to them (Effects/Mayo.cs).</summary>
+        internal Outfit Outfit => outfit;
+        internal Vector4[] Rows => rows;
+
         /// <summary>The place of a bone in the world, for things held in a hand or worn on the head.</summary>
         public void BonePlace(int bone, out Vector3 place, out Quaternion turned)
         {

@@ -17,10 +17,7 @@ namespace Friendvale.Sound
         Camera eye;
         readonly Spots spots;
         float look, near, inTown;
-        bool streets;
 
-        /// <summary>Which music fits where the player is now.</summary>
-        public Place Music { get; private set; } = Place.Between;
 
         public Around(SoundStage stage)
         {
@@ -72,16 +69,6 @@ namespace Friendvale.Sound
             var at = eye.transform.position;
             float away = MapLayout.Distance(at.x, at.z, map.town.x, map.town.z);
             inTown = Mathf.InverseLerp(map.town.radius * 1.9f, map.town.radius * 0.7f, away);
-
-            // Streets: the town, or a village that stands. A few metres of slack, so walking along the edge doesn't swap the music.
-            float slack = streets ? 12f : -12f;
-            bool now = away < map.town.radius + slack;
-            foreach (var v in map.villages) now |= v.built && MapLayout.Distance(at.x, at.z, v.x, v.z) < v.radius + slack;
-            streets = now;
-            float late = 0f;
-            var day = DayCycle.At(WorldTime.Now);
-            if (day.Time == TimeOfDay.Evening) late = day.PassedMs / (float)(day.PassedMs + day.LeftMs);
-            Music = Tunes.At(sky != null ? sky.time : TimeOfDay.Noon, late, streets);
 
             // Leaves: how many crowns stand near, nearer ones more. Only the cells the circle touches.
             near = 0f;

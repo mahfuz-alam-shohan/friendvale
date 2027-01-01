@@ -19,18 +19,15 @@ namespace Friendvale.Sound
         Knocks knocks;
         Around around;
         PlaceSound places;
+        Voices voices;
         AudioSource taps;
         AudioClip[] tapClips;
         int tapped;
-        Deck deck;
-        Tunes tunes;
-        PhoneCall call;
 
         /// <summary>Seconds that sound has run.</summary>
         internal static float Now { get; private set; }
         /// <summary>For films: told whenever something starts to sound, with its loudness within its voice.</summary>
         internal static System.Action<AudioSource, AudioClip, float> Started;
-        internal Tunes Tunes => tunes;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -53,22 +50,18 @@ namespace Friendvale.Sound
             knocks = new Knocks(this);
             around = new Around(this);
             places = new PlaceSound(this);
+            voices = new Voices(this);
             taps = Voice(null, false);
             tapClips = new[] { Clip("tap_1"), Clip("tap_2") };
             tapped = Hand.Taps;
-            deck = new Deck(this);
-            tunes = new Tunes(deck, () => Random.value);
-            call = new PhoneCall();
         }
-
-        /// <summary>Unity itself stops all sound while the app is out of sight; back again, the music comes softly.</summary>
-        void OnApplicationPause(bool away) { if (!away) deck?.Return(); }
 
         void OnDestroy()
         {
             Wheel.HasHorn = false;
             knocks?.Close();
             places?.Close();
+            voices?.Close();
         }
 
         void Update()
@@ -85,17 +78,14 @@ namespace Friendvale.Sound
             {
                 tapped = Hand.Taps;
                 taps.pitch = Random.Range(0.97f, 1.03f);
-                Play(taps, tapClips[tapped & 1], menu ? 0.8f : 0.5f);      // over the song
+                Play(taps, tapClips[tapped & 1], 0.5f);
             }
             steps.Step();
             car.Step(dt);
             knocks.Step();
             around.Step(dt, car.Inside, !menu);
             places.Step(dt, car.Inside);
-            call.Step(dt);
-            deck.Held = call.Now;
-            tunes.Step(menu ? Place.Menu : around.Music, dt);
-            deck.Step(dt);
+            voices.Step(dt, car.Inside);
         }
 
         internal AudioClip Clip(string name) => clips.TryGetValue(name, out var c) ? c : null;

@@ -64,7 +64,7 @@ class Stage:
         c = lin(col[..., :3] / 255.); col = np.concatenate([c, col[..., 3:] / 255.], -1).astype("f2"); a = s.c.texture_array((1024, 1024, 4), 4, col.tobytes(), dtype="f2"); b = s.c.texture_array((1024, 1024, 3), 3, srf.tobytes())
         for t in (a, b): t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.anisotropy = 4
         s.tex[k] = (a, b); return a, b
-    def draw(s, people, eye, to, fov=35, mood="noon", ground=(.40, .39, .36), lines=1., sun=None, boxes=()):
+    def draw(s, people, eye, to, fov=35, mood="noon", ground=(.40, .39, .36), lines=1., sun=None, boxes=(), over=None):
         """people: list of (dressed, places, normals). Returns a picture."""
         c, m = s.c, MOODS[mood]; d = sun_dir(*(sun or m["ang"])); mid = np.mean([P.mean(0) for _, P, _ in people], 0); mid[1] = .9; R = max(3., max(np.abs(P - mid).max() for _, P, _ in people) + .6)
         SV = ortho(R, .1, 40) @ look(mid + d * 20, mid); VP = persp(fov, s.size[0] / s.size[1]) @ look(eye, to); arr = []
@@ -84,7 +84,9 @@ class Stage:
         s.p["color"] = 0; s.p["surface"] = 1; s.p["detail"] = s.detail; c.enable_direct(0x809E)   # soft hair edges through MSAA
         for q, vb, ib in arr:
             a, b = s.sheets(q); a.use(0); b.use(1); va = c.vertex_array(s.p, [(vb, "3f 3f 4f 4f 4f", "pos", "nrm", "tng", "uv", "tint")], ib); va.render(); va.release(); vb.release(); ib.release()
-        c.disable_direct(0x809E); c.copy_framebuffer(s.fb, s.ms); return np.frombuffer(s.fb.read(components=3), np.uint8).reshape(s.size[1], s.size[0], 3)[::-1]
+        c.disable_direct(0x809E)
+        if over: over(s, VP, SV, d, m, eye)       # what lies on top: mayonnaise (mayo_look.py)
+        c.copy_framebuffer(s.fb, s.ms); return np.frombuffer(s.fb.read(components=3), np.uint8).reshape(s.size[1], s.size[0], 3)[::-1]
 def video(frames, path, fps=30):
     import subprocess; h, w = frames[0].shape[:2]; p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path], stdin=subprocess.PIPE)
     for f in frames: p.stdin.write(np.ascontiguousarray(f).tobytes())

@@ -116,7 +116,17 @@ def seat(p):
     p.line(7, -12, 41, 28, 41)
 
 
-ICONS = [wrench, pump, bolt, wash, hose, tow, can, stop, seat]
+def fist(p):
+    # a fist from the front: four fingers over a thumb, and the wrist
+    p.box(-15, 14, 33, 26, 7)
+    p.box(-34, -30, 68, 54, 15)
+    for x in (-17, 0, 17):
+        p.line(4.4, x, -34, x, -3, c=0)
+    p.line(4.4, -40, -3, 40, -3, c=0)
+    p.box(-37, -7, 52, 24, 12, 0); p.box(-33, -3, 44, 17, 8.5)
+
+
+ICONS = [wrench, pump, bolt, wash, hose, tow, can, stop, seat, fist]
 
 if __name__ == "__main__":
     j = json.load(open(OUT + "sheet.json"))

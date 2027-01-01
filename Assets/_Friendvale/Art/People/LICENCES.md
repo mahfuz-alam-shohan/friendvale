@@ -3,7 +3,7 @@
 | Used for | Source | Licence |
 |---|---|---|
 | Faces, hair, clothes, bodies, most movements | Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox | MIT (below): free for a game that is sold, as long as this notice stays with it |
-| Jumps, climbing, ladder, roll, hard landing, crouching, balancing | Carnegie Mellon University Motion Capture Database, http://mocap.cs.cmu.edu (trials 13_39, 75_03, 81_14, 82_02, 89_06, 127_23, 136_09, 136_10, 143_37), BVH conversion by Bruce Hahne | Free to copy, change and use in products that are sold; the recordings themselves may not be resold |
+| Jumps, climbing, ladder, roll, hard landing, crouching, balancing | Carnegie Mellon University Motion Capture Database, http://mocap.cs.cmu.edu (trials 13_39, 75_03, 81_14, 82_02, 89_06, 127_23, 136_09, 136_10, 143_37; for the townspeople's fists, falls and fear 02_05, 14_01, 14_02, 14_03, 77_09, 79_72, 79_73, 90_17, 90_18, 113_08, 140_01, 140_08), BVH conversion by Bruce Hahne | Free to copy, change and use in products that are sold; the recordings themselves may not be resold |
 
 Credit for these: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 

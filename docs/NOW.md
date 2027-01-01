@@ -23,6 +23,57 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
   - Test `ChoosingPlants_StaysCheap` tells what choosing the plants costs.
   - Tried and left out: one flat colour in the unused parts of car and people sheets (edges change colour from afar), bigger texture blocks for the land maps (small loss),
     a sky without trigonometry (at most 0.25 ms).
+
+- **No background songs** (Jan 1, branch `townsfolk`): the owner: "Have to stop background songs- only in cars radio or not any music". Gone from the start screen, the menu and the
+  world; the Music row is hidden; the files wait in `Art/Sound/Later/Music`. A car radio only if they ask for it (`docs/sound.md`).
+
+- **Branch `townsfolk`** (Dec 31; holds `people-alive`; not in main): people in the streets who talk, react, fight and can die. The owner's words: "a lots of variants and reactions
+  and real feeling situations and we need fightings and also death"; "There will be fun, instead of blood, we will drop mayonnaise"; about the look: "Yes, I like it".
+  - *Crowd* (`Code/Runtime/Townsfolk`): `WalkMap` makes pavements, crossings and park paths from the map (612 joined points); `Crowd` keeps 8 people within 22 to 48 m of the player;
+    `Citizen` is one of them (walk, phone, chat, dodge, flee, cower, fight, down, dead, watch, help, mourn); `Street.Tell` is how they hear of things. Numbers: `Data/Townsfolk/.../townsfolk.json`.
+  - *Fists* (`Fists.cs`): a fist button and F; people step in, run, call for help or hit back. Friends can't hurt each other online: the owner's choice, not asked yet.
+  - *Mayonnaise* (`Effects/Mayo.cs`, `Mayo.shader`): drops, splats, stains cut out of the person's own clothes; thick in the middle, creeps down on upright cloth, dries away. One draw.
+  - *Moves*: `tools/people/town.py`, 34 a body. *Voices*: `tools/voices`, see `docs/sound.md`. *Pictures from the game*: `StreetPictures.cs` (`sun-street-*`).
+  - *Store drafts* (`docs/store`): listing and age rating answers now say what the fights are. Sending the forms is the owner's.
+  - Each phone has its own townspeople: friends in the same town see different ones. Nobody has listened to the voices, punches and squelches yet.
+  - *First run* (52979794198): all 260 editor tests passed; no play test started, from one mistake (`Application.isBatchMode` read while `Crowd` was being made; now in `Awake`).
+    After its pictures: fists come within 0.85 m, drops smaller and stretched, the splat starts from the fist, shade under splats on pale paving, one skin over shirt buttons. The shader costs 5.0 of 5.0.
+  - *Second run* (52983703872): 278 of 278 editor tests. In the running game eight people walked, chatted and phoned for 50 s (37 lines), a fight had 11 blows and 2 falls in 26 s,
+    the player's fists knocked one out in 14 s, a car at 50 km/h threw one 14 m. The four play tests that failed had only a wrong check on the log in them; taken out.
+  - *After the first film*: people part under 0.6 m and go round whoever lies (`Crowd.Room`), helpers kneel beside the chest and stand up before they leave, nobody new is dressed like
+    somebody present (`Crowd.Unlike`), a slip on mayonnaise needs 1.7 m of room. Not run yet when this was written.
+  - *Film*: Unity check with `film` ticked runs the real game (`Code/Editor/People/StreetFilm.cs`): a walk and a bump with the player's own camera, then a fight seen close; two fall out,
+    the rest is their own doing. It leaves `street.mp4` and `sound.txt` on the branch `street-film`; `python3 tools/sound/film.py sound.txt out.wav` mixes the game's own sounds to it.
+    The owner wants to see each step as a film with sound, not as pictures.
+  - *After the fight film* (owner, 21:36 Dhaka): talks were jumbled and robotic; wants very funny lines in English and in Bangla, and the whole game in both. **First a sample to judge**: one
+    scene in each language, filmed (`film` = `talks`). Cause of the jumble: everybody drew random sentences and two pairs could talk at once. Now a talk is one written and recorded
+    piece (`Dialogue.cs`, texts in `tools/voices/talks/<language>.txt`, packed by `tools/voices/talks.py`), only the pair that has the floor is heard (`Crowd.Floor`), a joke may end in a fall.
+    `Language.Now` (0 English, 1 Bangla, kept by `Choices.Tongue`; the switch is beside the heading of the settings). English words stand in the code, Bangla ones in `Art/Screens/Resources/Screens/words_bn.txt`; new text goes through `Language.Say("English")` and gets a row there. What is said stands at the foot of the screen (`Captions`, `ShowCaptions`).
+    Bangla letters join: `tools/menu/bangla.py` works out every word the game uses and puts its shapes on the sheet; run it again after any new Bangla text (a test finds missing words).
+    The 24 sample lines were made with the owner's ElevenLabs credits; the old 896 (Kokoro, free) can't act. Whether all lines are made that way is the owner's choice. Recordings: ask the owner's
+    project folder `friendvale/townsfolk/sample-voices`.
+  - *Street talk* (owner, 22:07 and 22:19 Dhaka): the scripted jokes were rejected ("Mf this is what we talk in road?"); they want talk as on a real street, "Full swearing like GTA". So:
+    overheard halves of calls, quarrels already going, muttering, short answers to the player, 3 to 10 words. Never insults about religion, race, nationality, disability or sexuality, no
+    sexual threats. One sample first (`film` = `walk`, Park Row, once in each language, `StreetFilm.cs`); record nothing more until it is judged. New in the game for it: `Speech.Street` (a bank for
+    each language), calls for one (`Dialogue`, voiceB `-`), lines that cut in (pause below 0), `Citizen`: stared at, followed, pushed, muttering, shy or hot-headed variants (`_shy`, `_hot`).
+    Store drafts say strong language and adults only now; what is live still says 13.
+  - *After the walk films* (Jan 1): the man stared at said his two lines for ever, and angry people hardly moved. Now `Citizen.StaredEnough`: after the second line he comes right up, turns his back or
+    throws up an arm and leaves, by character, and is quiet about it for a minute. `Citizen.Rages`: big one-off gestures (`rant_*` in `town.py`) for every angry line, with a step in or back (`Steps`).
+    `film` = `fight`: three bumps, a fight with the player and a death, in both languages. **Record nothing more (ElevenLabs) until the owner answers about the next 64 lines**; blows have no voices till then.
+    First try of that film was dark, far off, and a tree hid the body: it now plays on the sunny square with the film's own side camera (`looks` in `StreetFilm.cs`). A stain on finely made cloth came out cut off: `Mayo.Smear` takes the nearest triangles first.
+    Whoever swears at the player breaks off a talk near by (`Crowd.Interrupts`), so two voices never run over each other; who ducks under a blow goes back, not into the other. Nobody ducks twice within 5 s (two duckers never finished their fight, a test found).
+    The fight films were given to the owner (`12`, `13` in the project folder). Blows, falls and onlookers still have no voices: they come with the 64 lines.
+  - *After the fight films* (Jan 1, owner: "Carry on"): three things looked wrong. **Mask on the face:** a face has about 1,900 tiny triangles and a stain keeps the nearest 198, so its outline was cut off.
+    `Mayo.Coats` now lays a small net of its own over the face (`patch` in `mayo_look.py` does the same sums); at most three splats and six drops on one face, each half as wide as on a shirt.
+    **Helpers stayed down:** `Citizen.LetsGo` stands them up as soon as whoever lay there gets up, then a gesture by character; mourners sob a few seconds and straighten up in between.
+    **Legs in the air:** `rested` and `limp` in `town.py` end every fall flat on the back. `film` = `after` shows all three in English, in a shorter run.
+  - *A street with people in it* (Jan 1): up to 14 about instead of 8 (`townsfolk.json`: `many`, `fewest`, `furthest`, `left`, `gone`). The first 3 s in a place fill it at once; then new ones appear out of sight or 40 m off,
+    on the player's own pavement first, and walk in; who is left 38 m behind goes. Nobody is dressed like the player. Four in ten are `busy` and never stop; at most a third stand, talk or phone. Out of the picture and 12 m off, a person takes one step for three frames.
+    A phone that stays over 36.5 ms a frame gets one fewer every 6 s, down to 7 (`Crowd.Eases`), and more again when it keeps up. No new downloads. `film` = `crowd` walks down the shopping street.
+  - *Fist fights, second look* (Jan 1): a punch is aimed and stops at the body (`Fists`, `Room`; test `AFistMeetsTheBody`, both in guard first). Fingers had been bent backwards over the hand: `fist()` in `town.py`,
+    test `FistsAreClosed`. A face keeps at most two big splashes. Who falls with a helper near waits until they have knelt beside them (`Crowd.Comforted`). Not run online when this was written.
+  - Not measured yet: cost of fourteen people on a phone, size of the voices in the app (estimated 5 to 6 MB).
+
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.
   - *Faces:* the eyes were fixed in the head (they got a fifth of a look that nobody ever passed) and the lids stood wide open. `Motion/Gaze.cs`: eyes rest, hop and
     stay on their point while the head turns, the head comes after the eyes, blinks of 0.24 s, calmer lids; the same in a car (`Seat.cs`). People look at whoever stands near in front (`Person.Somebody`).
@@ -130,7 +181,6 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
-- The car radio is a later job; `docs/sound.md` says how it takes the music over.
 - **App 0.1.85** (run 52657912423, 02:06 UTC): the entry screen, the warmer town and everything of 0.1.69. 200 of 200 editor and 11 of 11 play tests passed; merged
   into main. Not tried on a phone yet.
 - **Entry screen "Evening drive"** (the owner's pick of Dec 30), see `docs/screens.md`. The start picture glides into a menu in which two

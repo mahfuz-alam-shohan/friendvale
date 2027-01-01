@@ -24,7 +24,7 @@ namespace Friendvale.Online
             var room = OnlinePlay.TurnOn(new Uri(Server));
             room.Arrived += () => inWorld = true;
             room.FriendCame += friend => { if (inWorld) coming = friend; };
-            room.FriendLeft += friend => { if (inWorld && !friend.Blocked && room.State == RoomState.Here) Tell(friend.Name + " left"); };
+            room.FriendLeft += friend => { if (inWorld && !friend.Blocked && room.State == RoomState.Here) Tell(friend.Name + Language.Say(" left")); };
             return room;
         }
 
@@ -43,13 +43,13 @@ namespace Friendvale.Online
             {
                 var state = State;
                 if (Room == null) return "";
-                if (inWorld && state == Company.ComingBack) return NoInternet ? "Your phone has no internet" : "The internet dropped. Coming back...";
+                if (inWorld && state == Company.ComingBack) return Language.Say(NoInternet ? "Your phone has no internet" : "The internet dropped. Coming back...");
                 if (Room.State != seen)
                 {
                     seen = Room.State;
                     if (inWorld && seen == RoomState.Refused) { inWorld = false; Remembered.NoWorld(); Tell(Why); }
                 }
-                if (coming != null && coming.Visible) { Tell(coming.Name + " is here"); coming = null; }
+                if (coming != null && coming.Visible) { Tell(coming.Name + Language.Say(" is here")); coming = null; }
                 return Time.realtimeSinceStartup < newsUntil ? news : "";
             }
         }
@@ -123,14 +123,14 @@ namespace Friendvale.Online
                 if (Room.State != RoomState.Refused) return "";
                 switch (Room.WhyNot)
                 {
-                    case Refusal.GameTooOld: return "Please update Friendvale first";
-                    case Refusal.GameTooNew: return "Your friends need to update Friendvale first";
-                    case Refusal.NoSuchWorld: return "No town has this code";
-                    case Refusal.Locked: return "This town is closed to new friends right now";
-                    case Refusal.Full: return "This town is full";
-                    case Refusal.Removed: return "You can't come back to this town";
-                    case Refusal.Replaced: return "You are playing on another phone";
-                    default: return "That didn't work. Please try again soon";
+                    case Refusal.GameTooOld: return Language.Say("Please update Friendvale first");
+                    case Refusal.GameTooNew: return Language.Say("Your friends need to update Friendvale first");
+                    case Refusal.NoSuchWorld: return Language.Say("No town has this code");
+                    case Refusal.Locked: return Language.Say("This town is closed to new friends right now");
+                    case Refusal.Full: return Language.Say("This town is full");
+                    case Refusal.Removed: return Language.Say("You can't come back to this town");
+                    case Refusal.Replaced: return Language.Say("You are playing on another phone");
+                    default: return Language.Say("That didn't work. Please try again soon");
                 }
             }
         }
@@ -139,15 +139,15 @@ namespace Friendvale.Online
 
         string WhyNotYet(Trouble trouble)
         {
-            if (NoInternet) return "Your phone has no internet";
+            if (NoInternet) return Language.Say("Your phone has no internet");
             if (!lost && Time.realtimeSinceStartup - since < SlowAfter) return "";
             switch (trouble)
             {
-                case Trouble.NotSafe: return "Check the date and time of your phone";
-                case Trouble.Busy: return "Too many tries. Please wait a minute";
+                case Trouble.NotSafe: return Language.Say("Check the date and time of your phone");
+                case Trouble.Busy: return Language.Say("Too many tries. Please wait a minute");
                 // The number tells us what happened when a player sends a picture of it.
-                case Trouble.None: return lost ? "The server can't be reached right now" : "Slow internet. Still trying...";
-                default: return "The server can't be reached right now (" + (int)trouble + ")";
+                case Trouble.None: return Language.Say(lost ? "The server can't be reached right now" : "Slow internet. Still trying...");
+                default: return Language.Say("The server can't be reached right now") + " (" + (int)trouble + ")";
             }
         }
 

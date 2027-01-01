@@ -27,7 +27,7 @@ namespace Friendvale
         float fallSpeed;
         Follow follow = new Follow(6.5f);
         float away = -1f;     // how far it would like to be; follows the choice softly
-        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, buttonTouchId = -1, lookTouchId = -1, zoomTouchId = -1;
+        int moveTouchId = -1, jumpTouchId = -1, crouchTouchId = -1, hitTouchId = -1, buttonTouchId = -1, lookTouchId = -1, zoomTouchId = -1;
         float apart;          // between the two fingers that move the camera; 0 while there is only one
 
         // A body has weight: it gets going and stops within a few steps, not at once.
@@ -42,6 +42,9 @@ namespace Friendvale
         public bool GettingReady { get; private set; }
         public float ReadySeconds { get; private set; }
         public bool JumpHeld => jumpTouchId >= 0;
+        /// <summary>The fist button was pressed; whoever does the punching (Fists) takes it.</summary>
+        public bool HitAsked { get; set; }
+        public bool HitHeld => hitTouchId >= 0;
         /// <summary>Asked before a jump: true when the body does something better with it, such as climbing what stands in front.</summary>
         public System.Func<bool> InsteadOfJump { get; set; }
         /// <summary>While the body climbs it moves the player itself; the stick waits.</summary>
@@ -115,6 +118,8 @@ namespace Friendvale
             if (GetComponent<People.PlayerBody>() == null) gameObject.AddComponent<People.PlayerBody>();
             if (GetComponent<Cars.Ride>() == null) gameObject.AddComponent<Cars.Ride>();
             if (GetComponent<People.PlayerHealth>() == null) gameObject.AddComponent<People.PlayerHealth>();
+            if (GetComponent<Townsfolk.Fists>() == null) gameObject.AddComponent<Townsfolk.Fists>();
+            if (GetComponent<Townsfolk.Crowd>() == null) gameObject.AddComponent<Townsfolk.Crowd>();
             if (GetComponent<Places.Places>() == null) gameObject.AddComponent<Places.Places>();
             yaw = transform.eulerAngles.y;
         }
@@ -308,9 +313,9 @@ namespace Friendvale
         {
             var screen = Touchscreen.current;
             if (screen == null) return;
-            bool moveFound = false, jumpFound = false, crouchFound = false, lookFound = false, zoomFound = false;
-            if (!Screens.Walks) { moveTouchId = jumpTouchId = crouchTouchId = lookTouchId = zoomTouchId = -1; apart = 0f; return; }    // a menu or a sheet is open
-            Vector3 circle = JumpCircle, low = CrouchCircle, stick = Circle(Controls.Part.Stick);
+            bool moveFound = false, jumpFound = false, crouchFound = false, hitFound = false, lookFound = false, zoomFound = false;
+            if (!Screens.Walks) { moveTouchId = jumpTouchId = crouchTouchId = hitTouchId = lookTouchId = zoomTouchId = -1; apart = 0f; return; }    // a menu or a sheet is open
+            Vector3 circle = JumpCircle, low = CrouchCircle, fist = Circle(Controls.Part.Hit), stick = Circle(Controls.Part.Stick);
             float half = Screen.width * 0.5f, push = 130f * Unit * Controls.Now.SizeOf(Controls.Part.Stick);
             Vector2 first = default, second = default, turned = default;
             foreach (var touch in screen.touches)
@@ -324,12 +329,14 @@ namespace Friendvale
                     if (Screens.Covers(pos)) buttonTouchId = id;
                     else if (jumpTouchId < 0 && (pos - (Vector2)circle).magnitude < circle.z * 1.25f) { jumpTouchId = id; jumpAsked = true; }
                     else if (crouchTouchId < 0 && (pos - (Vector2)low).magnitude < low.z * 1.25f) { crouchTouchId = id; if (OnGround && !Held) Crouching = !Crouching; }
+                    else if (hitTouchId < 0 && (pos - (Vector2)fist).magnitude < fist.z * 1.2f) { hitTouchId = id; HitAsked = true; }
                     else if (pos.x < half == stick.x < half) { if (moveTouchId < 0) { moveTouchId = id; moveTouchStart = pos; } }
                     else if (lookTouchId < 0) lookTouchId = id;
                     else if (zoomTouchId < 0) zoomTouchId = id;
                 }
                 if (id == buttonTouchId) continue;
                 if (id == crouchTouchId) crouchFound = true;
+                else if (id == hitTouchId) hitFound = true;
                 else if (id == jumpTouchId) jumpFound = true;
                 else if (id == moveTouchId) { moveFound = true; move = Vector2.ClampMagnitude((pos - moveTouchStart) / push, 1f); }
                 else if (id == lookTouchId) { lookFound = true; first = pos; turned = touch.delta.ReadValue(); }
@@ -352,6 +359,7 @@ namespace Friendvale
             if (!moveFound) moveTouchId = -1;
             if (!jumpFound) jumpTouchId = -1;
             if (!crouchFound) crouchTouchId = -1;
+            if (!hitFound) hitTouchId = -1;
             if (offGround > 0.35f && !jumpFound) jumpAsked = false;
         }
 
@@ -366,6 +374,7 @@ namespace Friendvale
                 if (kb.aKey.isPressed) move.x -= 1f;
                 move = Vector2.ClampMagnitude(move, kb.shiftKey.isPressed ? 0.45f : 1f);
                 if (kb.spaceKey.wasPressedThisFrame) jumpAsked = true;
+                if (kb.fKey.wasPressedThisFrame) HitAsked = true;
                 if (kb.cKey.wasPressedThisFrame && OnGround && !Held) Crouching = !Crouching;
             }
             var mouse = Mouse.current;

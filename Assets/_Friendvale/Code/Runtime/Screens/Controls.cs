@@ -12,8 +12,8 @@ namespace Friendvale
     /// </summary>
     public sealed class Controls
     {
-        public enum Part { Stick, Jump, Crouch, GetIn, Steer, Gas, Brake, Horn, GetOut }
-        public const int Count = 9, Driving = (int)Part.Steer;      // the parts from here on are for driving
+        public enum Part { Stick, Jump, Crouch, GetIn, Hit, Steer, Gas, Brake, Horn, GetOut }
+        public const int Count = 10, Driving = (int)Part.Steer;      // the parts from here on are for driving
 
         /// <summary>A box with round corners, or a disc when it is all corner. x, y is its middle, down from the upper left.</summary>
         public struct Spot
@@ -44,7 +44,7 @@ namespace Friendvale
         // From the side (to the middle of the screen) and from the lower edge.
         static readonly Kind[] Usual =
         {
-            Disc(true, 254f, 280f, 156f), Disc(false, 146f, 258f, 102f), Disc(false, 368f, 162f, 70f), Disc(false, 74f, 512f, 74f),
+            Disc(true, 254f, 280f, 156f), Disc(false, 146f, 258f, 102f), Disc(false, 368f, 162f, 70f), Disc(false, 74f, 512f, 74f), Disc(false, 352f, 352f, 84f),
             new Kind { OnLeft = true, X = 254f, Y = 230f, HalfWide = 220f, HalfTall = 74f, Corner = 74f },
             new Kind { X = 123f, Y = 254f, HalfWide = 103f, HalfTall = 158f, Corner = 40f }, new Kind { X = 381f, Y = 200f, HalfWide = 115f, HalfTall = 104f, Corner = 40f },
             Disc(false, 638f, 162f, 62f), Disc(false, 74f, 530f, 62f)
@@ -102,6 +102,18 @@ namespace Friendvale
 
         /// <summary>Moves a part to a place, or as near to it as the others and the edges allow. False when there was no room at all.</summary>
         public bool Put(Part part, float px, float py, in Frame f) => Try(part, px, py, size[(int)part], f);
+
+        bool squeeze;
+
+        /// <summary>Places written before the button to hit came: something may lie where it goes, so it looks for room beside.</summary>
+        public void Settle(in Frame f)
+        {
+            if (!squeeze) return;
+            squeeze = false;
+            var s = At(Part.Hit, f);
+            for (int i = 0; i < 24; i++)
+                if (Try(Part.Hit, s.X - (i % 6) * 170f, s.Y - (i / 6) * 150f, 1f, f)) return;
+        }
 
         /// <summary>Makes a part bigger or smaller, no bigger than there is room for.</summary>
         public void Resize(Part part, float want, in Frame f)
@@ -174,7 +186,7 @@ namespace Friendvale
 
         public string Write()
         {
-            var t = new StringBuilder("1 ").Append(see.ToString("0.###", CultureInfo.InvariantCulture));
+            var t = new StringBuilder("2 ").Append(see.ToString("0.###", CultureInfo.InvariantCulture));
             for (int i = 0; i < Count; i++)
                 foreach (float v in new[] { x[i], y[i], size[i] }) t.Append(' ').Append(v.ToString("0.###", CultureInfo.InvariantCulture));
             return t.ToString();
@@ -185,12 +197,20 @@ namespace Friendvale
         {
             var c = new Controls();
             var p = (text ?? "").Split(' ');
-            if (p.Length != 2 + Count * 3 || p[0] != "1") return c;
+            // Written before there was a button to hit: the same without it.
+            bool old = p[0] == "1";
+            int parts = old ? Count - 1 : Count;
+            if (p.Length != 2 + parts * 3 || !old && p[0] != "2") return c;
             var v = new float[p.Length - 1];
             for (int i = 0; i < v.Length; i++)
                 if (!float.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || float.IsNaN(v[i]) || Mathf.Abs(v[i]) > 9999f) return c;
             c.SeeThrough = v[0];
-            for (int i = 0; i < Count; i++) { c.x[i] = v[1 + i * 3]; c.y[i] = v[2 + i * 3]; c.size[i] = Mathf.Clamp(v[3 + i * 3], Smallest, Biggest); }
+            for (int k = 0; k < parts; k++)
+            {
+                int i = old && k >= (int)Part.Hit ? k + 1 : k;
+                c.x[i] = v[1 + k * 3]; c.y[i] = v[2 + k * 3]; c.size[i] = Mathf.Clamp(v[3 + k * 3], Smallest, Biggest);
+            }
+            c.squeeze = old;
             return c;
         }
     }

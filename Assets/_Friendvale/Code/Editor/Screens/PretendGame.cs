@@ -37,6 +37,7 @@ namespace Friendvale.EditorTools
             u0 = p.u0; v0 = p.v0; u1 = p.u1; v1 = p.v1;
             return true;
         }
+        public int Tongue { get => Language.Now; set => Language.Now = value; }
         public int Quality { get; set; } = 1;
         public int Frames { get; set; } = 30;
         public float LookSpeed { get; set; } = 0.5f;
@@ -51,6 +52,7 @@ namespace Friendvale.EditorTools
         public Vector2 StickCentre => new Vector2(400f, 300f);
         public Vector2 StickMove => new Vector2(0.2f, 0.8f);
         public bool JumpHeld => false;
+        public bool HitHeld => false;
         public bool Crouching => false;
         public ITogether Together => this;
         public bool OnScreen(Vector3 place, out Vector2 at) { at = new Vector2(place.x, place.y); return true; }

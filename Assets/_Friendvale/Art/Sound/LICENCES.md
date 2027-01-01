@@ -2,7 +2,7 @@
 
 Everything here may be used in this game, also when it earns money; for the music there is a limit, see "Music" below. All recordings are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
 no credit is needed. The freesound licences were read on each sound's own freesound page on 29 December 2026, Kenney's in the README of his own
-repositories. Nothing comes from Banganime, and there is no generated speech.
+repositories. Nothing comes from Banganime. The townspeople's words are computer-made speech, see "The townspeople's voices".
 
 | In the game | Recording | Author | Licence | Taken from |
 |---|---|---|---|---|
@@ -16,11 +16,19 @@ repositories. Nothing comes from Banganime, and there is no generated speech.
 Made by us from nothing, in `tools/sound/make.py`: the engine, the electric car, tyres, horn, door_open, wind, leaves, taps, and the heel, grit,
 grass and plank parts of the steps.
 In `tools/sound/knocks.py`, from nothing too: crash_* and knock_*. In `tools/sound/places.py`, from nothing as well: place_*, knock_glass and knock_wrench.
+In `tools/sound/fights.py`, from nothing too: punch_*, mayo_splat_*.
 Changes to the recordings: cut into loops, hiss and far-off beeps taken down, split into high (birds) and low (town), louder.
+
+## The townspeople's voices
+
+`Resources/Say/*/*.ogg`: 896 short lines written for Friendvale and spoken by a computer, made on 31 December 2026 with **Kokoro-82M** (v1.0, by hexgrad,
+https://github.com/hexgrad/kokoro; run with https://github.com/thewh1teagle/kokoro-onnx, MIT). The model is under the Apache License 2.0, which allows use in a game that
+earns money. Its stock voices am_michael, am_fenrir, bm_george, af_heart, bf_emma and af_bella are used; none is meant to be a real person. No paid service was used.
+Lines, making and checking: `tools/voices`.
 
 ## Music, songbird, porch chimes, stream and sea waves
 
-Made for Friendvale with ElevenLabs on 30 December 2026, on the owner's own paid plan (Starter), from written descriptions: `Resources/Music/*`,
+Made for Friendvale with ElevenLabs on 30 December 2026, on the owner's own paid plan (Starter), from written descriptions: `Later/Music/*` (not in the app now),
 `Resources/Sound/songbird_*`, `Resources/Sound/chimes_*`, `Later/*`. Made ready by `tools/sound/music.py`.
 
 What the terms say, read on 30 December 2026:

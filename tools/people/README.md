@@ -14,4 +14,6 @@ These scripts turn ready-made people and motion capture into the light files the
   and check out only the files named in `motions.py`. Set `CMU_MOCAP` to its `data` folder.
 - `film/` runs the game's own movement code (`dotnet build`, then `Film.dll <repo> <out> 60`) and prints how much feet slide.
   `previews.py` makes videos of it, `film.py` strips. `Film.dll <repo> <out> dress` and `same.py` hold Dresser.cs against `dressed.py`.
+- `town.py <repo> [strip.jpg]` makes the townspeople's 29 moves (talk, fear, fists, falls, getting up) from the same two sources into `<sex>_town.bytes`.
+  `mayo_look.py` draws the mayonnaise without Unity.
 - `closeup.py`: faces with all their bones, for story scenes.

@@ -6,7 +6,7 @@ Last changed: [FILL IN: date the page goes live]
 
 These terms are between you and [FILL IN: legal name or company], [FILL IN: country] ("we"), and cover the phone game Friendvale.
 
-**1. Who can play.** You must be at least 13. If the law where you live says you are too young to agree to terms yourself, a parent or guardian must agree for you. [CHECK: must match the ages you choose in Play Console]
+**1. Who can play.** You must be at least 18. The game has strong language and violence. [CHECK: must match the ages you choose in Play Console]
 
 **2. What you may do.** You may install and play Friendvale for your own, non-commercial fun. You may share pictures and videos of your play, also on channels that earn money.
 

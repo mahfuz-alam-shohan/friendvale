@@ -40,10 +40,10 @@ static class Program
         public int Choices(int k) => Things[k].Length; public int Chosen(int k) => Picked[k]; public void Choose(int k, int w) => Picked[k] = w;
         public string[][] Things; public Dictionary<string, float[]> Spots;
         public bool ClothesPicture(int k, int w, out float a, out float b, out float c, out float d) { a = b = c = d = 0; if (!Spots.TryGetValue(Things[k][w], out var s)) return false; a = s[0]; b = s[1]; c = s[2]; d = s[3]; return true; }
-        public int Quality { get; set; } = 1; public int Frames { get; set; } = 30; public float LookSpeed { get; set; } = .5f; public float Loudness { get; set; } = .8f; public float MusicLoudness { get; set; } = .65f;
+        public int Tongue { get => Language.Now; set => Language.Now = value; } public int Quality { get; set; } = 1; public int Frames { get; set; } = 30; public float LookSpeed { get; set; } = .5f; public float Loudness { get; set; } = .8f; public float MusicLoudness { get; set; } = .65f;
         public float Health { get; set; } = 1f; public float SinceHurt { get; set; } = 1000f; public float Faint { get; set; }
         public MapData Map { get; set; } public Vector3 Player { get; set; } = new Vector3(1024, 987, 0);
-        public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool JumpHeld { get; set; } public bool Crouching { get; set; }
+        public float CameraFar { get; set; } = .5f; public bool Walking { get; set; } = true; public Vector2 StickCentre => new Vector2(430, 280); public Vector2 StickMove { get; set; } = new Vector2(.1f, .85f); public bool HitHeld => false; public bool JumpHeld { get; set; } public bool Crouching { get; set; }
         public IWorkshop Workshop => this; public string Name => "Aldren"; public float[] Bad = { .8f, .62f, .5f, .3f, .55f }; public float Hurt(int i) => Bad[i]; public float Work { get; set; } = 1f; public void Repair() { }
         public string[] Paints = "#7A1218 #C4391C #E0A21B #2E5A3C #1E6470 #1A2D4E #2F6DB5 #7E9DB4 #54101B #5B3A29 #B79C78 #E6E4DD #B9BDC0 #6E7479 #44494E #131416 #6B5B8C #D98A9A #8FA35A #F2EFE6".Split(' '); public int Colours => Paints.Length; public Color32 Colour(int i) { var c = Convert.ToInt32(Paints[i].Substring(1), 16); return new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255); }
         public int ColourNow { get; set; } public int FinishNow { get; set; } public int Rims => 6; public int RimNow { get; set; }
@@ -101,10 +101,12 @@ static class Program
         var game = new Fake { Map = map, Spots = spots, Things = new[] { new[] { "m01", "m02", "m03", "m04", "f01", "f02", "f03", "f04" }, "denim_jacket_m cream_sweater_m blue_shirt_m track_jacket_m red_henley_m hoodie_m blazer_m striped_polo_m".Split(' '), "light_jeans_m brown_trousers_m dark_trousers_m blue_jeans_m indigo_jeans_m khaki_shorts_m chinos_m".Split(' ') } };
         var credits = File.ReadAllLines(art + "credits.txt");
         var only = a.Skip(3).ToHashSet();
+        // "bn" among the names: the same screens in Bangla, as <name>-bn.
+        Language.Learn(File.ReadAllText(art + "words_bn.txt")); string ending = ""; if (only.Remove("bn")) { Language.Now = Language.Bangla; ending = "-bn"; }
         void Shot(string name, string under, Action<Show, Hand> set, int W = 1604, int H = 720)     // the test phone (NIC-LX2)
         {
             if (only.Count > 0 && !only.Contains(name)) return;
-            var pen = now = new Pen(sheet); nowW = W; nowH = H; var hand = new Hand(); var show = new Show(pen, hand, game) { CreditLines = credits }; pen.Begin(W, H); set(show, hand); hand.Begin(.03f); pen.Begin(W, H); show.Draw(.03f); Print(pen, Picture.Raw(raw + "/" + under + ".raw", 3), W, H, inks, outDir + "/" + name + ".ppm");
+            var pen = now = new Pen(sheet); nowW = W; nowH = H; var hand = new Hand(); var show = new Show(pen, hand, game) { CreditLines = credits }; pen.Begin(W, H); set(show, hand); hand.Begin(.03f); pen.Begin(W, H); show.Draw(.03f); Print(pen, Picture.Raw(raw + "/" + under + ".raw", 3), W, H, inks, outDir + "/" + name + ending + ".ppm");
         }
         void Finger(Hand h, float x, float y, bool began, bool ended) { h.Count = 1; h.Fingers[0] = new Hand.Finger { Id = 1, At = new Vector2(x, y), From = new Vector2(x, y), Began = began, Ended = ended, Owner = began ? 0 : h.Fingers[0].Owner }; }
         void Step(Show s, float t) { now.Begin(nowW, nowH); s.Draw(t); }
@@ -120,11 +122,11 @@ static class Program
         game.State = Company.Alone; Shot("friends-alone", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Open = false;
         game.Open = true; game.Gone = 2;
         foreach (var (name, news) in new[] { ("online-came", "Amina is here"), ("online-dropped", "The internet dropped. Coming back...") })
-        { game.News = news; Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }
+        { game.News = Language.Say(news); Shot(name, "play", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); }
         game.News = ""; game.Open = true; game.State = Company.Here; Shot("online-friend-away", "play", (s, h) => s.Jump(Show.Page.Play, Show.Paper.Friends)); game.Gone = -1;
         foreach (var (name, why) in new[] { ("online-no-internet", "Your phone has no internet"), ("online-slow", "Slow internet. Still trying...") })
         {
-            Shot(name, "join", (s, h) => { game.State = Company.Alone; game.Why = why; s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9, 3, 12 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); game.State = why[0] == 'Y' ? Company.CantReach : Company.Joining; Step(s, .03f); });
+            Shot(name, "join", (s, h) => { game.State = Company.Alone; game.Why = Language.Say(why); s.Jump(Show.Page.Menu, Show.Paper.Join); foreach (int k in new[] { 7, 13, 25, 9, 3, 12 }) Press(s, h, 176 + k % 7 * 150 + 68, 560 + k / 7 * 128); game.State = why[0] == 'Y' ? Company.CantReach : Company.Joining; Step(s, .03f); });
         }
         game.Why = ""; game.State = Company.Alone; game.Open = false;
         Shot("clothes", "clothesbg", (s, h) => s.Jump(Show.Page.Menu, Show.Paper.Clothes)); Shot("faces", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 220, 250); }); Shot("trousers", "clothesbg", (s, h) => { s.Jump(Show.Page.Menu, Show.Paper.Clothes); Press(s, h, 620, 250); });
@@ -140,6 +142,17 @@ static class Program
         Wheel.Driving = false; Deed.Offer("hose", "Take the washer"); Shot("play-deed", "play", (s, h) => s.Jump(Show.Page.Play)); Deed.Nothing(); Wheel.CanGetIn = true; Shot("beside-car", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanRide = true; Shot("beside-car-friends", "play", (s, h) => s.Jump(Show.Page.Play)); Wheel.CanGetIn = Wheel.CanRide = false;
         Wheel.Driving = Wheel.Passenger = Wheel.CanGetOut = true; Wheel.Speed = 0f; Shot("ride-along", "drive", (s, h) => { s.Jump(Show.Page.Play); for (int i = 0; i < 20; i++) Step(s, .03f); }); Wheel.Driving = Wheel.Passenger = false;
         Wheel.CanGetIn = false; Shot("buttons-walking", "menu", (s, h) => s.Jump(Show.Page.Buttons)); Shot("buttons-driving", "menu", (s, h) => { s.Jump(Show.Page.Buttons); now.Begin(nowW, nowH); Step(s, .03f); Press(s, h, 760, 75); });
+        Captions.Add("Amazing! I walk past it every single day.", false); Shot("captions-en", "play", (s, h) => s.Jump(Show.Page.Play)); Captions.Clear();
+        Captions.Add("সাতটা অ্যালার্ম বন্ধ করতে করতে এত টায়ার্ড হয়ে গেলাম... যে আবার ঘুমিয়ে পড়লাম।", true); Shot("captions-bn", "play", (s, h) => s.Jump(Show.Page.Play)); Captions.Clear();
+        // The words of a film (rows "seconds;0 or 1;words") as the game writes them, over black and over white, to be laid over its pictures.
+        if (only.Contains("words"))
+            foreach (var row in File.ReadAllLines(raw + "/words.txt"))
+            {
+                var p = row.Split(new[] { ';' }, 3); var pen = now = new Pen(sheet); var show = new Show(pen, new Hand(), game);
+                Captions.Clear(); Captions.Add(p[2], p[1] == "1"); pen.Begin(1280, 720); show.DrawCaptions();
+                foreach (var under in new[] { "black", "white" }) Print(pen, Picture.Raw(raw + "/" + under + ".raw", 3), 1280, 720, inks, $"{outDir}/words-{p[0]}-{under}.ppm");
+            }
+        Captions.Clear();
         // The way from the start picture to the menu, over the film's single pictures (raw/film/0000.raw ... from EveningPictures.Film), 30 a second.
         if (only.Contains("glide"))
         {

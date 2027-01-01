@@ -100,6 +100,7 @@ namespace Friendvale
             since += dt;
             if (On != Page.Start && glide < Settled) glide += dt;
             hand.Open = !Busy;
+            if (written != Language.Now) MakeWords();
             game.MakeRoom(Style.Soft(paperShare));
             switch (On)
             {

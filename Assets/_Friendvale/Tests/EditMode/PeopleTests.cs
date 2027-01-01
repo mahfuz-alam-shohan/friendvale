@@ -91,6 +91,75 @@ namespace Friendvale.Tests
             }
         }
 
+        /// <summary>A fist ends at the body it is meant for: not in the air beside it, and never inside.</summary>
+        [Test]
+        public void AFistMeetsTheBody([Values("m", "f")] string sex, [Values(0f, 0.7f, 1.4f)] float sways)
+        {
+            var wrong = new List<string>();
+            foreach (var punch in Townsfolk.Punch.All)
+            {
+                var a = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 7u);
+                var b = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 9u);
+                float apart = punch.Arm - (sex == "f" ? 0.19f : 0f);
+                b.Play(new StoryMove { Motion = b.Motions["guard"], Place = new Vec(0f, 0f, apart), Turn = Mathf.PI, Time = sways });
+                var move = new StoryMove { Motion = a.Motions[punch.Move], FadeIn = 0.1f, Aim = punch.Aim };
+                const float dt = 1f / 60f;
+                // Both have their fists up already, as in the street; the blow comes out of that.
+                a.Play(new StoryMove { Motion = a.Motions["guard"] });
+                for (int i = 0; i < 40; i++)
+                {
+                    a.Step(dt, new MoveInput { OnGround = true });
+                    b.Step(dt, new MoveInput { Place = new Vec(0f, 0f, apart), Turn = Mathf.PI, OnGround = true });
+                }
+                a.Play(move);
+                float land = move.Motion.Land / move.Motion.Fps, met = float.MaxValue, deep = float.MaxValue;
+                int hand = punch.Side >= 0f ? Bone.HandL : Bone.HandR;
+                while (a.Story == move && move.Time < land + 0.3f)
+                {
+                    b.Step(dt, new MoveInput { Place = new Vec(0f, 0f, apart), Turn = Mathf.PI, OnGround = true });
+                    a.Against = true;
+                    a.FoeHips = b.ShownPlace + b.At[Bone.Hips];
+                    a.FoeChest = b.ShownPlace + b.At[Bone.UpperChest];
+                    a.FoeHead = b.ShownPlace + b.At[Bone.Head] + b.World[Bone.Head] * new Vec(0f, 0.08f, 0.01f);
+                    punch.Strikes(a, move, land);
+                    a.Step(dt, new MoveInput { OnGround = true });
+                    for (int h = Bone.HandL; ; h = Bone.HandR)
+                    {
+                        var fist = a.ShownPlace + a.At[h + 2];
+                        var up = a.FoeChest - a.FoeHips;
+                        float u = Bend.Clamp01(Vec.Dot(fist - a.FoeHips, up) / Vec.Dot(up, up));
+                        float off = Mathf.Min((fist - (a.FoeHips + up * u)).Length - 0.15f, (fist - a.FoeHead).Length - 0.125f);
+                        deep = Mathf.Min(deep, off);
+                        if (h == hand && Mathf.Abs(move.Time - land) < 0.05f) met = Mathf.Min(met, off);
+                        if (h == Bone.HandR) break;
+                    }
+                }
+                if (met > 0.12f || deep < -0.03f) wrong.Add($"{punch.Move}: {met * 100f:0} cm off as it lands, {-deep * 100f:0} cm inside");
+            }
+            Assert.IsEmpty(wrong, string.Join("; ", wrong));
+        }
+
+        /// <summary>Fists are closed: the fingertips lie in the palm, not bent back over the hand.</summary>
+        [Test]
+        public void FistsAreClosed([Values("m", "f")] string sex)
+        {
+            var m = new Mover(Wardrobe.Skeleton(sex), Wardrobe.Motions(sex), 3u);
+            foreach (string name in new[] { "guard", "punch_left", "punch_right", "punch_low", "punch_wide", "punch_two" })
+            {
+                m.Play(new StoryMove { Motion = m.Motions[name] });
+                for (int f = 0; f < 30; f++) m.Step(1f / 60f, new MoveInput { OnGround = true });
+                for (int k = 0; k < 2; k++)
+                {
+                    int hand = k == 0 ? Bone.HandL : Bone.HandR;
+                    float side = k == 0 ? 1f : -1f;
+                    // Arms hang down and out at rest: the palm looks inwards and down, the last joint goes on the way of the fingers.
+                    var on = (m.Skeleton.Rest[hand + 3] - m.Skeleton.Rest[hand + 2]).Unit * 0.035f;
+                    var tip = m.World[hand].Back * (m.At[hand + 3] + m.World[hand + 3] * on - m.At[hand + 2]);
+                    Assert.Greater(Vec.Dot(tip, new Vec(side * 0.8f, -0.6f, 0f)), 0.005f, $"{name}, {(k == 0 ? "left" : "right")} hand");
+                }
+            }
+        }
+
         /// <summary>A face that stares: eyes fixed in the head, or lids that never come down. Eyes hop, people blink, and the body doesn't stand like a post.</summary>
         [Test]
         public void NobodyStares([Values("m", "f")] string sex)

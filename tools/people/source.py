@@ -1,5 +1,5 @@
 """Reads one ready-made person: the fine mesh, its skin weights and its bones, as plain arrays (cached)."""
-import bpy,glob,numpy as np,pickle,os,sys
+import glob,numpy as np,pickle,os,sys
 from cast import SOURCE
 R=SOURCE+'/'
 def load(n):
@@ -7,7 +7,7 @@ def load(n):
     f=f'/tmp/rbcache/{n}.pkl'
     if os.path.exists(f): return pickle.load(open(f,'rb'))
     os.makedirs('/tmp/rbcache',exist_ok=True)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)
     d=glob.glob(R+'Assets/Avatars/*/'+n)[0]
     bpy.ops.import_scene.fbx(filepath=f'{d}/Export/{n}.fbx')
     a=[o for o in bpy.data.objects if o.type=='ARMATURE'][0]

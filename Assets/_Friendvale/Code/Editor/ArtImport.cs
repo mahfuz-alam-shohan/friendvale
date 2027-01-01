@@ -24,6 +24,7 @@ namespace Friendvale.EditorTools
             if (assetPath == "Assets/_Friendvale/Art/Effects/Water/water.png") { Wear(); return; }   // plain numbers too
             if (assetPath.StartsWith(BuildingRoot)) { Sheet(4, 6, 8192, assetPath.Contains("albedo")); return; }
             if (assetPath == EffectRoot + "puffs.png") { Puffs(); return; }
+            if (assetPath == EffectRoot + "mayo.png") { Puffs(TextureImporterFormat.ASTC_4x4); return; }
             if (assetPath == NatureRoot + "land.jpg") { Sheet(2, 2, 2048, true); return; }
             if (assetPath.StartsWith(NatureRoot)) { CutOut(assetPath.EndsWith("fartrees.png") ? 1024 : 2048); return; }
             if (!assetPath.StartsWith(TextureRoot)) return;
@@ -84,8 +85,8 @@ namespace Friendvale.EditorTools
             });
         }
 
-        /// <summary>Smoke, fire and water: colours ready-mixed with their cover, squared in the shader.</summary>
-        void Puffs()
+        /// <summary>Smoke, fire and water: colours ready-mixed with their cover, squared in the shader. The mayonnaise's sheet too: four plain numbers that have little to do with each other.</summary>
+        void Puffs(TextureImporterFormat phone = TextureImporterFormat.ASTC_5x5)
         {
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
@@ -97,7 +98,7 @@ namespace Friendvale.EditorTools
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.maxTextureSize = 1024;
             importer.textureCompression = TextureImporterCompression.Compressed;
-            Android(importer, 1024, TextureImporterFormat.ASTC_5x5);
+            Android(importer, 1024, phone);
         }
 
         /// <summary>Sky photos (HDR, wrapped round the world): 2048 wide, no mipmaps (they leave a seam), HDR ASTC on Android.</summary>

@@ -19,8 +19,8 @@ rng = np.random.default_rng(3)
 
 def clip(name):
     if name not in clips:
-        path = next(p for p in (f'{art}/Music/{name}.ogg', f'{art}/Sound/{name}.wav') if os.path.exists(p))
-        ch = 2 if '/Music/' in path else 1
+        path = next(p for p in (f'{art}/{name}.ogg', f'{art}/{name}.wav', f'{art}/Sound/{name}.wav') if os.path.exists(p))
+        ch = 1
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
         clips[name] = np.frombuffer(raw, np.float32).astype(float).reshape(-1, ch)
     return clips[name]
@@ -60,7 +60,7 @@ for (i, name), frames in voices.items():
         v0, p0 = (frames[f - 1][:2] if f - 1 in frames and f not in begun[i, name] else (0., pan))
         pos = (at + np.arange(STEP) * pitch); at += STEP * pitch; before = f
         whole = pos.astype(int); part = (pos - whole)[:, None]
-        if name.startswith(('songbird', 'chimes')):
+        if name.startswith(('songbird', 'chimes', 'Say/', 'Sound/songbird', 'Sound/chimes')):
             y = np.where((whole < len(x) - 1)[:, None], x[np.minimum(whole, len(x) - 1)] * (1 - part) + x[np.minimum(whole + 1, len(x) - 1)] * part, 0)
         else: y = x[whole % len(x)] * (1 - part) + x[(whole + 1) % len(x)] * part
         ramp = np.linspace(0, 1, STEP, endpoint=False)

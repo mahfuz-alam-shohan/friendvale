@@ -79,6 +79,7 @@ namespace Friendvale
             Current = this;
             start = world;
             Choices.Apply();
+            Language.Learn(Resources.Load<TextAsset>("Screens/words_bn").text);
             playerName = Choices.Name;
             pen = new Pen(JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("Screens/sheet").text));
             hand = new Hand();
@@ -254,7 +255,7 @@ namespace Friendvale
         public void AskName()
         {
             if (keyboard != null || !TouchScreenKeyboard.isSupported) return;
-            keyboard = TouchScreenKeyboard.Open(playerName, TouchScreenKeyboardType.Default, false, false, false, false, "Your name", Choices.LongestName);
+            keyboard = TouchScreenKeyboard.Open(playerName, TouchScreenKeyboardType.Default, false, false, false, false, Language.Say("Your name"), Choices.LongestName);
         }
 
         void Rename(string typed)
@@ -287,6 +288,7 @@ namespace Friendvale
             return true;
         }
 
+        public int Tongue { get => Choices.Tongue; set => Choices.Tongue = value; }
         public int Quality { get => Choices.Quality; set => Choices.Quality = value; }
         public int Frames { get => Choices.Frames; set => Choices.Frames = value; }
         public float LookSpeed { get => Choices.Look; set => Choices.Look = value; }
@@ -310,6 +312,7 @@ namespace Friendvale
         public Vector2 StickCentre => start.player.StickCentre;
         public Vector2 StickMove => start.player.StickMove;
         public bool JumpHeld => start.player.JumpHeld;
+        public bool HitHeld => start.player.HitHeld;
         public bool Crouching => start.player.Crouching;
         float IGame.Health => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Value : 1f;
         float IGame.SinceHurt => People.PlayerHealth.Current != null ? People.PlayerHealth.Current.Health.Quiet : 1000f;

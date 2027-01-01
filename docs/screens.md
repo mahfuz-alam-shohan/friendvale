@@ -36,7 +36,8 @@ The look is "Open air", picked by Mahfuz on Dec 29, 2026 (pictures in `docs/menu
 - **Playing together:** `Code/Online/ScreensLink`. The address goes into `ServerAddress.cs`, now the test server; emptied, Join and Friends say that it isn't open yet
   and nothing is sent. When the server can't be reached they say so and offer to try again.
 - **Map picture:** painted from `map.json` on every build (`MapPainter`), never kept in the repo.
-- **Words** are all in `ShowWords`, ready for other languages. Names can use Latin letters for now; Bangla and others need their own letters in the sheet.
+- **Words** are in `ShowWords` (buttons near things, messages and place names where they arise), always through `Language.Say`; their Bangla is in `words_bn.txt`. To see a screen in Bangla: `tools/screens/draw.py <work> bn settings`. Bangla is written word by word: its letters join, so `tools/menu/bangla.py` puts every
+  word the game uses on the sheet (run it after any new Bangla text). Names can use Latin letters for now.
 - **A story mode** gets its own line in the menu later, between Play and Join a friend.
 
 Pictures of the real screens over the real town: `docs/pictures/screen-*.png`, new with each world build.
