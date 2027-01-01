@@ -10,10 +10,12 @@ The owner, Jan 1: "Yes, new version", then "After that Stop all, no need to work
 
 - **In main** (joined from `people-alive`, `townsfolk`, `smooth` and pull request 5): people who look alive and a steady view beside walls; townspeople who talk, react, fight and can die, with
   mayonnaise for blood; about 14 in the street; English and Bangla; no background music; a smaller download and less work a frame; petrol station, wash and garage that work from the driving seat, marked
-  on the ground and on both maps, with soft parking. Checked together in RUN_NUMBER.
+  on the ground and on both maps, with soft parking. Checked together in runs 188 (53161716416: world built anew, 294 editor and
+  26 play tests, film of the three places) and 189 (53171334779: the same tests and the store file, version 0.1.189, 150.2 MB for a player). None failed.
 - **Left on branches:** `street` (Orchard Lane as a lived-in sample, waits for the owner's word). `fixes`, `people-alive`, `townsfolk`, `smooth` and `together` hold nothing that main lacks. `street-film` and
   `places-film` are the newest films and nothing else.
-- **Weak:** the game has not been timed on a real phone since 0.1.114, and fourteen people have never been; the older free voices sound flat beside the recorded ones; blows, falls and onlookers have
+- **Weak:** two brave townspeople can still fight for over a minute (79 s in run 189, although the one worse off should give up after 40 s);
+  the game has not been timed on a real phone since 0.1.114, and fourteen people have never been; the older free voices sound flat beside the recorded ones; blows, falls and onlookers have
   no new voices; each friend sees townspeople of their own; car insides are dark.
 - **Waits for the owner:** whether to record the next 64 lines in each language (about 2,400 ElevenLabs credits; record nothing before); a car radio (the songs wait in `Art/Sound/Later/Music`);
   the try with two phones; whether friends may hurt each other online; the age rating and target age forms in the Play Console (strong language: likely 17 or 18 and over).
