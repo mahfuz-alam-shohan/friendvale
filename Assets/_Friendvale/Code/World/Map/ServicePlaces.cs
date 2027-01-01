@@ -56,6 +56,21 @@ namespace Friendvale.World.Map
             foreach (var p in map?.town?.plots ?? Array.Empty<PlotData>()) if (Is(p.building)) yield return p;
         }
 
+        /// <summary>Is this spot, with so much room round it, where cars turn in from the street to one of these plots? Nothing may stand there.</summary>
+        public static bool InADrive(MapData map, float x, float z, float margin)
+        {
+            foreach (var p in All(map))
+                foreach (var e in Drives(p))
+                {
+                    MapLayout.PlotPoint(p, e.Along, 0f, out float gx, out float gz);
+                    MapLayout.PlotPoint(p, e.Along, 1f, out float ix, out float iz);
+                    float dx = x - gx, dz = z - gz, inX = ix - gx, inZ = iz - gz;
+                    float back = dx * inX + dz * inZ, along = dx * inZ - dz * inX;
+                    if (Math.Abs(along) < e.Half + margin && back < 2f && back > -8f) return true;
+                }
+            return false;
+        }
+
         /// <summary>A spot of a plot in the world, and the way it faces in degrees.</summary>
         public static void At(PlotData p, in Spot s, out float x, out float z, out float turn)
         {

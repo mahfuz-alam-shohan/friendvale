@@ -801,6 +801,16 @@ namespace Friendvale.EditorTools
             { "Park Row", "street9" }, { "Bell Street", "street10" }, { "Meadow Lane", "street11" },
         };
 
+        /// <summary>A sign's place beside the street, this far from the junction, or as much further on as a way in to the petrol station, wash or garage needs.</summary>
+        Vector3 BesideDrives(RoadNet.Arm a, float from, Vector3 beside)
+        {
+            for (float more = 0f; ; more += 0.5f)
+            {
+                var p = a.edge.At(a.atStart ? a.trim + from + more : a.edge.Length - a.trim - from - more) + beside + Vector3.up * StreetMesher.WalkHeight;
+                if (more >= 14f || !ServicePlaces.InADrive(map, p.x, p.z, 1f)) return p;
+            }
+        }
+
         void JunctionSigns(RoadNet.Node n)
         {
             bool town = n.arms.Exists(a => a.edge.Street);
@@ -812,14 +822,13 @@ namespace Friendvale.EditorTools
                 var d = new Vector3(a.dir.x, 0f, a.dir.y);
                 // Standing on the right of traffic coming towards the junction (that is the arm's left, looking out).
                 var side = new Vector3(-d.z, 0f, d.x);
-                float s = a.atStart ? a.trim + 5.2f : a.edge.Length - a.trim - 5.2f;
-                var at = a.edge.At(s) + side * (a.edge.Half + 0.5f) + Vector3.up * StreetMesher.WalkHeight;
+                var at = BesideDrives(a, 5.2f, side * (a.edge.Half + 0.5f));
                 bool through = n.arms.Exists(b => b != a && Vector2.Dot(b.dir, a.dir) < -0.95f && b.edge.road.id == a.edge.road.id);
                 if (a.edge.Street && !through) Piece("sign_stop", at, YawTo(d), Paints.None);
                 else if (a.edge.Street && a.edge.road.id == 5) Piece("sign_crossing", at, YawTo(d), Paints.None);
                 if (a.edge.road.name != null && done.Add(a.edge.road.name) && NamePlates.TryGetValue(a.edge.road.name, out var plate) && lib.Has(plate))
                 {
-                    var c = a.edge.At(a.atStart ? a.trim : a.edge.Length - a.trim) - side * (a.edge.Half + 1.2f) + Vector3.up * StreetMesher.WalkHeight;
+                    var c = BesideDrives(a, 0f, -side * (a.edge.Half + 1.2f));
                     Piece(plate, c, YawTo(side), new Paints { wall = MeshBatch.White, roof = MeshBatch.White, accent = Iron });
                 }
             }

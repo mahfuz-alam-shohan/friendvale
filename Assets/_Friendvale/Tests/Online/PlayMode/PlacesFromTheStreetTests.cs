@@ -39,6 +39,8 @@ namespace Friendvale.Tests
         public void Close()
         {
             OnlinePlay.TurnOff();
+            ScreensLink.Server = ServerAddress.Players;
+            PlayerPrefs.DeleteKey("online.world");
             Screens.Always = false;
             Controls.Now.Reset();
             if (Screens.Current != null) Object.DestroyImmediate(Screens.Current.gameObject);
@@ -198,6 +200,7 @@ namespace Friendvale.Tests
         static IEnumerator Play()
         {
             Screens.Always = true;
+            ScreensLink.Server = "";        // a test never goes to the players' own server
             for (int i = 0; i < pressed.Length; i++) pressed[i] = false;
             told.Clear();
             car = null;
@@ -357,8 +360,10 @@ namespace Friendvale.Tests
             using var server = online ? new TinyServer(Serve) : null;
             if (online)
             {
-                var room = OnlinePlay.TurnOn(server.Address);
-                Assert.IsTrue(room.Join("BCD234", "Mitu"));
+                // Joined the way the friends page does it: the screens give up on a world that they didn't see begin.
+                ScreensLink.Server = server.Address.ToString();
+                Assert.IsTrue(Together.Link.Join("BCD234"));
+                var room = OnlinePlay.Room;
                 yield return Until(() => room.Cars.On, 15f, "The cars never became shared");
                 yield return For(3f);       // a guest's town puts its cars out again
             }
