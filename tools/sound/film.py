@@ -19,8 +19,8 @@ rng = np.random.default_rng(3)
 
 def clip(name):
     if name not in clips:
-        path = next(p for p in (f'{art}/{name}.ogg', f'{art}/{name}.wav', f'{art}/Music/{name}.ogg', f'{art}/Sound/{name}.wav') if os.path.exists(p))
-        ch = 2 if '/Music/' in path else 1
+        path = next(p for p in (f'{art}/{name}.ogg', f'{art}/{name}.wav', f'{art}/Sound/{name}.wav') if os.path.exists(p))
+        ch = 1
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
         clips[name] = np.frombuffer(raw, np.float32).astype(float).reshape(-1, ch)
     return clips[name]

@@ -6,8 +6,9 @@ namespace Friendvale.Sound
     /// Plays music from the app's files as it goes (streamed), so a whole song costs almost no memory. Two voices, so one piece can
     /// go softly while another comes. It only knows what it is told: which piece, how loud, how slowly. Music has its own
     /// loudness in the settings, apart from all other sound.
+    /// Nothing makes one now: the owner wants no background songs, at most a radio in a car (docs/sound.md).
     /// </summary>
-    sealed class Deck : IDeck
+    sealed class Deck
     {
         sealed class Voice
         {

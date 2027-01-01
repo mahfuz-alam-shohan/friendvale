@@ -20,25 +20,14 @@ judged by measurements only, so the owner's ear decides.
 Sources and licences: `Assets/_Friendvale/Art/Sound/LICENCES.md`. All of it is made again with `python3 tools/sound/make.py SOURCES sample.wav`
 (the top of the file says what SOURCES holds); the second file is a sample with every sound.
 
-## Music
+## Music: none
 
-| File in `Resources/Music` | Where it plays |
-|---|---|
-| take_the_long_way_home | start screen and menu: comes in 2.5 s, goes round, leaves in 3 s when the game begins |
-| sunny_town | streets of the town and of villages that stand, morning and noon |
-| woods_in_the_morning | everywhere else, morning and noon |
-| quiet_night | from late in the evening (60 % of it) until morning |
+The owner, 1 January 2027: "Have to stop background songs- only in cars radio or not any music". So nothing plays a song: not the start screen, not the menu, not the
+world. The Music row in Settings is hidden. The four songs wait in `Art/Sound/Later/Music`, outside every Resources folder, so the app doesn't carry them.
 
-- `Tunes` decides (plain sums, tested by `SoundTests`): the first tune 25 s after the game begins, later ones after about 2 to 4 quiet minutes. Somebody who
-  stays 7 s in another place gets that place's tune by a 7 s crossfade. Early evening starts none.
-- `Deck` plays: two streamed voices, fades, one loudness of its own (`Choices.Music`, the Music row in Settings), apart from `Choices.Sound`.
-  **For the car radio:** set `Tunes.Hush` while the radio is on, and give the radio a `Deck` of its own (`Play`, `Stop`, `Held`).
-- `PhoneCall` asks Android once a second whether the phone rings or is in a call; the music rests meanwhile. Out of sight Unity stops all sound, and the music
-  comes back softly.
-- All four files are equally loud (-18 LUFS); `SongLoud` and `TuneLoud` set how loud they are in the game. The song's file goes round by itself:
-  its last ringing 2.4 s lie under its first ones.
-- Made ready with `python3 tools/sound/music.py SOURCES` (the owner's files, kept outside the repo). `Art/Sound/Later` holds the stream and the sea waves, lifted and made
-  to go round, for the river and the sea. No Resources folder holds them, so they aren't in the app.
+**If they want the car radio** (asked, not answered): move `Later/Music` to `Resources/Music` (and the folder's name in `SoundImport.cs`), let the radio make a `Deck` (two streamed
+voices with fades: `Play`, `Stop`, `Held`, `Step`; `Return` after the app was out of sight), rest it while `PhoneCall.Now`, and bring back the Music row (`ShowPapers.DrawSettings`, `KeyMusic`).
+The songs are equally loud (-18 LUFS); made ready with `python3 tools/sound/music.py SOURCES`. `Art/Sound/Later` also holds the stream and the sea waves for the river and the sea.
 
 ## Sounds with a place
 
@@ -78,7 +67,7 @@ files by that list.
 
 ## Not tried
 
-The cost on the phone, how it sounds on the phone's speaker, and the music resting for a real call.
+The cost on the phone, and how it sounds on the phone's speaker.
 
 ## Next
 

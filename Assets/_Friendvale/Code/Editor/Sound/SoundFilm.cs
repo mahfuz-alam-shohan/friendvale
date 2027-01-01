@@ -30,7 +30,6 @@ namespace Friendvale.EditorTools
             const float turn = 270f;
             int picture = 0;
             Random.InitState(11);
-            Deck.AtOnce = true;
             SoundStage.Started = (s, clip, loud) => log.AppendFormat(c, "start;{0};{1};{2};{3:0.0000};{4:0.000};{5:0.000}\n", picture, System.Array.IndexOf(stage.GetComponents<AudioSource>(), s), clip.name, loud * s.volume, s.panStereo, s.pitch);
             SunPictures.Begin(cam, Object.FindFirstObjectByType<TreeField>(), Object.FindFirstObjectByType<GrassField>(), town);
             try
@@ -68,7 +67,6 @@ namespace Friendvale.EditorTools
                     cam.transform.SetPositionAndRotation(at + Vector3.up * 1.45f - way * Vector3.forward * 5f, way);
                     steps.Step(person.Mover, false, false);
                     Hear(false);
-                    if (i == 0) stage.Tunes.Soon(3f);      // sooner than in the game, so that a short clip has it
                     if (!draw) continue;
                     var tex = SunPictures.Draw(w, h, cam.transform.position);
                     File.WriteAllBytes(Path.Combine(ProjectSetup.OutputDir, $"walk-{i:0000}.jpg"), tex.EncodeToJPG(93));
@@ -79,7 +77,6 @@ namespace Friendvale.EditorTools
             {
                 File.WriteAllText(Path.Combine(ProjectSetup.OutputDir, "walk-sound.txt"), log.ToString());
                 SoundStage.Started = null;
-                Deck.AtOnce = false;
                 SunPictures.End();
                 Object.DestroyImmediate(stage.gameObject);
                 Object.DestroyImmediate(person.gameObject);

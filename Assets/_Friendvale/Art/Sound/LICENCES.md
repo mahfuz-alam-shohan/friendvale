@@ -28,7 +28,7 @@ Lines, making and checking: `tools/voices`.
 
 ## Music, songbird, porch chimes, stream and sea waves
 
-Made for Friendvale with ElevenLabs on 30 December 2026, on the owner's own paid plan (Starter), from written descriptions: `Resources/Music/*`,
+Made for Friendvale with ElevenLabs on 30 December 2026, on the owner's own paid plan (Starter), from written descriptions: `Later/Music/*` (not in the app now),
 `Resources/Sound/songbird_*`, `Resources/Sound/chimes_*`, `Later/*`. Made ready by `tools/sound/music.py`.
 
 What the terms say, read on 30 December 2026:

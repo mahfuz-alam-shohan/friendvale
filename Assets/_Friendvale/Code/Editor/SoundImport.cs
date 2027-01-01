@@ -6,7 +6,7 @@ namespace Friendvale.EditorTools
     /// <summary>Import rules for Art/Sound: short sounds lie ready in memory, so the first one doesn't stutter; long loops stay packed; music is streamed.</summary>
     public sealed class SoundImport : AssetPostprocessor
     {
-        const string Folder = "Assets/_Friendvale/Art/Sound/Resources/Sound/", Music = "Assets/_Friendvale/Art/Sound/Resources/Music/", Say = "Assets/_Friendvale/Art/Sound/Resources/Say/";
+        const string Folder = "Assets/_Friendvale/Art/Sound/Resources/Sound/", Music = "Assets/_Friendvale/Art/Sound/Later/Music/", Say = "Assets/_Friendvale/Art/Sound/Resources/Say/";
 
         void OnPreprocessAudio()
         {

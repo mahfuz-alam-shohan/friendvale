@@ -6,6 +6,9 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 
 ## Newest first
 
+- **No background songs** (Jan 1, branch `townsfolk`): the owner: "Have to stop background songs- only in cars radio or not any music". Gone from the start screen, the menu and the
+  world; the Music row is hidden; the files wait in `Art/Sound/Later/Music`. A car radio only if they ask for it (`docs/sound.md`).
+
 - **Branch `townsfolk`** (Dec 31; holds `people-alive`; not in main): people in the streets who talk, react, fight and can die. The owner's words: "a lots of variants and reactions
   and real feeling situations and we need fightings and also death"; "There will be fun, instead of blood, we will drop mayonnaise"; about the look: "Yes, I like it".
   - *Crowd* (`Code/Runtime/Townsfolk`): `WalkMap` makes pavements, crossings and park paths from the map (612 joined points); `Crowd` keeps 8 people within 22 to 48 m of the player;
@@ -136,7 +139,6 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
 - **App 0.1.91** (run 52671478148, 04:05 UTC): the song on the start screen and menu, three tunes in the world, a songbird and porch chimes at their own spots, a
   Music row in Settings, see `docs/sound.md`. 207 of 207 editor and 11 of 11 play tests passed; merged into main. 5 MB bigger than 0.1.85. Not heard on a phone yet.
   The music may be used while the game has earned less than 500,000 dollars (`Art/Sound/LICENCES.md`).
-- The car radio is a later job; `docs/sound.md` says how it takes the music over.
 - **App 0.1.85** (run 52657912423, 02:06 UTC): the entry screen, the warmer town and everything of 0.1.69. 200 of 200 editor and 11 of 11 play tests passed; merged
   into main. Not tried on a phone yet.
 - **Entry screen "Evening drive"** (the owner's pick of Dec 30), see `docs/screens.md`. The start picture glides into a menu in which two

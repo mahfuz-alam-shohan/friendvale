@@ -291,11 +291,10 @@ namespace Friendvale
             if (f >= 0) game.Frames = f == 1 ? 60 : 30;
 
             float look = Slide(KeyLook, x, 570f, words.LookSpeed, game.LookSpeed, second), far = Slide(KeyCamera, x, 676f, words.Camera, game.CameraFar, second),
-                loud = Slide(KeySound, x, 782f, words.Sound, game.Loudness, second), song = Slide(KeyMusic, x, 888f, words.Music, game.MusicLoudness, second);
+                loud = Slide(KeySound, x, 782f, words.Sound, game.Loudness, second);     // the Music row (KeyMusic) comes back with a car radio
             if (look != game.LookSpeed) game.LookSpeed = look;
             if (far != game.CameraFar) game.CameraFar = far;
             if (loud != game.Loudness) game.Loudness = loud;
-            if (song != game.MusicLoudness) game.MusicLoudness = song;
 
             float d = hand.Down(KeyButtons), wide = pen.Width(words.MoveButtons, 54f, Weight.Strong);
             pen.Text(words.MoveButtons, x + d * 8f, 1006f, 54f, Weight.Strong, Style.Mix(Style.Green, Style.Ink, d));

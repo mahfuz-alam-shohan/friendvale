@@ -62,9 +62,9 @@ head[:rise] *= (0.4 + 0.6 * (0.5 - 0.5 * np.cos(np.pi * np.arange(rise) / rise))
 soft = int(0.05 * SR)
 rest = rest.copy(); rest[-soft:] *= np.linspace(1, 0, soft)[:, None]
 head[:tail] += rest
-ogg('Resources/Music', 'take_the_long_way_home', level(head, LUFS), 7)
+ogg('Later/Music', 'take_the_long_way_home', level(head, LUFS), 7)
 for name in ('Sunny town', 'Woods in the morning', 'Quiet night'):
-    ogg('Resources/Music', name.lower().replace(' ', '_'), level(ends(load(name, 2), 0.03, 1.5), LUFS), 7)
+    ogg('Later/Music', name.lower().replace(' ', '_'), level(ends(load(name, 2), 0.03, 1.5), LUFS), 7)
 
 # The songbird: its three calls, one file each, with the rumble far below its voice taken away.
 def above(x, hz): return signal.sosfiltfilt(signal.butter(4, hz, 'high', fs=SR, output='sos'), x, axis=0)
