@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using UnityEditor;
-using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -30,7 +29,6 @@ namespace Friendvale.EditorTools
             var keepKinds = PlayerSettings.Android.targetArchitectures;
             var keepTarget = PlayerSettings.Android.targetSdkVersion;
             bool keepMinify = PlayerSettings.Android.minifyRelease;
-            var keepCompiler = PlayerSettings.GetIl2CppCompilerConfiguration(NamedBuildTarget.Android);
             bool keepBundle = EditorUserBuildSettings.buildAppBundle;
             try
             {
@@ -39,8 +37,6 @@ namespace Friendvale.EditorTools
                 PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)TargetApi;
                 PlayerSettings.Android.minifyRelease = true;    // Android's own part of the app without what is never used
                 PlayerSettings.Android.useCustomKeystore = false;
-                // The slowest and most thorough way to make the game's code: looked at as one whole, so it runs faster. For test builds it takes too long.
-                PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Master);
 
                 EditorUserBuildSettings.buildAppBundle = true;
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -53,7 +49,6 @@ namespace Friendvale.EditorTools
                 PlayerSettings.Android.targetArchitectures = keepKinds;
                 PlayerSettings.Android.targetSdkVersion = keepTarget;
                 PlayerSettings.Android.minifyRelease = keepMinify;
-                PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, keepCompiler);
                 EditorUserBuildSettings.buildAppBundle = keepBundle;
                 AssetDatabase.SaveAssets();
             }
