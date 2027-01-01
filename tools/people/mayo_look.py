@@ -47,7 +47,8 @@ def patch(q,P,at,way,size,shape,roll,sag=1.,nx=10,ny=12):
     at,way=np.array(at,float),np.array(way,float); way/=np.linalg.norm(way); o=at-way*.6; A,B,C=(P[q.T[:,i]] for i in range(3)); e1,e2=B-A,C-A; h=np.cross(way,e2); d=(e1*h).sum(1); d[abs(d)<1e-9]=1e9; s=o-A; u=(s*h).sum(1)/d; k=np.cross(s,e1); v=(k@way)/d; fr=(e2*k).sum(1)/d
     fr[(u<0)|(v<0)|(u+v>1)|(fr<0)]=9; i=fr.argmin(); spot=o+way*fr[i]; part=np.searchsorted([p[3] for p in q.parts],np.arange(len(P)),'right');
     near=np.linalg.norm((A+B+C)/3-spot,axis=1)<max(size*1.9,.045); T=q.T[near&(part[q.T[:,0]]==part[q.T[i,0]])]
-    fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); c=(P[T].mean(1)-spot); fn=fn*-np.sign(np.cross(e1[i],e2[i])@way); w=(np.linalg.norm(c,axis=1)<max(size,.03)); w&=(fn@-way>0)
+    fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); c=(P[T].mean(1)-spot); mid=P[part==part[q.T[i,0]]].mean(0); fn=fn*np.sign(((P[T].mean(1)-mid)*fn).sum(1))[:,None];      # out is away from the middle of the head, whatever was met
+    w=(np.linalg.norm(c,axis=1)<max(size,.03)); w&=(fn@-way>0)
     if not w.any(): return []
     n=fn[w].sum(0); n/=np.linalg.norm(n)      # the face's own slope around there
     side=np.cross(n,[0,1,0]); side/=np.linalg.norm(side); low=np.cross(n,side); low*=-np.sign(low[1]); x=np.cos(roll)*side+np.sin(roll)*np.cross(n,side); y=np.cross(n,x)

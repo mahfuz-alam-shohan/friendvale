@@ -47,6 +47,7 @@ namespace Friendvale
             public byte shape;
             public Vector3 along;       // the shape's own right hand, as the bone that carries it holds it
             public int bone;
+            public Vector3 side;        // on a face: which way it looks, as the head holds it
             public readonly Vector3[] off = new Vector3[StainCorners];      // on a face: how far from that corner, as the bone that carries it holds it
             public bool face, drop;
         }
@@ -286,8 +287,14 @@ namespace Friendvale
             if (skin.PartOf(t[first]) == 0)
             {
                 // A face is made far too finely to cut a piece out of it, and a splat as wide as a shirt's would be a mask.
-                if (Vector3.Dot(up, dir) > -0.25f) dir = -up;       // one that only brushed past
-                if (!Coats(who, spot, dir, Mathf.Clamp(size * 0.5f, 0.03f, 0.048f), shape, false)) return false;
+                // Out is away from the middle of the head: what was met may be a lock of hair or an ear, seen from behind.
+                who.BonePlace(Bone.Head, out var head, out var held);
+                var middle = body.InverseTransformPoint(head + held * new Vector3(0f, 0.07f, 0f));
+                var outward = (spot - middle).normalized;
+                if (Vector3.Dot(outward, dir) > -0.25f) dir = -outward;       // one that only brushed past
+                Told = $"{spot - middle:F3} way {dir:F2} hit {up:F2}";
+                // (The third shape is a plain blob, which on a face looks like a patch stuck on.)
+                if (!Coats(who, spot, middle, dir, Mathf.Clamp(size * 0.5f, 0.03f, 0.048f), (byte)(shape % 2), false)) return false;
                 int more = (int)Roll(2f, 3.99f);
                 for (int tries = 0; tries < 60 && more > 0; tries++)
                 {
@@ -296,7 +303,7 @@ namespace Friendvale
                     var beside = (bent[t[i]] + bent[t[i + 1]] + bent[t[i + 2]]) / 3f;
                     float far = (beside - spot).magnitude;
                     if (far < 0.045f || far > 0.1f || Vector3.Dot(beside - spot, dir) > 0.06f) continue;
-                    if (Coats(who, beside, dir, Roll(0.007f, 0.014f), (byte)(more == 1 ? 2 : 3), true)) more--;
+                    if (Coats(who, beside, middle, dir, Roll(0.007f, 0.014f), (byte)(more == 1 ? 2 : 3), true)) more--;
                 }
                 return true;
             }
@@ -366,7 +373,7 @@ namespace Friendvale
         /// A splat on a face: a small net of its own laid over nose and cheeks, which thick mayonnaise evens out (patch in mayo_look.py does the same).
         /// Every knot hangs on the corner of the face next to it, so it goes along when they talk.
         /// </summary>
-        static bool Coats(Person who, Vector3 spot, Vector3 dir, float size, byte shape, bool drop)
+        static bool Coats(Person who, Vector3 spot, Vector3 middle, Vector3 dir, float size, byte shape, bool drop)
         {
             var h = Here;
             var skin = who.Outfit.Skin;
@@ -389,6 +396,7 @@ namespace Friendvale
                 if (many == nearest.Length) { Array.Resize(ref nearest, many * 2); Array.Resize(ref howNear, many * 2); }
                 nearest[many++] = i;
                 var n = Vector3.Cross(b - a, c - a);
+                if (Vector3.Dot(n, a - middle) < 0f) n = -n;
                 if (far < around * around && Vector3.Dot(n, dir) < 0f) up += n;
             }
             if (anchor < 0 || up.sqrMagnitude < 1e-16f) return false;
@@ -430,6 +438,8 @@ namespace Friendvale
                 else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;
             }
             got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0; got.face = true; got.drop = drop;
+            who.BonePlace(Bone.Head, out _, out var held);
+            got.side = Quaternion.Inverse(held) * who.transform.TransformDirection(-dir);
             got.bone = Bone.Head;
             got.along = Unturned(x, Bone.Head, rows);
 
@@ -574,6 +584,20 @@ namespace Friendvale
         }
 
         static Vector3 Numbers(uint n) => new Vector3((sbyte)(n & 255), (sbyte)(n >> 8 & 255), (sbyte)(n >> 16 & 255));
+
+        /// <summary>For pictures: where the last one on a face went.</summary>
+        public static string Told = "";
+
+        /// <summary>Which way the newest splat on this face looks, for a camera that wants to see it; none when the face is clean.</summary>
+        public static bool OnFace(Person who, out Vector3 way)
+        {
+            way = Vector3.zero;
+            float age = float.MaxValue;
+            if (here != null)
+                foreach (var s in here.stains)
+                    if (s.who == who && s.face && !s.drop && s.age < age) { age = s.age; way = s.side; }
+            return age < float.MaxValue;
+        }
 
         /// <summary>A clean shirt again: for somebody who goes away or washes.</summary>
         public static void Wipe(Person who)

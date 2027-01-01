@@ -112,7 +112,7 @@ namespace Friendvale.EditorTools
             string kind = Environment.GetEnvironmentVariable("FRIENDVALE_FILM");
             bool talks = kind == "talks", after = kind == "after", fight = kind == "fight" || after, walk = kind == "walk" || fight;
             Citizen a = null, b = null, d = null, e = null, f = null, g = null;
-            if (!talks && !walk && kind != "crowd")
+            if (!talks && !walk && kind != "crowd" && kind != "face")
             {
             d = One(-1.95f, -3.2f, "m", 90f); e = One(-0.55f, -3.2f, "f", 270f); g = One(-3.3f, -4.6f, "f", 160f); f = One(2.6f, 1.5f, "m", 200f); a = One(0.9f, 4f, "f", 90f); b = One(2.3f, 4f, "m", 270f);
             if (all.Count < 6) yield break;
@@ -178,6 +178,36 @@ namespace Friendvale.EditorTools
                     }
                     catch (Exception x) { wrong = x.ToString(); }
                 });
+                if (kind == "face")
+                {
+                    // No story, only a look: a splat from every side on the player's face, near and as far as the game's camera, each for half a second.
+                    for (int i = 0; i < 60; i++) yield return null;
+                    var mine = PlayerBody.Current.Person;
+                    int n = 0;
+                    foreach (float from in new[] { 0f, 35f, -35f, 65f, -65f, 95f, -95f })
+                        foreach (float high in new[] { 0.03f, 0.1f })
+                        {
+                            Mayo.Clear();
+                            mine.BonePlace(Bone.Head, out var head, out var turned);
+                            var side = turned * (Quaternion.Euler(0f, from, 0f) * Vector3.forward);
+                            bool stuck = Mayo.Smear(mine, head + Vector3.up * high + side * 0.1f, -side, 0.1f, (byte)(n % 3));
+                            Debug.Log($"[Friendvale] Face {n++}: {from:0} degrees, {high * 100f:0} cm up, {(stuck ? "stuck" : "missed")}, {Mayo.Told}");
+                            float off = 0.55f;
+                            looks = () =>
+                            {
+                                mine.BonePlace(Bone.Head, out var at, out _);
+                                at += Vector3.up * 0.06f;
+                                cam.transform.position = at + Quaternion.Euler(0f, 22f, 0f) * side * off + Vector3.up * 0.06f;
+                                cam.transform.LookAt(at);
+                                cam.fieldOfView = off < 1f ? 32f : 12f;
+                                cam.nearClipPlane = 0.1f;
+                            };
+                            for (var s = Shot(0.8f, t => off = t < 0.4f ? 0.55f : 1.6f); s.MoveNext();) yield return null;
+                        }
+                    looks = null;
+                    File.WriteAllText(Path.Combine(folder, "shots.txt"), "en;0\n");
+                    yield break;
+                }
                 if (kind == "crowd")
                 {
                     // Down the shopping street as anybody plays it: whoever is about came by themselves.
@@ -312,12 +342,18 @@ namespace Friendvale.EditorTools
                                 if (part == 0) { cam.fieldOfView = fov; return; }
                                 if (part == 8)
                                 {
-                                    // Their own face, from the sunny side.
+                                    // Their own face, from the side the mayonnaise is on, and the sunny one when it is clean.
                                     mine.BonePlace(Bone.Head, out var head, out var turned);
                                     var ahead = turned * Vector3.forward;
                                     ahead = new Vector3(ahead.x, 0f, ahead.z).normalized;
                                     var aside = Vector3.Cross(Vector3.up, ahead);
                                     if (Vector3.Dot(aside, sun.transform.forward) > 0f) aside = -aside;
+                                    if (Mayo.OnFace(mine, out var splat))
+                                    {
+                                        var there = turned * splat;
+                                        there.y = 0f;
+                                        if (there.sqrMagnitude > 0.01f) { ahead = (ahead * 0.6f + there.normalized).normalized; aside = Vector3.Cross(Vector3.up, ahead); }
+                                    }
                                     var to = head + Vector3.up * 0.06f;
                                     var from = to + ahead * 0.85f + aside * (0.42f - 0.1f * (Time.time - shown));
                                     cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
