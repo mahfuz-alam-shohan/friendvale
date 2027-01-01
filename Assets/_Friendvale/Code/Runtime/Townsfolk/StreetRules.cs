@@ -9,7 +9,7 @@ namespace Friendvale.Townsfolk
         /// <summary>And on a phone that can't keep its pace with that many.</summary>
         public int fewest = 7;
         /// <summary>Metres from the player: where somebody new may appear, where they are let go out of sight, and where in any case.</summary>
-        public float nearest = 22f, furthest = 58f, left = 46f, gone = 76f;
+        public float furthest = 52f, left = 38f, gone = 76f;
         /// <summary>What a blow takes, of 1: between townspeople, a heavy one, the player's, and one that meets the player.</summary>
         public float punch = 0.11f, heavyPunch = 0.18f, playerPunch = 0.14f, punchOnPlayer = 0.07f;
         /// <summary>A car's speed in metres a second: from where it knocks somebody over, and where nobody survives it.</summary>

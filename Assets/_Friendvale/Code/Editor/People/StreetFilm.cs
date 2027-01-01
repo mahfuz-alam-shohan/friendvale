@@ -399,7 +399,7 @@ namespace Friendvale.EditorTools
                                     else if (bumped.Does == Citizen.Doing.Down || bumped.Does == Citizen.Doing.Stand) { }
                                     else if (far > 1.9f) Goes(bumped.Place, 0.4f);
                                     else if (t >= next) { fists.Hit(); blows++; next = t + (blows % 3 == 0 ? 1.9f : 0.62f); }
-                                    if (past > 42f) { missed++; Debug.Log($"[Friendvale] Still up after {blows} blows: {bumped.Does}, health {bumped.Health:0.00}."); over = true; }
+                                    if (past > 58f) { missed++; Debug.Log($"[Friendvale] Still up after {blows} blows: {bumped.Does}, health {bumped.Health:0.00}."); over = true; }
                                 }
                                 else
                                 {
@@ -494,7 +494,7 @@ namespace Friendvale.EditorTools
                     crowd.Afresh();
                     Mayo.Clear();
                     feet.enabled = false;
-                    player.transform.SetPositionAndRotation(new Vector3(954.4f, MapLayout.HeightAt(954.4f, 983.5f) + 0.3f, 983.5f), Quaternion.identity);
+                    player.transform.SetPositionAndRotation(new Vector3(953.6f, MapLayout.HeightAt(953.6f, 983.5f) + 0.3f, 983.5f), Quaternion.identity);
                     feet.enabled = true;
                     walks.cameraDistance = 3.6f;
                     walks.Face(0f);
@@ -503,7 +503,7 @@ namespace Friendvale.EditorTools
                     Object.FindFirstObjectByType<TownFar>().LookAll(cam.transform.position);
                     crowd.Begin(33);
                     crowd.Fills = true;
-                    for (int i = 0; i < 900; i++) yield return null;        // half a minute on: they are dressed and on their way
+                    for (int i = 0; i < 240; i++) yield return null;        // eight seconds on: they are dressed and on their way
                     float facing = 0f;
                     for (var s = Shot(34f, t =>
                     {
@@ -513,7 +513,7 @@ namespace Friendvale.EditorTools
                         walks.Face(facing);
                         float turn = -facing * Mathf.Deg2Rad;
                         walks.LedMove = t > 26f ? Vector2.zero : new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * 0.45f;
-                        if (picture % 150 == 0) Debug.Log($"[Friendvale] Film: {crowd.All.Count} people at {t:0} s, {crowd.All.FindAll(p => p.Does == Citizen.Doing.Walk).Count} walk, {crowd.Took * 1000.0:0.00} ms.");
+                        if (picture % 150 == 0) Debug.Log($"[Friendvale] Film: {crowd.All.Count} people at {t:0} s, {crowd.All.FindAll(p => p.Does == Citizen.Doing.Walk).Count} walk, {crowd.All.FindAll(p => (p.Place - player.transform.position).magnitude < 25f).Count} within 25 m, {crowd.All.FindAll(p => p.Unseen == 0f && (p.Place - player.transform.position).magnitude < 35f).Count} in the picture, {crowd.Took * 1000.0:0.00} ms.");
                     }); s.MoveNext();) yield return null;
                     yield break;
                 }

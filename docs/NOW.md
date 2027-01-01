@@ -49,9 +49,11 @@ Read this first if you are picking up the work. `docs/HANDOVER.md` explains how 
     `Mayo.Coats` now lays a small net of its own over the face (`patch` in `mayo_look.py` does the same sums); at most three splats and six drops on one face, each half as wide as on a shirt.
     **Helpers stayed down:** `Citizen.LetsGo` stands them up as soon as whoever lay there gets up, then a gesture by character; mourners sob a few seconds and straighten up in between.
     **Legs in the air:** `rested` and `limp` in `town.py` end every fall flat on the back. `film` = `after` shows all three in English, in a shorter run.
-  - *A street with people in it* (Jan 1): up to 14 about instead of 8 (`townsfolk.json`: `many`, `fewest`, `furthest`, `left`, `gone`). New ones appear mostly ahead of the player, out of sight or 42 m off, and
-    walk in; who is left 46 m behind goes. Four in ten are `busy` and never stop; at most a third stand, talk or phone. Out of the picture and 12 m off, a person takes one step for three frames.
+  - *A street with people in it* (Jan 1): up to 14 about instead of 8 (`townsfolk.json`: `many`, `fewest`, `furthest`, `left`, `gone`). The first 3 s in a place fill it at once; then new ones appear out of sight or 40 m off,
+    on the player's own pavement first, and walk in; who is left 38 m behind goes. Nobody is dressed like the player. Four in ten are `busy` and never stop; at most a third stand, talk or phone. Out of the picture and 12 m off, a person takes one step for three frames.
     A phone that stays over 36.5 ms a frame gets one fewer every 6 s, down to 7 (`Crowd.Eases`), and more again when it keeps up. No new downloads. `film` = `crowd` walks down the shopping street.
+  - *Fist fights, second look* (Jan 1): a punch is aimed and stops at the body (`Fists`, `Room`; test `AFistMeetsTheBody`, both in guard first). Fingers had been bent backwards over the hand: `fist()` in `town.py`,
+    test `FistsAreClosed`. A face keeps at most two big splashes. Who falls with a helper near waits until they have knelt beside them (`Crowd.Comforted`). Not run online when this was written.
   - Not measured yet: cost of fourteen people on a phone, size of the voices in the app (estimated 5 to 6 MB).
 
 - **Branch `people-alive`** (from main fc2eba6, Dec 31; not in main). Merging and a new store version wait for the owner's yes.

@@ -428,18 +428,27 @@ namespace Friendvale
                     }
             }
 
-            Stain got = null;
+            who.BonePlace(Bone.Head, out _, out var held);
+            var faces = Quaternion.Inverse(held) * who.transform.TransformDirection(-dir);
+            // A face keeps its eyes, nose and mouth: two splashes at most, on different sides of it, and a few drops. One that lands where
+            // mayonnaise sits already takes its place; more than that would be a mask.
+            Stain got = null, oldest = null;
             int same = 0;
-            foreach (var s in h.stains) if (s.who == who && s.face && s.drop == drop) { same++; if (got == null || s.age > got.age) got = s; }
-            if (same < (drop ? 6 : 3))      // more than that would be a mask again: then the oldest makes room
+            foreach (var s in h.stains)
             {
-                got = null;
+                if (s.who != who || !s.face || s.drop != drop) continue;
+                same++;
+                if (oldest == null || s.age > oldest.age) oldest = s;
+                if (!drop && Vector3.Dot(s.side, faces) > 0.5f) got = s;
+            }
+            if (got == null && same >= (drop ? 4 : 2)) got = oldest;
+            if (got == null)
+            {
                 if (h.stainCount < MostStains) got = h.stains[h.stainCount++];
                 else foreach (var s in h.stains) if (got == null || s.age > got.age) got = s;
             }
             got.who = who; got.on = who.Outfit; got.age = 0f; got.shape = shape; got.corners = got.triangles = 0; got.face = true; got.drop = drop;
-            who.BonePlace(Bone.Head, out _, out var held);
-            got.side = Quaternion.Inverse(held) * who.transform.TransformDirection(-dir);
+            got.side = faces;
             got.bone = Bone.Head;
             got.along = Unturned(x, Bone.Head, rows);
 

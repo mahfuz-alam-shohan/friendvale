@@ -13,9 +13,9 @@ def grounded(R, h, g):
     h = M.settle(R, h, g); lie = np.clip((1.15 - M.places(R, h, g)[:, I["Head"], 1]) / .5, 0, 1); lie = lie * lie * (3 - 2 * lie); low = lowest(R, h, g); fix = np.where(low < 0, -low, -low * lie); return h + np.c_[0 * low, M.smooth(fix[:, None], 5)[:, 0], 0 * low]
 def cut(path, g, a, b): R, h = M.clip(path, g); return R[a:b].copy(), h[a:b].copy()
 def fist(g, open_hand):
-    """Fingers folded right down, the thumb over them."""
+    """Fingers folded right down into the palm, the thumb over them. (A left hand closes the other way round than a right one: +z, as Mover.Grip does.)"""
     q = open_hand.copy()
-    for k, x in enumerate((-1, 1)): q[k * 3 + 1] = M.turn_z(np.array([x * 1.35]))[0] @ np.eye(3); q[k * 3 + 2] = M.turn_z(np.array([x * 1.7]))[0] @ np.eye(3)
+    for k, x in enumerate((-1, 1)): q[k * 3 + 1] = M.turn_z(np.array([-x * 1.35]))[0]; q[k * 3 + 2] = M.turn_z(np.array([-x * 1.7]))[0]
     return q
 def ringed(R, h, g, name, hands, shortest, fps=30, still=True):
     """Finds the stretch that ends most like it began and closes the gap over its whole length: a loop on the spot."""

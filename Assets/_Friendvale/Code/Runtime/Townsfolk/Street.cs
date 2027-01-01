@@ -52,8 +52,8 @@ namespace Friendvale.Townsfolk
 
         public static readonly Punch[] All =
         {
-            new Punch("punch_left", 0.45f, 1f, false, 1.24f, -41f), new Punch("punch_right", 0.6f, -1f, false, 1.24f, 59f), new Punch("punch_low", 0.6f, -1f, true, 1.08f, 21f),
-            new Punch("punch_wide", 0.9f, -1f, false, 1f, 41f), new Punch("punch_two", 0.75f, 0f, false, 1.18f, -30f)
+            new Punch("punch_left", 0.45f, 1f, false, 1.24f, -41f), new Punch("punch_right", 0.6f, -1f, false, 1.2f, 59f), new Punch("punch_low", 0.6f, -1f, true, 1.08f, 21f),
+            new Punch("punch_wide", 0.9f, -1f, false, 1f, 41f), new Punch("punch_two", 0.75f, 0f, false, 1.14f, -30f)
         };
         /// <summary>The same for the one who throws it: shorter arms, nearer.</summary>
         public float Room(IFighter by)

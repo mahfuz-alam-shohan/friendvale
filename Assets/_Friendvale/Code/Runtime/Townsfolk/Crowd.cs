@@ -39,6 +39,8 @@ namespace Friendvale.Townsfolk
         System.Random dice = new System.Random();
         Vector3 before;
         float messy, nextTry, quarrel = 60f, hornFor;
+        /// <summary>The first moments in a place: the street is full already, nobody has to walk in from its end.</summary>
+        float settles = 3f;
         CarBody car;
         Camera eyes;
         readonly List<int> near = new List<int>();
@@ -57,7 +59,7 @@ namespace Friendvale.Townsfolk
         void OnDestroy() { Clear(); if (Current == this) Current = null; }
 
         /// <summary>For tests and pictures: the same people every time.</summary>
-        public void Begin(int seed) => dice = new System.Random(seed);
+        public void Begin(int seed) { dice = new System.Random(seed); settles = 3f; }
 
         public void Clear()
         {
@@ -90,6 +92,7 @@ namespace Friendvale.Townsfolk
             went.y = 0f;
             before = at;
             PlayerGoing = went.sqrMagnitude > 400f ? Vector3.zero : went;       // put somewhere, not walked
+            if (went.sqrMagnitude > 400f && !Wheel.Driving) settles = 3f; else settles -= dt;
             messy -= dt; quarrel -= dt; hornFor -= dt;
             if (Wheel.Horn && Wheel.Driving && hornFor <= 0f) { hornFor = 2f; Street.Tell(Happening.Horn, at, 16f); }
 
@@ -127,7 +130,7 @@ namespace Friendvale.Townsfolk
             if (!Fills) return;
             Eases();
             if (All.Count >= most || (nextTry -= dt) > 0f) return;
-            nextTry = All.Count < most / 2 ? 0.15f : 0.4f;
+            nextTry = settles > 0f ? 0f : All.Count < most / 2 ? 0.15f : 0.4f;
             Appear(at);
         }
 
@@ -198,19 +201,15 @@ namespace Friendvale.Townsfolk
         public int Unlike(string sex = null)
         {
             int best = 0, least = int.MaxValue;
+            var mine = PlayerBody.Current != null ? PlayerBody.Current.Person : null;
             for (int tries = 0; tries < 14; tries++)
             {
                 int n = dice.Next(1 << 20);
                 var look = Wardrobe.Catalog.FromNumber(n);
                 if (sex != null && look.Sex != sex) continue;
-                int same = 0;
-                foreach (var o in All)
-                {
-                    var l = o.Body.Look;
-                    if (l.Top == look.Top) same += 3;
-                    if (l.Head == look.Head) same += 2;
-                    if (l.Bottom == look.Bottom) same++;
-                }
+                // Nor like the player: meeting oneself in the street looks like a mistake.
+                int same = mine != null && mine.Outfit != null ? Same(mine.Look, look) : 0;
+                foreach (var o in All) same += Same(o.Body.Look, look);
                 if (same >= least) continue;
                 least = same;
                 best = n;
@@ -218,6 +217,8 @@ namespace Friendvale.Townsfolk
             }
             return best;
         }
+
+        static int Same(Look a, Look b) => (a.Top == b.Top ? 3 : 0) + (a.Head == b.Head ? 2 : 0) + (a.Bottom == b.Bottom ? 1 : 0);
 
         static float Flat(Vector3 d) => Mathf.Sqrt(d.x * d.x + d.z * d.z);
 
@@ -228,19 +229,21 @@ namespace Friendvale.Townsfolk
             var ahead = eyes != null ? eyes.transform.forward : transform.forward;
             ahead.y = 0f;
             ahead.Normalize();
-            for (int tries = 0; tries < 8 && near.Count > 0; tries++)
+            for (int tries = 0; tries < 16 && near.Count > 0; tries++)
             {
                 int n = near[dice.Next(near.Count)];
                 var p = Map.At[n];
                 float far = Flat(p - at);
                 // Most of them where the player looks or goes; behind, only as far as they may stay.
                 bool behind = Vector3.Dot(p - at, ahead) < far * 0.2f;
-                if (behind && (tries < 5 || far > rules.left - 4f)) continue;
-                if (far < 9f || far < rules.nearest && Seen(p + Vector3.up)) continue;
-                if (far >= rules.nearest && far < 42f && Seen(p + Vector3.up)) continue;
+                if (behind && (tries < 10 && settles <= 0f || far > rules.left - 4f)) continue;
+                // And in the street the player walks along, on this pavement before the one over the road: who walks behind the houses fills nothing.
+                float aside = Mathf.Abs(Vector3.Dot(p - at, new Vector3(ahead.z, 0f, -ahead.x)));
+                if (tries < 12 && aside > (tries < 6 ? 6f : 16f)) continue;
+                if (far < 9f || settles <= 0f && far < 40f && Seen(p + Vector3.up)) continue;
                 var c = Put(p, n);
                 if (c == null) continue;
-                if (dice.NextDouble() < 0.7) c.Comes(at);
+                if (dice.NextDouble() < 0.6) c.Comes(at);
                 return;
             }
         }
@@ -297,6 +300,21 @@ namespace Friendvale.Townsfolk
             if (Flat(transform.position - who.Place) < 1f) return false;
             foreach (var o in All) if (o != who && Flat(o.Place - who.Place) < round) return false;
             return true;
+        }
+
+        /// <summary>How many look after somebody.</summary>
+        internal int Helpers(Citizen patient)
+        {
+            int n = 0;
+            foreach (var o in All) if (o.Tends(patient)) n++;
+            return n;
+        }
+
+        /// <summary>Somebody is on their way to one who lies there, or has only just knelt down beside them.</summary>
+        internal bool Comforted(Citizen patient)
+        {
+            foreach (var o in All) if (o.Tends(patient) && o.Knelt < 2.5f && Flat(o.Place - patient.Place) < 9f) return true;
+            return false;
         }
 
         /// <summary>Somebody else kneels on that side of one who lies there.</summary>

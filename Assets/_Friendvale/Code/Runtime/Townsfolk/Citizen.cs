@@ -892,12 +892,14 @@ namespace Friendvale.Townsfolk
                     return;
                 case Happening.Down:
                     if (Does == Doing.Flee) return;
-                    if (Kind > 0.45f && n.To is Citizen hurt) { Helps(hurt); return; }
+                    if (Kind > 0.45f && n.To is Citizen hurt && Crowd.Helpers(hurt) < 2) { Helps(hurt); return; }
                     Watches(n, null, Roll(4f, 8f));
                     Says("watch", 1.1f);
                     return;
                 case Happening.Death:
                     if (Brave < 0.3f || far < 5f && Brave < 0.5f) { Says("death_seen", 1.5f, true); Flees(n.At); return; }
+                    // The kindest kneels down to see whether anything can be done; then stands there like the others.
+                    if (Kind > 0.65f && n.By is Citizen gone && Crowd.Helpers(gone) == 0) { Helps(gone); return; }
                     if (Kind > 0.5f) { Mourns(n); return; }
                     Watches(n, "talk_worried", Roll(6f, 12f));
                     Says("death_seen", 1.3f, true);
@@ -950,6 +952,9 @@ namespace Friendvale.Townsfolk
 
         Citizen patient;
         int beside;
+        internal bool Tends(Citizen who) => Does == Doing.Help && patient == who;
+        /// <summary>For how long they have been down on their knees beside somebody.</summary>
+        internal float Knelt;
         internal bool KneelsAt(Citizen who) => Does == Doing.Help && patient == who && Body.Crouching;
 
         void Helps(Citizen who)
@@ -958,6 +963,7 @@ namespace Friendvale.Townsfolk
             Does = Doing.Help;
             patient = who;
             beside = 0;
+            Knelt = 0f;
             clock = 12f;
             var d = Place - who.Place;
             d.y = 0f;
@@ -970,7 +976,7 @@ namespace Friendvale.Townsfolk
             if (patient == null || patient.Does != Doing.Down && patient.Does != Doing.Dead || clock <= 0f)
             {
                 Body.Crouching = false;
-                if (patient != null && patient.Does == Doing.Dead && clock > 0f) { Mourns(new News { What = Happening.Death, At = patient.Place, By = patient }); return; }
+                if (patient != null && patient.Does == Doing.Dead) { Mourns(new News { What = Happening.Death, At = patient.Place, By = patient }); return; }
                 // Up from their knees first, then on.
                 Does = Doing.Stand;
                 goes = false;
@@ -1012,7 +1018,8 @@ namespace Friendvale.Townsfolk
             }
             Face(p, Time.deltaTime);
             Body.Crouching = true;
-            if (Chance(Time.deltaTime * 0.25f)) Says("help_out");
+            Knelt += Time.deltaTime;
+            if (Chance(Time.deltaTime * 0.25f)) Says(patient.Does == Doing.Dead ? "sad" : "help_out");
         }
 
         /// <summary>On their way up again: whoever looked after them stands up with them, then shows what they make of it.</summary>
@@ -1396,11 +1403,13 @@ namespace Friendvale.Townsfolk
             feet.enabled = false;
             turn = Mathf.Atan2(-way.x, -way.z) * Mathf.Rad2Deg;
             Act("fall_back", null, looks: false, fade: 0.1f, hold: true, quick: 1.15f);
-            clock = downFor = (act != null ? act.Motion.Seconds : 0f) + Roll(1.5f, 4f);
+            clock = downFor = (act != null ? act.Motion.Seconds : 0f) + Roll(2f, 4.5f);
             thud = false;
+            waits = 7f;
             Street.Tell(Happening.Down, Place, 14f, this, this);
         }
         bool thud = true;
+        float waits;
 
         void Lies(float seconds)
         {
@@ -1422,6 +1431,8 @@ namespace Friendvale.Townsfolk
             }
             if (clock > 0f) { if (clock < 1.2f && Chance(Time.deltaTime)) Says("down", 0.8f); return; }
             if (Acts("get_up_back")) return;        // its end is Rises
+            // Somebody comes to look after them: they stay down until that one has been beside them for a moment.
+            if (waits > 0f && Crowd.Comforted(this)) { waits -= Time.deltaTime; return; }
             // From where they lie: the move begins under the hips.
             Says("get_up", 0.9f);
             var lay = Mover.ShownPlace;
