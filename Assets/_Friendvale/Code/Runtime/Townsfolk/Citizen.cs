@@ -572,6 +572,17 @@ namespace Friendvale.Townsfolk
 
         void Laughs() { if (Does == Doing.Chat && acting) { Act("laugh", fade: 0.35f); glad = 1f; } }
 
+        /// <summary>Somebody starts to swear close by: they stop in the middle of a word and look over there.</summary>
+        internal void Breaks(Citizen by)
+        {
+            if (call != null && Does == Doing.Phone) { call = null; words = Roll(4f, 7f); Talk.Hush(); return; }
+            if (scene == null || Does != Doing.Chat) return;
+            var with = other;
+            scene = with.scene = null;
+            var n = new News { What = Happening.Horn, At = by.Place, By = by };
+            foreach (var one in new[] { this, with }) { one.Talk.Hush(); one.Watches(n, null, Roll(0f, 2f)); }
+        }
+
         void Parts()
         {
             var with = other;
@@ -777,6 +788,7 @@ namespace Friendvale.Townsfolk
             Noises.Say("knock_soft", Place + Vector3.up, 0.25f);
             facing = Crowd.PlayerFighter;
             glad = -0.4f;
+            Crowd.Interrupts(this);
             if (bumps >= 3 && Hot * 0.7f + Brave * 0.5f > 0.62f) { Says("provoke", 1.3f, true); Rages("rant_jab", facing, 0.3f); Fights(Crowd.PlayerFighter, 1.2f); return; }
             if (bumps >= 4 && Brave < 0.4f) { Says("scared", 1.2f, true); Flees(Place + way); return; }
             float says = Says(bumps > 1 ? "bump_again" : "bump", 1f, true);
@@ -1209,6 +1221,11 @@ namespace Friendvale.Townsfolk
                     var into = d / far * Mathf.Min(1.6f * dt, far - Punch.Arm);
                     act.Place = new Vec(act.Place.X + into.x, act.Place.Y, act.Place.Z + into.z);
                 }
+                if (ducks && far < DuckRoom)        // down and back, out of reach, not into the other's belt
+                {
+                    var away = d / Mathf.Max(0.01f, far) * -Mathf.Min(3.2f * dt, DuckRoom - far);
+                    act.Place = new Vec(act.Place.X + away.x, act.Place.Y, act.Place.Z + away.z);
+                }
                 if (punching && !met && act.Time >= hitAt)
                 {
                     met = true;
@@ -1232,9 +1249,9 @@ namespace Friendvale.Townsfolk
             if (Threatens) { if (clock > 0f) return; EndAct(); }
             if (!acting) { Act("guard", fade: 0.2f); clock = Mathf.Max(clock, Roll(0.25f, 0.9f)); }
             // Small steps to the right distance.
-            if (acting && (far > 1.2f || far < 0.85f))
+            if (acting && (far > 1.2f || far < 0.95f))
             {
-                var step = d / Mathf.Max(0.01f, far) * (Mathf.Sign(far - 1.05f) * 0.75f * dt);
+                var step = d / Mathf.Max(0.01f, far) * (Mathf.Sign(far - 1.05f) * 1f * dt);
                 act.Place = new Vec(act.Place.X + step.x, act.Place.Y, act.Place.Z + step.z);
             }
             if (foe.Swings && !saw)
@@ -1254,6 +1271,9 @@ namespace Friendvale.Townsfolk
             if (Chance(0.2f)) Says("taunt", 1.3f);
         }
         bool saw;
+        internal const float DuckRoom = 1.55f;
+        /// <summary>Is going under a blow: whoever throws it stays where they are.</summary>
+        internal bool Ducks => ducks && acting;
 
         /// <summary>A blow meets them.</summary>
         public void Struck(in Blow blow)

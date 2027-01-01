@@ -111,7 +111,7 @@ namespace Friendvale.Townsfolk
             Captions.Clear();
             foreach (var c in All) if (c.Talk.Words != null && Flat(c.Place - at) < 16f) Captions.Add(c.Talk.Words, c.Second);
             if (floor == null) rests -= dt;
-            else if (!floor.Plays) { floor = null; rests = 2f + 4f * (float)dice.NextDouble(); }
+            else if (!floor.Plays) { floor = null; rests = Mathf.Max(rests, 2f + 4f * (float)dice.NextDouble()); }
             Took = (System.Diagnostics.Stopwatch.GetTimestamp() - begun) / (double)System.Diagnostics.Stopwatch.Frequency;
             if (!Fills || All.Count >= StreetRules.Now.many || (nextTry -= dt) > 0f) return;
             nextTry = 0.4f;
@@ -279,6 +279,13 @@ namespace Friendvale.Townsfolk
         }
         /// <summary>For films and tests: everything may be told again, at once.</summary>
         public void Afresh() { told.Clear(); floor = null; rests = 0f; }
+
+        /// <summary>He swears at the player: a talk near him breaks off, and no new one starts for a while. Two voices at once are only noise.</summary>
+        internal void Interrupts(Citizen who)
+        {
+            if (floor != null && floor != who && floor.Plays && Flat(floor.Place - who.Place) < 16f) floor.Breaks(who);
+            rests = Mathf.Max(rests, 9f);
+        }
 
         /// <summary>Only words somebody could hear are said, one at a time, and none into a talk that is heard; a cry comes through.</summary>
         internal bool MaySpeak(Citizen who, bool cry)

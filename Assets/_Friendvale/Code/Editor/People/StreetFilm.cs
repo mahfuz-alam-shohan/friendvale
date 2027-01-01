@@ -338,7 +338,7 @@ namespace Friendvale.EditorTools
                                         if (!fell) { fell = true; Debug.Log($"[Friendvale] Down at {t:0.0} s, health {bumped.Health:0.00}."); }
                                         bumped.Health = Mathf.Max(bumped.Health, 0.36f);      // up for one more round
                                         next = t + 1.6f;
-                                        if (far < 1.7f) { Goes(at - see, 0.4f); turned = t + 0.25f; } else if (t < turned) Goes(who, 0.15f);
+                                        if (far < 1.7f) { Goes(at - see, 0.4f); turned = t + 0.5f; } else if (t < turned) Goes(who, 0.25f);
                                     }
                                     else if (bumped.Does == Citizen.Doing.Down || bumped.Does == Citizen.Doing.Stand) { }
                                     else if (far > 1.9f) Goes(bumped.Place, 0.4f);
@@ -351,7 +351,7 @@ namespace Friendvale.EditorTools
                                     if (past < 1.2f) walks.LedMove = Vector2.zero;
                                     else if (part == 6 && far < 2.1f && past < 3f) Goes(at - see, 0.36f);
                                     else if (part == 6) Then(t);
-                                    else if (past < 0.2f) Goes(who, 0.2f);
+                                    else if (past < 0.5f) Goes(who, 0.25f);
                                     else walks.LedMove = Vector2.zero;
                                     if (part == 7 && past > 8.5f) over = true;
                                 }
